@@ -5,7 +5,6 @@
 #include "vtss_fa_cil.h"
 
 #if defined(VTSS_ARCH_LAN932X)
-
 vtss_rc vtss_fa_port2sd(vtss_state_t *vtss_state, vtss_port_no_t port_no, u32 *sd_indx, u32 *sd_type)
 {
     *sd_indx = 0;
