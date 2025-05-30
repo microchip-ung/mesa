@@ -542,7 +542,7 @@ static u32 fa_target_bw(vtss_state_t *vtss_state)
     return u;
 }
 
-#if defined(VTSS_ARCH_LAN969X)
+#if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAN932X)
 static vtss_rc fa_core_ref_clk_config(vtss_state_t *vtss_state)
 {
     vtss_core_ref_clk_t    r_freq = vtss_state->init_conf.core_clock.ref_freq;
@@ -902,7 +902,7 @@ static vtss_rc fa_core_clock_config(vtss_state_t *vtss_state)
         REG_WRM(VTSS_DEVCPU_GCB_SIO_CLOCK(i), VTSS_F_DEVCPU_GCB_SIO_CLOCK_SYS_CLK_PERIOD(val),
                 VTSS_M_DEVCPU_GCB_SIO_CLOCK_SYS_CLK_PERIOD);
     }
-#elif defined(VTSS_ARCH_LAN969X)
+#elif defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAN932X)
     REG_WRM(VTSS_DEVCPU_GCB_SIO_CLOCK, VTSS_F_DEVCPU_GCB_SIO_CLOCK_SYS_CLK_PERIOD(val),
             VTSS_M_DEVCPU_GCB_SIO_CLOCK_SYS_CLK_PERIOD);
 #endif
@@ -1137,7 +1137,7 @@ vtss_rc vtss_cil_init_conf_set(struct vtss_state_s *vtss_state)
 
     /* Set ASM/DSM watermarks for cpu traffic (see JR2) - needed here or handled
      * by wm function ? TBD-BJO */
-#if !defined(VTSS_OPT_EMUL) && !defined(VTSS_ARCH_LAIKA)
+#if !defined(VTSS_OPT_EMUL) && !defined(VTSS_ARCH_LAIKA) && !defined(VTSS_ARCH_LAN932X)
     u32 value;
     REG_RD(VTSS_CPU_GENERAL_STAT, &value);
     vtss_state->sys_config.vcore_cfg = (u8)VTSS_X_CPU_GENERAL_STAT_VCORE_CFG(value);

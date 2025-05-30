@@ -146,6 +146,18 @@
 
 // SparX-5 has 10 super VCAP blocks, each with 256 rows of 12 entries (52 bits
 // each). This means that a single block will give us 256*12 = 3072 entries.
+#if defined(VTSS_ARCH_LAN932X)
+#define VTSS_RLEG_CNT   30U   // Length of RLEG table (one RLEG used for discard route)
+#define VTSS_LPM_CNT    1024U // Length of LPM table (one VCAP block supports 256 x 4 X1 entries)
+#define VTSS_ARP_CNT    0U    // Length of ARP table (no ECMP support)
+#if VTSS_OPT_LIGHT
+#define VTSS_LPM_MC_CNT 0U // Length of LPM table for multicast entries
+#define VTSS_MC_TBL_CNT 0U // Length of MC RLEG bit-mask table
+#else
+#define VTSS_LPM_MC_CNT 512U // Length of LPM table for multicast entries (256 x 2 X2 entries)
+#define VTSS_MC_TBL_CNT 32U  // Length of MC RLEG bit-mask table
+#endif
+#else
 #if defined(VTSS_ARCH_SPARX5)
 #define VTSS_RLEG_CNT 128U /**< Length of RLEG table */
 #else
@@ -166,6 +178,7 @@
 #define VTSS_LPM_MC_CNT 1536U /**< Length of LPM table for multicast entries */
 #define VTSS_MC_TBL_CNT 1024U /**< Length of MC RLEG bit-mask table */
 #endif
+#endif // VTSS_ARCH_LAN932X
 // A IPv4 unicast address occupies 1 entry in the LPM VCAP while
 // IPv6 unicast address occupies 2 entries.
 // I.e. the max number of IP UC entries:

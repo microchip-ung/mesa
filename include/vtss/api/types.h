@@ -338,6 +338,13 @@ typedef u32 vtss_phys_port_no_t;
 #endif                      /* VTSS_PORT_COUNT < 30 */
 #endif
 
+#if defined(VTSS_ARCH_LAN932X)
+#if (VTSS_PORT_COUNT < 18)
+#undef VTSS_PORT_COUNT
+#define VTSS_PORT_COUNT 18
+#endif
+#endif
+
 #if defined(VTSS_ARCH_SPARX5)
 #if (VTSS_PORT_COUNT < 65)
 #undef VTSS_PORT_COUNT

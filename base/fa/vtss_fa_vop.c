@@ -1596,18 +1596,24 @@ static vtss_rc fa_debug_vop(vtss_state_t                  *vtss_state,
         D_COM(ss, CPU_EXTR_CFG);
         D_COM(ss, CPU_EXTR_CFG_1);
         D_COM(ss, CPU_EXTR_CFG_2);
+#if defined(VTSS_VOP_CPU_EXTR_MPLS)
         D_COM(ss, CPU_EXTR_MPLS);
+#endif
         D_COM(ss, CPU_EXTR_L3);
         D_COM(ss, VERSION_CTRL);
         D_COM(ss, VERSION_CTRL_2);
         D_COM(ss, VERSION_CTRL_3);
+#if defined(VTSS_VOP_VERSION_CTRL_MPLS)
         D_COM(ss, VERSION_CTRL_MPLS);
+#endif
         for (i = 0; i < 8; ++i) {
             D_COM_I(ss, OAM_GENERIC_CFG, i);
         }
+#if defined(VTSS_VOP_MPLS_GENERIC_CODEPOINT)
         for (i = 0; i < 8; ++i) {
             D_COM_I(ss, MPLS_GENERIC_CODEPOINT, i);
         }
+#endif
         D_COM(ss, LOC_CTRL);
         for (i = 0; i < 7; ++i) {
             D_COM_I(ss, LOC_PERIOD_CFG, i);

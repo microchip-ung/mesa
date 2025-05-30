@@ -144,6 +144,10 @@ API_TARGET(LIB lan969x               CHIP 969X          DEFS -DVTSS_OPT_PORT_COU
 API_TARGET(LIB lan969x_lm            CHIP 969X          DEFS -DVTSS_OPT_PORT_COUNT=30 -DVTSS_OPT_LIGHT=1 -DVTSS_OPT_TRACE=0 -DVTSS_OPT_TRACE_ERROR=0)
 API_TARGET(LIB p64h_lm               CHIP P64H          DEFS -DVTSS_OPT_LIGHT=1)
 API_TARGET(LIB p64h                  CHIP P64H)
+API_TARGET(LIB lan932x_fpga          CHIP 932X          DEFS -DVTSS_OPT_FPGA=1)
+API_TARGET(LIB lan932x_fpga_lm       CHIP 932X          DEFS -DVTSS_OPT_FPGA=1 -DVTSS_OPT_LIGHT=1 -DVTSS_OPT_TRACE=0 -DVTSS_OPT_TRACE_ERROR=0)
+API_TARGET(LIB lan932x               CHIP 932X)
+API_TARGET(LIB lan932x_lm            CHIP 932X          DEFS -DVTSS_OPT_LIGHT=1 -DVTSS_OPT_TRACE=0 -DVTSS_OPT_TRACE_ERROR=0)
 
 mesa_export_compile_commands_recursive(${mesa_active_target})
 # Write the MISRA target database to MESA's own project binary dir (lm-cov-runner

@@ -4885,14 +4885,26 @@ static vtss_rc debug_tas_conf_print(vtss_state_t *vtss_state,
         pr("\n");
         pr("        %s: ", "QMAXSDU_LSB");
         for (i = 0U; i < VTSS_QUEUE_ARRAY_SIZE; ++i) {
+#if defined(VTSS_HSCH_TAS_QMAXSDU_DISC_CFG)
+            REG_RD(VTSS_HSCH_TAS_QMAXSDU_DISC_CFG(profile_idx, i), &value);
+            value = VTSS_X_HSCH_TAS_QMAXSDU_DISC_CFG_QMAXSDU_LSB(value);
+#else
             REG_RD(VTSS_HSCH_QMAXSDU_DISC_CFG(profile_idx, i), &value);
-            pr("%u-", VTSS_X_HSCH_QMAXSDU_DISC_CFG_QMAXSDU_LSB(value));
+            value = VTSS_X_HSCH_QMAXSDU_DISC_CFG_QMAXSDU_LSB(value);
+#endif
+            pr("%u-", value);
         }
         pr("\n");
         pr("        %s: ", "QMAXSDU_DISC_ENA");
         for (i = 0U; i < VTSS_QUEUE_ARRAY_SIZE; ++i) {
+#if defined(VTSS_HSCH_TAS_QMAXSDU_DISC_CFG)
+            REG_RD(VTSS_HSCH_TAS_QMAXSDU_DISC_CFG(profile_idx, i), &value);
+            value = VTSS_X_HSCH_TAS_QMAXSDU_DISC_CFG_QMAXSDU_DISC_ENA(value);
+#else
             REG_RD(VTSS_HSCH_QMAXSDU_DISC_CFG(profile_idx, i), &value);
-            pr("%u-", VTSS_X_HSCH_QMAXSDU_DISC_CFG_QMAXSDU_DISC_ENA(value));
+            value = VTSS_X_HSCH_QMAXSDU_DISC_CFG_QMAXSDU_DISC_ENA(value);
+#endif
+            pr("%u-", value);
         }
         pr("\n");
 
@@ -4918,7 +4930,11 @@ static vtss_rc debug_tas_conf_print(vtss_state_t *vtss_state,
         pr("    %s: %u\n", "LIST_LENGTH", gcl_length);
 #endif
         pr("    %s: %u\n", "LIST_TOD_DOM", VTSS_X_HSCH_TAS_LIST_CFG_LIST_TOD_DOM(value));
+#if defined(VTSS_HSCH_TAS_LIST_BASE_ADDR)
+        REG_RD(VTSS_HSCH_TAS_LIST_BASE_ADDR, &entry_idx);
+#else
         entry_idx = VTSS_X_HSCH_TAS_LIST_CFG_LIST_BASE_ADDR(value);
+#endif
         pr("    %s: %u\n", "LIST_BASE_ADDR", entry_idx);
         pr("    %s: %s\n", "LIST_STATE",
            debug_tas_state_string(VTSS_X_HSCH_TAS_LIST_STATE_LIST_STATE(state)));

@@ -303,8 +303,7 @@ vtss_rc vtss_afi_hijack(const vtss_inst_t inst, vtss_afi_id_t id);
 #define VTSS_AFI_FAST_INJ_CNT 32U /**< Maximum number of simultaneous fast injections */
 #elif VTSS_OPT_LIGHT
 #define VTSS_AFI_FAST_INJ_CNT 16U
-#elif defined(VTSS_ARCH_SERVAL_T) || defined(VTSS_ARCH_LAN966X) || defined(VTSS_ARCH_LAN969X) ||   \
-    defined(VTSS_ARCH_LAIKA)
+#elif defined(VTSS_ARCH_SERVAL_T) || defined(VTSS_ARCH_LAN966X) || defined(VTSS_ARCH_FA)
 #define VTSS_AFI_FAST_INJ_CNT 16U /**< Maximum number of simultaneous fast injections */
 #else
 #error "Unsupported architecture"

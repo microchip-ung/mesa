@@ -180,6 +180,7 @@ u32 vtss_to_dev2g5(vtss_state_t *vtss_state, u32 port)
     case 5:  t = VTSS_TO_DEV2G5_5; break;
     case 6:  t = VTSS_TO_DEV2G5_6; break;
     case 7:  t = VTSS_TO_DEV2G5_7; break;
+#if defined(VTSS_TO_DEV2G5_8)
     case 8:  t = VTSS_TO_DEV2G5_8; break;
     case 9:  t = VTSS_TO_DEV2G5_9; break;
     case 10: t = VTSS_TO_DEV2G5_10; break;
@@ -200,13 +201,14 @@ u32 vtss_to_dev2g5(vtss_state_t *vtss_state, u32 port)
     case 25: t = VTSS_TO_DEV2G5_25; break;
     case 26: t = VTSS_TO_DEV2G5_26; break;
     case 27: t = VTSS_TO_DEV2G5_27; break;
-#if defined(VTSS_ARCH_SPARX5) || defined(VTSS_ARCH_LAIKA)
+#endif
+#if defined(VTSS_TO_DEV2G5_28)
     case 28: t = VTSS_TO_DEV2G5_28; break;
     case 29: t = VTSS_TO_DEV2G5_29; break;
     case 30: t = VTSS_TO_DEV2G5_30; break;
     case 31: t = VTSS_TO_DEV2G5_31; break;
 #endif
-#if defined(VTSS_ARCH_SPARX5)
+#if defined(VTSS_TO_DEV2G5_32)
     case 32: t = VTSS_TO_DEV2G5_32; break;
     case 33: t = VTSS_TO_DEV2G5_33; break;
     case 34: t = VTSS_TO_DEV2G5_34; break;
@@ -256,13 +258,15 @@ u32 vtss_to_dev5g(vtss_state_t *vtss_state, u32 port)
     u32 p = vtss_port_dev_index(vtss_state, port);
 
     switch (p) {
-#if defined(VTSS_ARCH_SPARX5) || defined(VTSS_ARCH_LAN969X)
+#if defined(VTSS_TO_DEV5G_0)
     case 0: t = VTSS_TO_DEV5G_0; break;
     case 1: t = VTSS_TO_DEV5G_1; break;
+#endif
+#if defined(VTSS_TO_DEV5G_2)
     case 2: t = VTSS_TO_DEV5G_2; break;
     case 3: t = VTSS_TO_DEV5G_3; break;
 #endif
-#if defined(VTSS_ARCH_SPARX5)
+#if defined(VTSS_TO_DEV5G_4)
     case 4:  t = VTSS_TO_DEV5G_4; break;
     case 5:  t = VTSS_TO_DEV5G_5; break;
     case 6:  t = VTSS_TO_DEV5G_6; break;
@@ -286,6 +290,7 @@ u32 vtss_to_dev10g(vtss_state_t *vtss_state, u32 port)
     switch (p) {
     case 0: t = VTSS_TO_DEV10G_0; break;
     case 1: t = VTSS_TO_DEV10G_1; break;
+#if defined(VTSS_TO_DEV10G_2)
     case 2: t = VTSS_TO_DEV10G_2; break;
     case 3: t = VTSS_TO_DEV10G_3; break;
     case 4: t = VTSS_TO_DEV10G_4; break;
@@ -294,11 +299,12 @@ u32 vtss_to_dev10g(vtss_state_t *vtss_state, u32 port)
     case 7: t = VTSS_TO_DEV10G_7; break;
     case 8: t = VTSS_TO_DEV10G_8; break;
     case 9: t = VTSS_TO_DEV10G_9; break;
-#if defined(VTSS_ARCH_SPARX5) || defined(VTSS_ARCH_LAIKA)
+#endif
+#if defined(VTSS_TO_DEV10G_10)
     case 10: t = VTSS_TO_DEV10G_10; break;
     case 11: t = VTSS_TO_DEV10G_11; break;
 #endif
-#if defined(VTSS_ARCH_LAIKA)
+#if defined(VTSS_TO_DEV10G_12)
     case 12: t = VTSS_TO_DEV10G_12; break;
     case 13: t = VTSS_TO_DEV10G_13; break;
     case 14: t = VTSS_TO_DEV10G_14; break;
@@ -368,6 +374,7 @@ u32 vtss_to_pcs10g(vtss_state_t *vtss_state, u32 port)
     switch (p) {
     case 0: t = VTSS_TO_PCS10G_BR_0; break;
     case 1: t = VTSS_TO_PCS10G_BR_1; break;
+#if defined(VTSS_TO_PCS10G_BR_2)
     case 2: t = VTSS_TO_PCS10G_BR_2; break;
     case 3: t = VTSS_TO_PCS10G_BR_3; break;
     case 4: t = VTSS_TO_PCS10G_BR_4; break;
@@ -376,6 +383,7 @@ u32 vtss_to_pcs10g(vtss_state_t *vtss_state, u32 port)
     case 7: t = VTSS_TO_PCS10G_BR_7; break;
     case 8: t = VTSS_TO_PCS10G_BR_8; break;
     case 9: t = VTSS_TO_PCS10G_BR_9; break;
+#endif
 #if defined(VTSS_ARCH_SPARX5) || defined(VTSS_ARCH_LAIKA)
     case 10: t = VTSS_TO_PCS10G_BR_10; break;
     case 11: t = VTSS_TO_PCS10G_BR_11; break;
@@ -711,11 +719,13 @@ BOOL vtss_fa_port_is_high_speed(vtss_state_t *vtss_state, u32 port)
     }
 
     if (VTSS_PORT_IS_5G(port)) {
-#if !defined(VTSS_ARCH_LAIKA)
+#if !defined(VTSS_ARCH_LAIKA) && !defined(VTSS_ARCH_LAN932X)
         REG_RD(VTSS_PORT_CONF_DEV5G_MODES, &value);
 #endif
     } else if (VTSS_PORT_IS_10G(port)) {
+#if !defined(VTSS_ARCH_LAN932X)
         REG_RD(VTSS_PORT_CONF_DEV10G_MODES, &value);
+#endif
     } else if (VTSS_PORT_IS_25G(port)) {
 #if defined(VTSS_FEATURE_SD_25G)
         REG_RD(VTSS_PORT_CONF_DEV25G_MODES, &value);
@@ -2428,6 +2438,12 @@ static vtss_rc fa_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
 
     return VTSS_RC_OK;
 }
+#elif defined(VTSS_ARCH_LAN932X)
+static vtss_rc la_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t port_no)
+{
+    // TBD
+    return VTSS_RC_OK;
+}
 #else
 static vtss_rc la_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t port_no)
 {
@@ -2488,7 +2504,7 @@ static vtss_rc port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t port_
 {
 #if defined(VTSS_ARCH_SPARX5)
     return fa_port_mux_set(vtss_state, port_no);
-#elif defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAIKA)
+#else
     return la_port_mux_set(vtss_state, port_no);
 #endif
 }
@@ -3024,7 +3040,7 @@ static vtss_rc fa_sd_power_save(vtss_state_t        *vtss_state,
     }
 
     if (pd_serdes) {
-#if !defined(VTSS_ARCH_LAIKA)
+#if !defined(VTSS_ARCH_LAIKA) && !defined(VTSS_ARCH_LAN932X)
         if (type == FA_SERDES_TYPE_25G) {
 #if defined(VTSS_FEATURE_SD_25G)
             sd_tgt = VTSS_TO_SD25G_LANE(indx);
@@ -3867,8 +3883,11 @@ static vtss_rc fa_calendar_check(vtss_state_t        *vtss_state,
 vtss_rc vtss_cil_port_conf_set(struct vtss_state_s *vtss_state, const vtss_port_no_t port_no)
 {
     vtss_port_conf_t *conf = &vtss_state->port.conf[port_no];
-    u32               port = VTSS_CHIP_PORT(port_no), mask;
-    BOOL              use_primary_dev = fa_is_high_speed_device(vtss_state, port_no);
+    u32               port = VTSS_CHIP_PORT(port_no);
+#if !defined(VTSS_ARCH_LAN932X)
+    u32 mask;
+#endif
+    BOOL use_primary_dev = fa_is_high_speed_device(vtss_state, port_no);
 #if defined(VTSS_FEATURE_PORT_DYNAMIC)
     u32                sd_indx = vtss_fa_sd_lane_indx(vtss_state, port_no);
     vtss_serdes_mode_t old_sd = vtss_state->port.sd28_mode[sd_indx];
@@ -3922,13 +3941,15 @@ vtss_rc vtss_cil_port_conf_set(struct vtss_state_s *vtss_state, const vtss_port_
 
         /* Enable/disable shadow device */
         if (VTSS_PORT_IS_5G(port)) {
-#if !defined(VTSS_ARCH_LAIKA)
+#if !defined(VTSS_ARCH_LAIKA) && !defined(VTSS_ARCH_LAN932X)
             mask = VTSS_BIT(fla_port_dev_index(vtss_state, port, TRUE));
             REG_WRM(VTSS_PORT_CONF_DEV5G_MODES, use_primary_dev ? 0U : mask, mask);
 #endif
         } else if (VTSS_PORT_IS_10G(port)) {
+#if !defined(VTSS_ARCH_LAN932X)
             mask = VTSS_BIT(fla_port_dev_index(vtss_state, port, TRUE));
             REG_WRM(VTSS_PORT_CONF_DEV10G_MODES, use_primary_dev ? 0U : mask, mask);
+#endif
         } else if (VTSS_PORT_IS_25G(port)) {
 #if defined(VTSS_FEATURE_SD_25G)
             mask = VTSS_BIT(fla_port_dev_index(vtss_state, port, TRUE));
@@ -4030,7 +4051,7 @@ vtss_rc vtss_cil_port_status_get(struct vtss_state_s      *vtss_state,
 
         if (status->link_down) {
             /* Reset the serdes for re-calibration */
-#if !defined(VTSS_ARCH_LAIKA)
+#if !defined(VTSS_ARCH_LAIKA) && !defined(VTSS_ARCH_LAN932X)
             u32 indx = vtss_fa_sd_lane_indx(vtss_state, port_no);
             u32 sd_lane_tgt = VTSS_TO_SD_LANE(indx);
             REG_WRM(VTSS_SD_LANE_TARGET_SD_LANE_CFG(sd_lane_tgt),
@@ -4074,7 +4095,7 @@ vtss_rc vtss_cil_port_status_get(struct vtss_state_s      *vtss_state,
     case VTSS_PORT_INTERFACE_SFI:
         (void)sd_tgt;
         VTSS_RC(vtss_fa_port2sd(vtss_state, port_no, &sd_indx, &sd_type));
-#if !defined(VTSS_ARCH_LAIKA)
+#if !defined(VTSS_ARCH_LAIKA) !defined(VTSS_ARCH_LAN932X)
         if (sd_type == FA_SERDES_TYPE_25G) {
 #if defined(VTSS_FEATURE_SD_25G)
             sd_tgt = VTSS_TO_SD25G_LANE(sd_indx);
@@ -5092,6 +5113,14 @@ static vtss_rc fa_debug_mux(vtss_state_t                  *vtss_state,
 
     return VTSS_RC_OK;
 }
+#elif defined(VTSS_ARCH_LAN932X)
+static vtss_rc fa_debug_mux(vtss_state_t                  *vtss_state,
+                            lmu_ss_t                      *ss,
+                            const vtss_debug_info_t *const info)
+{
+    // TBD
+    return VTSS_RC_OK;
+}
 #else // Laguna
 static vtss_rc fa_debug_mux(vtss_state_t                  *vtss_state,
                             lmu_ss_t                      *ss,
@@ -5595,6 +5624,12 @@ static vtss_rc fa_port_init(vtss_state_t *vtss_state)
 #endif
 
     /* Reset the Port Mux (not done through chip-soft-reset) */
+#if defined(VTSS_ARCH_LAN932X)
+    for (u32 i = 0; i < 2; i++) {
+        REG_WRM_CLR(VTSS_PORT_CONF_QSGMII_CFG(i), VTSS_M_PORT_CONF_QSGMII_CFG_ENA);
+        REG_WR(VTSS_PORT_CONF_USXGMII_CFG(i), 0);
+    }
+#else
 #if !defined(VTSS_ARCH_LAIKA)
     REG_WR(VTSS_PORT_CONF_DEV5G_MODES, 0);
 #endif
@@ -5605,7 +5640,7 @@ static vtss_rc fa_port_init(vtss_state_t *vtss_state)
     REG_WR(VTSS_PORT_CONF_DEV25G_MODES, 0);
     REG_WR(VTSS_PORT_CONF_USGMII_ENA, 0);
 #endif
-
+#endif
     return VTSS_RC_OK;
 }
 

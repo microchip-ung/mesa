@@ -26,6 +26,9 @@
 #if defined(VTSS_ARCH_LAIKA)
 #include "vtss_lk_regs.h"
 #include "vtss_lk_vcap.h"
+#elif defined(VTSS_ARCH_LAN932X)
+#include "vtss_hb_regs.h"
+#else
 #endif
 
 // Fireant port devices:

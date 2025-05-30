@@ -156,8 +156,13 @@
 #define VTSS_ARCH_LAIKA /**< Laika */
 #endif
 
+#if defined(VTSS_CHIP_932X)
+#define VTSS_ARCH_LAN932X /**< LAN932X architecture (Hallberg) */
+#endif
+
 /** VTSS_ARCH_FA is a group of achitectures */
-#if defined(VTSS_ARCH_SPARX5) || defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAIKA)
+#if defined(VTSS_ARCH_SPARX5) || defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAN932X) ||       \
+    defined(VTSS_ARCH_LAIKA)
 #define VTSS_ARCH_FA
 #endif
 
@@ -336,7 +341,7 @@
 #define VTSS_FEATURE_NPI                       /**< NPI port */
 #define VTSS_FEATURE_LED_POW_REDUC             /**< LED power reduction */
 #define VTSS_FEATURE_INTERRUPTS                /**< Port Interrupt support */
-#if !defined(VTSS_ARCH_LAIKA)
+#if !defined(VTSS_ARCH_LAIKA) && !defined(VTSS_ARCH_LAN932X)
 #define VTSS_FEATURE_IRQ_CONTROL /**< General IRQ support */
 #endif
 #define VTSS_FEATURE_VLAN_TRANSLATION            /**< VLAN Translation */
@@ -374,11 +379,14 @@
 // VTSS_ARCH_LAN969X specific features
 #if defined(VTSS_ARCH_LAN969X)
 #define VTSS_FEATURE_SERDES_PRBS_TEST       /**< PRBS test for SerDes */
+#define VTSS_FEATURE_REDBOX /**< PRP/HSR RedBox */
+#endif
+
+#if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAN932X)
 #define VTSS_FEATURE_QOS_TAS_LIST_LINKED    /**< QoS: Time Aware Scheduling list                   \
                                                elements are linked */
 #define VTSS_FEATURE_ACL_EXT_ETYPE          /**< ACL Ethernet Type extended rules with             \
                                                MAC address matching */
-#define VTSS_FEATURE_REDBOX                 /**< PRP/HSR RedBox */
 #if !VTSS_OPT_LIGHT
 #define VTSS_FEATURE_MAC_INDEX_TABLE /**< Index-based MAC address table */
 #define VTSS_FEATURE_QOS_OT          /**< Operational Technology traffic handling */

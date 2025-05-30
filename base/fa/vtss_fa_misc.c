@@ -3,7 +3,7 @@
 
 #include "vtss_fa_cil.h"
 
-#if defined(VTSS_ARCH_SPARX5) || defined(VTSS_ARCH_LAN969X)
+#if defined(VTSS_ARCH_SPARX5) || defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAN932X)
 
 /* - CIL functions ------------------------------------------------- */
 
@@ -236,7 +236,7 @@ vtss_rc vtss_cil_chip_temp_init(struct vtss_state_s *vtss_state, const BOOL enab
     // core clocks are covered, including the Laguna ones (328MHz and 180MHz).
     system_clock_freq_in_1us = 1000000U / vtss_fa_clk_period(freq);
 
-#if defined(VTSS_ARCH_LAN969X)
+#if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAN932X)
     // Clock cycles per us
     REG_WRM(VTSS_CHIP_TOP_TEMP_SENSOR_CFG,
             VTSS_F_CHIP_TOP_TEMP_SENSOR_CFG_CLK_CYCLES_1US(system_clock_freq_in_1us),
@@ -261,7 +261,7 @@ vtss_rc vtss_cil_chip_temp_get(struct vtss_state_s *vtss_state, i16 *chip_temp)
 {
     u32 val;
 
-#if defined(VTSS_ARCH_LAN969X)
+#if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAN932X)
     REG_RD(VTSS_CHIP_TOP_TEMP_SENSOR_STAT, &val);
 
     // Check if the data is valid.
@@ -411,7 +411,7 @@ vtss_rc vtss_cil_misc_dev_all_event_enable(struct vtss_state_s      *vtss_state,
     return VTSS_RC_ERROR;
 }
 
-#ifdef VTSS_FEATURE_IRQ_CONTROL
+#ifdef VTSS_FEATURE_INTERRUPTS
 vtss_rc vtss_cil_misc_intr_cfg(vtss_state_t *vtss_state,
                                const u32     intr_mask,
                                const BOOL    polarity,
@@ -1324,6 +1324,7 @@ static vtss_rc fa_debug_misc(vtss_state_t                  *vtss_state,
         pr("\n");
     }
 
+#if defined(VTSS_CPU_INTR_RAW)
     vtss_fa_debug_reg_header(ss, "IRQs");
     FA_DEBUG_REG_NAME(ss, CPU, INTR_RAW, "INTR_RAW");
     FA_DEBUG_REG_NAME(ss, CPU, INTR_TRIGGER(0), "INTR_TRIGGER(0)");
@@ -1340,7 +1341,7 @@ static vtss_rc fa_debug_misc(vtss_state_t                  *vtss_state,
     FA_DEBUG_REG_NAME(ss, CPU, EXT_SRC_INTR_POL, "EXT_SRC_INTR_POL");
     FA_DEBUG_REG_NAME(ss, CPU, EXT_DST_INTR_POL, "EXT_DST_INTR_POL");
     FA_DEBUG_REG_NAME(ss, CPU, EXT_DST_INTR_DRV, "EXT_DST_INTR_DRV");
-
+#endif
     return VTSS_RC_OK;
 }
 

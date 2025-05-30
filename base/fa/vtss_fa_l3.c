@@ -248,11 +248,15 @@ vtss_rc vtss_cil_l3_mc_rt_rleg_add(struct vtss_state_s *vtss_state, vtss_l3_mc_r
     vtss_l3_mc_tbl_t *tbl = &vtss_state->l3.mc_tbl[grp->tbl];
 
     for (u16 i = 0; i < 4U; i++) {
+#if defined(VTSS_ARCH_LAN932X)
+        REG_WRM(VTSS_ANA_L3_EVMID_MASK_CFG(grp->tbl),
+                VTSS_F_ANA_L3_EVMID_MASK_CFG_EVMID_MASK(tbl->rlegs[0]),
+                VTSS_M_ANA_L3_EVMID_MASK_CFG_EVMID_MASK);
+#else
         REG_WRM(VTSS_ANA_L3_EVMID_MASK_CFG(grp->tbl, i),
                 VTSS_F_ANA_L3_EVMID_MASK_CFG_EVMID_MASK(tbl->rlegs[i]),
                 VTSS_M_ANA_L3_EVMID_MASK_CFG_EVMID_MASK);
     }
-
     REG_WRM(VTSS_ANA_L3_L3MC_CTRL(grp->tbl),
             VTSS_F_ANA_L3_L3MC_CTRL_EVMID_MASK_MODE(1) | /* mask mode = router leg bit mask (max 128
                                                             rlegs) */

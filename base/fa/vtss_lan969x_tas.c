@@ -173,8 +173,13 @@ vtss_rc lan969x_tas_current_port_conf_calc(vtss_state_t             *vtss_state,
     ;
 
     /* Read the based address of the first entry in the list */
+#if defined(VTSS_HSCH_TAS_LIST_BASE_ADDR)
+    REG_RD(VTSS_HSCH_TAS_LIST_BASE_ADDR, &entry_idx);
+#else
     REG_RD(VTSS_HSCH_TAS_LIST_CFG, &value);
-    entry_idx = entry_first = VTSS_X_HSCH_TAS_LIST_CFG_LIST_BASE_ADDR(value);
+    entry_idx = VTSS_X_HSCH_TAS_LIST_CFG_LIST_BASE_ADDR(value);
+#endif
+    entry_first = entry_idx;
 #if defined(VTSS_FEATURE_QOS_OT)
     if (vtss_state->vtss_features[FEATURE_QOS_OT]) {
         u32 se = VTSS_X_HSCH_TAS_LIST_CFG_LIST_HSCH_POS(value);
@@ -264,6 +269,7 @@ vtss_rc lan969x_tas_list_start(vtss_state_t             *vtss_state,
 #else
     u32 fp_enable_tx = FALSE;
 #endif
+    BOOL ot = FALSE;
 
     VTSS_D(
         "Enter list_idx %u  obsolete_list_idx %u  entry_idx %u  profile_idx %u  chip_port %u  gcl_length %u  gate_open[0] %X",
@@ -302,35 +308,34 @@ vtss_rc lan969x_tas_list_start(vtss_state_t             *vtss_state,
                VTSS_F_HSCH_TAS_STARTUP_CFG_STARTUP_TIME(startup_time / 256U));
 #if defined(VTSS_FEATURE_QOS_OT)
     if (vtss_state->vtss_features[FEATURE_QOS_OT]) {
-        REG_WR(VTSS_HSCH_TAS_LIST_CFG,
-               VTSS_F_HSCH_TAS_LIST_CFG_LIST_PORT_NUM(chip_port) |
-                   VTSS_F_HSCH_TAS_LIST_CFG_LIST_HSCH_POS(FA_HSCH_TAS_SE(chip_port,
-                                                                         port_conf->ot)) |
-                   VTSS_F_HSCH_TAS_LIST_CFG_LIST_TOD_DOM(vtss_state->ts.conf.tsn_domain) |
-                   VTSS_F_HSCH_TAS_LIST_CFG_LIST_BASE_ADDR(entry_idx));
-    } else {
-        REG_WR(VTSS_HSCH_TAS_LIST_CFG,
-               VTSS_F_HSCH_TAS_LIST_CFG_LIST_PORT_NUM(chip_port) |
-                   VTSS_F_HSCH_TAS_LIST_CFG_LIST_HSCH_POS(FA_HSCH_TAS_SE(chip_port, FALSE)) |
-                   VTSS_F_HSCH_TAS_LIST_CFG_LIST_TOD_DOM(vtss_state->ts.conf.tsn_domain) |
-                   VTSS_F_HSCH_TAS_LIST_CFG_LIST_BASE_ADDR(entry_idx));
+        ot = port_conf->ot;
     }
-#else
-    REG_WR(VTSS_HSCH_TAS_LIST_CFG,
-           VTSS_F_HSCH_TAS_LIST_CFG_LIST_PORT_NUM(chip_port) |
-               VTSS_F_HSCH_TAS_LIST_CFG_LIST_HSCH_POS(FA_HSCH_TAS_SE(chip_port, FALSE)) |
-               VTSS_F_HSCH_TAS_LIST_CFG_LIST_TOD_DOM(vtss_state->ts.conf.tsn_domain) |
-               VTSS_F_HSCH_TAS_LIST_CFG_LIST_BASE_ADDR(entry_idx));
 #endif
+    value = (VTSS_F_HSCH_TAS_LIST_CFG_LIST_PORT_NUM(chip_port) |
+             VTSS_F_HSCH_TAS_LIST_CFG_LIST_HSCH_POS(FA_HSCH_TAS_SE(chip_port, ot)) |
+             VTSS_F_HSCH_TAS_LIST_CFG_LIST_TOD_DOM(vtss_state->ts.conf.tsn_domain));
+#if defined(VTSS_HSCH_TAS_LIST_BASE_ADDR)
+    REG_WR(VTSS_HSCH_TAS_LIST_BASE_ADDR, entry_idx);
+#else
+    value |= VTSS_F_HSCH_TAS_LIST_CFG_LIST_BASE_ADDR(entry_idx);
+#endif
+    REG_WR(VTSS_HSCH_TAS_LIST_CFG, value);
 
     /* Configure the profile */
     for (i = 0U; i < VTSS_QUEUE_ARRAY_SIZE; ++i) {
-        //        maxsdu = (max_sdu[i] / 64U);
+        u32 maxsdu = (u32)max_sdu[i];
         REG_WR(VTSS_HSCH_TAS_QMAXSDU_CFG(profile_idx, i),
-               VTSS_F_HSCH_TAS_QMAXSDU_CFG_QMAXSDU_VAL((u32)max_sdu[i] / 64U));
+               VTSS_F_HSCH_TAS_QMAXSDU_CFG_QMAXSDU_VAL(maxsdu / 64U));
+        value = (maxsdu % 64U);
+#if defined(VTSS_HSCH_TAS_QMAXSDU_DISC_CFG)
+        REG_WR(VTSS_HSCH_TAS_QMAXSDU_DISC_CFG(profile_idx, i),
+               VTSS_F_HSCH_TAS_QMAXSDU_DISC_CFG_QMAXSDU_DISC_ENA((maxsdu != 0U) ? 1U : 0U) |
+               VTSS_F_HSCH_TAS_QMAXSDU_DISC_CFG_QMAXSDU_LSB(value));
+#else
         REG_WR(VTSS_HSCH_QMAXSDU_DISC_CFG(profile_idx, i),
-               VTSS_F_HSCH_QMAXSDU_DISC_CFG_QMAXSDU_DISC_ENA(((u32)max_sdu[i] != 0U) ? 1U : 0U) |
-                   VTSS_F_HSCH_QMAXSDU_DISC_CFG_QMAXSDU_LSB((u32)max_sdu[i] % 64U));
+               VTSS_F_HSCH_QMAXSDU_DISC_CFG_QMAXSDU_DISC_ENA((maxsdu != 0U) ? 1U : 0U) |
+                   VTSS_F_HSCH_QMAXSDU_DISC_CFG_QMAXSDU_LSB(value));
+#endif
     }
 
     REG_RD(VTSS_DSM_PREEMPT_CFG(chip_port), &value);

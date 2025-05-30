@@ -3245,8 +3245,10 @@ static vtss_rc fa_debug_mac_table(vtss_state_t                  *vtss_state,
         vtss_fa_debug_sticky(vtss_state, ss, REG_ADDR(VTSS_ANA_CL_CLASS_STICKY),
                              "ANA_CL:CLASS_STICKY");
         vtss_fa_debug_sticky(vtss_state, ss, REG_ADDR(VTSS_ANA_CL_CAT_STICKY), "ANA_CL:CAT_STICKY");
+#if defined(VTSS_ANA_CL_ADV_CL_MPLS_STICKY)
         vtss_fa_debug_sticky(vtss_state, ss, REG_ADDR(VTSS_ANA_CL_ADV_CL_MPLS_STICKY),
                              "ANA_CL:ADV_CL_MPLS_STICKY");
+#endif
         vtss_fa_debug_sticky(vtss_state, ss, REG_ADDR(VTSS_ANA_CL_ADV_CL_STICKY),
                              "ANA_CL:ADV_CL_STICKY");
         vtss_fa_debug_sticky(vtss_state, ss, REG_ADDR(VTSS_ANA_CL_MIP_STICKY), "ANA_CL:MIP_STICKY");

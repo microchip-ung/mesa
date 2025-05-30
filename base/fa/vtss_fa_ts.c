@@ -979,7 +979,7 @@ vtss_rc vtss_cil_ts_status_change(struct vtss_state_s *vtss_state, vtss_port_no_
         return VTSS_RC_ERROR;
     }
     if (sd_type != FA_SERDES_TYPE_UNKNOWN) {
-#if !defined(VTSS_ARCH_LAIKA)
+#if !defined(VTSS_ARCH_LAIKA) && !defined(VTSS_ARCH_LAN932X)
         /* Interface has a SERDES */
         sd_lane_tgt = VTSS_TO_SD_LANE(sd_indx);
 
