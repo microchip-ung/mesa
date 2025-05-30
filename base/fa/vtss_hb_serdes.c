@@ -4,7 +4,7 @@
 #define VTSS_TRACE_GROUP VTSS_TRACE_GROUP_PORT
 #include "vtss_fa_cil.h"
 
-#if defined(VTSS_ARCH_LAN932X) && !VTSS_OPT_LIGHT
+#if defined(VTSS_ARCH_LAN932X)
 
 vtss_rc vtss_fa_port2sd(vtss_state_t *vtss_state, vtss_port_no_t port_no, u32 *sd_indx, u32 *sd_type)
 {
@@ -41,6 +41,7 @@ vtss_rc fa_port_kr_tap_get(vtss_state_t        *vtss_state,
 
 u32 fa_eye_height_num(vtss_state_t *vtss_state, vtss_port_no_t port_no, u32 num) { return 0; }
 
+#if defined(VTSS_FEATURE_PORT_KR_IRQ)
 vtss_rc fa_kr_coef2status(vtss_state_t                   *vtss_state,
                           const vtss_port_no_t            port_no,
                           const u16                       coef_in,
@@ -48,6 +49,7 @@ vtss_rc fa_kr_coef2status(vtss_state_t                   *vtss_state,
 {
     return VTSS_RC_OK;
 }
+#endif
 
 vtss_rc fa_serdes_ctle_adjust(vtss_state_t *vtss_state,
                               lmu_ss_t     *ss,
