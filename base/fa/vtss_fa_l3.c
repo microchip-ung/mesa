@@ -256,6 +256,7 @@ vtss_rc vtss_cil_l3_mc_rt_rleg_add(struct vtss_state_s *vtss_state, vtss_l3_mc_r
         REG_WRM(VTSS_ANA_L3_EVMID_MASK_CFG(grp->tbl, i),
                 VTSS_F_ANA_L3_EVMID_MASK_CFG_EVMID_MASK(tbl->rlegs[i]),
                 VTSS_M_ANA_L3_EVMID_MASK_CFG_EVMID_MASK);
+#endif
     }
     REG_WRM(VTSS_ANA_L3_L3MC_CTRL(grp->tbl),
             VTSS_F_ANA_L3_L3MC_CTRL_EVMID_MASK_MODE(1) | /* mask mode = router leg bit mask (max 128

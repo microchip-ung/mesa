@@ -263,7 +263,7 @@
                                              address matching */
 #define VTSS_FEATURE_TAG_DISCARD          /**< Discard frame based on TAGs */
 
-#if !defined(VTSS_OPT_FPGA) && !defined(VTSS_ARCH_LAIKA)
+#if !defined(VTSS_OPT_FPGA) && !defined(VTSS_ARCH_LAIKA) && !defined(VTSS_ARCH_LAN932X)
 #define VTSS_FEATURE_TEMP_SENSOR /**< Temperature Sensor */
 #endif
 
@@ -328,7 +328,7 @@
 #define VTSS_FEATURE_MAC_AGE_AUTO                /**< Automatic MAC address ageing */
 #define VTSS_FEATURE_MAC_CPU_QUEUE               /**< CPU queue per MAC address */
 #define VTSS_FEATURE_EEE                         /**< Energy Efficient Ethernet */
-#if !defined(VTSS_OPT_FPGA) && !defined(VTSS_ARCH_LAIKA)
+#if !defined(VTSS_OPT_FPGA) && !defined(VTSS_ARCH_LAIKA) && !defined(VTSS_ARCH_LAN932X)
 #define VTSS_FEATURE_FAN /**< Fan control */
 #endif
 #define VTSS_FEATURE_VCL                       /**< VLAN Control Lists */

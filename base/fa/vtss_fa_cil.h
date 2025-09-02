@@ -26,8 +26,10 @@
 #if defined(VTSS_ARCH_LAIKA)
 #include "vtss_lk_regs.h"
 #include "vtss_lk_vcap.h"
-#elif defined(VTSS_ARCH_LAN932X)
+#endif
+#if defined(VTSS_ARCH_LAN932X)
 #include "vtss_hb_regs.h"
+#include "vtss_la_vcap.h" // TBD
 #else
 #endif
 
@@ -105,7 +107,9 @@
 #define RT_ALT_LDST_PIN               5
 #define RT_ALT_PPS_PIN                4
 #define RT_TOD_ACC_PIN                7 // The last PTP pin is not connected to GPIO but can be used for TOD access
-#elif defined(VTSS_ARCH_SPARX5)
+#endif
+
+#if defined(VTSS_ARCH_SPARX5)
 #define RT_CHIP_PORTS             65U
 #define RT_SERDES_10G_START       13
 #define RT_SERDES_25G_START       25
@@ -156,7 +160,9 @@
     4U // The last PTP pin is not connected to GPIO but can be used for TOD access
 #define RT_XQS_QMAP_VPORT_VAL  13U
 #define RT_ANA_L2_QGRP_IDX_VAL 10U
-#else
+#endif
+
+#if defined(VTSS_ARCH_LAN969X)
 #define RT_CHIP_PORTS                 30U
 #define RT_SERDES_10G_START           0U
 #define RT_SERDES_25G_START           0U
@@ -193,6 +199,50 @@
 #define RT_PGID_FA                    (1024U + 30U)
 #define RT_DSM_CAL_MAX_DEVS_PER_TAXI  10U
 #define RT_DSM_CAL_TAXIS              5U
+#define RT_EXT_CLK_PIN                4U // PIN configuration for external clock
+#define RT_ALT_LDST_PIN               5U
+#define RT_ALT_PPS_PIN                4U
+#define RT_TOD_ACC_PIN                7U // The last PTP pin is used for TOD access
+#endif
+
+#if defined(VTSS_ARCH_LAN932X)
+// TBD
+#define RT_CHIP_PORTS                 18U
+#define RT_SERDES_10G_START           0U
+#define RT_SERDES_25G_START           0U
+#define RT_SERDES_CNT                 10U
+#define RT_CMU_CNT                    6U
+#define RT_BUFFER_MEMORY              1572864U
+#define RT_BUFFER_REFERENCE           8548U
+#define RT_RES_CFG_MAX_PORT_IDX       280U
+#define RT_RES_CFG_MAX_PRIO_IDX       315U
+#define RT_RES_CFG_MAX_COLOUR_IDX     323U
+#define RT_CORE_QUEUE_CNT             9030U
+#define RT_TAS_NUMBER_OF_LISTS        VTSS_TAS_NUMBER_OF_LISTS
+#define RT_TAS_NUMBER_OF_PROFILES     VTSS_TAS_NUMBER_OF_PROFILES
+#define RT_TAS_NUMBER_OF_ENTRIES      VTSS_TAS_NUMBER_OF_ENTRIES
+#define RT_HSCH_LAYERS                4U
+#define RT_HSCH_L0_SES                1120U
+#define RT_HSCH_SE_HIGH               1120U
+#define RT_HSCH_L1_SES                32U
+#define RT_HSCH_L2_SES                35U
+#define RT_HSCH_L3_QSHPS              1120U
+#define RT_HSCH_MAX_RATE_GROUP_0      655355U
+#define RT_HSCH_MAX_RATE_GROUP_1      1048568U
+#define RT_HSCH_MAX_RATE_GROUP_2      6553550U
+#define RT_HSCH_MAX_RATE_GROUP_3      10485680U
+#define RT_HSCH_MAX_RATE_QSHP_GROUP_0 1048568U
+#define RT_HSCH_MAX_RATE_QSHP_GROUP_1 2621420U
+#define RT_HSCH_MAX_RATE_QSHP_GROUP_2 6553550U
+#define RT_HSCH_MAX_RATE_QSHP_GROUP_3 10485680U
+#define RT_LB_GROUP_CNT               5U
+#define RT_LB_SET_CNT                 496U
+#define RT_ACL_CNT_SIZE               1024U
+#define RT_ES2_CNT_SIZE               512U
+#define RT_IP6PFX_CNT                 256U
+#define RT_PGID_FA                    (1024U + 30U)
+#define RT_DSM_CAL_MAX_DEVS_PER_TAXI  10U
+#define RT_DSM_CAL_TAXIS              3U
 #define RT_EXT_CLK_PIN                4U // PIN configuration for external clock
 #define RT_ALT_LDST_PIN               5U
 #define RT_ALT_PPS_PIN                4U

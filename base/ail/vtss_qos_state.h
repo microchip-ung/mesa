@@ -479,6 +479,12 @@ typedef struct {
 #define VTSS_TAS_NUMBER_OF_PROFILES 32U
 #define VTSS_TAS_NUMBER_OF_ENTRIES  3200U
 #endif
+#if defined(VTSS_ARCH_LAN932X)
+// TBD: TAS numbers
+#define VTSS_TAS_NUMBER_OF_LISTS    64U
+#define VTSS_TAS_NUMBER_OF_PROFILES 18U
+#define VTSS_TAS_NUMBER_OF_ENTRIES  1000U
+#endif
 #if VTSS_OPT_LIGHT
 /* Number of entries per block. This is the minimum allocated number of entries for a list */
 #define VTSS_TAS_NUMBER_OF_ENTRIES_PER_BLOCK 8U

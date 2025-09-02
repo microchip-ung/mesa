@@ -536,7 +536,7 @@ vtss_rc vtss_mdio_conf_set(const vtss_inst_t             inst,
 #define VTSS_GPIOS 64U
 #endif /* VTSS_ARCH_JAGUAR_2/SPARX5 */
 
-#if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAN932X)
+#if defined(VTSS_ARCH_LAN969X)
 /** \brief Number of GPIOs */
 #undef VTSS_GPIOS
 #define VTSS_GPIOS 67U
@@ -548,7 +548,7 @@ vtss_rc vtss_mdio_conf_set(const vtss_inst_t             inst,
 #define VTSS_GPIOS 78U
 #endif /* VTSS_ARCH_LAN966X */
 
-#if defined(VTSS_ARCH_LAIKA)
+#if defined(VTSS_ARCH_LAIKA) || defined(VTSS_ARCH_LAN932X)
 /** \brief Number of GPIOs */
 #undef VTSS_GPIOS
 #define VTSS_GPIOS 0U

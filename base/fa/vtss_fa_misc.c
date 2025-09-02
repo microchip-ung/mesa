@@ -693,6 +693,7 @@ vtss_rc vtss_fa_gpio_mode(vtss_state_t          *vtss_state,
                           const vtss_gpio_no_t   gpio_no,
                           const vtss_gpio_mode_t mode)
 {
+#if VTSS_GPIOS
     vtss_rc rc = VTSS_RC_OK;
     u32     mask, alt_0 = 0U, alt_1 = 0U;
 #if defined(VTSS_ARCH_LAN969X)
@@ -781,7 +782,7 @@ vtss_rc vtss_fa_gpio_mode(vtss_state_t          *vtss_state,
             REG_WRM_SET(VTSS_DEVCPU_GCB_GPIO_INTR_ENA, mask);
         }
     }
-
+#endif
     return VTSS_RC_OK;
 }
 
@@ -798,6 +799,7 @@ vtss_rc vtss_cil_misc_gpio_read(struct vtss_state_s *vtss_state,
                                 const vtss_gpio_no_t gpio_no,
                                 BOOL *const          value)
 {
+#if VTSS_GPIOS
     u32 val = 0U, mask = 0U;
 
     if (gpio_no >= 64U) {
@@ -814,7 +816,7 @@ vtss_rc vtss_cil_misc_gpio_read(struct vtss_state_s *vtss_state,
     }
 
     *value = VTSS_BOOL(val & mask);
-
+#endif
     return VTSS_RC_OK;
 }
 
@@ -823,6 +825,7 @@ vtss_rc vtss_cil_misc_gpio_write(struct vtss_state_s *vtss_state,
                                  const vtss_gpio_no_t gpio_no,
                                  const BOOL           value)
 {
+#if VTSS_GPIOS
     u32 mask;
 
     if (gpio_no >= 64U) {
@@ -849,7 +852,7 @@ vtss_rc vtss_cil_misc_gpio_write(struct vtss_state_s *vtss_state,
             REG_WR(VTSS_DEVCPU_GCB_GPIO_OUT_CLR, mask);
         }
     }
-
+#endif
     return VTSS_RC_OK;
 }
 
@@ -857,6 +860,7 @@ vtss_rc vtss_cil_misc_gpio_event_poll(struct vtss_state_s *vtss_state,
                                       const vtss_chip_no_t chip_no,
                                       BOOL *const          events)
 {
+#if VTSS_GPIOS
     u32 pending, mask, i;
 
     REG_RD(VTSS_DEVCPU_GCB_GPIO_INTR, &pending);
@@ -887,7 +891,7 @@ vtss_rc vtss_cil_misc_gpio_event_poll(struct vtss_state_s *vtss_state,
         events[i] = ((pending & VTSS_BIT(i - 64U)) > 0U);
     }
 #endif
-
+#endif
     return VTSS_RC_OK;
 }
 
@@ -896,6 +900,7 @@ vtss_rc vtss_cil_misc_gpio_event_enable(struct vtss_state_s *vtss_state,
                                         const vtss_gpio_no_t gpio_no,
                                         const BOOL           enable)
 {
+#if VTSS_GPIOS
     u32 mask;
 
     if (gpio_no >= 64U) {
@@ -910,7 +915,7 @@ vtss_rc vtss_cil_misc_gpio_event_enable(struct vtss_state_s *vtss_state,
         mask = VTSS_BIT(gpio_no);
         REG_WRM_CTL(VTSS_DEVCPU_GCB_GPIO_INTR_ENA, enable, mask);
     }
-
+#endif
     return VTSS_RC_OK;
 }
 
@@ -996,10 +1001,10 @@ static vtss_rc fa_sgpio_sd_map_set(vtss_state_t *vtss_state)
 /* Note the map functionality needs to be enabled through GPIO ALT mode */
 static vtss_rc fa_gpio_sd_map_set(vtss_state_t *vtss_state)
 {
+#if VTSS_GPIOS
     vtss_port_no_t      port_no;
     vtss_gpio_sd_map_t *sd_map;
-    ;
-    u32 port;
+    u32                 port;
 
     for (port_no = 0U; port_no < vtss_state->port_count; port_no++) {
         sd_map = &vtss_state->port.map[port_no].sd_gpio_map;
@@ -1021,7 +1026,7 @@ static vtss_rc fa_gpio_sd_map_set(vtss_state_t *vtss_state)
         REG_WR(VTSS_DEVCPU_GCB_GPIO_SD_DEV_MAP(sd_map->sfp_sd), port);
 #endif
     }
-
+#endif
     return VTSS_RC_OK;
 }
 
@@ -1270,6 +1275,7 @@ static vtss_rc fa_debug_misc(vtss_state_t                  *vtss_state,
     lmu_fmt_buf_t buf;
 
     pr("Name          Target\n");
+#if VTSS_GPIOS
     vtss_fa_debug_reg_header(ss, "GPIOs");
     FA_DEBUG_GPIO(ss, OUT, "OUT");
     FA_DEBUG_GPIO(ss, OUT1, "OUT1");
@@ -1285,6 +1291,7 @@ static vtss_rc fa_debug_misc(vtss_state_t                  *vtss_state,
     FA_DEBUG_GPIO(ss, ALT1(0), "ALT1_0(32-63)");
     FA_DEBUG_GPIO(ss, ALT1(1), "ALT1_1(32-63)");
     pr("\n");
+#endif
     for (g = 0U; g < VTSS_SGPIO_GROUPS; g++) {
         VTSS_FMT(buf, "SGPIOs Group:%u", g);
         vtss_fa_debug_reg_header(ss, buf.s);

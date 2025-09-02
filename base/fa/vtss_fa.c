@@ -1343,7 +1343,7 @@ static u32 calspd2int(fa_cal_speed_t spd, vtss_port_no_t port_no)
     return val;
 }
 
-#if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAIKA)
+#if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAIKA) || defined(VTSS_ARCH_LAN932X)
 static u32 bwd2int(vtss_internal_bw_t bw)
 {
     u32 u;
@@ -1696,6 +1696,14 @@ static void taxi2ports(vtss_state_t *vtss_state, u32 taxi, u32 *port_ptr)
         {16U, 20U, 17U, 21U, 18U, 19U, 22U, 23U, 99U, 99U},
         {24U, 25U, 99U, 99U, 99U, 99U, 99U, 99U, 99U, 99U},
         {26U, 27U, 99U, 99U, 99U, 99U, 99U, 99U, 99U, 99U}
+    };
+#endif
+#if defined(VTSS_ARCH_LAN932X)
+    // TBD
+    static const u32 taxi_ports[RT_DSM_CAL_TAXIS][RT_DSM_CAL_MAX_DEVS_PER_TAXI] = {
+        {0U,  1U,  2U,  3U,  8U,  9U,  12U, 14U, 15U, 99U},
+        {4U,  5U,  6U,  7U,  10U, 11U, 13U, 16U, 17U, 99U},
+        {18U, 19U, 99U, 99U, 99U, 99U, 99U, 99U, 99U, 99U},
     };
 #endif
 #if defined(VTSS_ARCH_LAIKA)
@@ -2102,7 +2110,7 @@ static vtss_rc la_dsm_cal_delay_get(vtss_state_t *vtss_state,
 }
 #endif
 
-#if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAIKA)
+#if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAIKA) || defined(VTSS_ARCH_LAN932X)
 /******************************************************************************/
 // la_dsm_cal_idx_set()
 // Helper function that both checks that the calendar index is within limits and

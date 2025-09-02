@@ -44,6 +44,9 @@ BOOL fla_port_is_2G5(vtss_state_t *vtss_state, u32 port)
 #if defined(VTSS_ARCH_LAIKA)
     return (port >= 1U && port <= 31U) && ((port % 2U) == 1U);
 #endif
+#if defined(VTSS_ARCH_LAN932X)
+    // TBD
+#endif
 }
 
 BOOL fla_port_is_5G(vtss_state_t *vtss_state, u32 port)
@@ -56,6 +59,9 @@ BOOL fla_port_is_5G(vtss_state_t *vtss_state, u32 port)
 #endif
 #if defined(VTSS_ARCH_LAIKA)
     return (FALSE);
+#endif
+#if defined(VTSS_ARCH_LAN932X)
+    // TBD
 #endif
 }
 
@@ -70,6 +76,9 @@ BOOL fla_port_is_10G(vtss_state_t *vtss_state, u32 port)
 #endif
 #if defined(VTSS_ARCH_LAIKA)
     return (port >= 0U && port <= 30U) && ((port % 2U) == 0U);
+#endif
+#if defined(VTSS_ARCH_LAN932X)
+    return (port == 0U || port == 4U);
 #endif
 }
 
@@ -172,14 +181,14 @@ u32 vtss_to_dev2g5(vtss_state_t *vtss_state, u32 port)
     u32 t = 0U;
 
     switch (port) {
-    case 0:  t = VTSS_TO_DEV2G5_0; break;
-    case 1:  t = VTSS_TO_DEV2G5_1; break;
-    case 2:  t = VTSS_TO_DEV2G5_2; break;
-    case 3:  t = VTSS_TO_DEV2G5_3; break;
-    case 4:  t = VTSS_TO_DEV2G5_4; break;
-    case 5:  t = VTSS_TO_DEV2G5_5; break;
-    case 6:  t = VTSS_TO_DEV2G5_6; break;
-    case 7:  t = VTSS_TO_DEV2G5_7; break;
+    case 0: t = VTSS_TO_DEV2G5_0; break;
+    case 1: t = VTSS_TO_DEV2G5_1; break;
+    case 2: t = VTSS_TO_DEV2G5_2; break;
+    case 3: t = VTSS_TO_DEV2G5_3; break;
+    case 4: t = VTSS_TO_DEV2G5_4; break;
+    case 5: t = VTSS_TO_DEV2G5_5; break;
+    case 6: t = VTSS_TO_DEV2G5_6; break;
+    case 7: t = VTSS_TO_DEV2G5_7; break;
 #if defined(VTSS_TO_DEV2G5_8)
     case 8:  t = VTSS_TO_DEV2G5_8; break;
     case 9:  t = VTSS_TO_DEV2G5_9; break;
@@ -763,6 +772,7 @@ static u32 wm_dec(u32 value)
 #define RCVRD_CLK_GPIO_NO 60 // on Fireant the 4 recovered clock outputs are GPIO 60-63
 vtss_rc vtss_cil_synce_clock_out_set(vtss_state_t *vtss_state, const vtss_synce_clk_port_t clk_port)
 {
+#if defined(VTSS_HSIOWRAP_SYNC_ETH_CFG)
     u32                     div_mask;
     vtss_synce_clock_out_t *conf;
 
@@ -800,7 +810,7 @@ vtss_rc vtss_cil_synce_clock_out_set(vtss_state_t *vtss_state, const vtss_synce_
         VTSS_E("Failed to set GPIO mode for recovered clock[%d]\n", clk_port);
         return VTSS_RC_ERROR;
     }
-
+#endif
     return VTSS_RC_OK;
 }
 
@@ -867,13 +877,14 @@ vtss_rc vtss_cil_synce_clock_in_set(vtss_state_t *vtss_state, const vtss_synce_c
     VTSS_D("clk_port %X, port_no %u, chip port %u enable %u, squelsh %u, clk_src %d\n", clk_port,
            conf->port_no, chip_port, ena, conf->squelsh, clk_src);
 
+#if defined(VTSS_HSIOWRAP_SYNC_ETH_CFG)
     /* Configure the SerDes to select for recovered clock */
     REG_WRM(VTSS_HSIOWRAP_SYNC_ETH_CFG(clk_port),
             VTSS_F_HSIOWRAP_SYNC_ETH_CFG_SEL_RECO_CLK_SRC(clk_src) |
                 VTSS_F_HSIOWRAP_SYNC_ETH_CFG_RECO_CLK_ENA(ena),
             VTSS_M_HSIOWRAP_SYNC_ETH_CFG_SEL_RECO_CLK_SRC |
                 VTSS_M_HSIOWRAP_SYNC_ETH_CFG_RECO_CLK_ENA);
-
+#endif
     if (ena) {
         /* Enable input clock configuration - now configuring the new (or maybe
          * the same) input port */

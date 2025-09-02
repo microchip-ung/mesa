@@ -310,6 +310,7 @@ static vtss_rc fa_vcap_reg_info_get(vtss_state_t *vtss_state, vtss_fa_vcap_reg_i
         info->action_width = REG_ADDR(VTSS_VCAP_ES2_ACTION_WIDTH);
         info->cnt_width = REG_ADDR(VTSS_VCAP_ES2_CNT_WIDTH);
         break;
+#if defined(VTSS_VCAP_IP6PFX_VCAP_UPDATE_CTRL)
     case FA_VCAP_TYPE_IP6PFX:
         info->update_ctrl = REG_ADDR(VTSS_VCAP_IP6PFX_VCAP_UPDATE_CTRL);
         info->update_ctrl_value =
@@ -335,6 +336,7 @@ static vtss_rc fa_vcap_reg_info_get(vtss_state_t *vtss_state, vtss_fa_vcap_reg_i
         info->action_width = REG_ADDR(VTSS_VCAP_IP6PFX_ACTION_WIDTH);
         info->cnt_width = REG_ADDR(VTSS_VCAP_IP6PFX_CNT_WIDTH);
         break;
+#endif
     default:
         VTSS_E("unknown bank: %u", info->bank);
         rc = VTSS_RC_ERROR;
