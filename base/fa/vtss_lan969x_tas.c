@@ -330,7 +330,7 @@ vtss_rc lan969x_tas_list_start(vtss_state_t             *vtss_state,
 #if defined(VTSS_HSCH_TAS_QMAXSDU_DISC_CFG)
         REG_WR(VTSS_HSCH_TAS_QMAXSDU_DISC_CFG(profile_idx, i),
                VTSS_F_HSCH_TAS_QMAXSDU_DISC_CFG_QMAXSDU_DISC_ENA((maxsdu != 0U) ? 1U : 0U) |
-               VTSS_F_HSCH_TAS_QMAXSDU_DISC_CFG_QMAXSDU_LSB(value));
+                   VTSS_F_HSCH_TAS_QMAXSDU_DISC_CFG_QMAXSDU_LSB(value));
 #else
         REG_WR(VTSS_HSCH_QMAXSDU_DISC_CFG(profile_idx, i),
                VTSS_F_HSCH_QMAXSDU_DISC_CFG_QMAXSDU_DISC_ENA((maxsdu != 0U) ? 1U : 0U) |
