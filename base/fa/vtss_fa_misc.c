@@ -693,7 +693,7 @@ vtss_rc vtss_fa_gpio_mode(vtss_state_t          *vtss_state,
                           const vtss_gpio_no_t   gpio_no,
                           const vtss_gpio_mode_t mode)
 {
-#if VTSS_GPIOS
+#if (VTSS_GPIOS != 0)
     vtss_rc rc = VTSS_RC_OK;
     u32     mask, alt_0 = 0U, alt_1 = 0U;
 #if defined(VTSS_ARCH_LAN969X)
@@ -799,7 +799,7 @@ vtss_rc vtss_cil_misc_gpio_read(struct vtss_state_s *vtss_state,
                                 const vtss_gpio_no_t gpio_no,
                                 BOOL *const          value)
 {
-#if VTSS_GPIOS
+#if (VTSS_GPIOS != 0)
     u32 val = 0U, mask = 0U;
 
     if (gpio_no >= 64U) {
@@ -825,7 +825,7 @@ vtss_rc vtss_cil_misc_gpio_write(struct vtss_state_s *vtss_state,
                                  const vtss_gpio_no_t gpio_no,
                                  const BOOL           value)
 {
-#if VTSS_GPIOS
+#if (VTSS_GPIOS != 0)
     u32 mask;
 
     if (gpio_no >= 64U) {
@@ -860,7 +860,7 @@ vtss_rc vtss_cil_misc_gpio_event_poll(struct vtss_state_s *vtss_state,
                                       const vtss_chip_no_t chip_no,
                                       BOOL *const          events)
 {
-#if VTSS_GPIOS
+#if (VTSS_GPIOS != 0)
     u32 pending, mask, i;
 
     REG_RD(VTSS_DEVCPU_GCB_GPIO_INTR, &pending);
@@ -900,7 +900,7 @@ vtss_rc vtss_cil_misc_gpio_event_enable(struct vtss_state_s *vtss_state,
                                         const vtss_gpio_no_t gpio_no,
                                         const BOOL           enable)
 {
-#if VTSS_GPIOS
+#if (VTSS_GPIOS != 0)
     u32 mask;
 
     if (gpio_no >= 64U) {
@@ -1001,7 +1001,7 @@ static vtss_rc fa_sgpio_sd_map_set(vtss_state_t *vtss_state)
 /* Note the map functionality needs to be enabled through GPIO ALT mode */
 static vtss_rc fa_gpio_sd_map_set(vtss_state_t *vtss_state)
 {
-#if VTSS_GPIOS
+#if (VTSS_GPIOS != 0)
     vtss_port_no_t      port_no;
     vtss_gpio_sd_map_t *sd_map;
     u32                 port;
@@ -1275,7 +1275,7 @@ static vtss_rc fa_debug_misc(vtss_state_t                  *vtss_state,
     lmu_fmt_buf_t buf;
 
     pr("Name          Target\n");
-#if VTSS_GPIOS
+#if (VTSS_GPIOS != 0)
     vtss_fa_debug_reg_header(ss, "GPIOs");
     FA_DEBUG_GPIO(ss, OUT, "OUT");
     FA_DEBUG_GPIO(ss, OUT1, "OUT1");
