@@ -1718,7 +1718,7 @@ vtss_rc vtss_fa_ts_debug_print(vtss_state_t                  *vtss_state,
 static vtss_rc fa_ts_init(vtss_state_t *vtss_state)
 {
     u32 domain;
-#if !defined(VTSS_ARCH_LAIKA)
+#if !defined(VTSS_ARCH_LAIKA) && !defined(VTSS_ARCH_LAN932X)
     u32 i;
 #endif
 

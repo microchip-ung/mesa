@@ -46,6 +46,7 @@ BOOL fla_port_is_2G5(vtss_state_t *vtss_state, u32 port)
 #endif
 #if defined(VTSS_ARCH_LAN932X)
     // TBD
+    return FALSE;
 #endif
 }
 
@@ -62,6 +63,7 @@ BOOL fla_port_is_5G(vtss_state_t *vtss_state, u32 port)
 #endif
 #if defined(VTSS_ARCH_LAN932X)
     // TBD
+    return FALSE;
 #endif
 }
 

@@ -296,6 +296,8 @@ APP_TARGET(NAME app_lan966x_lm         MESA lan966x_lm         MEBA meba_lan966x
 APP_TARGET(NAME app_lan969x            MESA lan969x            MEBA meba_sparx5)
 APP_TARGET(NAME app_lan969x_lm         MESA lan969x_lm         MEBA meba_sparx5)
 APP_TARGET(NAME app_p64h               MESA p64h               MEBA meba_p64h)
+APP_TARGET(NAME app_lan932x_fpga       MESA lan932x_fpga       MEBA meba_sparx5)
+APP_TARGET(NAME app_lan932x_fpga_lm    MESA lan932x_fpga_lm    MEBA meba_sparx5)
 APP_TARGET(NAME app_lan932x            MESA lan932x            MEBA meba_sparx5)
 APP_TARGET(NAME app_lan932x_lm         MESA lan932x_lm         MEBA meba_sparx5)
 
@@ -371,7 +373,7 @@ elseif(CMAKE_SYSTEM_PROCESSOR STREQUAL "armv7l")
     IMG_TARGET(NAME armv7_vsc7514_lan966x         TYPE fit    APP app_vsc7514         MACHINE lan966x)
     IMG_TARGET(NAME armv7_vsc7512_lan966x         TYPE fit    APP app_vsc7512         MACHINE lan966x)
     IMG_TARGET(NAME armv7_vsc7558TSN_lan966x      TYPE fit    APP app_vsc7558TSN      MACHINE lan966x)
-    IMG_TARGET(NAME armv7_lan932x                 TYPE fit    APP app_lan932x         MACHINE lan966x)
+    IMG_TARGET(NAME armv7_lan932x_fpga            TYPE fit    APP app_lan932x_fpga    MACHINE lan966x)
 
 endif()
 
