@@ -5854,12 +5854,15 @@ static vtss_rc fa_debug_qos(vtss_state_t                  *vtss_state,
             pr("\n");
 #if defined(VTSS_FEATURE_QOS_OT)
             if (vtss_state->vtss_features[FEATURE_QOS_OT] != 0U) {
-                u32 se = FA_HSCH_L0_OT_SE(chip_port);
+                u32 addr, se = FA_HSCH_L0_OT_SE(chip_port);
                 pr("OT SE: %u  Chip Port %u\n", se, chip_port);
                 REG_WR(VTSS_XQS_MAP_CFG_CFG, (se / CFGRATIO));
-                vtss_fa_debug_reg_inst(vtss_state, ss,
-                                       REG_ADDR(VTSS_XQS_QLIMIT_SE_SHR(0, (se % CFGRATIO))),
-                                       (se % CFGRATIO), "XQS:QLIMIT_SE_SHR");
+#if defined(VTSS_ARCH_LAN932X) && !defined(VTSS_OPT_FPGA)
+                addr = REG_ADDR(VTSS_XQS_QLIMIT_SE_SHR(se % CFGRATIO));
+#else
+                addr = REG_ADDR(VTSS_XQS_QLIMIT_SE_SHR(0, se % CFGRATIO));
+#endif
+                vtss_fa_debug_reg_inst(vtss_state, ss, addr, (se % CFGRATIO), "XQS:QLIMIT_SE_SHR");
                 pr("\n");
             }
 #endif
@@ -5909,6 +5912,7 @@ static vtss_rc fa_debug_qos(vtss_state_t                  *vtss_state,
                 VTSS_FMT(buf, "Port %u (%u)", port, port_no);
                 vtss_fa_debug_reg_header(ss, buf.s);
                 if (vtss_fa_port_is_high_speed(vtss_state, port)) {
+#if defined(VTSS_TO_DEV10G_0)
                     tgt = VTSS_TO_HIGH_DEV(port);
                     vtss_fa_debug_reg_inst(vtss_state, ss, REG_ADDR(VTSS_DEV10G_ENABLE_CONFIG(tgt)),
                                            port, "DEV10G:ENABLE_CONFIG");
@@ -5916,6 +5920,7 @@ static vtss_rc fa_debug_qos(vtss_state_t                  *vtss_state,
                                            port, "DEV10G:VERIF_CONFIG");
                     vtss_fa_debug_reg_inst(vtss_state, ss, REG_ADDR(VTSS_DEV10G_MM_STATUS(tgt)),
                                            port, "DEV10G:MM_STATUS");
+#endif
                 } else {
                     tgt = VTSS_TO_DEV2G5(port);
                     vtss_fa_debug_reg_inst(vtss_state, ss, REG_ADDR(VTSS_DEV1G_ENABLE_CONFIG(tgt)),
@@ -6224,7 +6229,11 @@ static vtss_rc fa_qos_init(vtss_state_t *vtss_state)
         for (port = 0U; port < RT_CHIP_PORTS; port++) {
             u32 se = FA_HSCH_L0_OT_SE(port);
             REG_WR(VTSS_XQS_MAP_CFG_CFG, (se / CFGRATIO));
+#if defined(VTSS_ARCH_LAN932X) && !defined(VTSS_OPT_FPGA)
+            REG_WR(VTSS_XQS_QLIMIT_SE_SHR(se % CFGRATIO), 1);
+#else
             REG_WR(VTSS_XQS_QLIMIT_SE_SHR(0, (se % CFGRATIO)), 1);
+#endif
         }
         /* Configure share 0 (IT) */
         VTSS_RC(fa_share_config(vtss_state, 0U, 75U));
@@ -6259,11 +6268,13 @@ static vtss_rc fa_qos_port_map_set(vtss_state_t *vtss_state)
             DEV_WRM(DEV_PFRAME_CFG, port, VTSS_F_DEV1G_DEV_PFRAME_CFG_DEV_FRAGMENT_IFG(12),
                     VTSS_M_DEV1G_DEV_PFRAME_CFG_DEV_FRAGMENT_IFG);
 
+#if defined(VTSS_TO_DEV10G_0)
             if (!VTSS_PORT_IS_2G5(port)) {
                 REG_WRM(VTSS_DEV10G_MAC_ADV_CHK_CFG(VTSS_TO_HIGH_DEV(port)),
                         VTSS_F_DEV10G_MAC_ADV_CHK_CFG_SFD_CHK_ENA(0),
                         VTSS_M_DEV10G_MAC_ADV_CHK_CFG_SFD_CHK_ENA);
             }
+#endif
         }
 #endif // VTSS_FEATURE_QOS_FRAME_PREEMPTION
     }

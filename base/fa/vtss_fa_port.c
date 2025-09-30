@@ -189,8 +189,10 @@ u32 vtss_to_dev2g5(vtss_state_t *vtss_state, u32 port)
     case 3: t = VTSS_TO_DEV2G5_3; break;
     case 4: t = VTSS_TO_DEV2G5_4; break;
     case 5: t = VTSS_TO_DEV2G5_5; break;
+#if defined(VTSS_TO_DEV2G5_6)
     case 6: t = VTSS_TO_DEV2G5_6; break;
     case 7: t = VTSS_TO_DEV2G5_7; break;
+#endif
 #if defined(VTSS_TO_DEV2G5_8)
     case 8:  t = VTSS_TO_DEV2G5_8; break;
     case 9:  t = VTSS_TO_DEV2G5_9; break;
@@ -299,8 +301,10 @@ u32 vtss_to_dev10g(vtss_state_t *vtss_state, u32 port)
     u32 p = vtss_port_dev_index(vtss_state, port);
 
     switch (p) {
+#if defined(VTSS_TO_DEV10G_0)
     case 0: t = VTSS_TO_DEV10G_0; break;
     case 1: t = VTSS_TO_DEV10G_1; break;
+#endif
 #if defined(VTSS_TO_DEV10G_2)
     case 2: t = VTSS_TO_DEV10G_2; break;
     case 3: t = VTSS_TO_DEV10G_3; break;
@@ -383,8 +387,10 @@ u32 vtss_to_pcs10g(vtss_state_t *vtss_state, u32 port)
     u32 p = vtss_port_dev_index(vtss_state, port);
 
     switch (p) {
+#if defined(VTSS_TO_PCS10G_BR_0)
     case 0: t = VTSS_TO_PCS10G_BR_0; break;
     case 1: t = VTSS_TO_PCS10G_BR_1; break;
+#endif
 #if defined(VTSS_TO_PCS10G_BR_2)
     case 2: t = VTSS_TO_PCS10G_BR_2; break;
     case 3: t = VTSS_TO_PCS10G_BR_3; break;
@@ -570,16 +576,18 @@ static vtss_rc fa_port_usxgmii_status_get(vtss_state_t                       *vt
         REG_WR(VTSS_DEV1G_USXGMII_ANEG_STATUS(tgt), aneg); /* Clear PAGE_RX_STICKY */
 #endif
     } else {
+#if defined(VTSS_TO_DEV10G_0)
         tgt = VTSS_TO_HIGH_DEV(port);
         REG_RD(VTSS_DEV10G_USXGMII_ANEG_STATUS(tgt), &aneg);
         REG_WR(VTSS_DEV10G_USXGMII_ANEG_STATUS(tgt), aneg); /* Clear PAGE_RX_STICKY */
+#endif
     }
 
-    status->autoneg.complete = REG_BF(DEV10G_USXGMII_ANEG_STATUS_ANEG_COMPLETE, aneg);
-    adv = VTSS_X_DEV10G_USXGMII_ANEG_STATUS_LP_ADV_ABILITY(aneg);
+    status->autoneg.complete = REG_BF(DEV1G_USXGMII_ANEG_STATUS_ANEG_COMPLETE, aneg);
+    adv = VTSS_X_DEV1G_USXGMII_ANEG_STATUS_LP_ADV_ABILITY(aneg);
     VTSS_RC(vtss_cmn_port_usxgmii_aneg_get(adv, usxgmii));
-    status->link = (VTSS_X_DEV10G_USXGMII_ANEG_STATUS_PAGE_RX_STICKY(aneg) == 0U &&
-                    VTSS_X_DEV10G_USXGMII_ANEG_STATUS_LINK_DOWN_STATUS(aneg) == 0U);
+    status->link = (VTSS_X_DEV1G_USXGMII_ANEG_STATUS_PAGE_RX_STICKY(aneg) == 0U &&
+                    VTSS_X_DEV1G_USXGMII_ANEG_STATUS_LINK_DOWN_STATUS(aneg) == 0U);
 
     /* CTLE tuned once at first link-up; channel is a fixed PCB trace so no re-tune needed */
     if (status->link && (vtss_state->port.ctle_done &
@@ -818,6 +826,7 @@ vtss_rc vtss_cil_synce_clock_out_set(vtss_state_t *vtss_state, const vtss_synce_
 
 vtss_rc vtss_cil_synce_clock_in_set(vtss_state_t *vtss_state, const vtss_synce_clk_port_t clk_port)
 {
+#if defined(VTSS_TO_SD_LANE_0)
     vtss_synce_clock_in_t     *conf;
     vtss_synce_clock_in_type_t port_type;
     vtss_port_conf_t          *port_conf;
@@ -944,6 +953,7 @@ vtss_rc vtss_cil_synce_clock_in_set(vtss_state_t *vtss_state, const vtss_synce_c
             VTSS_E("VTSS_SYNCE_CLOCK_AUX not supported yet");
         }
     }
+#endif
     return VTSS_RC_OK;
 }
 
@@ -2605,6 +2615,7 @@ static vtss_rc vtss_fa_port_max_tags_set(vtss_state_t *vtss_state, vtss_port_no_
                                                        : VTSS_ETYPE_TAG_S);
 
     if (VTSS_PORT_IS_10G(port)) {
+#if defined(VTSS_TO_DEV10G_0)
         /* As 10G and 1G devices come in pairs, we must update both devices with
          * max tags */
         /* Currently only supporting one user defined TAG (besides 0x8100 and
@@ -2626,6 +2637,7 @@ static vtss_rc vtss_fa_port_max_tags_set(vtss_state_t *vtss_state, vtss_port_no_
                                                                  ? 0
                                                                  : 1),
                 VTSS_M_DEV10G_MAC_MAXLEN_CFG_MAX_LEN_TAG_CHK);
+#endif
     }
     REG_WR(VTSS_DEV1G_MAC_TAGS_CFG(VTSS_TO_DEV2G5(port)),
            VTSS_F_DEV1G_MAC_TAGS_CFG_TAG_ID(etype) |
@@ -2918,11 +2930,13 @@ static vtss_rc fa_port_flush(vtss_state_t        *vtss_state,
     VTSS_I("Flush chip port: %u (%s device)", port, high_speed_dev ? "5/10/25G" : "2G5");
 
     if (high_speed_dev) {
+#if defined(VTSS_TO_DEV10G_0)
         /* 1: Reset the PCS Rx clock domain  */
         REG_WRM_SET(VTSS_DEV10G_DEV_RST_CTRL(tgt), VTSS_M_DEV10G_DEV_RST_CTRL_PCS_RX_RST);
 
         /* 2: Disable MAC frame reception */
         REG_WRM_CLR(VTSS_DEV10G_MAC_ENA_CFG(tgt), VTSS_M_DEV10G_MAC_ENA_CFG_RX_ENA);
+#endif
     } else {
         if (rgmii) {
 #if defined(VTSS_ARCH_LAN969X)
@@ -2967,12 +2981,14 @@ static vtss_rc fa_port_flush(vtss_state_t        *vtss_state,
 
     /* 10: Reset the  MAC clock domain */
     if (high_speed_dev) {
+#if defined(VTSS_TO_DEV10G_0)
         REG_WRM(VTSS_DEV10G_DEV_RST_CTRL(tgt),
                 VTSS_F_DEV10G_DEV_RST_CTRL_PCS_TX_RST(1) |
                     VTSS_F_DEV10G_DEV_RST_CTRL_MAC_RX_RST(1) |
                     VTSS_F_DEV10G_DEV_RST_CTRL_MAC_TX_RST(1),
                 VTSS_M_DEV10G_DEV_RST_CTRL_PCS_TX_RST | VTSS_M_DEV10G_DEV_RST_CTRL_MAC_RX_RST |
                     VTSS_M_DEV10G_DEV_RST_CTRL_MAC_TX_RST);
+#endif
     } else {
         if (!rgmii) {
             (void)fa_dev1g_rst_ctrl(vtss_state, tgt, 3U, TRUE, TRUE, TRUE);
@@ -2985,6 +3001,7 @@ static vtss_rc fa_port_flush(vtss_state_t        *vtss_state,
             VTSS_M_HSCH_FLUSH_CTRL_FLUSH_PORT | VTSS_M_HSCH_FLUSH_CTRL_FLUSH_ENA);
 
     if (high_speed_dev) {
+#if defined(VTSS_TO_DEV10G_0)
         /* 12: Disable 10G PCS */
         REG_WRM_CLR(VTSS_PCS_10GBASE_R_PCS_CFG(VTSS_TO_PCS_TGT(port)),
                     VTSS_M_PCS_10GBASE_R_PCS_CFG_PCS_ENA);
@@ -2993,6 +3010,7 @@ static vtss_rc fa_port_flush(vtss_state_t        *vtss_state,
             /* Disable 25G PCS */
             REG_WRM_CLR(VTSS_DEV10G_PCS25G_CFG(tgt), VTSS_M_DEV10G_PCS25G_CFG_PCS25G_ENA);
         }
+#endif
     }
 
     if (!rgmii) {
@@ -3082,8 +3100,8 @@ static vtss_rc fa_sd_power_save(vtss_state_t        *vtss_state,
     }
 
     if (power_down) { // Covers shadow and primary ports
-        DEV_WRM(DEV_RST_CTRL, VTSS_CHIP_PORT(port_no), VTSS_F_DEV10G_DEV_RST_CTRL_PCS_RX_RST(1),
-                VTSS_M_DEV10G_DEV_RST_CTRL_PCS_RX_RST);
+        DEV_WRM(DEV_RST_CTRL, VTSS_CHIP_PORT(port_no), VTSS_F_DEV1G_DEV_RST_CTRL_PCS_RX_RST(1),
+                VTSS_M_DEV1G_DEV_RST_CTRL_PCS_RX_RST);
     }
 
     return VTSS_RC_OK;
@@ -3141,6 +3159,7 @@ static vtss_rc fa_usxgmii_enable(vtss_state_t        *vtss_state,
                     VTSS_M_DEV1G_USXGMII_GMII_XGMII_MAP_CFG_LFS_MAX_FAULT_SEQ);
 
 #endif
+#if defined(VTSS_TO_DEV10G_0)
     } else {
         REG_WRM(VTSS_DEV10G_USXGMII_TX_RADAPT_CFG(tgt),
                 VTSS_F_DEV10G_USXGMII_TX_RADAPT_CFG_TX_RADAPT_ADD_LVL(4) |
@@ -3165,6 +3184,7 @@ static vtss_rc fa_usxgmii_enable(vtss_state_t        *vtss_state,
                     VTSS_M_DEV10G_USXGMII_ANEG_CFG_ANEG_ENA |
                     VTSS_M_DEV10G_USXGMII_ANEG_CFG_ANEG_RESTART_ONE_SHOT |
                     VTSS_M_DEV10G_USXGMII_ANEG_CFG_SW_RESOLVE_ENA);
+#endif
     }
 
     return VTSS_RC_OK;
@@ -3614,6 +3634,7 @@ static vtss_rc fa_port_conf_2g5_set(vtss_state_t *vtss_state, const vtss_port_no
 /* Configuration of the 5G, 10G and 25G devices (dev10G architecture) */
 static vtss_rc fa_port_conf_high_set(vtss_state_t *vtss_state, const vtss_port_no_t port_no)
 {
+#if defined(VTSS_TO_DEV10G_0)
     vtss_port_conf_t  *conf = &vtss_state->port.conf[port_no];
     u32                port = VTSS_CHIP_PORT(port_no);
     u32                tgt = VTSS_TO_HIGH_DEV(port);
@@ -3793,7 +3814,7 @@ static vtss_rc fa_port_conf_high_set(vtss_state_t *vtss_state, const vtss_port_n
     VTSS_RC(vtss_fa_qos_port_change(vtss_state, port_no, FALSE));
 
     VTSS_D("chip port: %u (10G),is configured", port);
-
+#endif
     return VTSS_RC_OK;
 }
 
@@ -4037,11 +4058,13 @@ vtss_rc vtss_cil_port_status_get(struct vtss_state_s      *vtss_state,
                                  vtss_port_status_t *const status)
 {
     vtss_rc           rc = VTSS_RC_OK;
-    u32               value, mask, val2, rx_link;
+    u32               value, mask, val2;
     vtss_port_conf_t *conf = &vtss_state->port.conf[port_no];
     u32               tgt = vtss_fa_dev_tgt(vtss_state, port_no);
-    u32               sd_indx = 0U, sd_type, sd_tgt;
-    BOOL              analog_sd = TRUE, idle;
+#if defined(VTSS_TO_DEV10G_0)
+    u32  sd_indx = 0U, sd_type, sd_tgt, rx_link;
+    BOOL analog_sd = TRUE, idle;
+#endif
 
     if (conf->power_down) {
         /* Disabled port is considered down */
@@ -4105,6 +4128,7 @@ vtss_rc vtss_cil_port_status_get(struct vtss_state_s      *vtss_state,
         }
         status->speed = VTSS_SPEED_2500M;
         break;
+#if defined(VTSS_TO_DEV10G_0)
     case VTSS_PORT_INTERFACE_SFI:
         (void)sd_tgt;
         VTSS_RC(vtss_fa_port2sd(vtss_state, port_no, &sd_indx, &sd_type));
@@ -4180,6 +4204,7 @@ vtss_rc vtss_cil_port_status_get(struct vtss_state_s      *vtss_state,
         }
         status->speed = conf->speed;
         break;
+#endif
     case VTSS_PORT_INTERFACE_NO_CONNECTION:
         status->link = FALSE;
         status->link_down = FALSE;
@@ -4333,6 +4358,7 @@ static vtss_rc fa_port_counters_chip(vtss_state_t               *vtss_state,
     } else {
         /* DEV5G/DEV10G/DEV25G counters */
         port = VTSS_CHIP_PORT(port_no);
+#if defined(VTSS_TO_DEV10G_0)
         i = VTSS_TO_HIGH_DEV(port);
         REG_CNT_10G_ONE(RX_IN_BYTES, i, &c->rx_in_bytes, cmd);
         REG_CNT_10G(RX_SYMBOL_ERR, i, &c->rx_symbol_err, cmd);
@@ -4379,6 +4405,7 @@ static vtss_rc fa_port_counters_chip(vtss_state_t               *vtss_state,
             REG_CNT_10G_ONE(MM_RX_MERGE_FRAG, i, &c->rx_mm_fragments, cmd);
             REG_CNT_10G_ONE(MM_TX_PFRAGMENT, i, &c->tx_mm_fragments, cmd);
         }
+#endif
 #endif
     }
 
@@ -4741,9 +4768,10 @@ static vtss_rc fa_debug_chip_port(vtss_state_t                  *vtss_state,
     u32               sd_indx, sd_type, sd;
     u32               tgt = vtss_fa_dev_tgt(vtss_state, port_no);
     vtss_port_conf_t *conf = &vtss_state->port.conf[port_no];
-    BOOL              rs_fec = FALSE, r_fec = FALSE;
 
     if (fa_is_high_speed_device(vtss_state, port_no)) {
+#if defined(VTSS_TO_DEV10G_0)
+        BOOL rs_fec = FALSE, r_fec = FALSE;
         tgt = VTSS_TO_HIGH_DEV(port);
         u32 value, val2, usx, pcs_st,
             pcs = VTSS_TO_PCS_TGT(port); // only for 5G/10G/25G PCS
@@ -4785,6 +4813,7 @@ static vtss_rc fa_debug_chip_port(vtss_state_t                  *vtss_state,
            r_fec);
         // Clear the stickies
         REG_WR(VTSS_PCS_10GBASE_R_PCS_STATUS(pcs), 0xFFFFFFFFU);
+#endif
     } else {
         vtss_fa_debug_reg_inst(vtss_state, ss, REG_ADDR(VTSS_DEV1G_DEV_RST_CTRL(tgt)), port,
                                "DEV_RST_CTRL");

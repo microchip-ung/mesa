@@ -322,7 +322,11 @@ vtss_rc vtss_cil_voe_event_active_get(vtss_state_t *vtss_state,
 
     /* just scan all VOEs: */
     for (i = 0; (i < active_size) && (i < VTSS_EVENT_MASK_ARRAY_SIZE); ++i) {
+#if VTSS_EVENT_MASK_ARRAY_SIZE == 1
+        REG_RD(VTSS_VOP_INTR, &active[i]);
+#else
         REG_RD(VTSS_VOP_INTR(i), &active[i]);
+#endif
     }
 
     return (VTSS_RC_OK);
@@ -1634,8 +1638,12 @@ static vtss_rc fa_debug_vop(vtss_state_t                  *vtss_state,
 #else
         D_COM(ss, VOE32_INTR);
 #endif
-        for (i = 0; i < (FA_TGT ? 7 : 2); ++i) {
+        for (i = 0; i < VTSS_EVENT_MASK_ARRAY_SIZE; ++i) {
+#if VTSS_EVENT_MASK_ARRAY_SIZE == 1
+            D_COM(ss, INTR);
+#else
             D_COM_I(ss, INTR, i);
+#endif
         }
         D_COM(ss, COMMON_MEP_MC_MAC_LSB);
         D_COM(ss, COMMON_MEP_MC_MAC_MSB);

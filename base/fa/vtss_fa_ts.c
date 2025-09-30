@@ -634,6 +634,7 @@ vtss_rc vtss_cil_ts_operation_mode_set(struct vtss_state_s *vtss_state,
     }
 
     if (high_dev) {
+#if defined(VTSS_TO_DEV10G_0)
 #if defined(VTSS_ARCH_LAN969X)
         val = VTSS_F_DEV10G_PTP_CFG_PCH_ERR_MODE(3);
         msk = VTSS_M_DEV10G_PTP_CFG_PCH_ERR_MODE;
@@ -644,6 +645,7 @@ vtss_rc vtss_cil_ts_operation_mode_set(struct vtss_state_s *vtss_state,
                     VTSS_F_DEV10G_PTP_CFG_PTP_PCH_RX_MODE(rx_pch_mode) | val,
                 VTSS_M_DEV10G_PTP_CFG_PCH_SUB_PORT_ID | VTSS_M_DEV10G_PTP_CFG_PTP_PCH_TX_ENA |
                     VTSS_M_DEV10G_PTP_CFG_PTP_PCH_RX_MODE | msk);
+#endif
     } else {
         vtss_port_conf_t *conf = &vtss_state->port.conf[port_no];
         if ((conf->if_type == VTSS_PORT_INTERFACE_RGMII) ||

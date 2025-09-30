@@ -28,7 +28,11 @@
 #include "vtss_lk_vcap.h"
 #endif
 #if defined(VTSS_ARCH_LAN932X)
+#if defined(VTSS_OPT_FPGA)
+#include "vtss_hb_regs_fpga.h"
+#else
 #include "vtss_hb_regs.h"
+#endif
 #include "vtss_la_vcap.h" // TBD
 #else
 #endif
@@ -398,6 +402,8 @@ static inline u32 fa_ioreg(u32 t, u32 o, u32 gi, u32 gw, u32 ri, u32 rw, u32 gc,
 #define REG_WRM_CLR(p, mask)         REG_WRM(p, 0, mask)
 #define REG_WRM_CTL(p, _cond_, mask) REG_WRM(p, (_cond_) ? mask : 0U, mask)
 
+#if defined(VTSS_TO_DEV10G_0)
+
 #define DEV_RD(name, port, value)                                                                  \
     {                                                                                              \
         if (vtss_fa_port_is_high_speed(vtss_state, port)) {                                        \
@@ -422,6 +428,25 @@ static inline u32 fa_ioreg(u32 t, u32 o, u32 gi, u32 gw, u32 ri, u32 rw, u32 gc,
             REG_WRM(VTSS_DEV10G_##name(VTSS_TO_HIGH_DEV(port)), value, mask);                      \
         }                                                                                          \
     }
+
+#else
+
+#define DEV_RD(name, port, value)                                                                  \
+    {                                                                                              \
+        REG_RD(VTSS_DEV1G_##name(VTSS_TO_DEV2G5(port)), value);                                    \
+    }
+
+#define DEV_WR(name, port, value)                                                                  \
+    {                                                                                              \
+        REG_WR(VTSS_DEV1G_##name(VTSS_TO_DEV2G5(port)), value);                                    \
+    }
+
+#define DEV_WRM(name, port, value, mask)                                                           \
+    {                                                                                              \
+        REG_WRM(VTSS_DEV1G_##name(VTSS_TO_DEV2G5(port)), value, mask);                             \
+    }
+
+#endif // DEV10G_0
 
 #define DEV_RD_IDX(name, index, port, value)                                                       \
     {                                                                                              \
