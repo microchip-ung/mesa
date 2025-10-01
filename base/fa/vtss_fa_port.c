@@ -583,11 +583,18 @@ static vtss_rc fa_port_usxgmii_status_get(vtss_state_t                       *vt
 #endif
     }
 
-    status->autoneg.complete = REG_BF(DEV1G_USXGMII_ANEG_STATUS_ANEG_COMPLETE, aneg);
-    adv = VTSS_X_DEV1G_USXGMII_ANEG_STATUS_LP_ADV_ABILITY(aneg);
-    VTSS_RC(vtss_cmn_port_usxgmii_aneg_get(adv, usxgmii));
+#if defined(VTSS_TO_DEV10G_0)
+    status->link = (VTSS_X_DEV10G_USXGMII_ANEG_STATUS_PAGE_RX_STICKY(aneg) == 0U &&
+                    VTSS_X_DEV10G_USXGMII_ANEG_STATUS_LINK_DOWN_STATUS(aneg) == 0U);
+    status->autoneg.complete = REG_BF(DEV10G_USXGMII_ANEG_STATUS_ANEG_COMPLETE, aneg);
+    adv = VTSS_X_DEV10G_USXGMII_ANEG_STATUS_LP_ADV_ABILITY(aneg);
+#else
     status->link = (VTSS_X_DEV1G_USXGMII_ANEG_STATUS_PAGE_RX_STICKY(aneg) == 0U &&
                     VTSS_X_DEV1G_USXGMII_ANEG_STATUS_LINK_DOWN_STATUS(aneg) == 0U);
+    status->autoneg.complete = REG_BF(DEV1G_USXGMII_ANEG_STATUS_ANEG_COMPLETE, aneg);
+    adv = VTSS_X_DEV1G_USXGMII_ANEG_STATUS_LP_ADV_ABILITY(aneg);
+#endif
+    VTSS_RC(vtss_cmn_port_usxgmii_aneg_get(adv, usxgmii));
 
     /* CTLE tuned once at first link-up; channel is a fixed PCB trace so no re-tune needed */
     if (status->link && (vtss_state->port.ctle_done &

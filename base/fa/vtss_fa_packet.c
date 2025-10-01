@@ -263,6 +263,8 @@ vtss_rc vtss_cil_packet_rx_conf_set(struct vtss_state_s *vtss_state)
     // Calculate offset for port L2CP profiles. LK_TGT and LA_TGT is 16, FA_TGT is 64.
 #if defined(VTSS_ARCH_SPARX5)
     offs = 64U;
+#elif defined(VTSS_OPT_FPGA)
+    offs = 4U;
 #else
     offs = 16U;
 #endif

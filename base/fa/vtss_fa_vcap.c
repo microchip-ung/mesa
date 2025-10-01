@@ -80,7 +80,7 @@ typedef enum { FA_VCAP_SUPER, FA_VCAP_ES0, FA_VCAP_ES2, FA_VCAP_IP6PFX, FA_VCAP_
 #define FA_VCAP_SUPER_IS2_ACTION_BASE   (FA_VCAP_SUPER_CLM_C_ACTION_BASE + 2U * RT_CHIP_PORTS_ALL)
 
 // Number of ES2 rows
-#define FA_ES2_CNT (VTSS_FA_ES2_CNT / 2U)
+#define FA_ES2_CNT (VTSS_ES2_CNT / 2U)
 
 static fa_vcap_props_t fa_vcap_info[FA_VCAP_CNT] = {
     [FA_VCAP_SUPER] =
@@ -4587,17 +4587,17 @@ static vtss_rc fa_acl_cnt_info_get(vtss_state_t       *vtss_state,
     case VTSS_VCAP_TYPE_IS2:
         info->mem = vtss_state->vcap.acl_cnt_alloc;
         info->min = FA_ACE_CNT_ID_BASE;
-        info->max = RT_ACL_CNT_SIZE;
+        info->max = VTSS_ACL_CNT_SIZE;
         break;
     case VTSS_VCAP_TYPE_IS2_B:
         info->mem = vtss_state->vcap.is2b_cnt_alloc;
         info->min = FA_ACE_CNT_ID_BASE;
-        info->max = RT_ACL_CNT_SIZE;
+        info->max = VTSS_ACL_CNT_SIZE;
         break;
     case VTSS_VCAP_TYPE_ES2:
         info->mem = vtss_state->vcap.es2_cnt_alloc;
         info->min = 1U; /* Start from 1, since counter zero is used by default rules */
-        info->max = RT_ES2_CNT_SIZE;
+        info->max = VTSS_ES2_CNT_SIZE;
         break;
     default:
         VTSS_E("illegal type");

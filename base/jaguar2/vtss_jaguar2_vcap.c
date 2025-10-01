@@ -98,10 +98,10 @@ static const jr2_vcap_props_t jr2_vcap_info[] = {
                           .target = VTSS_TO_VCAP_ES0,
                           .version_new = FALSE,
                           .sw_count = 1,
-                          .entry_count = VTSS_JR2_ES0_CNT,
+                          .entry_count = VTSS_ES0_CNT,
                           .entry_width = JR2_VCAP_ES0_KEY_WIDTH,
                           .entry_words = JR2_BITS_TO_WORDS(JR2_VCAP_ES0_KEY_WIDTH),
-                          .action_count = (VTSS_JR2_ES0_CNT + VTSS_CHIP_PORTS),
+                          .action_count = (VTSS_ES0_CNT + VTSS_CHIP_PORTS),
                           .action_width = JR2_VCAP_ES0_ACT_WIDTH,
                           .action_words = JR2_BITS_TO_WORDS(JR2_VCAP_ES0_ACT_WIDTH),
                           },
@@ -264,7 +264,7 @@ static u32 jr2_vcap_action_addr(vtss_vcap_type_t type, u32 port, u32 lookup)
                 : type == VTSS_VCAP_TYPE_CLM_A ? JR2_VCAP_SUPER_CLM_A_ACTION_BASE
                 : type == VTSS_VCAP_TYPE_CLM_B ? JR2_VCAP_SUPER_CLM_B_ACTION_BASE
                 : type == VTSS_VCAP_TYPE_CLM_C ? JR2_VCAP_SUPER_CLM_C_ACTION_BASE
-                : type == VTSS_VCAP_TYPE_ES0   ? VTSS_JR2_ES0_CNT
+                : type == VTSS_VCAP_TYPE_ES0   ? VTSS_ES0_CNT
                                                : 0);
     u32 sw_cnt = (type == VTSS_VCAP_TYPE_ES0 ? 1 : JR2_VCAP_SUPER_SW_COUNT);
 

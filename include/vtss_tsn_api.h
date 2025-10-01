@@ -150,10 +150,12 @@ typedef u16 vtss_psfp_gate_id_t;
 // Number of PSFP gates */
 #if defined(VTSS_ARCH_LAN966X)
 #define VTSS_PSFP_GATE_CNT 256U
-#elif defined(VTSS_ARCH_LAN969X)
-#define VTSS_PSFP_GATE_CNT 255U
-#else
+#elif defined(VTSS_ARCH_SPARX5)
 #define VTSS_PSFP_GATE_CNT 1023U
+#elif defined(VTSS_OPT_FPGA)
+#define VTSS_PSFP_GATE_CNT 31U
+#else
+#define VTSS_PSFP_GATE_CNT 255U
 #endif
 
 // PSFP Gate Control Entry configuration
@@ -245,10 +247,12 @@ typedef u16 vtss_psfp_filter_id_t;
 // Number of PSFP filters */
 #if defined(VTSS_ARCH_LAN966X)
 #define VTSS_PSFP_FILTER_CNT 256U
-#elif defined(VTSS_ARCH_LAN969X)
-#define VTSS_PSFP_FILTER_CNT 255U
-#else
+#elif defined(VTSS_ARCH_SPARX5)
 #define VTSS_PSFP_FILTER_CNT 1023U
+#elif defined(VTSS_OPT_FPGA)
+#define VTSS_PSFP_FILTER_CNT 31U
+#else
+#define VTSS_PSFP_FILTER_CNT 255U
 #endif
 
 // PSFP filter configuration

@@ -59,11 +59,10 @@
 
 /* Number of full entries */
 #if defined(VTSS_FEATURE_IS0)
-#define SRVL_IS0_CNT (VTSS_SRVL_IS0_CNT / 2)
+#define SRVL_IS0_CNT (VTSS_IS0_CNT / 2)
 #endif /* VTSS_FEATURE_IS0 */
-#define SRVL_IS1_CNT (VTSS_SRVL_IS1_CNT / 4)
-#define SRVL_IS2_CNT (VTSS_SRVL_IS2_CNT / 4)
-#define SRVL_ES0_CNT VTSS_SRVL_ES0_CNT
+#define SRVL_IS1_CNT (VTSS_IS1_CNT / 4)
+#define SRVL_IS2_CNT (VTSS_IS2_CNT / 4)
 
 #define SRVL_ACS 16 /* Number of aggregation masks */
 

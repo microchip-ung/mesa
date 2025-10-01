@@ -3419,20 +3419,11 @@ static vtss_rc fa_debug_vxlat(vtss_state_t                  *vtss_state,
 }
 #endif
 
-static u32 fa_pgid_cnt(void)
-{
-#if (RT_PGID_FA < VTSS_PGIDS)
-    return RT_PGID_FA;
-#else
-    return VTSS_PGIDS;
-#endif
-}
-
 static vtss_rc fa_debug_aggr(vtss_state_t                  *vtss_state,
                              lmu_ss_t                      *ss,
                              const vtss_debug_info_t *const info)
 {
-    u32 port, cnt = fa_pgid_cnt();
+    u32 port;
 
     vtss_fa_debug_reg_header(ss, "Logical Ports");
     for (port = 0U; port < RT_CHIP_PORTS; port++) {
@@ -3443,7 +3434,7 @@ static vtss_rc fa_debug_aggr(vtss_state_t                  *vtss_state,
 
     VTSS_RC(fa_debug_src_table(vtss_state, ss, info));
     VTSS_RC(fa_debug_aggr_table(vtss_state, ss, info));
-    VTSS_RC(fa_debug_pgid_table(vtss_state, ss, info, 0, cnt));
+    VTSS_RC(fa_debug_pgid_table(vtss_state, ss, info, 0, VTSS_PGIDS));
 
     return VTSS_RC_OK;
 }
@@ -4066,7 +4057,7 @@ static vtss_rc fa_l2_port_map_set(vtss_state_t *vtss_state)
     BOOL                   frames, psfp_counters = FALSE;
 
     /* Setup number of available PGIDs */
-    state->pgid_count = (fa_pgid_cnt() + vtss_state->port_count - RT_CHIP_PORTS);
+    state->pgid_count = (VTSS_PGIDS + vtss_state->port_count - RT_CHIP_PORTS);
 
     /* Set flood masks */
     VTSS_RC(vtss_cil_l2_flood_conf_set(vtss_state));

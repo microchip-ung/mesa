@@ -44,24 +44,24 @@ static const tcam_props_t tcam_info[] = {
     [VTSS_TCAM_S1] =
         {
                         .target = VTSS_TO_S1,
-                        .entries = VTSS_L26_IS1_CNT,
-                        .actions = VTSS_L26_IS1_CNT + 1,
+                        .entries = VTSS_IS1_CNT,
+                        .actions = VTSS_IS1_CNT + 1,
                         .entry_width = BITS_TO_DWORD(184), /* 188 - 2 from TG_DAT */
             .action_width = BITS_TO_DWORD(60),
                         },
     [VTSS_TCAM_S2] =
         {
                         .target = VTSS_TO_S2,
-                        .entries = VTSS_L26_IS2_CNT,
-                        .actions = VTSS_L26_IS2_CNT + 28,
-                        .entry_width = BITS_TO_DWORD(195),       /* 196 - 1 from TG_DAT */
+                        .entries = VTSS_IS2_CNT,
+                        .actions = VTSS_IS2_CNT + 28,
+                        .entry_width = BITS_TO_DWORD(195),           /* 196 - 1 from TG_DAT */
             .action_width = BITS_TO_DWORD(46),
                         },
     [VTSS_TCAM_ES0] =
         {
                         .target = VTSS_TO_ES0,
-                        .entries = VTSS_L26_ES0_CNT,
-                        .actions = VTSS_L26_ES0_CNT + 26,
+                        .entries = VTSS_ES0_CNT,
+                        .actions = VTSS_ES0_CNT + 26,
                         .entry_width = BITS_TO_DWORD(28),                                                          /* 29 - 1 from TG_DAT */
             .action_width = BITS_TO_DWORD(37),
                         },
@@ -1782,8 +1782,8 @@ vtss_rc vtss_cil_vcap_ace_status_get(vtss_state_t            *vtss_state,
             idx_1 = idx;
         }
     }
-    status->idx[0] = (idx_0 == VTSS_ACE_IDX_NONE ? idx_0 : (VTSS_L26_IS2_CNT - idx_0));
-    status->idx[1] = (idx_1 == VTSS_ACE_IDX_NONE ? idx_1 : (VTSS_L26_IS2_CNT - idx_1));
+    status->idx[0] = (idx_0 == VTSS_ACE_IDX_NONE ? idx_0 : (VTSS_IS2_CNT - idx_0));
+    status->idx[1] = (idx_1 == VTSS_ACE_IDX_NONE ? idx_1 : (VTSS_IS2_CNT - idx_1));
     return VTSS_RC_OK;
 }
 

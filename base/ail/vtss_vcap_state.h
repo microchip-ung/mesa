@@ -65,6 +65,10 @@
 #endif
 #if defined(VTSS_ARCH_LAIKA)
 #define VTSS_VCAP_SUPER_ROW_CNT 64U /* Number of rows in one block (full rules) */
+#elif defined(VTSS_OPT_FPGA)
+#define VTSS_VCAP_SUPER_ROW_CNT 32U /* Number of rows in one block (full rules) */
+#elif defined(VTSS_ARCH_LAN932X)
+#define VTSS_VCAP_SUPER_ROW_CNT 128U /* Number of rows in one block (full rules) */
 #else
 #define VTSS_VCAP_SUPER_ROW_CNT 256U /* Number of rows in one block (full rules) */
 #endif
@@ -1118,8 +1122,7 @@ typedef struct {
 
 #if defined(VTSS_FEATURE_IS0)
 /* Number of IS0 rules */
-#define VTSS_SRVL_IS0_CNT 768 /* Half entries */
-#define VTSS_IS0_CNT      VTSS_SRVL_IS0_CNT
+#define VTSS_IS0_CNT 768 // Half entries
 
 /* IS0 information */
 typedef struct {
@@ -1133,16 +1136,21 @@ typedef struct {
 
 #if defined(VTSS_FEATURE_IS1)
 /* Number of IS1 rules */
-#define VTSS_L26_IS1_CNT  256
-#define VTSS_SRVL_IS1_CNT 256 /* Quarter entries */
+
+#if defined(VTSS_ARCH_LUTON26)
+#define VTSS_IS1_CNT 256
+#endif
 
 #if defined(VTSS_ARCH_OCELOT)
-#define VTSS_IS1_CNT VTSS_SRVL_IS1_CNT
-#elif defined(VTSS_ARCH_LAN966X)
-#define VTSS_LAN966X_IS1_CNT (192U * 4U)
-#define VTSS_IS1_CNT         VTSS_LAN966X_IS1_CNT
+#define VTSS_IS1_CNT 256 // Quarter entries
+#endif
+
+#if defined(VTSS_ARCH_LAN966X)
+#if defined(VTSS_STREAM_CNT)
+#define VTSS_IS1_CNT (VTSS_STREAM_CNT * 4)
 #else
-#define VTSS_IS1_CNT VTSS_L26_IS1_CNT
+#define VTSS_IS1_CNT (192 * 4)
+#endif
 #endif
 
 /* IS1 information */
@@ -1173,27 +1181,44 @@ typedef struct {
 
 #if defined(VTSS_FEATURE_IS2)
 /* Number of IS2 rules */
-#define VTSS_L26_IS2_CNT  256
-#define VTSS_SRVL_IS2_CNT 256 /* Quarter entries */
-#define VTSS_JR1_IS2_CNT  512
-#define VTSS_MAS_IS2_CNT  32
+
+#if defined(VTSS_ARCH_LUTON26)
+#define VTSS_IS2_CNT 256
+#endif
 
 #if defined(VTSS_ARCH_OCELOT)
-#define VTSS_IS2_CNT VTSS_SRVL_IS2_CNT
-#define VTSS_IS2_RSV 3U // Default SMAC/SIP rules added during initialization
-#elif defined(VTSS_ARCH_LUTON26)
-#define VTSS_IS2_CNT VTSS_L26_IS2_CNT
-#elif defined(VTSS_ARCH_LAN966X)
-#define VTSS_LAN966X_IS2_CNT (64 * 4)
-#define VTSS_IS2_CNT         VTSS_LAN966X_IS2_CNT
-#elif defined(VTSS_ARCH_JAGUAR_2)
+#define VTSS_IS2_CNT 256 // Quarter entries
+#endif
+
+#if defined(VTSS_ARCH_LAN966X)
+#define VTSS_IS2_CNT (64 * 4) // Quarter entries
+#endif
+
+#if defined(VTSS_ARCH_JAGUAR_2)
 #define VTSS_IS2_CNT      0 /* VCAP_SUPER is used */
 #define VTSS_ACL_CNT_SIZE 4096
-#elif defined(VTSS_ARCH_FA)
-#define VTSS_IS2_CNT      0    /* VCAP_SUPER is used */
-#define VTSS_ACL_CNT_SIZE 4096 /* IS2_A/IS2_B */
-#define VTSS_ES2_CNT_SIZE 2048 /* ES2 */
-#endif                         /* VTSS_ARCH_OCELOT */
+#endif
+
+#if defined(VTSS_ARCH_FA)
+#define VTSS_IS2_CNT 0 /* VCAP_SUPER is used */
+#if defined(VTSS_ARCH_SPARX5)
+#define VTSS_ACL_CNT_SIZE 4096U
+#define VTSS_ES2_CNT_SIZE 2048U
+#elif defined(VTSS_ARCH_LAIKA)
+#define VTSS_ACL_CNT_SIZE 1024U
+#define VTSS_ES2_CNT_SIZE 512U
+#elif defined(VTSS_ARCH_LAN969X)
+#define VTSS_ACL_CNT_SIZE 1024U
+#define VTSS_ES2_CNT_SIZE 512U
+#elif defined(VTSS_OPT_FPGA)
+#define VTSS_ACL_CNT_SIZE 32U
+#define VTSS_ES2_CNT_SIZE 512U
+#elif defined(VTSS_ARCH_LAN932X)
+#define VTSS_ACL_CNT_SIZE 512U
+#define VTSS_ES2_CNT_SIZE 512U
+#else
+#endif
+#endif
 
 #if !defined(VTSS_IS2_RSV)
 #define VTSS_IS2_RSV 0U // IS2 rules reserved internally
@@ -1212,34 +1237,46 @@ typedef struct {
 #endif /* VTSS_FEATURE_IS2 */
 
 #if defined(VTSS_FEATURE_ES0)
-#define VTSS_L26_ES0_CNT 256
 
-#define VTSS_SRVL_ES0_CNT 256
+#if defined(VTSS_ARCH_LUTON26)
+#define VTSS_ES0_CNT 256
+#endif
 
-#if defined(VTSS_ARCH_SERVAL_T)
-#define VTSS_JR2_ES0_CNT 512
+#if defined(VTSS_ARCH_OCELOT)
+#define VTSS_ES0_CNT 256
+#endif
+
+#if defined(VTSS_ARCH_LAN966X)
+#if defined(VTSS_STREAM_CNT)
+#define VTSS_ES0_CNT VTSS_STREAM_CNT
 #else
-#define VTSS_JR2_ES0_CNT 4096
-#endif /* VTSS_ARCH_SERVAL_T */
+#define VTSS_ES0_CNT 256
+#endif
+#endif
 
 #if defined(VTSS_ARCH_JAGUAR_2)
-#define VTSS_ES0_CNT VTSS_JR2_ES0_CNT
-#elif defined(VTSS_ARCH_OCELOT)
-#define VTSS_ES0_CNT VTSS_SRVL_ES0_CNT
-#elif defined(VTSS_ARCH_LAN966X)
-#define VTSS_LAN966X_ES0_CNT 256U
-#define VTSS_ES0_CNT         VTSS_LAN966X_ES0_CNT
-#elif defined(VTSS_ARCH_FA)
-#if defined(VTSS_ARCH_LAN969X)
-#define VTSS_FA_ES0_CNT 1536U
-#elif defined(VTSS_ARCH_LAIKA)
-#define VTSS_FA_ES0_CNT 1024U
+#if defined(VTSS_ARCH_SERVAL_T)
+#define VTSS_ES0_CNT 512
 #else
-#define VTSS_FA_ES0_CNT 4096U
+#define VTSS_ES0_CNT 4096
+#endif /* VTSS_ARCH_SERVAL_T */
 #endif
-#define VTSS_ES0_CNT VTSS_FA_ES0_CNT
+
+#if defined(VTSS_ARCH_FA)
+#if defined(VTSS_STREAM_CNT)
+#define VTSS_ES0_CNT VTSS_STREAM_CNT
+#elif defined(VTSS_ARCH_SPARX5)
+#define VTSS_ES0_CNT 4096U
+#elif defined(VTSS_ARCH_LAN969X)
+#define VTSS_ES0_CNT 1536U
+#elif defined(VTSS_ARCH_LAIKA)
+#define VTSS_ES0_CNT 1024U
+#elif defined(VTSS_OPT_FPGA)
+#define VTSS_ES0_CNT 8U
+#elif defined(VTSS_ARCH_LAN932X)
+#define VTSS_ES0_CNT 512U
 #else
-#define VTSS_ES0_CNT VTSS_L26_ES0_CNT
+#endif
 #endif
 
 /* ES0 information */
@@ -1252,16 +1289,23 @@ typedef struct {
 } vtss_es0_info_t;
 #endif /* VTSS_FEATURE_ES0 */
 
-#if defined(VTSS_ARCH_SPARX5)
-#define VTSS_FA_ES2_CNT 2048 /* 1024 rows allowing 2048 half rules */
+// Number of ES2 half rules
+#if defined(VTSS_FEATURE_ES2) && VTSS_OPT_LIGHT && !defined(VTSS_OPT_FPGA)
+#define VTSS_ES2_CNT 64U /* E-VACL/E-PACL rules */
+#elif defined(VTSS_ARCH_SPARX5)
+#define VTSS_ES2_CNT 2048U
+#elif defined(VTSS_ARCH_LAN969X)
+#define VTSS_ES2_CNT 512U
 #elif defined(VTSS_ARCH_LAIKA)
-#define VTSS_FA_ES2_CNT 64 /* 64 rows allowing 128 half rules */
+#define VTSS_ES2_CNT 64U
+#elif defined(VTSS_OPT_FPGA)
+#define VTSS_ES2_CNT 8U
+#elif defined(VTSS_ARCH_LAN932X)
+#define VTSS_ES2_CNT 256U
 #else
-#define VTSS_FA_ES2_CNT 512U /* 512 rows allowing 256 half rules */
 #endif
 
 #if defined(VTSS_FEATURE_ES2)
-#define VTSS_ES2_CNT VTSS_FA_ES2_CNT
 
 /* ES2 information */
 typedef struct {

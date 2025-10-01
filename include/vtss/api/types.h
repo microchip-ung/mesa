@@ -602,6 +602,10 @@ typedef u16 vtss_qos_ingress_map_id_t;
 #define VTSS_QOS_INGRESS_MAP_IDS 256U
 #elif defined(VTSS_ARCH_LAN969X)
 #define VTSS_QOS_INGRESS_MAP_IDS 64U
+#elif defined(VTSS_OPT_FPGA)
+#define VTSS_QOS_INGRESS_MAP_IDS 8U
+#elif defined(VTSS_ARCH_LAN932X)
+#define VTSS_QOS_INGRESS_MAP_IDS 32U
 #else
 #define VTSS_QOS_INGRESS_MAP_IDS 128U
 #endif
@@ -618,6 +622,10 @@ typedef u16 vtss_qos_egress_map_id_t;
 #define VTSS_QOS_EGRESS_MAP_IDS 512U
 #elif defined(VTSS_ARCH_LAN969X)
 #define VTSS_QOS_EGRESS_MAP_IDS 128U
+#elif defined(VTSS_OPT_FPGA)
+#define VTSS_QOS_EGRESS_MAP_IDS 16U
+#elif defined(VTSS_ARCH_LAN932X)
+#define VTSS_QOS_EGRESS_MAP_IDS 64U
 #else
 #define VTSS_QOS_EGRESS_MAP_IDS 256U
 #endif
@@ -1150,7 +1158,9 @@ typedef enum {
  ****************************************************************************/
 /** \brief ACL policer number */
 typedef u32 vtss_acl_policer_no_t;
-#if defined(VTSS_ARCH_JAGUAR_2) || defined(VTSS_ARCH_FA)
+#if defined(VTSS_OPT_FPGA)
+#define VTSS_ACL_POLICERS 8U /**< Number of ACL policers */
+#elif defined(VTSS_ARCH_JAGUAR_2) || defined(VTSS_ARCH_FA)
 #define VTSS_ACL_POLICERS 32U /**< Number of ACL policers */
 #else
 #define VTSS_ACL_POLICERS 16U /**< Number of ACL policers */

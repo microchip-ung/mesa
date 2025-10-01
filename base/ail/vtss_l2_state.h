@@ -44,12 +44,19 @@ typedef struct {
 
 #if defined(VTSS_ARCH_FA)
 #if VTSS_OPT_LIGHT
-#define VTSS_PGID_FA 128U
+#define VTSS_PGIDS 128U
+#elif defined(VTSS_ARCH_SPARX5)
+#define VTSS_PGIDS (2048U + 65U)
+#elif defined(VTSS_ARCH_LAIKA)
+#define VTSS_PGIDS (1024U + 32U)
+#elif defined(VTSS_ARCH_LAN969X)
+#define VTSS_PGIDS (1024U + 30U)
+#elif defined(VTSS_OPT_FPGA)
+#define VTSS_PGIDS (328U + 18U)
+#elif defined(VTSS_ARCH_LAN932X)
+#define VTSS_PGIDS (512U + 18U)
 #else
-#define VTSS_PGID_FA (2048 + 65)
 #endif
-#undef VTSS_PGIDS
-#define VTSS_PGIDS VTSS_PGID_FA
 #endif /* VTSS_ARCH_FA */
 
 /* Pseudo PGID for IPv4/IPv6 MC */
@@ -93,6 +100,8 @@ void vtss_mach_macl_set(vtss_vid_mac_t *vid_mac, u32 mach, u32 macl);
 #define VTSS_MAC_INDEX_VID_CNT 4
 #if defined(VTSS_ARCH_LAN969X)
 #define VTSS_MAC_INDEX_CNT 4096
+#elif defined(VTSS_OPT_FPGA)
+#define VTSS_MAC_INDEX_CNT 16
 #else
 #define VTSS_MAC_INDEX_CNT 2048
 #endif

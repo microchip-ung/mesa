@@ -101,10 +101,7 @@
 #define RT_HSCH_MAX_RATE_QSHP_GROUP_3 10485680
 #define RT_LB_GROUP_CNT               6
 #define RT_LB_SET_CNT                 512
-#define RT_ACL_CNT_SIZE               1024
-#define RT_ES2_CNT_SIZE               512
 #define RT_IP6PFX_CNT                 16
-#define RT_PGID_FA                    (1024 + 32)
 #define RT_DSM_CAL_MAX_DEVS_PER_TAXI  8
 #define RT_DSM_CAL_TAXIS              4
 #define RT_EXT_CLK_PIN                4 // PIN configuration for external clock
@@ -151,10 +148,7 @@
 #endif
 #define RT_LB_GROUP_CNT              10U
 #define RT_LB_SET_CNT                4615U
-#define RT_ACL_CNT_SIZE              4096U
-#define RT_ES2_CNT_SIZE              2048U
 #define RT_IP6PFX_CNT                512U
-#define RT_PGID_FA                   (2048U + 65U)
 #define RT_DSM_CAL_MAX_DEVS_PER_TAXI 13U
 #define RT_DSM_CAL_TAXIS             8U
 #define RT_EXT_CLK_PIN               1U // PIN configuration for external clock
@@ -197,10 +191,7 @@
 #define RT_HSCH_MAX_RATE_QSHP_GROUP_3 10485680U
 #define RT_LB_GROUP_CNT               5U
 #define RT_LB_SET_CNT                 496U
-#define RT_ACL_CNT_SIZE               1024U
-#define RT_ES2_CNT_SIZE               512U
 #define RT_IP6PFX_CNT                 256U
-#define RT_PGID_FA                    (1024U + 30U)
 #define RT_DSM_CAL_MAX_DEVS_PER_TAXI  10U
 #define RT_DSM_CAL_TAXIS              5U
 #define RT_EXT_CLK_PIN                4U // PIN configuration for external clock
@@ -210,7 +201,6 @@
 #endif
 
 #if defined(VTSS_ARCH_LAN932X)
-// TBD
 #define RT_CHIP_PORTS                 18U
 #define RT_SERDES_10G_START           0U
 #define RT_SERDES_25G_START           0U
@@ -240,11 +230,8 @@
 #define RT_HSCH_MAX_RATE_QSHP_GROUP_2 6553550U
 #define RT_HSCH_MAX_RATE_QSHP_GROUP_3 10485680U
 #define RT_LB_GROUP_CNT               5U
-#define RT_LB_SET_CNT                 496U
-#define RT_ACL_CNT_SIZE               1024U
-#define RT_ES2_CNT_SIZE               512U
+#define RT_LB_SET_CNT                 272U
 #define RT_IP6PFX_CNT                 256U
-#define RT_PGID_FA                    (1024U + 30U)
 #define RT_DSM_CAL_MAX_DEVS_PER_TAXI  10U
 #define RT_DSM_CAL_TAXIS              3U
 #define RT_EXT_CLK_PIN                4U // PIN configuration for external clock

@@ -2976,8 +2976,8 @@ vtss_rc vtss_lan966x_vcap_init(vtss_state_t *vtss_state, vtss_init_cmd_t cmd)
     switch (cmd) {
     case VTSS_INIT_CMD_CREATE:
         // IS1
-        is1->max_count = (VTSS_LAN966X_IS1_CNT / 4);
-        is1->max_rule_count = VTSS_LAN966X_IS1_CNT;
+        is1->max_count = (VTSS_IS1_CNT / 4);
+        is1->max_rule_count = VTSS_IS1_CNT;
         is1->entry_get = lan966x_is1_entry_get;
         is1->entry_add = lan966x_is1_entry_add;
         is1->entry_del = lan966x_is1_entry_del;
@@ -2985,8 +2985,8 @@ vtss_rc vtss_lan966x_vcap_init(vtss_state_t *vtss_state, vtss_init_cmd_t cmd)
 
 #if defined(VTSS_FEATURE_IS2)
         // IS2
-        is2->max_count = (VTSS_LAN966X_IS2_CNT / 4);
-        is2->max_rule_count = VTSS_LAN966X_IS2_CNT;
+        is2->max_count = (VTSS_IS2_CNT / 4);
+        is2->max_rule_count = VTSS_IS2_CNT;
         is2->entry_get = lan966x_is2_entry_get;
         is2->entry_add = lan966x_is2_entry_add;
         is2->entry_del = lan966x_is2_entry_del;
