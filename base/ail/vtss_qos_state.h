@@ -333,36 +333,39 @@ vtss_rc vtss_cmn_qos_map_del(struct vtss_state_s *vtss_state,
 
 #if defined(VTSS_FEATURE_QOS_HSCH_LEAK_LISTS)
 
+// Number of layers (L0, L1, L2 and QSCH)
+#define VTSS_HSCH_LAYERS 4U
+
+// Number of scheduler elements in layer 0/1/2
 #if defined(VTSS_ARCH_SERVAL_T)
-#define VTSS_HSCH_LAYERS   4                      /**< Number of layers (L0, L1, L2 and QSCH) */
-#define VTSS_HSCH_L0_SES   416                    /**< Number of scheduler elements in layer 0 */
-#define VTSS_HSCH_L1_SES   64                     /**< Number of scheduler elements in layer 1 */
-#define VTSS_HSCH_L2_SES   15                     /**< Number of scheduler elements in layer 2 */
-#define VTSS_HSCH_L3_QSHPS (VTSS_HSCH_L0_SES * 2) /**< Number of queue shapers in layer 3 */
-#elif defined(VTSS_ARCH_JAGUAR_2_B)
-#define VTSS_HSCH_LAYERS 3    /**< Number of layers (L0, L1 and L2) */
-#define VTSS_HSCH_L0_SES 4096 /**< Number of scheduler elements in layer 0 */
-#define VTSS_HSCH_L1_SES 64   /**< Number of scheduler elements in layer 1 */
-#define VTSS_HSCH_L2_SES 57   /**< Number of scheduler elements in layer 2 */
-#elif defined(VTSS_ARCH_JAGUAR_2_C)
-#define VTSS_HSCH_LAYERS   4                      /**< Number of layers (L0, L1, L2 and QSCH) */
-#define VTSS_HSCH_L0_SES   3400                   /**< Number of scheduler elements in layer 0 */
-#define VTSS_HSCH_L1_SES   64                     /**< Number of scheduler elements in layer 1 */
-#define VTSS_HSCH_L2_SES   57                     /**< Number of scheduler elements in layer 2 */
-#define VTSS_HSCH_L3_QSHPS (VTSS_HSCH_L0_SES * 2) /**< Number of queue shapers in layer 3 */
-#elif defined(VTSS_ARCH_FA)
-#define VTSS_HSCH_LAYERS 4U /**< Number of layers (L0, L1, L2 and QSCH) */
-#if defined(VTSS_ARCH_LAN969X) && VTSS_OPT_LIGHT
-#define VTSS_HSCH_L0_SES 1120U /**< Number of scheduler elements in layer 0 */
-#define VTSS_HSCH_L1_SES 32U   /**< Number of scheduler elements in layer 1 */
-#define VTSS_HSCH_L2_SES 35U   /**< Number of scheduler elements in layer 2 */
+#define VTSS_HSCH_L0_SES 416
+#define VTSS_HSCH_L1_SES 64
+#define VTSS_HSCH_L2_SES 15
+#elif defined(VTSS_ARCH_JAGUAR_2)
+#define VTSS_HSCH_L0_SES 3400
+#define VTSS_HSCH_L1_SES 64
+#define VTSS_HSCH_L2_SES 57
+#elif defined(VTSS_ARCH_SPARX5)
+#define VTSS_HSCH_L0_SES 5040U
+#define VTSS_HSCH_L1_SES 64U
+#define VTSS_HSCH_L2_SES 70U
+#elif defined(VTSS_ARCH_LAN969X)
+#define VTSS_HSCH_L0_SES 1120U
+#define VTSS_HSCH_L1_SES 32U
+#define VTSS_HSCH_L2_SES 35U
+#elif defined(VTSS_ARCH_LAIKA)
+#define VTSS_HSCH_L0_SES 1480U
+#define VTSS_HSCH_L1_SES 32U
+#define VTSS_HSCH_L2_SES 32U
+#elif defined(VTSS_ARCH_LAN932X)
+#define VTSS_HSCH_L0_SES 672U
+#define VTSS_HSCH_L1_SES 23U
+#define VTSS_HSCH_L2_SES 23U
 #else
-#define VTSS_HSCH_L0_SES 5040U /**< Number of scheduler elements in layer 0 */
-#define VTSS_HSCH_L1_SES 64U   /**< Number of scheduler elements in layer 1 */
-#define VTSS_HSCH_L2_SES 70U   /**< Number of scheduler elements in layer 2 */
 #endif
-#define VTSS_HSCH_L3_QSHPS (VTSS_HSCH_L0_SES * 2U) /**< Number of queue shapers in layer 3 */
-#endif                                             /* defined(VTSS_ARCH_SERVAL_T) */
+
+// Number of queue shapers in layer 3 is two times the number of L0 elements
+#define VTSS_HSCH_L3_QSHPS (VTSS_HSCH_L0_SES * 2U)
 
 // Number of inputs in layers
 #define VTSS_LEGACY_L0_INPUT_CNT 72
@@ -476,23 +479,21 @@ typedef struct {
 #define VTSS_TAS_NUMBER_OF_LISTS    128U
 #define VTSS_TAS_NUMBER_OF_PROFILES 100U
 #define VTSS_TAS_NUMBER_OF_ENTRIES  10000U
-#endif
-#if defined(VTSS_ARCH_LAN969X)
+#elif defined(VTSS_ARCH_LAN969X)
 #define VTSS_TAS_NUMBER_OF_LISTS    60U
 #define VTSS_TAS_NUMBER_OF_PROFILES 30U
 #define VTSS_TAS_NUMBER_OF_ENTRIES  3000U
-#endif
-#if defined(VTSS_ARCH_LAIKA)
+#elif defined(VTSS_ARCH_LAIKA)
 #define VTSS_TAS_NUMBER_OF_LISTS    64U
 #define VTSS_TAS_NUMBER_OF_PROFILES 32U
 #define VTSS_TAS_NUMBER_OF_ENTRIES  3200U
-#endif
-#if defined(VTSS_ARCH_LAN932X)
-// TBD: TAS numbers
-#define VTSS_TAS_NUMBER_OF_LISTS    64U
+#elif defined(VTSS_ARCH_LAN932X)
+#define VTSS_TAS_NUMBER_OF_LISTS    36U
 #define VTSS_TAS_NUMBER_OF_PROFILES 18U
-#define VTSS_TAS_NUMBER_OF_ENTRIES  1000U
+#define VTSS_TAS_NUMBER_OF_ENTRIES  1800U
+#else
 #endif
+
 #if VTSS_OPT_LIGHT
 /* Number of entries per block. This is the minimum allocated number of entries for a list */
 #define VTSS_TAS_NUMBER_OF_ENTRIES_PER_BLOCK 8U

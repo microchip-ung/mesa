@@ -1701,9 +1701,8 @@ static void taxi2ports(vtss_state_t *vtss_state, u32 taxi, u32 *port_ptr)
 #if defined(VTSS_ARCH_LAN932X)
     // TBD
     static const u32 taxi_ports[RT_DSM_CAL_TAXIS][RT_DSM_CAL_MAX_DEVS_PER_TAXI] = {
-        {0U,  1U,  2U,  3U,  8U,  9U,  12U, 14U, 15U, 99U},
-        {4U,  5U,  6U,  7U,  10U, 11U, 13U, 16U, 17U, 99U},
-        {18U, 19U, 99U, 99U, 99U, 99U, 99U, 99U, 99U, 99U},
+        {0U, 1U, 2U, 3U, 8U,  9U,  12U, 14U, 15U},
+        {4U, 5U, 6U, 7U, 10U, 11U, 13U, 16U, 17U},
     };
 #endif
 #if defined(VTSS_ARCH_LAIKA)

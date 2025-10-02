@@ -71,43 +71,27 @@
 
 // CIL constants, which are different for FA/LA/LK
 #if defined(VTSS_ARCH_LAIKA)
-#define RT_CHIP_PORTS                 32U
-#define RT_SERDES_10G_START           0
-#define RT_SERDES_25G_START           0
-#define RT_SERDES_CNT                 16
-#define RT_CMU_CNT                    6
-#define RT_BUFFER_MEMORY              4194304
-#define RT_BUFFER_REFERENCE           22795
-#define RT_RES_CFG_MAX_PORT_IDX       296
-#define RT_RES_CFG_MAX_PRIO_IDX       333
-#define RT_RES_CFG_MAX_COLOUR_IDX     341
-#define RT_CORE_QUEUE_CNT             11914
-#define RT_TAS_NUMBER_OF_LISTS        64
-#define RT_TAS_NUMBER_OF_PROFILES     32
-#define RT_TAS_NUMBER_OF_ENTRIES      3200
-#define RT_HSCH_LAYERS                4
-#define RT_HSCH_L0_SES                1480
-#define RT_HSCH_SE_HIGH               1184
-#define RT_HSCH_L1_SES                37
-#define RT_HSCH_L2_SES                37
-#define RT_HSCH_L3_QSHPS              (1480 * 2)
-#define RT_HSCH_MAX_RATE_GROUP_0      655355
-#define RT_HSCH_MAX_RATE_GROUP_1      1048568
-#define RT_HSCH_MAX_RATE_GROUP_2      6553550
-#define RT_HSCH_MAX_RATE_GROUP_3      10485680
-#define RT_HSCH_MAX_RATE_QSHP_GROUP_0 1048568
-#define RT_HSCH_MAX_RATE_QSHP_GROUP_1 2621420
-#define RT_HSCH_MAX_RATE_QSHP_GROUP_2 6553550
-#define RT_HSCH_MAX_RATE_QSHP_GROUP_3 10485680
-#define RT_LB_GROUP_CNT               6
-#define RT_LB_SET_CNT                 512
-#define RT_IP6PFX_CNT                 16
-#define RT_DSM_CAL_MAX_DEVS_PER_TAXI  8
-#define RT_DSM_CAL_TAXIS              4
-#define RT_EXT_CLK_PIN                4 // PIN configuration for external clock
-#define RT_ALT_LDST_PIN               5
-#define RT_ALT_PPS_PIN                4
-#define RT_TOD_ACC_PIN                7 // The last PTP pin is not connected to GPIO but can be used for TOD access
+#define RT_CHIP_PORTS                32U
+#define RT_SERDES_10G_START          0
+#define RT_SERDES_25G_START          0
+#define RT_SERDES_CNT                16
+#define RT_CMU_CNT                   6
+#define RT_BUFFER_MEMORY             4194304
+#define RT_BUFFER_REFERENCE          22795
+#define RT_RES_CFG_MAX_PORT_IDX      296
+#define RT_RES_CFG_MAX_PRIO_IDX      333
+#define RT_RES_CFG_MAX_COLOUR_IDX    341
+#define RT_CORE_QUEUE_CNT            11914
+#define RT_HSCH_SE_HIGH              1184
+#define RT_LB_GROUP_CNT              6
+#define RT_LB_SET_CNT                512
+#define RT_IP6PFX_CNT                16
+#define RT_DSM_CAL_MAX_DEVS_PER_TAXI 8
+#define RT_DSM_CAL_TAXIS             4
+#define RT_EXT_CLK_PIN               4 // PIN configuration for external clock
+#define RT_ALT_LDST_PIN              5
+#define RT_ALT_PPS_PIN               4
+#define RT_TOD_ACC_PIN               7 // The last PTP pin is not connected to GPIO but can be used for TOD access
 #endif
 
 #if defined(VTSS_ARCH_SPARX5)
@@ -122,15 +106,6 @@
 #define RT_RES_CFG_MAX_PRIO_IDX   630
 #define RT_RES_CFG_MAX_COLOUR_IDX 638
 #define RT_CORE_QUEUE_CNT         40460
-#define RT_TAS_NUMBER_OF_LISTS    128
-#define RT_TAS_NUMBER_OF_PROFILES 100
-#define RT_TAS_NUMBER_OF_ENTRIES  10000
-#define RT_HSCH_LAYERS            4
-#define RT_HSCH_L0_SES            5040
-#define RT_HSCH_SE_HIGH           4480
-#define RT_HSCH_L1_SES            64
-#define RT_HSCH_L2_SES            70
-#define RT_HSCH_L3_QSHPS          (5040 * 2)
 #define RT_HSCH_MAX_RATE_GROUP_0  1048568
 #define RT_HSCH_MAX_RATE_GROUP_1  2621420
 #define RT_HSCH_MAX_RATE_GROUP_2  10485680
@@ -140,11 +115,6 @@
 #define RT_HSCH_MAX_RATE_QSHP_GROUP_1 0
 #define RT_HSCH_MAX_RATE_QSHP_GROUP_2 0
 #define RT_HSCH_MAX_RATE_QSHP_GROUP_3 0
-#else
-#define RT_HSCH_MAX_RATE_QSHP_GROUP_0 1048568
-#define RT_HSCH_MAX_RATE_QSHP_GROUP_1 2621420
-#define RT_HSCH_MAX_RATE_QSHP_GROUP_2 6553550
-#define RT_HSCH_MAX_RATE_QSHP_GROUP_3 10485680
 #endif
 #define RT_LB_GROUP_CNT              10U
 #define RT_LB_SET_CNT                4615U
@@ -161,83 +131,54 @@
 #endif
 
 #if defined(VTSS_ARCH_LAN969X)
-#define RT_CHIP_PORTS                 30U
-#define RT_SERDES_10G_START           0U
-#define RT_SERDES_25G_START           0U
-#define RT_SERDES_CNT                 10U
-#define RT_CMU_CNT                    6U
-#define RT_BUFFER_MEMORY              1572864U
-#define RT_BUFFER_REFERENCE           8548U
-#define RT_RES_CFG_MAX_PORT_IDX       280U
-#define RT_RES_CFG_MAX_PRIO_IDX       315U
-#define RT_RES_CFG_MAX_COLOUR_IDX     323U
-#define RT_CORE_QUEUE_CNT             9030U
-#define RT_TAS_NUMBER_OF_LISTS        60U
-#define RT_TAS_NUMBER_OF_PROFILES     30U
-#define RT_TAS_NUMBER_OF_ENTRIES      3000U
-#define RT_HSCH_LAYERS                4U
-#define RT_HSCH_L0_SES                1120U
-#define RT_HSCH_SE_HIGH               1120U
-#define RT_HSCH_L1_SES                32U
-#define RT_HSCH_L2_SES                35U
-#define RT_HSCH_L3_QSHPS              1120U
-#define RT_HSCH_MAX_RATE_GROUP_0      655355U
-#define RT_HSCH_MAX_RATE_GROUP_1      1048568U
-#define RT_HSCH_MAX_RATE_GROUP_2      6553550U
-#define RT_HSCH_MAX_RATE_GROUP_3      10485680U
-#define RT_HSCH_MAX_RATE_QSHP_GROUP_0 1048568U
-#define RT_HSCH_MAX_RATE_QSHP_GROUP_1 2621420U
-#define RT_HSCH_MAX_RATE_QSHP_GROUP_2 6553550U
-#define RT_HSCH_MAX_RATE_QSHP_GROUP_3 10485680U
-#define RT_LB_GROUP_CNT               5U
-#define RT_LB_SET_CNT                 496U
-#define RT_IP6PFX_CNT                 256U
-#define RT_DSM_CAL_MAX_DEVS_PER_TAXI  10U
-#define RT_DSM_CAL_TAXIS              5U
-#define RT_EXT_CLK_PIN                4U // PIN configuration for external clock
-#define RT_ALT_LDST_PIN               5U
-#define RT_ALT_PPS_PIN                4U
-#define RT_TOD_ACC_PIN                7U // The last PTP pin is used for TOD access
+#define RT_CHIP_PORTS                30U
+#define RT_SERDES_10G_START          0U
+#define RT_SERDES_25G_START          0U
+#define RT_SERDES_CNT                10U
+#define RT_CMU_CNT                   6U
+#define RT_BUFFER_MEMORY             1572864U
+#define RT_BUFFER_REFERENCE          8548U
+#define RT_RES_CFG_MAX_PORT_IDX      280U
+#define RT_RES_CFG_MAX_PRIO_IDX      315U
+#define RT_RES_CFG_MAX_COLOUR_IDX    323U
+#define RT_CORE_QUEUE_CNT            9030U
+#define RT_LB_GROUP_CNT              5U
+#define RT_LB_SET_CNT                496U
+#define RT_IP6PFX_CNT                256U
+#define RT_DSM_CAL_MAX_DEVS_PER_TAXI 10U
+#define RT_DSM_CAL_TAXIS             5U
+#define RT_EXT_CLK_PIN               4U // PIN configuration for external clock
+#define RT_ALT_LDST_PIN              5U
+#define RT_ALT_PPS_PIN               4U
+#define RT_TOD_ACC_PIN               7U // The last PTP pin is used for TOD access
 #endif
 
 #if defined(VTSS_ARCH_LAN932X)
-#define RT_CHIP_PORTS                 18U
-#define RT_SERDES_10G_START           0U
-#define RT_SERDES_25G_START           0U
-#define RT_SERDES_CNT                 10U
-#define RT_CMU_CNT                    6U
-#define RT_BUFFER_MEMORY              1572864U
-#define RT_BUFFER_REFERENCE           8548U
-#define RT_RES_CFG_MAX_PORT_IDX       280U
-#define RT_RES_CFG_MAX_PRIO_IDX       315U
-#define RT_RES_CFG_MAX_COLOUR_IDX     323U
-#define RT_CORE_QUEUE_CNT             9030U
-#define RT_TAS_NUMBER_OF_LISTS        VTSS_TAS_NUMBER_OF_LISTS
-#define RT_TAS_NUMBER_OF_PROFILES     VTSS_TAS_NUMBER_OF_PROFILES
-#define RT_TAS_NUMBER_OF_ENTRIES      VTSS_TAS_NUMBER_OF_ENTRIES
-#define RT_HSCH_LAYERS                4U
-#define RT_HSCH_L0_SES                1120U
-#define RT_HSCH_SE_HIGH               1120U
-#define RT_HSCH_L1_SES                32U
-#define RT_HSCH_L2_SES                35U
-#define RT_HSCH_L3_QSHPS              1120U
-#define RT_HSCH_MAX_RATE_GROUP_0      655355U
-#define RT_HSCH_MAX_RATE_GROUP_1      1048568U
-#define RT_HSCH_MAX_RATE_GROUP_2      6553550U
-#define RT_HSCH_MAX_RATE_GROUP_3      10485680U
-#define RT_HSCH_MAX_RATE_QSHP_GROUP_0 1048568U
-#define RT_HSCH_MAX_RATE_QSHP_GROUP_1 2621420U
-#define RT_HSCH_MAX_RATE_QSHP_GROUP_2 6553550U
-#define RT_HSCH_MAX_RATE_QSHP_GROUP_3 10485680U
-#define RT_LB_GROUP_CNT               5U
-#define RT_LB_SET_CNT                 272U
-#define RT_IP6PFX_CNT                 256U
-#define RT_DSM_CAL_MAX_DEVS_PER_TAXI  10U
-#define RT_DSM_CAL_TAXIS              3U
-#define RT_EXT_CLK_PIN                4U // PIN configuration for external clock
-#define RT_ALT_LDST_PIN               5U
-#define RT_ALT_PPS_PIN                4U
-#define RT_TOD_ACC_PIN                7U // The last PTP pin is used for TOD access
+#define RT_CHIP_PORTS       18U
+#define RT_SERDES_10G_START 0U
+#define RT_SERDES_25G_START 0U
+#define RT_SERDES_CNT       10U
+#define RT_CMU_CNT          6U
+#if defined(VTSS_OPT_FPGA)
+#define RT_BUFFER_MEMORY    131072U // 128 KB
+#define RT_BUFFER_REFERENCE 841U    // QLIMIT_SHR_TOP default plus 10
+#else
+#define RT_BUFFER_MEMORY    524288U // 512 KB
+#define RT_BUFFER_REFERENCE 3361U   // QLIMIT_SHR_TOP default plus 10
+#endif
+#define RT_RES_CFG_MAX_PORT_IDX      184U // RES_CFG: RT_CHIP_PORTS_ALL * 8
+#define RT_RES_CFG_MAX_PRIO_IDX      207U // RES_CFG: (RT_CHIP_PORTS_ALL + 1) * 8
+#define RT_RES_CFG_MAX_COLOUR_IDX    215U // RES_CFG: (RT_CHIP_PORTS_ALL + 1) * 8 + 8
+#define RT_CORE_QUEUE_CNT            9030U
+#define RT_LB_GROUP_CNT              5U   // LBGRP_TBL length
+#define RT_LB_SET_CNT                272U // LBSET_TBL length
+#define RT_IP6PFX_CNT                0U   // VCAP_IP6PFX length
+#define RT_DSM_CAL_MAX_DEVS_PER_TAXI 9U   // Maximum devices per taxi
+#define RT_DSM_CAL_TAXIS             2U   // TAXI_CAL_CFG length minus 1
+#define RT_EXT_CLK_PIN               4U   // PIN configuration for external clock
+#define RT_ALT_LDST_PIN              5U
+#define RT_ALT_PPS_PIN               4U
+#define RT_TOD_ACC_PIN               7U // The last PTP pin is used for TOD access
 #endif
 
 // Buffer cell size
@@ -258,6 +199,24 @@
 #define SE_PERIOD 8U
 #endif
 
+// HSCH constants
+#define RT_HSCH_LAYERS   VTSS_HSCH_LAYERS
+#define RT_HSCH_L0_SES   VTSS_HSCH_L0_SES
+#define RT_HSCH_L1_SES   VTSS_HSCH_L1_SES
+#define RT_HSCH_L2_SES   VTSS_HSCH_L2_SES
+#define RT_HSCH_L3_QSHPS VTSS_HSCH_L3_QSHPS
+#if !defined(RT_HSCH_MAX_RATE_GROUP_0)
+#define RT_HSCH_MAX_RATE_GROUP_0 655355U
+#define RT_HSCH_MAX_RATE_GROUP_1 1048568U
+#define RT_HSCH_MAX_RATE_GROUP_2 6553550U
+#define RT_HSCH_MAX_RATE_GROUP_3 10485680U
+#endif
+#if !defined(RT_HSCH_MAX_RATE_QSHP_GROUP_0)
+#define RT_HSCH_MAX_RATE_QSHP_GROUP_0 1048568U
+#define RT_HSCH_MAX_RATE_QSHP_GROUP_1 2621420U
+#define RT_HSCH_MAX_RATE_QSHP_GROUP_2 6553550U
+#define RT_HSCH_MAX_RATE_QSHP_GROUP_3 10485680U
+#endif
 // HSCH scheduler elements
 #define FA_HSCH_L0_SE(port, queue)                                                                 \
     (FA_TGT != 0) ? ((64U * (port)) + (8U * (queue))) : LA_HSCH_L0_SE((port), (queue))
@@ -270,6 +229,9 @@
 #define LA_HSCH_L0_SE(port, queue) ((32U * (port)) + (4U * (queue)))
 
 // TAS constants
+#define RT_TAS_NUMBER_OF_LISTS             VTSS_TAS_NUMBER_OF_LISTS
+#define RT_TAS_NUMBER_OF_PROFILES          VTSS_TAS_NUMBER_OF_PROFILES
+#define RT_TAS_NUMBER_OF_ENTRIES           VTSS_TAS_NUMBER_OF_ENTRIES
 #define RT_TAS_NUMBER_OF_ENTRIES_PER_BLOCK 32U
 #define RT_TAS_NUMBER_OF_BLOCKS_PER_ROW                                                            \
     (VTSS_QOS_TAS_GCL_LEN_MAX / VTSS_TAS_NUMBER_OF_ENTRIES_PER_BLOCK)

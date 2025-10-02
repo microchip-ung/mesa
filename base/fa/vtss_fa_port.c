@@ -45,7 +45,6 @@ BOOL fla_port_is_2G5(vtss_state_t *vtss_state, u32 port)
     return (port >= 1U && port <= 31U) && ((port % 2U) == 1U);
 #endif
 #if defined(VTSS_ARCH_LAN932X)
-    // TBD
     return FALSE;
 #endif
 }
