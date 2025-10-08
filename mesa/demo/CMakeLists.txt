@@ -205,6 +205,8 @@ macro(IMG_TARGET)
     endforeach()
 
     set(cmd ${cmd} -l $<TARGET_FILE_NAME:${A_APP}>@/usr/bin/mesa-demo)
+    set(cmd ${cmd} -l ../tmp/resolv.conf.dhclient@/etc/resolv.conf.dhclient)
+    set(cmd ${cmd} -l ../mnt/dropbear@/etc/dropbear)
 
     # Add overlays
     set(cmd ${cmd} -i ${CMAKE_CURRENT_SOURCE_DIR}/overlay)
