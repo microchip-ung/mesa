@@ -746,8 +746,11 @@ vtss_rc vtss_spi_slave_init(const vtss_spi_slave_init_t *const conf)
     }
 #else // Not VTSS_ARCH_LUTON26
     u32 if_ctrl = 0U, if_cfgstat, value;
-#ifdef VTSS_ARCH_SPARX5
+#if defined(VTSS_ARCH_SPARX5)
     u32 base_addr = 0x40406A;
+    u32 chip_id;
+#elif defined(VTSS_ARCH_LAN932X)
+    u32 base_addr = 0U;
     u32 chip_id;
 #else
     u32 base_addr = 0U;
@@ -755,9 +758,12 @@ vtss_rc vtss_spi_slave_init(const vtss_spi_slave_init_t *const conf)
 
     VTSS_D("enter");
 
-#ifdef VTSS_ARCH_SPARX5
+#if defined(VTSS_ARCH_SPARX5)
     conf->reg_read(0, 0x404000, &chip_id);
     VTSS_D("chipid: 0x%08x", chip_id);
+#elif defined(VTSS_ARCH_LAN932X)
+    conf->reg_read(0, 0x604000, &chip_id);
+    VTSS_D("lan932x/chipid: 0x%08x", chip_id);
 #endif
 
     if (conf->endian == VTSS_SPI_ENDIAN_BIG) {
