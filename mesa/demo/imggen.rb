@@ -87,6 +87,25 @@ $machines = {
         :rootfs => "#{$bsp}/arm64-armv8_a-linux-gnu/xstax/release/rootfs.tar",
     },
 
+    "lan932x_on_lan966x" => {
+        :arch => "arm",
+        :kernel => "#{$bsp}/arm-cortex_a8-linux-gnu/standalone/release/mscc-linux-kernel.bin.gz",
+        :kerneladdr  => "<0x60208000>",
+        :kernelentry => "<0x60208000>",
+        :ramdiscaddr => "<0x68000000>",
+        :kcomp => "gzip",
+        :dt => [
+          {
+            :file => "#{$bsp}/arm-cortex_a8-linux-gnu/standalone/release/lan966x-pcb8291.dtb",
+            :overlays => [
+                { :name => "lan9662_ung8291_0_at_lan966x", :file => "#{$p_mesa}/meba/dt/lan966x_hb_fpga.dtbo"},
+            ]
+          },
+        ],
+        :fdtaddr => "<0x67e00000>",
+        :rootfs => "#{$bsp}/arm-cortex_a8-linux-gnu/standalone/release/rootfs.tar",
+    },
+
     "lan966x" => {
         :arch => "arm",
         :kernel => "#{$bsp}/arm-cortex_a8-linux-gnu/xstax/release/mscc-linux-kernel.bin.gz",
@@ -541,7 +560,7 @@ def basic_rootfs install_dir
 
     $o[:symlink].each do |l|
         if l =~ /(.*)@(.*)/
-            sys "ln -s #{$1} #{install_dir}/#{$2}"
+            sys "ln -sf #{$1} #{install_dir}/#{$2}"
         end
     end
 end
