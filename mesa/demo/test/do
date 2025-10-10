@@ -6,7 +6,7 @@
 set -e
 
 if (( $# < 2 )); then
-   echo "Usage: $0 all|fam|ca1/ca2/oc/st/j2/mr/mc/m8/fa/la [<test_server>] <test_script> [brief|clean|keep|short|skip|wait]"
+   echo "Usage: $0 all|fam|ca1/ca2/oc/st/j2/mr/mc/m8/fa/la/hb [<test_server>] <test_script> [brief|clean|keep|short|skip|wait]"
    exit
 fi
 
@@ -38,7 +38,7 @@ case $platform in
         build_list="mipsel"
         ;;
 
-    mr|mc|m8)
+    mr|mc|m8|hb)
         build_list="arm"
         ;;
 
@@ -208,6 +208,12 @@ for platform in $platform_list; do
             else
                 name=Laguna-29-port
             fi
+            ;;
+
+        hb)
+            ts=dk-t38-0
+            img=armv7_lan932x_fpga.itb
+            dir=build-arm
             ;;
 
         *)

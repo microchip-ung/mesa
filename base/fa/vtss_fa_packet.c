@@ -618,28 +618,41 @@ static vtss_rc fa_rx_frame_get_internal(vtss_state_t        *vtss_state,
 // The overall IFH layout for FireAnt and Laguna is the same, for example DST
 // starts at offset 153. But within blocks, some Laguna fields are smaller, so
 // fields may be shifted:
-// - FWD: SRC_PORT is 6/7 bits, causing upper fields to be shifted.
-// - DST: COPY_CNT is 8/9 bits, causing upper fields to be shifted.
+// - FWD: SRC_PORT varies, causing upper fields to be shifted.
+// - DST: COPY_CNT varies, causing upper fields to be shifted.
 
 // These overall offsets are used by the encode() function:
 #if defined(VTSS_ARCH_SPARX5)
-#define FWD_UPDATE_FCS       67U
-#define FWD_AFI_INJ          72U
+// SRC_PORT is 7 bits
 #define FWD_MIRROR_PROBE     53U
-#define FWD_ESO_ISDX_KEY_ENA 70U
 #define FWD_SFLOW_ID         57U
-#define DST_PDU_W16_OFFSET   195U
-#define DST_PDU_TYPE         191U
-#define DST_XVID_EXT         202U
+#define FWD_UPDATE_FCS       67U
+#define FWD_ESO_ISDX_KEY_ENA 70U
+#define FWD_AFI_INJ          72U
+// COPY_CNT is 9 bits
+#define DST_PDU_W16_OFFSET 195U
+#define DST_PDU_TYPE       191U
+#define DST_XVID_EXT       202U
 #else
-#define FWD_UPDATE_FCS       66U
-#define FWD_AFI_INJ          71U
+#if defined(VTSS_ARCH_LAN932X)
+// SRC_PORT is 5 bits
+#define FWD_MIRROR_PROBE     51U
+#define FWD_SFLOW_ID         55U
+#define FWD_UPDATE_FCS       65U
+#define FWD_ESO_ISDX_KEY_ENA 68U
+#define FWD_AFI_INJ          70U
+#else
+// SRC_PORT is 6 bits
 #define FWD_MIRROR_PROBE     52U
-#define FWD_ESO_ISDX_KEY_ENA 69U
 #define FWD_SFLOW_ID         56U
-#define DST_PDU_W16_OFFSET   194U
-#define DST_PDU_TYPE         190U
-#define DST_XVID_EXT         201U
+#define FWD_UPDATE_FCS       66U
+#define FWD_ESO_ISDX_KEY_ENA 69U
+#define FWD_AFI_INJ          71U
+#endif
+// COPY_CNT is 8 bits
+#define DST_PDU_W16_OFFSET 194U
+#define DST_PDU_TYPE       190U
+#define DST_XVID_EXT       201U
 #endif
 
 // These block offsets are used by the decode() function:
@@ -648,9 +661,14 @@ static vtss_rc fa_rx_frame_get_internal(vtss_state_t        *vtss_state,
 #define FWD_SFLOW_ID_POS 12U
 #define DST_CL_RSLT_POS  22U
 #else
+#if defined(VTSS_ARCH_LAN932X)
+#define SRC_PORT_WID     5U
+#define FWD_SFLOW_ID_POS 10U
+#else
 #define SRC_PORT_WID     6U
 #define FWD_SFLOW_ID_POS 11U
-#define DST_CL_RSLT_POS  21U
+#endif
+#define DST_CL_RSLT_POS 21U
 #endif
 
 vtss_rc vtss_cil_packet_rx_hdr_decode(const struct vtss_state_s *const   vtss_state,

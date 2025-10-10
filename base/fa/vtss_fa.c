@@ -364,7 +364,7 @@ u32 vtss_fa_clk_period(vtss_core_clock_freq_t c)
     return u;
 }
 
-#if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAIKA)
+#if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAIKA) || defined(VTSS_ARCH_LAN932X)
 static u32 vtss_fa_clk_mhz(vtss_core_clock_freq_t c) { return 1000000U / vtss_fa_clk_period(c); }
 #endif
 

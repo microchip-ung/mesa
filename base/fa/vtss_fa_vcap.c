@@ -7,17 +7,60 @@
 
 #if defined(VTSS_ARCH_FA) && defined(VTSS_FEATURE_VCAP)
 
+/* Laguna -> Hallberg VCAP changes:
+CLM_X12 -> CLM_X4 (full key)
+CLM_X6  -> CLM_X2 (half key)
+CLM_X3  -> CLM_X1 (quarter key, now covers TRI_VID)
+CLM_X2  -> N/A (was TRI_VID)
+CLM_X1  -> N/A
+CLM_X3  -> CLM_X1 (full action, now covers CLASSIFICATION/FULL/CLASS_REDUCED)
+CLM_X2  -> N/A (was CLASSIFICATION)
+CLM_X1  -> N/A (was CLASS_REDUCED)
+
+IS2_X12 -> IS2_X4 (full key)
+IS2_X6  -> IS2_X2 (half key)
+IS2_X3  -> IS2_X1 (quarter key, not used)
+IS2_X3  -> IS2_X1 (action unchanged)
+
+LPM_X6 -> LPM_X2 (half key, DBL_IP6)
+LPM_X3 -> LPM_X1 (quarter key, now covers SGL_IP4/DBL_IP4/SGL_IP6)
+LPM_X2 -> N/A (third key, was DBL_IP4)
+LPM_X1 -> N/A (sixth key, was SGL_IP4)
+LPM_X1 -> LPM_X1 (action unchanged)
+
+ES0_X1 -> ES0_X1 (key unchanged)
+ES0_X1 -> ES0_X1 (action unchanged)
+
+ES2_X12 -> ES2_X4 (full key)
+ES2_X6  -> ES2_X2 (half key)
+ES2_X3  -> ES2_X1 (quarter key, not used)
+ES2_X3  -> ES2_X1 (action unchanged)
+*/
+
 /* TG values */
 #define FA_VCAP_TG_NONE 0x00U
-#define FA_VCAP_TG_X1   0x01U
-#define FA_VCAP_TG_X2   0x02U
-#define FA_VCAP_TG_X3   0x04U
-#define FA_VCAP_TG_X6   0x08U
-#define FA_VCAP_TG_X12  0x10U
+#if defined(VTSS_ARCH_LAN932X)
+#define FA_VCAP_TG_X1 0x01U
+#define FA_VCAP_TG_X2 0x02U
+#define FA_VCAP_TG_X4 0x04U
+#else
+#define FA_VCAP_TG_X1  0x01U
+#define FA_VCAP_TG_X2  0x02U
+#define FA_VCAP_TG_X3  0x04U
+#define FA_VCAP_TG_X6  0x08U
+#define FA_VCAP_TG_X12 0x10U
+#endif
 
+// Full/half/quarter mappings
+#if defined(VTSS_ARCH_LAN932X)
+#define FA_VCAP_TG_FULL    FA_VCAP_TG_X4
+#define FA_VCAP_TG_HALF    FA_VCAP_TG_X2
+#define FA_VCAP_TG_QUARTER FA_VCAP_TG_X1
+#else
 #define FA_VCAP_TG_FULL    FA_VCAP_TG_X12
 #define FA_VCAP_TG_HALF    FA_VCAP_TG_X6
 #define FA_VCAP_TG_QUARTER FA_VCAP_TG_X3
+#endif
 
 /* VCAP types encoded in CORE_MAP */
 typedef enum {
@@ -114,47 +157,61 @@ typedef struct {
     u32                    type_width; /* Action type-group width */
 } fa_vcap_type_props_t;
 
+#if defined(VTSS_ARCH_LAN932X)
+#define FA_CLM_TGW 3U
+#define FA_CLM_TW  0U
+#define FA_XS2_TGW 3U
+#define FA_XS2_TW  0U
+#define FA_LPM_TGW 3U
+#else
+#define FA_CLM_TGW 5U
+#define FA_CLM_TW  3U
+#define FA_XS2_TGW 3U
+#define FA_XS2_TW  2U
+#define FA_LPM_TGW 4U
+#endif
+
 static const fa_vcap_type_props_t fa_vcap_type_info[FA_VCAP_TYPE_CNT] = {
     [FA_VCAP_TYPE_CLM_A] =
         {
                               .name = "CLM-A",
                               .props = &fa_vcap_info[FA_VCAP_SUPER],
-                              .tg_width = 5U,
-                              .type_width = 3U,
+                              .tg_width = FA_CLM_TGW,
+                              .type_width = FA_CLM_TW,
                               },
     [FA_VCAP_TYPE_CLM_B] =
         {
                               .name = "CLM-B",
                               .props = &fa_vcap_info[FA_VCAP_SUPER],
-                              .tg_width = 5U,
-                              .type_width = 3U,
+                              .tg_width = FA_CLM_TGW,
+                              .type_width = FA_CLM_TW,
                               },
     [FA_VCAP_TYPE_CLM_C] =
         {
                               .name = "CLM-C",
                               .props = &fa_vcap_info[FA_VCAP_SUPER],
-                              .tg_width = 5U,
-                              .type_width = 3U,
+                              .tg_width = FA_CLM_TGW,
+                              .type_width = FA_CLM_TW,
                               },
     [FA_VCAP_TYPE_IS2_A] =
         {
                               .name = "IS2-A",
                               .props = &fa_vcap_info[FA_VCAP_SUPER],
-                              .tg_width = 3U,
-                              .type_width = 2U,
+                              .tg_width = FA_XS2_TGW,
+                              .type_width = FA_XS2_TW,
                               },
     [FA_VCAP_TYPE_IS2_B] =
         {
                               .name = "IS2-B",
                               .props = &fa_vcap_info[FA_VCAP_SUPER],
-                              .tg_width = 3U,
-                              .type_width = 2U,
+                              .tg_width = FA_XS2_TGW,
+                              .type_width = FA_XS2_TW,
                               },
     [FA_VCAP_TYPE_LPM] =
         {
                               .name = "LPM",
                               .props = &fa_vcap_info[FA_VCAP_SUPER],
-                              .tg_width = 4U,
+                              .tg_width = FA_LPM_TGW,
                               .type_width = 0U,
                               },
     [FA_VCAP_TYPE_ES0] =
@@ -168,8 +225,8 @@ static const fa_vcap_type_props_t fa_vcap_type_info[FA_VCAP_TYPE_CNT] = {
         {
                               .name = "ES2",
                               .props = &fa_vcap_info[FA_VCAP_ES2],
-                              .tg_width = 3U,
-                              .type_width = 2U,
+                              .tg_width = FA_XS2_TGW,
+                              .type_width = FA_XS2_TW,
                               },
     [FA_VCAP_TYPE_IP6PFX] =
         {
@@ -401,9 +458,9 @@ static u32 fa_vcap_key_type(vtss_vcap_type_t type, vtss_vcap_key_size_t key_size
 {
     return (key_size == VTSS_VCAP_KEY_SIZE_TWELFTH || type == VTSS_VCAP_TYPE_ES0 ? FA_VCAP_TG_X1
             : key_size == VTSS_VCAP_KEY_SIZE_SIXTH                               ? FA_VCAP_TG_X2
-            : key_size == VTSS_VCAP_KEY_SIZE_QUARTER                             ? FA_VCAP_TG_X3
-            : key_size == VTSS_VCAP_KEY_SIZE_HALF                                ? FA_VCAP_TG_X6
-                                                                                 : FA_VCAP_TG_X12);
+            : key_size == VTSS_VCAP_KEY_SIZE_QUARTER ? FA_VCAP_TG_QUARTER
+            : key_size == VTSS_VCAP_KEY_SIZE_HALF    ? FA_VCAP_TG_HALF
+                                                     : FA_VCAP_TG_FULL);
 }
 
 static u32 fa_vcap_action_addr(vtss_state_t *vtss_state, vtss_vcap_type_t type, u32 port, u32 lookup)
@@ -450,12 +507,16 @@ static u32 fa_vcap_entry_addr(vtss_state_t *vtss_state, vtss_vcap_type_t type, v
 
 static u32 fa_vcap_tg_count(u32 tg)
 {
+#if defined(VTSS_ARCH_LAN932X)
+    return (tg == FA_VCAP_TG_X4 ? 4U : tg == FA_VCAP_TG_X2 ? 2U : tg == FA_VCAP_TG_X1 ? 1U : 0U);
+#else
     return (tg == FA_VCAP_TG_X12  ? 12U
             : tg == FA_VCAP_TG_X6 ? 6U
             : tg == FA_VCAP_TG_X3 ? 3U
             : tg == FA_VCAP_TG_X2 ? 2U
             : tg == FA_VCAP_TG_X1 ? 1U
                                   : 0U);
+#endif
 }
 
 static vtss_rc fa_vcap_entry_cmd(vtss_state_t   *vtss_state,
@@ -512,6 +573,10 @@ static vtss_rc fa_vcap_entry_cmd(vtss_state_t   *vtss_state,
                         tg = FA_VCAP_TG_X1;
                         w = props->tg_width;
                         if (w > 0U) {
+#if defined(VTSS_ARCH_LAN932X)
+                            tgw = ((addr % 4U) == 0U ? w : (addr % 2U) == 0U ? 2U : 1U);
+                            tg = (VTSS_EXTRACT_BITFIELD(value, 0, tgw) & ~mask);
+#else
                             tgw = ((addr % 12U) == 0U  ? w
                                    : (addr % 6U) == 0U ? (w > 3U ? 4U : 2U)
                                    : (addr % 3U) == 0U ? (w > 3U ? 3U : 1U)
@@ -522,18 +587,32 @@ static vtss_rc fa_vcap_entry_cmd(vtss_state_t   *vtss_state,
                                 /* IS2/ES2 */
                                 tg = (tg << 2U);
                             }
+#endif
                         }
                     }
+#if defined(VTSS_ARCH_LAN932X)
+                    data->tg = ((tg & FA_VCAP_TG_X1) > 0U   ? FA_VCAP_TG_X1
+                                : (tg & FA_VCAP_TG_X2) > 0U ? FA_VCAP_TG_X2
+                                : (tg & FA_VCAP_TG_X4) > 0U ? FA_VCAP_TG_X4
+                                                            : FA_VCAP_TG_NONE);
+#else
                     data->tg = ((tg & FA_VCAP_TG_X1) > 0U    ? FA_VCAP_TG_X1
                                 : (tg & FA_VCAP_TG_X2) > 0U  ? FA_VCAP_TG_X2
                                 : (tg & FA_VCAP_TG_X3) > 0U  ? FA_VCAP_TG_X3
                                 : (tg & FA_VCAP_TG_X6) > 0U  ? FA_VCAP_TG_X6
                                 : (tg & FA_VCAP_TG_X12) > 0U ? FA_VCAP_TG_X12
                                                              : FA_VCAP_TG_NONE);
+#endif
                 }
 
                 /* Calculate data and TG width */
                 tg = data->tg;
+#if defined(VTSS_ARCH_LAN932X)
+                tgw = ((j != 0U || props->tg_width == 0U || tg == FA_VCAP_TG_NONE) ? 0U
+                       : (tg > FA_VCAP_TG_X2 && (addr % 4U) == 0U)                 ? 3U
+                       : (tg > FA_VCAP_TG_X1 && (addr % 2U) == 0U)                 ? 2U
+                                                                                   : 1U);
+#else
                 tgw =
                     ((j != 0U || props->tg_width == 0U || tg == FA_VCAP_TG_NONE) ? 0U
                      : (tg > FA_VCAP_TG_X6 && (addr % 12U) == 0U)                ? 5U
@@ -546,6 +625,7 @@ static vtss_rc fa_vcap_entry_cmd(vtss_state_t   *vtss_state,
                     tgw = (tgw < 2U ? 0U : tgw - 2U);
                     tg = (tg >> 2U);
                 }
+#endif
                 w = (entry_width % 32U);
                 w = ((j == (count - 1U) && w != 0U ? w : 32U) - tgw);
                 if (cmd == FA_VCAP_CMD_READ) {
@@ -583,6 +663,9 @@ static vtss_rc fa_vcap_entry_cmd(vtss_state_t   *vtss_state,
                 if (cmd == FA_VCAP_CMD_READ && i == 0U && j == 0U) {
                     /* Read TG for first word in base address */
                     data->type = FA_VCAP_TG_X1;
+#if defined(VTSS_ARCH_LAN932X)
+                    // Action width is always zero for this platform
+#else
                     w = props->type_width;
                     if (w > 0U) {
                         tgw = ((addr % 3U) == 0U ? w : ((addr % 2U) == 0U && w > 2U) ? 2U : 1U);
@@ -597,11 +680,15 @@ static vtss_rc fa_vcap_entry_cmd(vtss_state_t   *vtss_state,
                                       : (tg & FA_VCAP_TG_X3) > 0U ? FA_VCAP_TG_X3
                                                                   : FA_VCAP_TG_NONE);
                     }
+#endif
                 }
 
                 /* Calculate data and TG width */
                 tg = data->type;
                 tgw = 0U;
+#if defined(VTSS_ARCH_LAN932X)
+                // Action width is always zero for this platform
+#else
                 if (j == 0U && props->type_width != 0U) {
                     tgw = ((tg > FA_VCAP_TG_X2 && (addr % 3U) == 0U) ? 3U
                            : (tg > FA_VCAP_TG_X1 && (addr % 2U) == 0U)
@@ -613,6 +700,7 @@ static vtss_rc fa_vcap_entry_cmd(vtss_state_t   *vtss_state,
                         tg = (tg >> 1U);
                     }
                 }
+#endif
                 w = (action_width % 32U);
                 w = ((j == (count - 1U) && w != 0U ? w : 32U) - tgw);
                 if (cmd == FA_VCAP_CMD_READ) {
@@ -1087,15 +1175,6 @@ static void fa_debug_bits(fa_vcap_data_t *data, const char *name, u32 offset, u3
 #define FA_ENTRY_GET(vcap, fld) fa_entry_bs_get(data, vcap##_KO_##fld, vcap##_KL_##fld)
 #define FA_MASK_GET(vcap, fld)  fa_mask_bs_get(data, vcap##_KO_##fld, vcap##_KL_##fld)
 
-#define FA_FENTRY_GET(vcap, fld)        FA_ENTRY_GET(vcap, X12_##fld)
-#define FA_HENTRY_GET(vcap, fld)        FA_ENTRY_GET(vcap, X6_##fld)
-#define FA_QENTRY_GET(vcap, fld)        FA_ENTRY_GET(vcap, X2_##fld)
-#define FA_FMASK_GET(vcap, fld)         FA_MASK_GET(vcap, X12_##fld)
-#define FA_HMASK_GET(vcap, fld)         FA_MASK_GET(vcap, X6_##fld)
-#define FA_DEBUG_FBITS(vcap, name, fld) FA_DEBUG_BITS(vcap, name, X12_##fld)
-#define FA_DEBUG_HBITS(vcap, name, fld) FA_DEBUG_BITS(vcap, name, X6_##fld)
-#define FA_DEBUG_QBITS(vcap, name, fld) FA_DEBUG_BITS(vcap, name, X2_##fld)
-
 // Debug tables for effient key/action printing
 #define VCAP_DBG_FLAG_ENA  0x01U
 #define VCAP_DBG_FLAG_NL   0x02U
@@ -1170,14 +1249,103 @@ static void fa_dbg_vcap(fa_vcap_data_t *data, const vtss_vcap_dbg_t *dbg, u32 cn
     }
 }
 
+// Full/half/quarter mappings
+#if defined(VTSS_ARCH_LAN932X)
+// X4/X2/X1 prefix
+#define FA_FFLD(vcap, fld)               vcap##_X4_##fld
+#define FA_HFLD(vcap, fld)               vcap##_X2_##fld
+#define FA_QFLD(vcap, fld)               vcap##_X1_##fld
+#define FA_FBIT_SET(vcap, fld, val)      FA_BIT_SET(vcap, X4_##fld, val)
+#define FA_HBIT_SET(vcap, fld, val)      FA_BIT_SET(vcap, X2_##fld, val)
+#define FA_QBIT_SET(vcap, fld, val)      FA_BIT_SET(vcap, X1_##fld, val)
+#define FA_FKEY_SET(vcap, fld, val, msk) FA_KEY_SET(vcap, X4_##fld, val, msk)
+#define FA_HKEY_SET(vcap, fld, val, msk) FA_KEY_SET(vcap, X2_##fld, val, msk)
+#define FA_QKEY_SET(vcap, fld, val, msk) FA_KEY_SET(vcap, X1_##fld, val, msk)
+#define FA_FENTRY_GET(vcap, fld)         FA_ENTRY_GET(vcap, X4_##fld)
+#define FA_HENTRY_GET(vcap, fld)         FA_ENTRY_GET(vcap, X2_##fld)
+#define FA_QENTRY_GET(vcap, fld)         FA_ENTRY_GET(vcap, X1_##fld)
+#define FA_FMASK_GET(vcap, fld)          FA_MASK_GET(vcap, X4_##fld)
+#define FA_HMASK_GET(vcap, fld)          FA_MASK_GET(vcap, X2_##fld)
+#define FA_DEBUG_FBITS(vcap, name, fld)  FA_DEBUG_BITS(vcap, name, X4_##fld)
+#define FA_DEBUG_HBITS(vcap, name, fld)  FA_DEBUG_BITS(vcap, name, X2_##fld)
+#define FA_DEBUG_QBITS(vcap, name, fld)  FA_DEBUG_BITS(vcap, name, X1_##fld)
+#else
+// X12/X6/X2 prefix (quarter entries are X3, but CLM TRI_VID is X2, so we use that instead).
+#define FA_FFLD(vcap, fld)               vcap##_X12_##fld
+#define FA_HFLD(vcap, fld)               vcap##_X6_##fld
+#define FA_QFLD(vcap, fld)               vcap##_X2_##fld
+#define FA_FBIT_SET(vcap, fld, val)      FA_BIT_SET(vcap, X12_##fld, val)
+#define FA_HBIT_SET(vcap, fld, val)      FA_BIT_SET(vcap, X6_##fld, val)
+#define FA_QBIT_SET(vcap, fld, val)      FA_BIT_SET(vcap, X2_##fld, val)
+#define FA_FKEY_SET(vcap, fld, val, msk) FA_KEY_SET(vcap, X12_##fld, val, msk)
+#define FA_HKEY_SET(vcap, fld, val, msk) FA_KEY_SET(vcap, X6_##fld, val, msk)
+#define FA_QKEY_SET(vcap, fld, val, msk) FA_KEY_SET(vcap, X2_##fld, val, msk)
+#define FA_FENTRY_GET(vcap, fld)         FA_ENTRY_GET(vcap, X12_##fld)
+#define FA_HENTRY_GET(vcap, fld)         FA_ENTRY_GET(vcap, X6_##fld)
+#define FA_QENTRY_GET(vcap, fld)         FA_ENTRY_GET(vcap, X2_##fld)
+#define FA_FMASK_GET(vcap, fld)          FA_MASK_GET(vcap, X12_##fld)
+#define FA_HMASK_GET(vcap, fld)          FA_MASK_GET(vcap, X6_##fld)
+#define FA_DEBUG_FBITS(vcap, name, fld)  FA_DEBUG_BITS(vcap, name, X12_##fld)
+#define FA_DEBUG_HBITS(vcap, name, fld)  FA_DEBUG_BITS(vcap, name, X6_##fld)
+#define FA_DEBUG_QBITS(vcap, name, fld)  FA_DEBUG_BITS(vcap, name, X2_##fld)
+#endif
+
+#define FA_FKO(vcap, fld) FA_FFLD(vcap##_KO, fld)
+#define FA_FKL(vcap, fld) FA_FFLD(vcap##_KL, fld)
+#define FA_HKO(vcap, fld) FA_HFLD(vcap##_KO, fld)
+#define FA_HKL(vcap, fld) FA_HFLD(vcap##_KL, fld)
+#define FA_QKO(vcap, fld) FA_QFLD(vcap##_KO, fld)
+#define FA_QKL(vcap, fld) FA_QFLD(vcap##_KL, fld)
+
+// CLM full key types
+#define CLM_F_TYPE_NORMAL_7TUPLE FA_FFLD(CLM, TYPE_NORMAL_7TUPLE)
+#define CLM_F_TYPE_CUSTOM_1      FA_FFLD(CLM, TYPE_CUSTOM_1)
+
+// CLM half key types
+#define CLM_H_TYPE_LL_FULL           FA_HFLD(CLM, TYPE_LL_FULL)
+#define CLM_H_TYPE_NORMAL            FA_HFLD(CLM, TYPE_NORMAL)
+#define CLM_H_TYPE_NORMAL_5TUPLE_IP4 FA_HFLD(CLM, TYPE_NORMAL_5TUPLE_IP4)
+#define CLM_H_TYPE_CUSTOM_2          FA_HFLD(CLM, TYPE_CUSTOM_2)
+
+// CLM quarter key types
+#define CLM_Q_TYPE_TRI_VID FA_QFLD(CLM, TYPE_TRI_VID)
+
+// IS2 half key types
+#define IS2_H_TYPE_MAC_ETYPE   FA_HFLD(IS2, TYPE_MAC_ETYPE)
+#define IS2_H_TYPE_ARP         FA_HFLD(IS2, TYPE_ARP)
+#define IS2_H_TYPE_IP4_TCP_UDP FA_HFLD(IS2, TYPE_IP4_TCP_UDP)
+#define IS2_H_TYPE_IP4_OTHER   FA_HFLD(IS2, TYPE_IP4_OTHER)
+#define IS2_H_TYPE_IP6_STD     FA_HFLD(IS2, TYPE_IP6_STD)
+#define IS2_H_TYPE_CUSTOM_2    FA_HFLD(IS2, TYPE_CUSTOM_2)
+#define IS2_H_TYPE_IP6_VID     FA_HFLD(IS2, TYPE_IP6_VID)
+
+// IS2 full key types
+#define IS2_F_TYPE_IP_7TUPLE FA_FFLD(IS2, TYPE_IP_7TUPLE)
+#define IS2_F_TYPE_CUSTOM_1  FA_FFLD(IS2, TYPE_CUSTOM_1)
+
+// ES2 half key types
+#define ES2_H_TYPE_MAC_ETYPE   FA_HFLD(ES2, TYPE_MAC_ETYPE)
+#define ES2_H_TYPE_ARP         FA_HFLD(ES2, TYPE_ARP)
+#define ES2_H_TYPE_IP4_TCP_UDP FA_HFLD(ES2, TYPE_IP4_TCP_UDP)
+#define ES2_H_TYPE_IP4_OTHER   FA_HFLD(ES2, TYPE_IP4_OTHER)
+#define ES2_H_TYPE_IP6_STD     FA_HFLD(ES2, TYPE_IP6_STD)
+#define ES2_H_TYPE_IP6_VID     FA_HFLD(ES2, TYPE_IP6_VID)
+
 static const char *fa_vcap_tg_txt(u32 tg)
 {
+#if defined(VTSS_ARCH_LAN932X)
+    return (tg == FA_VCAP_TG_X1   ? "X1"
+            : tg == FA_VCAP_TG_X2 ? "X2"
+            : tg == FA_VCAP_TG_X4 ? "X4"
+                                  : "XX");
+#else
     return (tg == FA_VCAP_TG_X1    ? "X1"
             : tg == FA_VCAP_TG_X2  ? "X2"
             : tg == FA_VCAP_TG_X3  ? "X3"
             : tg == FA_VCAP_TG_X6  ? "X6"
             : tg == FA_VCAP_TG_X12 ? "X12"
                                    : "XX");
+#endif
 }
 
 static vtss_rc fa_debug_vcap(vtss_state_t                  *vtss_state,
@@ -1243,7 +1411,7 @@ static vtss_rc fa_debug_vcap(vtss_state_t                  *vtss_state,
             /* Default action */
             offset = (u - props->props->entry_count);
             blk = (offset / RT_CHIP_PORTS_ALL);
-            tg = FA_VCAP_TG_X3;
+            tg = FA_VCAP_TG_QUARTER;
             if (props->props->vcap_super) {
                 if (blk < 2U) {
                     data.vcap_type = VTSS_VCAP_TYPE_CLM_A;
@@ -1527,31 +1695,21 @@ static void fa_clm_qos_action_update(vtss_state_t             *vtss_state,
         }
     }
 #endif
-    if (data->tg == FA_VCAP_TG_X1) {
-        // TBD_MPLS: MLBS
-        if (map_id == VTSS_QOS_INGRESS_MAP_ID_NONE) {
-            FA_ACT_SET(CLM, X1_MAP_LOOKUP_SEL, 0);
-        } else {
-            // Key is hardwired to TC.
-            // The chip will calculate the QoS map index as (MSB..LSB): DP_ENA:1
-            // << 8 | QOS_VAL:3 << 5 | QOS_ENA:1 << 4 | COSID_VAL:3 << 1 |
-            // COSID_ENA:1.
-            FA_ACT_SET(CLM, X1_MAP_LOOKUP_SEL, sel);
-            FA_ACT_SET(CLM, X1_COSID_ENA, (idx >> 0U) & 0x01U);
-            FA_ACT_SET(CLM, X1_COSID_VAL, (idx >> 1U) & 0x07U);
-            FA_ACT_SET(CLM, X1_QOS_ENA, (idx >> 4U) & 0x01U);
-            FA_ACT_SET(CLM, X1_QOS_VAL, (idx >> 5U) & 0x07U);
-            FA_ACT_SET(CLM, X1_DP_VAL, (idx >> 8U) & 0x01U);
-        }
-    } else if (data->tg == FA_VCAP_TG_X2) {
-        FA_ACT_SET(CLM, CLASSIFICATION_MAP_LOOKUP_SEL, sel);
-        FA_ACT_SET(CLM, CLASSIFICATION_MAP_IDX, idx);
-        FA_ACT_SET(CLM, CLASSIFICATION_MAP_KEY, key);
-    } else {
+#if defined(VTSS_ARCH_LAN932X)
+    FA_ACT_SET(CLM, X1_MAP_LOOKUP_SEL, sel);
+    FA_ACT_SET(CLM, X1_MAP_IDX, idx);
+    FA_ACT_SET(CLM, X1_MAP_KEY, key);
+#else
+    if (data->tg == FA_VCAP_TG_QUARTER) {
         FA_ACT_SET(CLM, FULL_MAP_LOOKUP_SEL, sel);
         FA_ACT_SET(CLM, FULL_MAP_IDX, idx);
         FA_ACT_SET(CLM, FULL_MAP_KEY, key);
+    } else {
+        FA_ACT_SET(CLM, CLASSIFICATION_MAP_LOOKUP_SEL, sel);
+        FA_ACT_SET(CLM, CLASSIFICATION_MAP_IDX, idx);
+        FA_ACT_SET(CLM, CLASSIFICATION_MAP_KEY, key);
     }
+#endif
 }
 
 static void fa_clm_action_update(vtss_state_t    *vtss_state,
@@ -1579,10 +1737,10 @@ static void fa_clm_port_sel_update(vtss_state_t   *vtss_state,
     u32 value = (key->port_hit ? 0U : key->looped ? 1U : 2U);
     u32 mask = (key->port_hit || key->masqueraded || key->looped ? 0x03U : 0x01U);
 
-    if (data->tg == FA_VCAP_TG_X12) {
+    if (data->tg == FA_VCAP_TG_FULL) {
         FA_KEY_SET(CLM, NORMAL_7TUPLE_IGR_PORT_MASK_SEL, value, mask);
     } else {
-        FA_KEY_SET(CLM, X6_IGR_PORT_MASK_SEL, value, mask);
+        FA_HKEY_SET(CLM, IGR_PORT_MASK_SEL, value, mask);
     }
 }
 
@@ -1596,8 +1754,8 @@ static vtss_rc fa_clm_entry_add(vtss_state_t     *vtss_state,
     fa_vcap_data_t          fa_data, *data = &fa_data;
     u32                     offs, mask, addr, port, oam, u, nxt_idx_ctrl;
     u32                     vid_sel = 0U, vid_val = 0U, gvid_sel = 0U, pag_mask = 0U, pag_val = 0U;
-    u32                     x6_type = CLM_X6_TYPE_NORMAL;
-    u32                     x6_mask = fa_u32_mask(CLM_KL_X6_TYPE);
+    u32                     x6_type = CLM_H_TYPE_NORMAL;
+    u32                     x6_mask = fa_u32_mask(FA_HKL(CLM, TYPE));
     vtss_is1_data_t        *is1 = &vcap_data->u.is1;
     vtss_is1_key_t         *key = &is1->entry->key;
     vtss_is1_tag_t         *tag;
@@ -1620,21 +1778,22 @@ static vtss_rc fa_clm_entry_add(vtss_state_t     *vtss_state,
     VTSS_MEMSET(data, 0, sizeof(*data));
     data->vcap_type = type;
 
-    if (key->type == VTSS_IS1_TYPE_MPLS_MLL) {
-        data->tg = FA_VCAP_TG_X3;
-        data->type = FA_VCAP_TG_X3;
-    } else if (key->type == VTSS_IS1_TYPE_MPLS_MLBS) {
-        data->tg = FA_VCAP_TG_X1;
-        data->type = FA_VCAP_TG_X1;
-    } else if (key->key_type == VTSS_VCAP_KEY_TYPE_MAC_IP_ADDR) {
-        data->tg = FA_VCAP_TG_X12;
-        data->type = FA_VCAP_TG_X3;
+    if (key->key_type == VTSS_VCAP_KEY_TYPE_MAC_IP_ADDR) {
+        data->tg = FA_VCAP_TG_FULL;
+        data->type = FA_VCAP_TG_QUARTER;
     } else if (key->key_type == VTSS_VCAP_KEY_TYPE_DOUBLE_TAG) {
+#if defined(VTSS_ARCH_LAN932X)
+        // Quarter entry
+        data->tg = FA_VCAP_TG_QUARTER;
+        data->type = FA_VCAP_TG_QUARTER;
+#else
+        // Sixth entry
         data->tg = FA_VCAP_TG_X2;
         data->type = FA_VCAP_TG_X2;
+#endif
     } else {
-        data->tg = FA_VCAP_TG_X6;
-        data->type = FA_VCAP_TG_X3;
+        data->tg = FA_VCAP_TG_HALF;
+        data->type = FA_VCAP_TG_QUARTER;
     }
 
     addr = fa_vcap_entry_addr(vtss_state, type, idx);
@@ -1693,7 +1852,7 @@ static vtss_rc fa_clm_entry_add(vtss_state_t     *vtss_state,
     case VTSS_IS1_TYPE_IPV6:
         ip = TRUE;
         if (key->key_type == VTSS_VCAP_KEY_TYPE_IP_ADDR) {
-            x6_type = CLM_X6_TYPE_NORMAL_5TUPLE_IP4;
+            x6_type = CLM_H_TYPE_NORMAL_5TUPLE_IP4;
         }
         info.etype_len = VTSS_VCAP_BIT_1;
         info.ip_snap = VTSS_VCAP_BIT_1;
@@ -1773,30 +1932,16 @@ static vtss_rc fa_clm_entry_add(vtss_state_t     *vtss_state,
         g_idx_sel.mask = 0;
     }
 
-    if (data->tg == FA_VCAP_TG_X1) {
-#if !VTSS_OPT_LIGHT
-        /* X1 key: SGL_MLBS */
-        FA_KEY_SET(CLM, X1_TYPE, CLM_X1_TYPE_SGL_MLBS, fa_u32_mask(CLM_KL_X1_TYPE));
-        FA_BIT_SET(CLM, X1_FIRST, first);
-        FA_KEY_SET(CLM, X1_G_IDX_SEL, g_idx_sel.value, g_idx_sel.mask);
-        FA_KEY_SET(CLM, X1_G_IDX, g_idx.value, g_idx.mask);
-        if (key->frame.mlbs.label != 0) {
-            FA_KEY_SET(CLM, SGL_MLBS_LBL0, key->frame.mlbs.label,
-                       fa_u32_mask(CLM_KL_SGL_MLBS_LBL0));
-        }
-        FA_BIT_SET(CLM, SGL_MLBS_SBIT0, key->frame.mlbs.s_bit);
-        FA_BIT_SET(CLM, SGL_MLBS_TTL0_EXPIRY, key->frame.mlbs.ttl_expiry);
-#endif // !VTSS_OPT_LIGHT
-    } else if (data->tg == FA_VCAP_TG_X2) {
-        /* X2 key: TRI_VID */
-        FA_KEY_SET(CLM, X2_TYPE, CLM_X2_TYPE_TRI_VID, fa_u32_mask(CLM_KL_X2_TYPE));
-        FA_BIT_SET(CLM, X2_FIRST, first);
+    if (key->key_type == VTSS_VCAP_KEY_TYPE_DOUBLE_TAG) {
+        /* TRI_VID */
+        FA_QKEY_SET(CLM, TYPE, CLM_Q_TYPE_TRI_VID, fa_u32_mask(FA_QKL(CLM, TYPE)));
+        FA_QBIT_SET(CLM, FIRST, first);
         if ((port_no = vtss_cmn_first_port_no_get(vtss_state, key->port_list)) !=
                 VTSS_PORT_NO_NONE ||
             key->cpu_port) {
             /* Match ingress port */
             port = (key->cpu_port ? RT_CHIP_PORT_CPU : VTSS_CHIP_PORT(port_no));
-            FA_KEY_SET(CLM, X2_IGR_PORT, port, fa_u32_mask(CLM_KL_X2_IGR_PORT));
+            FA_QKEY_SET(CLM, IGR_PORT, port, fa_u32_mask(FA_QKL(CLM, IGR_PORT)));
         }
         FA_KEY_SET(CLM, TRI_VID_G_IDX_SEL, g_idx_sel.value, g_idx_sel.mask);
         FA_KEY_SET(CLM, TRI_VID_G_IDX, g_idx.value, g_idx.mask);
@@ -1822,71 +1967,45 @@ static vtss_rc fa_clm_entry_add(vtss_state_t     *vtss_state,
         /* Y1731 entry with MEG level */
         FA_BIT_SET(CLM, TRI_VID_OAM_Y1731, y1731);
         FA_KEY_SET(CLM, TRI_VID_OAM_MEL_FLAGS, etype->mel.value, etype->mel.mask);
-    } else if (data->tg == FA_VCAP_TG_X3) {
-#if !VTSS_OPT_LIGHT
-        /* X3 key: MLL */
-        FA_KEY_SET(CLM, X3_TYPE, CLM_X3_TYPE_MLL, fa_u32_mask(CLM_KL_X3_TYPE));
-        FA_BIT_SET(CLM, X3_FIRST, first);
-        FA_KEY_SET(CLM, X3_G_IDX_SEL, g_idx_sel.value, g_idx_sel.mask);
-        FA_KEY_SET(CLM, X3_G_IDX, g_idx.value, g_idx.mask);
-        if ((port_no = vtss_cmn_first_port_no_get(vtss_state, key->port_list)) !=
-            VTSS_PORT_NO_NONE) {
-            port = VTSS_CHIP_PORT(port_no);
-            FA_KEY_SET(CLM, MLL_IGR_PORT, port, fa_u32_mask(CLM_KL_MLL_IGR_PORT));
-        }
-
-        tag = &key->tag;
-        fa_clm_tpid_set(data, CLM_KO_MLL_TPID0, CLM_KL_MLL_TPID0, tag);
-        if (tag->vid.type == VTSS_VCAP_VR_TYPE_VALUE_MASK) {
-            FA_KEY_SET(CLM, MLL_VID0, tag->vid.vr.v.value, tag->vid.vr.v.mask);
-        }
-        fa_clm_range_update(tag->vid.type, is1->vid_range, &info);
-        fa_vcap_key_u8_set(data, CLM_KO_MLL_L4_RNG, &info.range);
-
-        fa_vcap_key_u48_set(data, CLM_KO_MLL_L2_DMAC_0, &key->mac.dmac);
-        fa_vcap_key_u48_set(data, CLM_KO_MLL_L2_SMAC_0, &key->mac.smac);
-        FA_KEY_SET(CLM, MLL_ETYPE_MPLS, key->frame.mll.upstream ? 2 : 1,
-                   fa_u32_mask(CLM_KL_MLL_ETYPE_MPLS));
-#endif // !VTSS_OPT_LIGHT
-    } else if (data->tg == FA_VCAP_TG_X6) {
-        /* X6 key */
-        FA_KEY_SET(CLM, X6_TYPE, x6_type, x6_mask);
-        FA_BIT_SET(CLM, X6_FIRST, first);
-        FA_KEY_SET(CLM, X6_G_IDX_SEL, g_idx_sel.value, g_idx_sel.mask);
-        FA_KEY_SET(CLM, X6_G_IDX, g_idx.value, g_idx.mask);
+    } else if (key->key_type != VTSS_VCAP_KEY_TYPE_MAC_IP_ADDR) {
+        /* Half key */
+        FA_HKEY_SET(CLM, TYPE, x6_type, x6_mask);
+        FA_HBIT_SET(CLM, FIRST, first);
+        FA_HKEY_SET(CLM, G_IDX_SEL, g_idx_sel.value, g_idx_sel.mask);
+        FA_HKEY_SET(CLM, G_IDX, g_idx.value, g_idx.mask);
 
         fa_clm_port_sel_update(vtss_state, data, key);
         for (port_no = 0U; port_no < vtss_state->port_count; port_no++) {
             if (!key->port_list[port_no]) {
                 port = VTSS_CHIP_PORT(port_no);
-                offs = CLM_KO_X6_IGR_PORT_MASK_0;
+                offs = FA_HKO(CLM, IGR_PORT_MASK_0);
                 fa_vcap_key_bit_set(data, offs + port, VTSS_VCAP_BIT_0);
             }
         }
         // For LIGHT builds, the entry may be X6 if the port list is empty
-        FA_BIT_SET(CLM, X6_L2_MC, key->mac.dmac_mc);
-        FA_BIT_SET(CLM, X6_L2_BC, key->mac.dmac_bc);
+        FA_HBIT_SET(CLM, L2_MC, key->mac.dmac_mc);
+        FA_HBIT_SET(CLM, L2_BC, key->mac.dmac_bc);
 
         /* Outer tag */
         tag = &key->tag;
-        fa_clm_tpid_set(data, CLM_KO_X6_TPID0, CLM_KL_X6_TPID0, tag);
-        fa_vcap_key_u3_set(data, CLM_KO_X6_PCP0, &tag->pcp);
-        FA_BIT_SET(CLM, X6_DEI0, tag->dei);
+        fa_clm_tpid_set(data, FA_HKO(CLM, TPID0), FA_HKL(CLM, TPID0), tag);
+        fa_vcap_key_u3_set(data, FA_HKO(CLM, PCP0), &tag->pcp);
+        FA_HBIT_SET(CLM, DEI0, tag->dei);
         if (tag->vid.type == VTSS_VCAP_VR_TYPE_VALUE_MASK) {
-            FA_KEY_SET(CLM, X6_VID0, tag->vid.vr.v.value, tag->vid.vr.v.mask);
+            FA_HKEY_SET(CLM, VID0, tag->vid.vr.v.value, tag->vid.vr.v.mask);
         }
         fa_clm_range_update(tag->vid.type, is1->vid_range, &info);
 
         /* Inner tag */
         tag = &key->inner_tag;
-        fa_clm_tpid_set(data, CLM_KO_X6_TPID1, CLM_KL_X6_TPID1, tag);
-        fa_vcap_key_u3_set(data, CLM_KO_X6_PCP1, &tag->pcp);
-        FA_BIT_SET(CLM, X6_DEI1, tag->dei);
-        FA_KEY_SET(CLM, X6_VID1, tag->vid.vr.v.value, tag->vid.vr.v.mask);
+        fa_clm_tpid_set(data, FA_HKO(CLM, TPID1), FA_HKL(CLM, TPID1), tag);
+        fa_vcap_key_u3_set(data, FA_HKO(CLM, PCP1), &tag->pcp);
+        FA_HBIT_SET(CLM, DEI1, tag->dei);
+        FA_HKEY_SET(CLM, VID1, tag->vid.vr.v.value, tag->vid.vr.v.mask);
 
         if (x6_mask == 0U) {
             /* Match any frame */
-        } else if (x6_type == (u32)CLM_X6_TYPE_NORMAL) {
+        } else if (x6_type == (u32)CLM_H_TYPE_NORMAL) {
             /* Match source or destination addresses */
             FA_BIT_SET(CLM, NORMAL_DST_ENTRY, key->dmac_dip ? VTSS_VCAP_BIT_1 : VTSS_VCAP_BIT_0);
             fa_vcap_key_u48_set(data, CLM_KO_NORMAL_L2_SMAC_0,
@@ -1919,12 +2038,12 @@ static vtss_rc fa_clm_entry_add(vtss_state_t     *vtss_state,
             fa_vcap_key_u8_set(data, CLM_KO_NORMAL_5TUPLE_IP4_L4_RNG, &info.range);
         }
     } else {
-        /* X12 key */
-        mask = fa_u32_mask(CLM_KL_X12_TYPE);
-        FA_KEY_SET(CLM, X12_TYPE, CLM_X12_TYPE_NORMAL_7TUPLE, mask);
-        FA_BIT_SET(CLM, X12_FIRST, first);
-        FA_KEY_SET(CLM, X12_G_IDX_SEL, g_idx_sel.value, g_idx_sel.mask);
-        FA_KEY_SET(CLM, X12_G_IDX, g_idx.value, g_idx.mask);
+        /* Full key */
+        mask = fa_u32_mask(FA_FKL(CLM, TYPE));
+        FA_FKEY_SET(CLM, TYPE, CLM_F_TYPE_NORMAL_7TUPLE, mask);
+        FA_FBIT_SET(CLM, FIRST, first);
+        FA_FKEY_SET(CLM, G_IDX_SEL, g_idx_sel.value, g_idx_sel.mask);
+        FA_FKEY_SET(CLM, G_IDX, g_idx.value, g_idx.mask);
         fa_clm_port_sel_update(vtss_state, data, key);
         for (port_no = 0U; port_no < vtss_state->port_count; port_no++) {
             if (!key->port_list[port_no]) {
@@ -2002,11 +2121,41 @@ static vtss_rc fa_clm_entry_add(vtss_state_t     *vtss_state,
     }
 
     filter = (action->port_action == VTSS_VCL_PORT_ACTION_FILTER);
+#if defined(VTSS_ARCH_LAN932X)
+    // Always use FULL action
+    FA_ACT_SET(CLM, X1_TYPE, CLM_X1_TYPE_FULL);
+    FA_ACT_ENA_SET(CLM, X1_DSCP, action->dscp_enable, action->dscp);
+    FA_ACT_ENA_SET(CLM, X1_QOS, action->prio_enable, action->prio);
+    FA_ACT_ENA_SET(CLM, X1_DP, action->dp_enable, action->dp);
+    FA_ACT_ENA_SET(CLM, X1_DEI, action->dei_enable, action->dei);
+    FA_ACT_ENA_SET(CLM, X1_PCP, action->pcp_enable, action->pcp);
+    FA_ACT_SET(CLM, X1_GVID_ADD_REPLACE_SEL, gvid_sel);
+    FA_ACT_SET(CLM, X1_XVID_ADD_REPLACE_SEL, vid_sel);
+    FA_ACT_SET(CLM, X1_VID_VAL, vid_val);
+    FA_ACT_SET(CLM, X1_VLAN_POP_CNT_ENA, action->pop_enable);
+    FA_ACT_SET(CLM, X1_VLAN_POP_CNT, action->pop);
+    FA_ACT_SET(CLM, X1_ISDX_ADD_REPLACE_SEL, action->isdx_enable);
+    FA_ACT_SET(CLM, X1_ISDX_VAL, action->isdx_enable ? action->isdx : 0U);
+    FA_ACT_SET(CLM, FULL_MASK_MODE,
+               action->fwd_disable ? 2 : 0); // REPLACE_PGID
+    FA_ACT_SET(CLM, FULL_RT_SEL, action->rt_sel);
+    FA_ACT_SET(CLM, FULL_CPU_Q, action->cpu_queue);
+    FA_ACT_SET(CLM, FULL_MIP_SEL, action->mip_enable ? 1 : 0);
+    FA_ACT_SET(CLM, FULL_OAM_Y1731_SEL, oam);
+    FA_ACT_SET(CLM, FULL_OAM_MRP_ENA, action->mrp_enable);
+    FA_ACT_SET(CLM, FULL_PAG_OVERRIDE_MASK, pag_mask);
+    FA_ACT_SET(CLM, FULL_PAG_VAL, pag_val);
+    FA_ACT_SET(CLM, FULL_MATCH_ID, action->match_id);
+    FA_ACT_SET(CLM, FULL_MATCH_ID_MASK, action->match_mask);
+    FA_ACT_SET(CLM, FULL_PIPELINE_FORCE_ENA, action->pipe_enable);
+    FA_ACT_SET(CLM, FULL_PIPELINE_ACT_SEL, action->pipe_sel);
+    FA_ACT_SET(CLM, FULL_PIPELINE_PT, action->pipe_pt);
+    FA_ACT_SET(CLM, FULL_NXT_KEY_TYPE, action->nxt_key_type);
+    FA_ACT_SET(CLM, FULL_NXT_IDX_CTRL, nxt_idx_ctrl);
+    FA_ACT_SET(CLM, FULL_NXT_IDX, action->gkey);
+#else
     if (data->type == FA_VCAP_TG_X1) {
-#if !VTSS_OPT_LIGHT
         /* X1 action: MLBS_REDUCED */
-        /* TBD_MPLS */
-#endif // !VTSS_OPT_LIGHT
     } else if (data->type == FA_VCAP_TG_X2) {
         /* X2 action: CLASSIFICATION */
         FA_ACT_SET(CLM, X2_TYPE, CLM_X2_TYPE_CLASSIFICATION);
@@ -2112,6 +2261,7 @@ static vtss_rc fa_clm_entry_add(vtss_state_t     *vtss_state,
             FA_ACT_SET(CLM, FULL_TTL_LABEL, 7);             // No update
         }
     }
+#endif
 
     /* Update action fields based on ingress QoS mapping */
     fa_clm_action_update(vtss_state, data, is1);
@@ -2310,6 +2460,26 @@ static const vtss_vcap_dbg_t fa_clm_dbg_act_x2[] = {
 #endif
 
 static const vtss_vcap_dbg_t fa_clm_dbg_act_quarter[] = {
+#if defined(VTSS_ARCH_LAN932X)
+    FA_DBG_VCAP_ACT_ENA(CLM, "dscp", X1_DSCP_ENA, X1_DSCP_VAL),
+    FA_DBG_VCAP_ACT_ENA(CLM, "cosid", X1_COSID_ENA, X1_COSID_VAL),
+    FA_DBG_VCAP_ACT_ENA(CLM, "qos", X1_QOS_ENA, X1_QOS_VAL),
+    FA_DBG_VCAP_ACT_ENA(CLM, "dp", X1_DP_ENA, X1_DP_VAL),
+    FA_DBG_VCAP_ACT_ENA(CLM, "pcp", X1_PCP_ENA, X1_PCP_VAL),
+    FA_DBG_VCAP_ACT_ENA_NL(CLM, "dei", X1_DEI_ENA, X1_DEI_VAL),
+    FA_DBG_VCAP_ACT(CLM, "map_sel", X1_MAP_LOOKUP_SEL),
+    FA_DBG_VCAP_ACT(CLM, "map_key", X1_MAP_KEY),
+    FA_DBG_VCAP_ACT(CLM, "map_idx", X1_MAP_IDX),
+    FA_DBG_VCAP_ACT(CLM, "gvid_sel", X1_GVID_ADD_REPLACE_SEL),
+    FA_DBG_VCAP_ACT(CLM, "xvid_sel", X1_XVID_ADD_REPLACE_SEL),
+    FA_DBG_VCAP_ACT(CLM, "vid_val", X1_VID_VAL),
+    FA_DBG_VCAP_ACT_ENA_NL(CLM, "pop", X1_VLAN_POP_CNT_ENA, X1_VLAN_POP_CNT),
+    FA_DBG_VCAP_ACT_ENA(CLM, "push", X1_VLAN_PUSH_CNT_ENA, X1_VLAN_PUSH_CNT),
+    FA_DBG_VCAP_ACT(CLM, "tpid_sel", X1_TPID_SEL),
+    FA_DBG_VCAP_ACT(CLM, "was_tagged", X1_VLAN_WAS_TAGGED),
+    FA_DBG_VCAP_ACT(CLM, "isdx_sel", X1_ISDX_ADD_REPLACE_SEL),
+    FA_DBG_VCAP_ACT(CLM, "isdx_val", X1_ISDX_VAL),
+#else
     FA_DBG_VCAP_ACT_ENA(CLM, "dscp", FULL_DSCP_ENA, FULL_DSCP_VAL),
     FA_DBG_VCAP_ACT_ENA(CLM, "cosid", FULL_COSID_ENA, FULL_COSID_VAL),
     FA_DBG_VCAP_ACT_ENA(CLM, "qos", FULL_QOS_ENA, FULL_QOS_VAL),
@@ -2328,6 +2498,7 @@ static const vtss_vcap_dbg_t fa_clm_dbg_act_quarter[] = {
     FA_DBG_VCAP_ACT(CLM, "was_tagged", FULL_VLAN_WAS_TAGGED),
     FA_DBG_VCAP_ACT(CLM, "isdx_sel", FULL_ISDX_ADD_REPLACE_SEL),
     FA_DBG_VCAP_ACT(CLM, "isdx_val", FULL_ISDX_VAL),
+#endif
     FA_DBG_VCAP_ACT_NL(CLM, "mask_mode", FULL_MASK_MODE),
     FA_DBG_VCAP_ACT_PM(CLM, "port_mask", FULL_PORT_MASK_0),
     FA_DBG_VCAP_ACT(CLM, "rt_sel", FULL_RT_SEL),
@@ -2342,7 +2513,13 @@ static const vtss_vcap_dbg_t fa_clm_dbg_act_quarter[] = {
     FA_DBG_VCAP_ACT(CLM, "mip_sel", FULL_MIP_SEL),
     FA_DBG_VCAP_ACT(CLM, "oam_y1731_sel", FULL_OAM_Y1731_SEL),
     FA_DBG_VCAP_ACT(CLM, "oam_twamp_ena", FULL_OAM_TWAMP_ENA),
+#if defined(CLM_AO_FULL_OAM_IP_BFD_ENA)
     FA_DBG_VCAP_ACT_NL(CLM, "oam_ip_pfd_ena", FULL_OAM_IP_BFD_ENA),
+#endif
+#if defined(CLM_AO_FULL_OAM_MRP_ENA)
+    FA_DBG_VCAP_ACT_NL(CLM, "mrp_ena", FULL_OAM_MRP_ENA),
+#endif
+#if defined(CLM_AO_FULL_RSVD_LBL_VAL)
     FA_DBG_VCAP_ACT(CLM, "rsvd_lbl_val", FULL_RSVD_LBL_VAL),
     FA_DBG_VCAP_ACT(CLM, "tc_label", FULL_TC_LABEL),
     FA_DBG_VCAP_ACT(CLM, "num_vld_labels", FULL_NUM_VLD_LABELS),
@@ -2352,6 +2529,10 @@ static const vtss_vcap_dbg_t fa_clm_dbg_act_quarter[] = {
     FA_DBG_VCAP_ACT(CLM, "mpls_mip_ena", FULL_MPLS_MIP_ENA),
     FA_DBG_VCAP_ACT(CLM, "mpls_oam_flavor", FULL_MPLS_OAM_FLAVOR),
     FA_DBG_VCAP_ACT_NL(CLM, "mpls_ip_ctrl_ena", FULL_MPLS_IP_CTRL_ENA),
+#endif
+#if defined(CLM_AO_FULL_CTRL_PDU)
+    FA_DBG_VCAL_ACT(CLM, "tc_label", FULL_CTRL_PDU),
+#endif
     FA_DBG_VCAP_ACT(CLM, "custom_ace_ena", FULL_CUSTOM_ACE_ENA),
     FA_DBG_VCAP_ACT(CLM, "custom_ace_offset", FULL_CUSTOM_ACE_OFFSET),
     FA_DBG_VCAP_ACT(CLM, "pag_override_mask", FULL_PAG_OVERRIDE_MASK),
@@ -2509,6 +2690,7 @@ static vtss_rc fa_debug_clm(vtss_state_t *vtss_state, fa_vcap_data_t *data)
             /* Default action is cleared after initialization */
             break;
 
+#if !defined(VTSS_ARCH_LAN932X)
         case FA_VCAP_TG_X1: break;
 
         case FA_VCAP_TG_X2:
@@ -2520,8 +2702,21 @@ static vtss_rc fa_debug_clm(vtss_state_t *vtss_state, fa_vcap_data_t *data)
             }
 #endif // !VTSS_OPT_LIGHT
             break;
+#endif
 
-        case FA_VCAP_TG_QUARTER: FA_DBG_VCAP(fa_clm_dbg_act_quarter); break;
+        case FA_VCAP_TG_QUARTER:
+#if defined(VTSS_ARCH_LAN932X)
+            type = fa_act_get(data, CLM_AO_X1_TYPE, CLM_AL_X1_TYPE);
+            pr("type:%u (%s) ", type,
+               type == CLM_X1_TYPE_CLASSIFICATION ? "classification"
+               : type == CLM_X1_TYPE_FULL         ? "full"
+                                                  : "?");
+            if (type != CLM_X1_TYPE_FULL) {
+                break;
+            }
+#endif
+            FA_DBG_VCAP(fa_clm_dbg_act_quarter);
+            break;
 
         default:
             VTSS_E("not X1/X2/X3");
@@ -2535,40 +2730,40 @@ static vtss_rc fa_debug_clm(vtss_state_t *vtss_state, fa_vcap_data_t *data)
     }
 
     switch (data->tg) {
-    case FA_VCAP_TG_X1: break;
+    case FA_VCAP_TG_X1:
+#if !defined(VTSS_ARCH_LAN932X)
+        break;
 
     case FA_VCAP_TG_X2:
-#if !VTSS_OPT_LIGHT
+#endif
         FA_DEBUG_BITS(CLM, "type", X2_TYPE);
+#if !VTSS_OPT_LIGHT
         type = FA_QENTRY_GET(CLM, TYPE);
-        pr("(%s) ", type == CLM_X2_TYPE_TRI_VID       ? "tri_vid"
-                    : type == CLM_X2_TYPE_DBL_MLBS    ? "dbl_mlbs"
-                    : type == CLM_X2_TYPE_TRI_VID_IDX ? "tri_vid_idx"
-                                                      : "etag");
+        pr("(%s) ", type == CLM_Q_TYPE_TRI_VID ? "tri_vid" : "?");
         FA_DEBUG_QBITS(CLM, "first", FIRST);
-        if (type == CLM_X2_TYPE_TRI_VID) {
+        if (type == CLM_Q_TYPE_TRI_VID) {
             FA_DBG_VCAP(fa_clm_dbg_key_tri_vid);
         }
 #endif // !VTSS_OPT_LIGHT
         break;
 
-    case FA_VCAP_TG_X3:
-        /* TBD_MPLS */
-        break;
+#if !defined(VTSS_ARCH_LAN932X)
+    case FA_VCAP_TG_X3: break;
+#endif
 
     case FA_VCAP_TG_HALF:
 #if !VTSS_OPT_LIGHT
         FA_DEBUG_HBITS(CLM, "type", TYPE);
         type = FA_HENTRY_GET(CLM, TYPE);
-        str = (type == CLM_X6_TYPE_LL_FULL             ? "ll_full"
-               : type == CLM_X6_TYPE_NORMAL            ? "normal"
-               : type == CLM_X6_TYPE_NORMAL_5TUPLE_IP4 ? "5tuple_ip4"
+        str = (type == CLM_H_TYPE_LL_FULL             ? "ll_full"
+               : type == CLM_H_TYPE_NORMAL            ? "normal"
+               : type == CLM_H_TYPE_NORMAL_5TUPLE_IP4 ? "5tuple_ip4"
                                                        : "custom_2");
         pr("(%s) ", str);
-        if (type == CLM_X6_TYPE_NORMAL) {
+        if (type == CLM_H_TYPE_NORMAL) {
             FA_DBG_VCAP(fa_clm_dbg_key_half);
             FA_DBG_VCAP(fa_clm_dbg_key_normal);
-        } else if (type == CLM_X6_TYPE_NORMAL_5TUPLE_IP4) {
+        } else if (type == CLM_H_TYPE_NORMAL_5TUPLE_IP4) {
             FA_DBG_VCAP(fa_clm_dbg_key_half);
             FA_DBG_VCAP(fa_clm_dbg_key_5tuple);
         } else {
@@ -2581,9 +2776,9 @@ static vtss_rc fa_debug_clm(vtss_state_t *vtss_state, fa_vcap_data_t *data)
         FA_DEBUG_FBITS(CLM, "type", TYPE);
         type = FA_FENTRY_GET(CLM, TYPE);
         i = (i32)type;
-        str = (i == CLM_X12_TYPE_NORMAL_7TUPLE ? "7tuple" : "custom_1");
+        str = (i == CLM_F_TYPE_NORMAL_7TUPLE ? "7tuple" : "custom_1");
         pr("(%s) ", str);
-        if (i == CLM_X12_TYPE_NORMAL_7TUPLE) {
+        if (i == CLM_F_TYPE_NORMAL_7TUPLE) {
             FA_DBG_VCAP(fa_clm_dbg_key_7tuple);
         }
         break;
@@ -2661,6 +2856,10 @@ static vtss_rc fa_lpm_entry_add(vtss_state_t     *vtss_state,
     vtss_lpm_arp_ptr_t   *arp_ptr = &action->data.arp_ptr;
     vtss_vid_mac_t        vid_mac;
     u32                   addr, mach, macl;
+    vtss_vcap_bit_t       dst;
+#if defined(VTSS_ARCH_LAN932X)
+    u32 mask = fa_u32_mask(LPM_KL_X1_TYPE);
+#endif
 
     VTSS_MEMSET(data, 0, sizeof(*data));
     data->vcap_type = VTSS_VCAP_TYPE_LPM;
@@ -2671,24 +2870,39 @@ static vtss_rc fa_lpm_entry_add(vtss_state_t     *vtss_state,
     switch (key->type) {
     case VTSS_LPM_KEY_SGL_IP4:
         data->tg = FA_VCAP_TG_X1;
-        FA_BIT_SET(LPM, SGL_IP4_DST_FLAG,
-                   key->data.sgl_ip4.dst_ena ? VTSS_VCAP_BIT_1 : VTSS_VCAP_BIT_0);
+        dst = (key->data.sgl_ip4.dst_ena ? VTSS_VCAP_BIT_1 : VTSS_VCAP_BIT_0);
+#if defined(VTSS_ARCH_LAN932X)
+        FA_KEY_SET(LPM, X1_TYPE, LPM_X1_TYPE_SGL_IP4, mask);
+        FA_BIT_SET(LPM, X1_DST_FLAG, dst);
+#else
+        FA_BIT_SET(LPM, SGL_IP4_DST_FLAG, dst);
+#endif
         fa_vcap_key_ipv4_set(data, LPM_KO_SGL_IP4_IP4_XIP, &key->data.sgl_ip4.xip);
         break;
     case VTSS_LPM_KEY_DBL_IP4:
+#if defined(VTSS_ARCH_LAN932X)
+        data->tg = FA_VCAP_TG_X1;
+        FA_KEY_SET(LPM, X1_TYPE, LPM_X1_TYPE_DBL_IP4, mask);
+#else
         data->tg = FA_VCAP_TG_X2;
         FA_BIT_SET(LPM, X2_TYPE, VTSS_VCAP_BIT_0);
+#endif
         fa_vcap_key_ipv4_set(data, LPM_KO_DBL_IP4_IP4_SIP, &key->data.dbl_ip4.sip);
         fa_vcap_key_ipv4_set(data, LPM_KO_DBL_IP4_IP4_DIP, &key->data.dbl_ip4.dip);
         break;
     case VTSS_LPM_KEY_SGL_IP6:
-        data->tg = FA_VCAP_TG_X3;
-        FA_BIT_SET(LPM, SGL_IP6_DST_FLAG,
-                   key->data.sgl_ip6.dst_ena ? VTSS_VCAP_BIT_1 : VTSS_VCAP_BIT_0);
+        data->tg = FA_VCAP_TG_QUARTER;
+        dst = (key->data.sgl_ip6.dst_ena ? VTSS_VCAP_BIT_1 : VTSS_VCAP_BIT_0);
+#if defined(VTSS_ARCH_LAN932X)
+        FA_KEY_SET(LPM, X1_TYPE, LPM_X1_TYPE_SGL_IP6, mask);
+        FA_BIT_SET(LPM, X1_DST_FLAG, dst);
+#else
+        FA_BIT_SET(LPM, SGL_IP6_DST_FLAG, dst);
+#endif
         fa_vcap_key_u128_set(data, LPM_KO_SGL_IP6_IP6_XIP_0, &key->data.sgl_ip6.xip);
         break;
     case VTSS_LPM_KEY_DBL_IP6:
-        data->tg = FA_VCAP_TG_X6;
+        data->tg = FA_VCAP_TG_HALF;
         fa_vcap_key_u128_set(data, LPM_KO_DBL_IP6_IP6_SIP_0, &key->data.dbl_ip6.sip);
         fa_vcap_key_u128_set(data, LPM_KO_DBL_IP6_IP6_DIP_0, &key->data.dbl_ip6.dip);
         break;
@@ -2769,8 +2983,13 @@ static const vtss_vcap_dbg_t fa_lpm_dbg_act_arp_entry[] = {
 };
 
 static const vtss_vcap_dbg_t fa_lpm_dbg_key_sgl_ip4[] = {
+#if defined(VTSS_ARCH_LAN932X)
+    FA_DBG_VCAP_BITS(LPM, "dst_flag", X1_DST_FLAG),
+    FA_DBG_VCAP_BITS(LPM, "affix", X1_AFFIX),
+#else
     FA_DBG_VCAP_BITS(LPM, "dst_flag", SGL_IP4_DST_FLAG),
     FA_DBG_VCAP_BITS(LPM, "affix", SGL_IP4_AFFIX),
+#endif
     FA_DBG_VCAP_BITS(LPM, "ip4_xip", SGL_IP4_IP4_XIP),
 };
 
@@ -2780,9 +2999,14 @@ static const vtss_vcap_dbg_t fa_lpm_dbg_key_dbl_ip4[] = {
     FA_DBG_VCAP_BITS(LPM, "ip4_dip", DBL_IP4_IP4_DIP),
 };
 
-static const vtss_vcap_dbg_t fa_lpm_dbg_key_sgl_ip6[] = {
+static const vtss_vcap_dbg_t fa_lpm_dbg_key_sgl_ip6[] = { 
+#if defined(VTSS_ARCH_LAN932X)
+    FA_DBG_VCAP_BITS(LPM, "dst_flag", X1_DST_FLAG),
+    FA_DBG_VCAP_BITS_NL(LPM, "affix", X1_AFFIX),
+#else
     FA_DBG_VCAP_BITS(LPM, "dst_flag", SGL_IP6_DST_FLAG),
     FA_DBG_VCAP_BITS_NL(LPM, "affix", SGL_IP6_AFFIX),
+#endif
     FA_DBG_VCAP_IPV6(LPM, "ip6_xip", SGL_IP6_IP6_XIP_0),
 };
 
@@ -2827,9 +3051,10 @@ static vtss_rc fa_debug_lpm(vtss_state_t *vtss_state, fa_vcap_data_t *data)
 
     /* Show key fields */
     switch (data->tg) {
+#if !defined(VTSS_ARCH_LAN932X)
     case FA_VCAP_TG_X1: FA_DBG_VCAP(fa_lpm_dbg_key_sgl_ip4); break;
     case FA_VCAP_TG_X2:
-        type = fa_entry_bs_get(data, LPM_KO_X2_TYPE, LPM_KL_X2_TYPE);
+        type = FA_ENTRY_GET(LPM, X2_TYPE);
         pr("type:%u (%s) ", type, type == LPM_X2_TYPE_DBL_IP4 ? "dbl_ip4" : "ip6pfx_id");
         i = (i32)type;
         if (i == LPM_X2_TYPE_DBL_IP4) {
@@ -2838,8 +3063,31 @@ static vtss_rc fa_debug_lpm(vtss_state_t *vtss_state, fa_vcap_data_t *data)
             pr("\n");
         }
         break;
-    case FA_VCAP_TG_X3: FA_DBG_VCAP(fa_lpm_dbg_key_sgl_ip6); break;
-    case FA_VCAP_TG_X6: FA_DBG_VCAP(fa_lpm_dbg_key_dbl_ip6); break;
+#endif
+    case FA_VCAP_TG_QUARTER:
+#if defined(VTSS_ARCH_LAN932X)
+        type = FA_ENTRY_GET(LPM, X1_TYPE);
+        pr("type:%u (%s) ", type,
+           type == LPM_X1_TYPE_SGL_IP4   ? "sgl_ip4"
+           : type == LPM_X1_TYPE_DBL_IP4 ? "dbl_ip4"
+           : type == LPM_X1_TYPE_SGL_IP6 ? "sgl_ip6"
+                                         : "?");
+        i = (i32)type;
+        if (i == LPM_X1_TYPE_SGL_IP4) {
+            FA_DBG_VCAP(fa_lpm_dbg_key_sgl_ip4);
+        } else if (i == LPM_X1_TYPE_DBL_IP4) {
+            FA_DBG_VCAP(fa_lpm_dbg_key_dbl_ip4);
+        } else if (i == LPM_X1_TYPE_SGL_IP6) {
+            FA_DBG_VCAP(fa_lpm_dbg_key_sgl_ip6);
+        } else {
+        }
+#else
+        FA_DBG_VCAP(fa_lpm_dbg_key_sgl_ip6);
+#endif
+        break;
+    case FA_VCAP_TG_HALF:
+        FA_DBG_VCAP(fa_lpm_dbg_key_dbl_ip6);
+        break;
     default:
         VTSS_E("not X1/X2/X3/X6");
         rc = VTSS_RC_ERROR;
@@ -2911,7 +3159,7 @@ static vtss_rc fa_is2_action_set(vtss_state_t       *vtss_state,
     vtss_vid_mac_t vid_mac;
     BOOL           redir = (act == VTSS_ACL_PORT_ACTION_REDIR || act == VTSS_ACL_PORT_ACTION_ADD);
 
-    data->type = FA_VCAP_TG_X3;
+    data->type = FA_VCAP_TG_QUARTER;
     // CPU copy/redirect (e.g. service policing/stats still applied)
     FA_ACT_SET(IS2, BASE_TYPE_IS_INNER_ACL, action->cpu && redir);
     /* Unused: BASE_TYPE_PIPELINE_FORCE_ENA */
@@ -3183,8 +3431,8 @@ static vtss_rc fa_is2_entry_add(vtss_state_t     *vtss_state,
     vtss_vcap_u16_t          et;
     fa_is2_key_info_t        info = {0};
     u32                      addr, offs, i, n = 1U, l4_rng = 0U;
-    u32                      type = IS2_X6_TYPE_MAC_ETYPE;
-    u32                      mask = fa_u32_mask(IS2_KL_X6_TYPE);
+    u32                      type = IS2_H_TYPE_MAC_ETYPE;
+    u32                      mask = fa_u32_mask(FA_HKL(IS2, TYPE));
     u16                      vid_mask = (key->vlan.vid.mask & 0xfffU);
     u8                       m, u;
     vtss_vcap_bit_t          oam, udp_tcp, port_mask_l3;
@@ -3199,19 +3447,17 @@ static vtss_rc fa_is2_entry_add(vtss_state_t     *vtss_state,
     if (is2->drange != VTSS_VCAP_RANGE_CHK_NONE) {
         l4_rng |= (n << is2->drange);
     }
-    data->tg = (idx->key_size == VTSS_VCAP_KEY_SIZE_FULL   ? FA_VCAP_TG_X12
-                : idx->key_size == VTSS_VCAP_KEY_SIZE_HALF ? FA_VCAP_TG_X6
-                                                           : FA_VCAP_TG_X3);
+    data->tg = fa_vcap_key_type(vcap_type, idx->key_size);
 
     if (entry->ipmc) {
         /* IPMC rule, the 'FIRST' field is wildcard to allow matching in both
          * IS2_B lookups */
-        if (data->tg == FA_VCAP_TG_X3) {
+        if (data->tg == FA_VCAP_TG_QUARTER) {
             FA_KEY_SET(IS2, IP4_VID_XVID, key->vlan.vid.value, vid_mask);
             fa_vcap_key_ipv4_set(data, IS2_KO_IP4_VID_L3_IP4_DIP, &ipv4->dip);
             fa_vcap_key_ipv4_set(data, IS2_KO_IP4_VID_L3_IP4_SIP, &ipv4->sip);
         } else {
-            FA_KEY_SET(IS2, X6_TYPE, IS2_X6_TYPE_IP6_VID, mask);
+            FA_HKEY_SET(IS2, TYPE, IS2_H_TYPE_IP6_VID, mask);
             FA_KEY_SET(IS2, IP6_VID_XVID, key->vlan.vid.value, vid_mask);
             fa_vcap_key_u128_set(data, IS2_KO_IP6_VID_L3_IP6_DIP_0, &ipv6->dip);
             fa_vcap_key_u128_set(data, IS2_KO_IP6_VID_L3_IP6_SIP_0, &ipv6->sip);
@@ -3255,29 +3501,34 @@ static vtss_rc fa_is2_entry_add(vtss_state_t     *vtss_state,
     }
     if (idx->key_size == VTSS_VCAP_KEY_SIZE_FULL) {
         /* X12 rule for IPv4/IPv6 */
-        FA_KEY_SET(IS2, X12_TYPE, IS2_X12_TYPE_IP_7TUPLE, fa_u32_mask(IS2_KL_X12_TYPE));
-        FA_BIT_SET(IS2, X12_FIRST, entry->first ? VTSS_VCAP_BIT_1 : VTSS_VCAP_BIT_0);
-        fa_vcap_key_u8_set(data, IS2_KO_X12_PAG, &key->policy);
-        FA_BIT_SET(IS2, X12_IGR_PORT_MASK_L3, port_mask_l3);
-        FA_KEY_SET(IS2, X12_IGR_PORT_MASK_RNG, entry->rng,
-                   fa_u32_mask(IS2_KL_X12_IGR_PORT_MASK_RNG));
-        FA_KEY_SET(IS2, X12_IGR_PORT_MASK_0, 0U, ~entry->mask[0]);
-        FA_KEY_SET(IS2, X12_IGR_PORT_MASK_1, 0U, ~entry->mask[1]);
-        FA_KEY_SET(IS2, X12_IGR_PORT_MASK_2, 0U, ~entry->mask[2]);
-        fa_ace_key_bit_set(data, IS2_KO_X12_L2_MC, key->dmac_mc);
-        fa_ace_key_bit_set(data, IS2_KO_X12_L2_BC, key->dmac_bc);
-        fa_ace_key_bit_set(data, IS2_KO_X12_VLAN_TAGGED, key->vlan.tagged);
-        FA_KEY_SET(IS2, X12_XVID, key->vlan.vid.value, vid_mask);
-        fa_vcap_key_u3_set(data, IS2_KO_X12_PCP, &key->vlan.usr_prio);
-        fa_ace_key_bit_set(data, IS2_KO_X12_DEI, key->vlan.cfi);
+        FA_FKEY_SET(IS2, TYPE, IS2_F_TYPE_IP_7TUPLE, fa_u32_mask(FA_FKL(IS2, TYPE)));
+        FA_FBIT_SET(IS2, FIRST, entry->first ? VTSS_VCAP_BIT_1 : VTSS_VCAP_BIT_0);
+        fa_vcap_key_u8_set(data, FA_FKO(IS2, PAG), &key->policy);
+        FA_FBIT_SET(IS2, IGR_PORT_MASK_L3, port_mask_l3);
+        FA_FKEY_SET(IS2, IGR_PORT_MASK_RNG, entry->rng,
+                    fa_u32_mask(FA_FKL(IS2, IGR_PORT_MASK_RNG)));
+        FA_FKEY_SET(IS2, IGR_PORT_MASK_0, 0U, ~entry->mask[0]);
+        FA_FKEY_SET(IS2, IGR_PORT_MASK_1, 0U, ~entry->mask[1]);
+        FA_FKEY_SET(IS2, IGR_PORT_MASK_2, 0U, ~entry->mask[2]);
+        fa_ace_key_bit_set(data, FA_FKO(IS2, L2_MC), key->dmac_mc);
+        fa_ace_key_bit_set(data, FA_FKO(IS2, L2_BC), key->dmac_bc);
+        fa_ace_key_bit_set(data, FA_FKO(IS2, VLAN_TAGGED), key->vlan.tagged);
+        FA_FKEY_SET(IS2, XVID, key->vlan.vid.value, vid_mask);
+        fa_vcap_key_u3_set(data, FA_FKO(IS2, PCP), &key->vlan.usr_prio);
+        fa_ace_key_bit_set(data, FA_FKO(IS2, DEI), key->vlan.cfi);
         if (entry->host_match) {
             /* Host match for IPv4/IPv6 */
-            FA_BIT_SET(IS2, X12_L3_SMAC_SIP_MATCH, VTSS_VCAP_BIT_1);
+            FA_FBIT_SET(IS2, L3_SMAC_SIP_MATCH, VTSS_VCAP_BIT_1);
         }
         /* Unused: IS2_KO_X12_L3_RT */
         /* Unused: IS2_KO_X12_L3_DST */
+#if defined(VTSS_ARCH_LAN932X)
+        fa_vcap_key_u48_set(data, IS2_KO_IP_7TUPLE_L2_DMAC_0, &key->dmac);
+        fa_vcap_key_u48_set(data, IS2_KO_IP_7TUPLE_L2_SMAC_0, &key->smac);
+#else
         fa_vcap_key_u48_set(data, IS2_KO_X12_L2_DMAC_0, &key->dmac);
         fa_vcap_key_u48_set(data, IS2_KO_X12_L2_SMAC_0, &key->smac);
+#endif
 
         switch (key->type) {
 #if defined(VTSS_FEATURE_ACL_EXT_ETYPE)
@@ -3461,7 +3712,7 @@ static vtss_rc fa_is2_entry_add(vtss_state_t     *vtss_state,
         fa_vcap_key_u40_set(data, IS2_KO_MAC_ETYPE_L2_PAYLOAD_ETYPE_0, &snap->snap);
         break;
     case VTSS_ACE_TYPE_ARP:
-        type = IS2_X6_TYPE_ARP;
+        type = IS2_H_TYPE_ARP;
         fa_vcap_key_u48_set(data, IS2_KO_ARP_L2_SMAC_0, &key->smac);
         fa_ace_key_bit_set(data, IS2_KO_ARP_ARP_ADDR_SPACE_OK, arp->ethernet);
         fa_ace_key_bit_set(data, IS2_KO_ARP_ARP_PROTO_SPACE_OK, arp->ip);
@@ -3476,24 +3727,24 @@ static vtss_rc fa_is2_entry_add(vtss_state_t     *vtss_state,
         break;
     case VTSS_ACE_TYPE_IPV4:
     case VTSS_ACE_TYPE_IPV6:
-        fa_ace_key_bit_set(data, IS2_KO_X6_L3_TTL_GT0, ipv4 != NULL ? ipv4->ttl : ipv6->ttl);
-        FA_BIT_SET(IS2, X6_IP4, ipv4 != NULL ? VTSS_VCAP_BIT_1 : VTSS_VCAP_BIT_0);
-        fa_vcap_key_u8_set(data, IS2_KO_X6_L3_TOS, ipv4 != NULL ? &ipv4->ds : &ipv6->ds);
+        fa_ace_key_bit_set(data, FA_HKO(IS2, L3_TTL_GT0), ipv4 != NULL ? ipv4->ttl : ipv6->ttl);
+        FA_HBIT_SET(IS2, IP4, ipv4 != NULL ? VTSS_VCAP_BIT_1 : VTSS_VCAP_BIT_0);
+        fa_vcap_key_u8_set(data, FA_HKO(IS2, L3_TOS), ipv4 != NULL ? &ipv4->ds : &ipv6->ds);
         if (ipv4 != NULL) {
-            fa_ace_key_bit_set(data, IS2_KO_X6_L3_FRAGMENT_TYPE, ipv4->fragment);
-            fa_ace_key_bit_set(data, IS2_KO_X6_L3_OPTIONS, ipv4->options);
-            fa_vcap_key_ipv4_set(data, IS2_KO_X6_L3_IP4_DIP, &ipv4->dip);
-            fa_vcap_key_ipv4_set(data, IS2_KO_X6_L3_IP4_SIP, &ipv4->sip);
+            fa_ace_key_bit_set(data, FA_HKO(IS2, L3_FRAGMENT_TYPE), ipv4->fragment);
+            fa_ace_key_bit_set(data, FA_HKO(IS2, L3_OPTIONS), ipv4->options);
+            fa_vcap_key_ipv4_set(data, FA_HKO(IS2, L3_IP4_DIP), &ipv4->dip);
+            fa_vcap_key_ipv4_set(data, FA_HKO(IS2, L3_IP4_SIP), &ipv4->sip);
         } else {
-            fa_vcap_key_bytes_set(data, IS2_KO_X6_L3_IP4_DIP, &ipv6->sip.value[8],
+            fa_vcap_key_bytes_set(data, FA_HKO(IS2, L3_IP4_DIP), &ipv6->sip.value[8],
                                   &ipv6->sip.mask[8], 4U);
-            fa_vcap_key_bytes_set(data, IS2_KO_X6_L3_IP4_SIP, &ipv6->sip.value[12],
+            fa_vcap_key_bytes_set(data, FA_HKO(IS2, L3_IP4_SIP), &ipv6->sip.value[12],
                                   &ipv6->sip.mask[12], 4U);
         }
 
         if (vtss_vcap_udp_tcp_rule(proto)) {
             /* UDP/TCP protocol match */
-            type = IS2_X6_TYPE_IP4_TCP_UDP;
+            type = IS2_H_TYPE_IP4_TCP_UDP;
             tcp = (proto->value == 6U);
             FA_BIT_SET(IS2, IP4_TCP_UDP_TCP, tcp ? VTSS_VCAP_BIT_1 : VTSS_VCAP_BIT_0);
             FA_KEY_SET(IS2, IP4_TCP_UDP_L4_DPORT, dport->low, dport->high);
@@ -3519,11 +3770,11 @@ static vtss_rc fa_is2_entry_add(vtss_state_t     *vtss_state,
             }
         } else if (proto->mask == 0U) {
             /* Any IP protocol match */
-            type = IS2_X6_TYPE_IP4_TCP_UDP;
+            type = IS2_H_TYPE_IP4_TCP_UDP;
             mask = 0xeU; /* Match type 4/5: 010X */
         } else {
             /* Non-UDP/TCP protocol match */
-            type = IS2_X6_TYPE_IP4_OTHER;
+            type = IS2_H_TYPE_IP4_OTHER;
             fa_vcap_key_u8_set(data, IS2_KO_IP4_OTHER_L3_PROTO, proto);
             offs = IS2_KO_IP4_OTHER_L3_PAYLOAD_0;
             fa_vcap_key_u48_set(data, offs + 48U, ipv4 != NULL ? &ipv4->data : &ipv6->data);
@@ -3537,25 +3788,25 @@ static vtss_rc fa_is2_entry_add(vtss_state_t     *vtss_state,
     VTSS_RC(rc);
 
     /* Common fields */
-    FA_KEY_SET(IS2, X6_TYPE, type, mask);
-    FA_BIT_SET(IS2, X6_FIRST, entry->first ? VTSS_VCAP_BIT_1 : VTSS_VCAP_BIT_0);
-    fa_vcap_key_u8_set(data, IS2_KO_X6_PAG, &key->policy);
-    FA_BIT_SET(IS2, X6_IGR_PORT_MASK_L3, port_mask_l3);
-    FA_KEY_SET(IS2, X6_IGR_PORT_MASK_RNG, entry->rng, fa_u32_mask(IS2_KL_X6_IGR_PORT_MASK_RNG));
+    FA_HKEY_SET(IS2, TYPE, type, mask);
+    FA_HBIT_SET(IS2, FIRST, entry->first ? VTSS_VCAP_BIT_1 : VTSS_VCAP_BIT_0);
+    fa_vcap_key_u8_set(data, FA_HKO(IS2, PAG), &key->policy);
+    FA_HBIT_SET(IS2, IGR_PORT_MASK_L3, port_mask_l3);
+    FA_HKEY_SET(IS2, IGR_PORT_MASK_RNG, entry->rng, fa_u32_mask(FA_HKL(IS2, IGR_PORT_MASK_RNG)));
     /* Unused: IS2_KO_X6_IGR_PORT_MASK_SEL */
-    FA_KEY_SET(IS2, X6_IGR_PORT_MASK_0, 0U, ~entry->mask[0]);
-    fa_ace_key_bit_set(data, IS2_KO_X6_L2_MC, key->dmac_mc);
-    fa_ace_key_bit_set(data, IS2_KO_X6_L2_BC, key->dmac_bc);
+    FA_HKEY_SET(IS2, IGR_PORT_MASK_0, 0U, ~entry->mask[0]);
+    fa_ace_key_bit_set(data, FA_HKO(IS2, L2_MC), key->dmac_mc);
+    fa_ace_key_bit_set(data, FA_HKO(IS2, L2_BC), key->dmac_bc);
     /* Unused: IS2_KO_X6_SERVICE_FRM */
     /* Unused: IS2_KO_X6_ISDX */
-    fa_ace_key_bit_set(data, IS2_KO_X6_VLAN_TAGGED, key->vlan.tagged);
-    FA_KEY_SET(IS2, X6_XVID, key->vlan.vid.value, vid_mask);
-    fa_vcap_key_u3_set(data, IS2_KO_X6_PCP, &key->vlan.usr_prio);
-    fa_ace_key_bit_set(data, IS2_KO_X6_DEI, key->vlan.cfi);
+    fa_ace_key_bit_set(data, FA_HKO(IS2, VLAN_TAGGED), key->vlan.tagged);
+    FA_HKEY_SET(IS2, XVID, key->vlan.vid.value, vid_mask);
+    fa_vcap_key_u3_set(data, FA_HKO(IS2, PCP), &key->vlan.usr_prio);
+    fa_ace_key_bit_set(data, FA_HKO(IS2, DEI), key->vlan.cfi);
     /* Unused: IS2_KO_X6_L2_FWD */
     if (entry->host_match) {
         /* Host match for IPv4/IPv6 */
-        FA_BIT_SET(IS2, X6_L3_SMAC_SIP_MATCH, VTSS_VCAP_BIT_1);
+        FA_HBIT_SET(IS2, L3_SMAC_SIP_MATCH, VTSS_VCAP_BIT_1);
     }
     /* Unused: IS2_KO_X6_L3_DMAC_DIP_MATCH */
     /* Unused: IS2_KO_X6_L3_RT */
@@ -3593,8 +3844,8 @@ static vtss_rc fa_is2_entry_get(vtss_state_t    *vtss_state,
 
     VTSS_MEMSET(&data, 0, sizeof(data));
     data.vcap_type = type;
-    data.tg = FA_VCAP_TG_X6;
-    data.type = FA_VCAP_TG_X3;
+    data.tg = FA_VCAP_TG_HALF;
+    data.type = FA_VCAP_TG_QUARTER;
     addr = fa_vcap_entry_addr(vtss_state, data.vcap_type, idx);
     VTSS_I("row: %u, col: %u, addr: %u", idx->row, idx->col, addr);
     VTSS_RC(fa_vcap_entry_cmd(vtss_state, &data, addr, data.tg, FA_VCAP_CMD_READ,
@@ -3778,8 +4029,13 @@ static const vtss_vcap_dbg_t fa_is2_dbg_key_full[] = {
 };
 
 static const vtss_vcap_dbg_t fa_is2_dbg_key_7tuple[] = {
+#if defined(VTSS_ARCH_LAN932X)
+    FA_DBG_VCAP_MAC(IS2, "dmac", IP_7TUPLE_L2_DMAC_0),
+    FA_DBG_VCAP_MAC(IS2, "smac", IP_7TUPLE_L2_SMAC_0),
+#else
     FA_DBG_VCAP_MAC(IS2, "dmac", X12_L2_DMAC_0),
     FA_DBG_VCAP_MAC(IS2, "smac", X12_L2_SMAC_0),
+#endif
 #if defined(VTSS_FEATURE_ACL_EXT_ETYPE)
     FA_DBG_VCAP_BITS(IS2, "et_len", IP_7TUPLE_ETYPE_LEN),
     FA_DBG_VCAP_BITS(IS2, "ip_snap", IP_7TUPLE_IP_SNAP),
@@ -3927,19 +4183,19 @@ static vtss_rc fa_debug_is2(vtss_state_t *vtss_state, fa_vcap_data_t *data)
     case FA_VCAP_TG_QUARTER: FA_DBG_VCAP(fa_is2_dbg_key_quarter); break;
 
     case FA_VCAP_TG_HALF:
-        FA_DEBUG_BITS(IS2, "type", X6_TYPE);
-        type = fa_entry_bs_get(data, IS2_KO_X6_TYPE, IS2_KL_X6_TYPE);
+        FA_DEBUG_HBITS(IS2, "type", TYPE);
+        type = FA_HENTRY_GET(IS2, TYPE);
         i = (i32)type;
-        str = (i == IS2_X6_TYPE_MAC_ETYPE     ? "etype"
-               : i == IS2_X6_TYPE_ARP         ? "arp"
-               : i == IS2_X6_TYPE_IP4_TCP_UDP ? "ip4_tcp_udp"
-               : i == IS2_X6_TYPE_IP4_OTHER   ? "ip4_other"
-               : i == IS2_X6_TYPE_IP6_VID     ? "ip6_vid"
-                                              : NULL);
+        str = (i == IS2_H_TYPE_MAC_ETYPE     ? "etype"
+               : i == IS2_H_TYPE_ARP         ? "arp"
+               : i == IS2_H_TYPE_IP4_TCP_UDP ? "ip4_tcp_udp"
+               : i == IS2_H_TYPE_IP4_OTHER   ? "ip4_other"
+               : i == IS2_H_TYPE_IP6_VID     ? "ip6_vid"
+               : NULL);
         if (str == NULL) {
-            break;
+            return VTSS_RC_OK;
         }
-        mask = fa_mask_bs_get(data, IS2_KO_X6_TYPE, IS2_KL_X6_TYPE);
+        mask = FA_HMASK_GET(IS2, TYPE);
         pr("(%s) ", mask == 0U ? "any" : str);
         FA_DEBUG_HBITS(IS2, "first", FIRST);
         FA_DEBUG_HBITS(IS2, "pag", PAG);
@@ -3949,17 +4205,17 @@ static vtss_rc fa_debug_is2(vtss_state_t *vtss_state, fa_vcap_data_t *data)
         }
 #if !VTSS_OPT_LIGHT
         FA_DBG_VCAP(fa_is2_dbg_key_half);
-        if (i == IS2_X6_TYPE_ARP) {
+        if (i == IS2_H_TYPE_ARP) {
             FA_DBG_VCAP(fa_is2_dbg_key_arp);
             break;
         }
         FA_DBG_VCAP(fa_is2_dbg_key_etype_ip4);
-        if (i == IS2_X6_TYPE_MAC_ETYPE) {
+        if (i == IS2_H_TYPE_MAC_ETYPE) {
             FA_DBG_VCAP(fa_is2_dbg_key_etype);
             break;
         }
         FA_DBG_VCAP(fa_is2_dbg_key_ip4);
-        if (i == IS2_X6_TYPE_IP4_OTHER) {
+        if (i == IS2_H_TYPE_IP4_OTHER) {
             FA_DBG_VCAP(fa_is2_dbg_key_ip4_other);
         } else {
             FA_DBG_VCAP(fa_is2_dbg_key_ip4_tcp_udp);
@@ -3969,16 +4225,18 @@ static vtss_rc fa_debug_is2(vtss_state_t *vtss_state, fa_vcap_data_t *data)
 
     case FA_VCAP_TG_FULL:
         FA_DEBUG_FBITS(IS2, "type", TYPE);
-        type = fa_entry_bs_get(data, IS2_KO_X12_TYPE, IS2_KL_X12_TYPE);
+        type = FA_FENTRY_GET(IS2, TYPE);
         i = (i32)type;
-        str = (i == IS2_X12_TYPE_IP6_TCP_UDP ? "ip6_tcp_udp"
-               : i == IS2_X12_TYPE_IP_7TUPLE ? "ip_7tuple"
-               : i == IS2_X12_TYPE_CUSTOM_1  ? "custom_1"
-                                             : NULL);
+        str = (i == IS2_F_TYPE_IP_7TUPLE ? "ip_7tuple"
+#if !defined(VTSS_ARCH_LAN932X)
+               : i == IS2_X12_TYPE_IP6_TCP_UDP ? "ip6_tcp_udp"
+#endif
+               : i == IS2_F_TYPE_CUSTOM_1 ? "custom_1"
+                                          : NULL);
         if (str == NULL) {
             return VTSS_RC_OK;
         }
-        mask = fa_mask_bs_get(data, IS2_KO_X12_TYPE, IS2_KL_X12_TYPE);
+        mask = FA_FMASK_GET(IS2, TYPE);
         pr("(%s) ", mask == 0U ? "any" : str);
         FA_DBG_VCAP(fa_is2_dbg_key_full);
         if (i == IS2_X12_TYPE_IP_7TUPLE) {
@@ -4051,8 +4309,8 @@ static vtss_rc fa_es2_entry_add(vtss_state_t     *vtss_state,
     vtss_vcap_u8_t          *proto = NULL;
     vtss_vcap_udp_tcp_t     *sport, *dport;
     u32                      addr, offs, i, n = 1U, l4_rng = 0U;
-    u32                      type = ES2_X6_TYPE_MAC_ETYPE;
-    u32                      mask = fa_u32_mask(ES2_KL_X6_TYPE);
+    u32                      type = ES2_H_TYPE_MAC_ETYPE;
+    u32                      mask = fa_u32_mask(FA_HKL(ES2, TYPE));
     u16                      vid_mask = (key->vlan.vid.mask & 0xfffU);
     vtss_vcap_bit_t          oam;
     BOOL                     tcp, found = FALSE, smac_dmac = FALSE;
@@ -4063,7 +4321,7 @@ static vtss_rc fa_es2_entry_add(vtss_state_t     *vtss_state,
 
     /* X6 rule */
     VTSS_MEMSET(data, 0, sizeof(*data));
-    data->tg = FA_VCAP_TG_X6;
+    data->tg = FA_VCAP_TG_HALF;
     data->vcap_type = VTSS_VCAP_TYPE_ES2;
     switch (key->type) {
     case VTSS_ACE_TYPE_ANY:
@@ -4112,7 +4370,7 @@ static vtss_rc fa_es2_entry_add(vtss_state_t     *vtss_state,
         fa_vcap_key_u40_set(data, ES2_KO_MAC_ETYPE_L2_PAYLOAD_ETYPE_0, &snap->snap);
         break;
     case VTSS_ACE_TYPE_ARP:
-        type = ES2_X6_TYPE_ARP;
+        type = ES2_H_TYPE_ARP;
         fa_vcap_key_u48_set(data, ES2_KO_ARP_L2_SMAC_0, &key->smac);
         fa_ace_key_bit_set(data, ES2_KO_ARP_ARP_ADDR_SPACE_OK, arp->ethernet);
         fa_ace_key_bit_set(data, ES2_KO_ARP_ARP_PROTO_SPACE_OK, arp->ip);
@@ -4133,26 +4391,26 @@ static vtss_rc fa_es2_entry_add(vtss_state_t     *vtss_state,
             proto = &ipv4->proto;
             sport = &ipv4->sport;
             dport = &ipv4->dport;
-            fa_ace_key_bit_set(data, ES2_KO_X6_L3_FRAGMENT_TYPE, ipv4->fragment);
-            fa_ace_key_bit_set(data, ES2_KO_X6_L3_OPTIONS, ipv4->options);
-            fa_vcap_key_ipv4_set(data, ES2_KO_X6_L3_IP4_DIP, &ipv4->dip);
-            fa_vcap_key_ipv4_set(data, ES2_KO_X6_L3_IP4_SIP, &ipv4->sip);
+            fa_ace_key_bit_set(data, FA_HKO(ES2, L3_FRAGMENT_TYPE), ipv4->fragment);
+            fa_ace_key_bit_set(data, FA_HKO(ES2, L3_OPTIONS), ipv4->options);
+            fa_vcap_key_ipv4_set(data, FA_HKO(ES2, L3_IP4_DIP), &ipv4->dip);
+            fa_vcap_key_ipv4_set(data, FA_HKO(ES2, L3_IP4_SIP), &ipv4->sip);
         } else {
             /* IPv6 */
             proto = &ipv6->proto;
             sport = &ipv6->sport;
             dport = &ipv6->dport;
             /* Unused: ES2_KO_X6_L3_IP4_DIP, matches DIP[31:0] */
-            fa_vcap_key_bytes_set(data, ES2_KO_X6_L3_IP4_SIP, &ipv6->sip.value[12],
+            fa_vcap_key_bytes_set(data, FA_HKO(ES2, L3_IP4_SIP), &ipv6->sip.value[12],
                                   &ipv6->sip.mask[12], 4);
         }
-        fa_ace_key_bit_set(data, ES2_KO_X6_L3_TTL_GT0, ipv4 != NULL ? ipv4->ttl : ipv6->ttl);
-        FA_BIT_SET(ES2, X6_IP4, ipv4 != NULL ? VTSS_VCAP_BIT_1 : VTSS_VCAP_BIT_0);
-        fa_vcap_key_u8_set(data, ES2_KO_X6_L3_TOS, ipv4 != NULL ? &ipv4->ds : &ipv6->ds);
+        fa_ace_key_bit_set(data, FA_HKO(ES2, L3_TTL_GT0), ipv4 != NULL ? ipv4->ttl : ipv6->ttl);
+        FA_HBIT_SET(ES2, IP4, ipv4 != NULL ? VTSS_VCAP_BIT_1 : VTSS_VCAP_BIT_0);
+        fa_vcap_key_u8_set(data, FA_HKO(ES2, L3_TOS), ipv4 != NULL ? &ipv4->ds : &ipv6->ds);
 
         if (vtss_vcap_udp_tcp_rule(proto)) {
             /* UDP/TCP protocol match */
-            type = ES2_X6_TYPE_IP4_TCP_UDP;
+            type = ES2_H_TYPE_IP4_TCP_UDP;
             tcp = (proto->value == 6U);
             FA_BIT_SET(ES2, IP4_TCP_UDP_TCP, tcp ? VTSS_VCAP_BIT_1 : VTSS_VCAP_BIT_0);
             FA_KEY_SET(ES2, IP4_TCP_UDP_L4_DPORT, dport->low, dport->high);
@@ -4180,11 +4438,11 @@ static vtss_rc fa_es2_entry_add(vtss_state_t     *vtss_state,
             }
         } else if (proto->mask == 0U) {
             /* Any IP protocol match */
-            type = ES2_X6_TYPE_IP4_TCP_UDP;
+            type = ES2_H_TYPE_IP4_TCP_UDP;
             mask = 0x6U; /* Match type 2/3: 01X */
         } else {
             /* Non-UDP/TCP protocol match */
-            type = ES2_X6_TYPE_IP4_OTHER;
+            type = ES2_H_TYPE_IP4_OTHER;
             fa_vcap_key_u8_set(data, ES2_KO_IP4_OTHER_L3_IP_PROTO, proto);
             offs = ES2_KO_IP4_OTHER_L3_PAYLOAD_0;
             fa_vcap_key_u48_set(data, offs + 48U, ipv4 != NULL ? &ipv4->data : &ipv6->data);
@@ -4198,23 +4456,23 @@ static vtss_rc fa_es2_entry_add(vtss_state_t     *vtss_state,
     VTSS_RC(rc);
 
     /* Common fields */
-    FA_KEY_SET(ES2, X6_TYPE, type, mask);
-    FA_BIT_SET(ES2, X6_FIRST, entry->first ? VTSS_VCAP_BIT_1 : VTSS_VCAP_BIT_0);
+    FA_HKEY_SET(ES2, TYPE, type, mask);
+    FA_HBIT_SET(ES2, FIRST, entry->first ? VTSS_VCAP_BIT_1 : VTSS_VCAP_BIT_0);
     /* Unused: ES2_KO_X6_ACL_GRP_ID */
     /* Unused: ES2_KO_X6_PROT_ACTIVE */
-    fa_ace_key_bit_set(data, ES2_KO_X6_L2_MC, key->dmac_mc);
-    fa_ace_key_bit_set(data, ES2_KO_X6_L2_BC, key->dmac_bc);
+    fa_ace_key_bit_set(data, FA_HKO(ES2, L2_MC), key->dmac_mc);
+    fa_ace_key_bit_set(data, FA_HKO(ES2, L2_BC), key->dmac_bc);
     /* Unused: ES2_KO_X6_SERVICE_FRM */
     if (key->iflow_enable) {
-        FA_KEY_SET(ES2, X6_ISDX, key->iflow_id, fa_u32_mask(ES2_KL_X6_ISDX));
+        FA_HKEY_SET(ES2, ISDX, key->iflow_id, fa_u32_mask(FA_HKL(ES2, ISDX)));
     }
-    FA_KEY_SET(ES2, X6_EGR_PORT_MASK_RNG, entry->rng, fa_u32_mask(ES2_KL_X6_EGR_PORT_MASK_RNG));
+    FA_HKEY_SET(ES2, EGR_PORT_MASK_RNG, entry->rng, fa_u32_mask(FA_HKL(ES2, EGR_PORT_MASK_RNG)));
     /* Unused: ES2_KO_X6_EGR_PORT_MASK_SEL */
-    FA_KEY_SET(ES2, X6_EGR_PORT_MASK, 0, ~entry->mask[0]);
-    fa_ace_key_bit_set(data, ES2_KO_X6_VLAN_TAGGED, key->vlan.tagged);
-    FA_KEY_SET(ES2, X6_XVID, key->vlan.vid.value, vid_mask);
-    fa_vcap_key_u3_set(data, ES2_KO_X6_PCP, &key->vlan.usr_prio);
-    fa_ace_key_bit_set(data, ES2_KO_X6_DEI, key->vlan.cfi);
+    FA_HKEY_SET(ES2, EGR_PORT_MASK, 0, ~entry->mask[0]);
+    fa_ace_key_bit_set(data, FA_HKO(ES2, VLAN_TAGGED), key->vlan.tagged);
+    FA_HKEY_SET(ES2, XVID, key->vlan.vid.value, vid_mask);
+    fa_vcap_key_u3_set(data, FA_HKO(ES2, PCP), &key->vlan.usr_prio);
+    fa_ace_key_bit_set(data, FA_HKO(ES2, DEI), key->vlan.cfi);
     /* Unused: ES2_KO_X6_COSID */
     /* Unused: ES2_KO_X6_COLOR */
     /* Unused: ES2_KO_X6_L3_RT */
@@ -4227,7 +4485,7 @@ static vtss_rc fa_es2_entry_add(vtss_state_t     *vtss_state,
     }
 
     /* Setup action */
-    data->type = FA_VCAP_TG_X3;
+    data->type = FA_VCAP_TG_QUARTER;
     if (ace->action.port_action != VTSS_ACL_PORT_ACTION_NONE) {
         FA_ACT_SET(ES2, BASE_TYPE_FWD_MODE, 1U); /* Discard */
     } else if (is2->action.mirror) {
@@ -4289,8 +4547,8 @@ static vtss_rc fa_es2_entry_get(vtss_state_t    *vtss_state,
 
     VTSS_MEMSET(&data, 0, sizeof(data));
     data.vcap_type = VTSS_VCAP_TYPE_ES2;
-    data.tg = FA_VCAP_TG_X6;
-    data.type = FA_VCAP_TG_X3;
+    data.tg = FA_VCAP_TG_HALF;
+    data.type = FA_VCAP_TG_QUARTER;
     addr = fa_vcap_entry_addr(vtss_state, data.vcap_type, idx);
     VTSS_I("row: %u, col: %u, addr: %u", idx->row, idx->col, addr);
     VTSS_RC(fa_vcap_entry_cmd(vtss_state, &data, addr, data.tg, FA_VCAP_CMD_READ,
@@ -4421,18 +4679,18 @@ static vtss_rc fa_debug_es2(vtss_state_t *vtss_state, fa_vcap_data_t *data)
         FA_DEBUG_HBITS(ES2, "type", TYPE);
         type = FA_HENTRY_GET(ES2, TYPE);
         i = (i32)type;
-        str = (i == ES2_X6_TYPE_MAC_ETYPE     ? "etype"
-               : i == ES2_X6_TYPE_ARP         ? "arp"
-               : i == ES2_X6_TYPE_IP4_TCP_UDP ? "ip4_tcp_udp"
-               : i == ES2_X6_TYPE_IP4_OTHER   ? "ip4_other"
+        str = (i == ES2_H_TYPE_MAC_ETYPE     ? "etype"
+               : i == ES2_H_TYPE_ARP         ? "arp"
+               : i == ES2_H_TYPE_IP4_TCP_UDP ? "ip4_tcp_udp"
+               : i == ES2_H_TYPE_IP4_OTHER   ? "ip4_other"
                                               : NULL);
         if (str == NULL) {
             break;
         }
-        type = fa_mask_bs_get(data, ES2_KO_X6_TYPE, ES2_KL_X6_TYPE);
+        type = fa_mask_bs_get(data, FA_HKO(ES2, TYPE), FA_HKL(ES2, TYPE));
         pr("(%s) ", type == 0U ? "any" : str);
         FA_DBG_VCAP(fa_es2_dbg_key_half);
-        if (i == ES2_X6_TYPE_ARP) {
+        if (i == ES2_H_TYPE_ARP) {
             FA_DBG_VCAP(fa_es2_dbg_key_arp);
             break;
         }
@@ -4440,12 +4698,12 @@ static vtss_rc fa_debug_es2(vtss_state_t *vtss_state, fa_vcap_data_t *data)
         FA_DEBUG_HBITS(ES2, "es0_isdx_key_ena", ES0_ISDX_KEY_ENA);
         FA_DEBUG_HBITS(ES2, "mirror_probe", MIRROR_PROBE);
         pr("\n");
-        if (i == ES2_X6_TYPE_MAC_ETYPE) {
+        if (i == ES2_H_TYPE_MAC_ETYPE) {
             FA_DBG_VCAP(fa_es2_dbg_key_etype);
             break;
         }
         FA_DBG_VCAP(fa_es2_dbg_key_ip4);
-        if (i == ES2_X6_TYPE_IP4_OTHER) {
+        if (i == ES2_H_TYPE_IP4_OTHER) {
             FA_DBG_VCAP(fa_es2_dbg_key_ip4_other);
         } else {
             FA_DBG_VCAP(fa_es2_dbg_key_ip4_tcp_udp);
@@ -4671,7 +4929,11 @@ vtss_rc vtss_cil_vcap_hace_add(struct vtss_state_s     *vtss_state,
     vtss_ace_udp_tcp_t          *sport = NULL, *dport = NULL;
     vtss_vcap_range_chk_table_t *range_old, range_new;
     vtss_vcap_key_size_t         key_size = VTSS_VCAP_KEY_SIZE_HALF;
+#if defined(VTSS_ARCH_LAN932X)
+    vtss_vcap_key_size_t         key_lpm = VTSS_VCAP_KEY_SIZE_QUARTER;
+#else
     vtss_vcap_key_size_t         key_lpm = VTSS_VCAP_KEY_SIZE_TWELFTH;
+#endif
     int                          j;
     u32                          i, add_cnt = 0U, del_cnt = 0U, max, mod;
     u16                          cnt_id = 0U;
@@ -6155,7 +6417,7 @@ static vtss_rc fa_vcap_super_test(vtss_state_t *vtss_state)
     VTSS_I("row: %u, col: %u, addr: %u", idx.row, idx.col, addr);
     VTSS_MEMSET(data, 0, sizeof(*data));
     data->vcap_type = vcap_type;
-    data->tg = FA_VCAP_TG_X6;
+    data->tg = FA_VCAP_TG_HALF;
     VTSS_D("write");
     VTSS_RC(fa_vcap_entry_cmd(vtss_state, data, addr, data->tg, FA_VCAP_CMD_WRITE,
                               FA_VCAP_SEL_ALL));
@@ -6256,7 +6518,7 @@ static vtss_rc fa_vcap_port_map(vtss_state_t *vtss_state)
          */
         if (vtss_state->port.map[port_no].cpu_masquerade != VTSS_CPU_MASQUERADE_NONE) {
             VTSS_MEMSET(data, 0, sizeof(*data));
-            data->type = FA_VCAP_TG_X3;
+            data->type = FA_VCAP_TG_QUARTER;
             data->vcap_type = VTSS_VCAP_TYPE_CLM_A;
             FA_ACT_SET(CLM, FULL_XVID_ADD_REPLACE_SEL, 2);
             FA_ACT_SET(CLM, FULL_VID_VAL, VTSS_VID_DEFAULT);
@@ -6303,7 +6565,7 @@ static vtss_rc fa_vcap_port_map(vtss_state_t *vtss_state)
 
     /* Initialize IS2 lookup 1-3 default actions */
     VTSS_MEMSET(data, 0, sizeof(*data));
-    data->type = FA_VCAP_TG_X3;
+    data->type = FA_VCAP_TG_QUARTER;
     data->vcap_type = VTSS_VCAP_TYPE_IS2;
     for (port = 0U; port < 3U; port++) {
         FA_ACT_SET(IS2, BASE_TYPE_CNT_ID, FA_ACE_CNT_ID_DEF + port);
@@ -6324,7 +6586,7 @@ static vtss_rc fa_vcap_port_map(vtss_state_t *vtss_state)
 
     /* IPMC: Setup CLM-A0 default action for VD0 */
     VTSS_MEMSET(data, 0, sizeof(*data));
-    data->type = FA_VCAP_TG_X3;
+    data->type = FA_VCAP_TG_QUARTER;
     data->vcap_type = VTSS_VCAP_TYPE_CLM_A;
     addr = fa_vcap_action_addr(vtss_state, data->vcap_type, port, 0U);
     FA_ACT_SET(CLM, FULL_S2_KEY_SEL_ENA, 1);

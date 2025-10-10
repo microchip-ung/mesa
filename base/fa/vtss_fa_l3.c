@@ -290,7 +290,11 @@ vtss_rc vtss_cil_l3_mc_rt_add(struct vtss_state_s *vtss_state, vtss_l3_mc_rt_t *
     /* Key */
     if (addr->type == VTSS_IP_TYPE_IPV4) {
         /* IPv4 multicast */
+#if defined(VTSS_ARCH_LAN932X)
+        data.key_size = VTSS_VCAP_KEY_SIZE_QUARTER;
+#else
         data.key_size = VTSS_VCAP_KEY_SIZE_SIXTH;
+#endif
         key->type = VTSS_LPM_KEY_DBL_IP4;
         key->data.dbl_ip4.dip.value = addr->addr.ipv4;
         key->data.dbl_ip4.dip.mask = 0xFFFFFFFFU;
@@ -338,7 +342,11 @@ vtss_rc vtss_cil_l3_rt_add(struct vtss_state_s *vtss_state,
     data.u.lpm.entry = &entry;
 
     if (addr->type == VTSS_IP_TYPE_IPV4) {
+#if defined(VTSS_ARCH_LAN932X)
+        data.key_size = VTSS_VCAP_KEY_SIZE_QUARTER;
+#else
         data.key_size = VTSS_VCAP_KEY_SIZE_TWELFTH;
+#endif
         key->type = VTSS_LPM_KEY_SGL_IP4;
         key->data.sgl_ip4.dst_ena = TRUE;
         key->data.sgl_ip4.xip.value = addr->addr.ipv4;

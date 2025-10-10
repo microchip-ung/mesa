@@ -433,7 +433,7 @@ const char *vtss_vcap_key_type2txt(vtss_vcap_key_type_t key_type)
 vtss_vcap_key_size_t vtss_vcap_key_type2size(vtss_vcap_key_type_t key_type)
 {
     vtss_vcap_key_size_t key_size;
-#if defined(VTSS_ARCH_OCELOT) || defined(VTSS_ARCH_LAN966X)
+#if defined(VTSS_ARCH_OCELOT) || defined(VTSS_ARCH_LAN966X) || defined(VTSS_ARCH_LAN932X)
     key_size = VTSS_VCAP_KEY_SIZE_QUARTER;
 #elif defined(VTSS_ARCH_FA)
     key_size = VTSS_VCAP_KEY_SIZE_SIXTH;

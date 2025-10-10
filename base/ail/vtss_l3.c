@@ -1029,14 +1029,17 @@ static vtss_rc rt_res_check(vtss_state_t *vtss_state,
 
     VTSS_MEMSET(&res, 0, sizeof(res));
 #if defined(VTSS_ARCH_JAGUAR_2)
-    res.add_key[VTSS_VCAP_KEY_SIZE_SIXTEENTH] = ipv4_uc_cnt;
-    res.add_key[VTSS_VCAP_KEY_SIZE_EIGHTH] = ipv4_mc_cnt;
+    res.add_key[VTSS_VCAP_KEY_SIZE_SIXTEENTH] += ipv4_uc_cnt;
+    res.add_key[VTSS_VCAP_KEY_SIZE_EIGHTH] += ipv4_mc_cnt;
+#elif defined(VTSS_ARCH_LAN932X)
+    res.add_key[VTSS_VCAP_KEY_SIZE_QUARTER] += ipv4_uc_cnt;
+    res.add_key[VTSS_VCAP_KEY_SIZE_QUARTER] += ipv4_mc_cnt;
 #else
-    res.add_key[VTSS_VCAP_KEY_SIZE_TWELFTH] = ipv4_uc_cnt;
-    res.add_key[VTSS_VCAP_KEY_SIZE_SIXTH] = ipv4_mc_cnt;
+    res.add_key[VTSS_VCAP_KEY_SIZE_TWELFTH] += ipv4_uc_cnt;
+    res.add_key[VTSS_VCAP_KEY_SIZE_SIXTH] += ipv4_mc_cnt;
 #endif
-    res.add_key[VTSS_VCAP_KEY_SIZE_QUARTER] = ipv6_uc_cnt;
-    res.add_key[VTSS_VCAP_KEY_SIZE_HALF] = ipv6_mc_cnt;
+    res.add_key[VTSS_VCAP_KEY_SIZE_QUARTER] += ipv6_uc_cnt;
+    res.add_key[VTSS_VCAP_KEY_SIZE_HALF] += ipv6_mc_cnt;
     return vtss_cmn_vcap_res_check(&vtss_state->vcap.lpm.obj, &res);
 }
 
