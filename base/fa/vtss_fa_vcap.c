@@ -3080,6 +3080,7 @@ static vtss_rc fa_debug_lpm(vtss_state_t *vtss_state, fa_vcap_data_t *data)
         } else if (i == LPM_X1_TYPE_SGL_IP6) {
             FA_DBG_VCAP(fa_lpm_dbg_key_sgl_ip6);
         } else {
+            // Empty on purpose
         }
 #else
         FA_DBG_VCAP(fa_lpm_dbg_key_sgl_ip6);
