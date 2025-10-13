@@ -5857,7 +5857,7 @@ static vtss_rc fa_debug_qos(vtss_state_t                  *vtss_state,
                 u32 addr, se = FA_HSCH_L0_OT_SE(chip_port);
                 pr("OT SE: %u  Chip Port %u\n", se, chip_port);
                 REG_WR(VTSS_XQS_MAP_CFG_CFG, (se / CFGRATIO));
-#if defined(VTSS_ARCH_LAN932X) && !defined(VTSS_OPT_FPGA)
+#if defined(VTSS_ARCH_LAN932X)
                 addr = REG_ADDR(VTSS_XQS_QLIMIT_SE_SHR(se % CFGRATIO));
 #else
                 addr = REG_ADDR(VTSS_XQS_QLIMIT_SE_SHR(0, se % CFGRATIO));
@@ -6229,7 +6229,7 @@ static vtss_rc fa_qos_init(vtss_state_t *vtss_state)
         for (port = 0U; port < RT_CHIP_PORTS; port++) {
             u32 se = FA_HSCH_L0_OT_SE(port);
             REG_WR(VTSS_XQS_MAP_CFG_CFG, (se / CFGRATIO));
-#if defined(VTSS_ARCH_LAN932X) && !defined(VTSS_OPT_FPGA)
+#if defined(VTSS_ARCH_LAN932X)
             REG_WR(VTSS_XQS_QLIMIT_SE_SHR(se % CFGRATIO), 1);
 #else
             REG_WR(VTSS_XQS_QLIMIT_SE_SHR(0, (se % CFGRATIO)), 1);
