@@ -211,6 +211,8 @@ vtss_rc vtss_afi_hijack(const vtss_inst_t inst, vtss_afi_id_t id);
 #define VTSS_AFI_SLOW_INJ_CNT 4096U /**< Maximum number of simultaneous slow injections */
 #elif VTSS_OPT_LIGHT
 #define VTSS_AFI_SLOW_INJ_CNT 16U
+#elif defined(VTSS_ARCH_LAN932X)
+#define VTSS_AFI_SLOW_INJ_CNT 128U /**< Maximum number of simultaneous slow injections */
 #else
 #define VTSS_AFI_SLOW_INJ_CNT 512U /**< Maximum number of simultaneous slow injections */
 #endif
@@ -301,8 +303,8 @@ vtss_rc vtss_afi_hijack(const vtss_inst_t inst, vtss_afi_id_t id);
 
 #if defined(VTSS_ARCH_JAGUAR_2_B) || defined(VTSS_ARCH_JAGUAR_2_C) || defined(VTSS_ARCH_SPARX5)
 #define VTSS_AFI_FAST_INJ_CNT 32U /**< Maximum number of simultaneous fast injections */
-#elif VTSS_OPT_LIGHT
-#define VTSS_AFI_FAST_INJ_CNT 16U
+#elif defined(VTSS_ARCH_LAN932X)
+#define VTSS_AFI_FAST_INJ_CNT 4U /**< Maximum number of simultaneous fast injections */
 #elif defined(VTSS_ARCH_SERVAL_T) || defined(VTSS_ARCH_LAN966X) || defined(VTSS_ARCH_FA)
 #define VTSS_AFI_FAST_INJ_CNT 16U /**< Maximum number of simultaneous fast injections */
 #else

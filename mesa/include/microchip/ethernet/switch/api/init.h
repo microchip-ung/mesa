@@ -73,6 +73,8 @@ typedef enum {
     MESA_TARGET_LAN9691REDVAO = 0x969D, // Laguna-40-RED-VAO:  +40G Automotive TSN with PRP/HSR
     MESA_TARGET_LAN9692REDVAO = 0x969E, // Laguna-65-RED-VAO:  +65G Automotive TSN with PRP/HSR
     MESA_TARGET_LAN9693REDVAO = 0x969F, // Laguna-100-RED-VAO: +80G Automotive TSN with PRP/HSR
+    MESA_TARGET_LAN9321 = 0x9321,       // LAN9321 switch
+    MESA_TARGET_LAN9322 = 0x9322,       // LAN9322 switch
 } mesa_target_type_t;
 
 // Create structure

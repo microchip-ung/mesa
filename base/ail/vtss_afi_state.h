@@ -123,18 +123,23 @@ typedef struct {
 // FireAnt/Laguna
 // ----------------------------------------
 #if defined(VTSS_ARCH_FA)
+#define VTSS_AFI_FRM_CNT VTSS_AFI_SLOW_INJ_CNT
 #if defined(VTSS_ARCH_SPARX5)
-#define VTSS_AFI_FRM_CNT  4096U
 #define VTSS_AFI_FP_WID   15U
 #define VTSS_AFI_DSTP_WID 7U
-#else
-#if VTSS_OPT_LIGHT
-#define VTSS_AFI_FRM_CNT 8U
-#else
-#define VTSS_AFI_FRM_CNT 512U
-#endif
+#elif defined(VTSS_ARCH_LAN969X)
 #define VTSS_AFI_FP_WID   14U
 #define VTSS_AFI_DSTP_WID 6U
+#elif defined(VTSS_ARCH_LAIKA)
+#define VTSS_AFI_FP_WID   15U
+#define VTSS_AFI_DSTP_WID 6U
+#elif defined(VTSS_OPT_FPGA)
+#define VTSS_AFI_FP_WID   10U
+#define VTSS_AFI_DSTP_WID 5U
+#elif defined(VTSS_ARCH_LAN932X)
+#define VTSS_AFI_FP_WID   12U
+#define VTSS_AFI_DSTP_WID 5U
+#else
 #endif
 
 // Layout of AFI:MISC:NEW_FRM_INFO.FRM_INFO

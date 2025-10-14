@@ -345,11 +345,15 @@ vtss_rc vtss_cil_l2_isdx_update(struct vtss_state_s *vtss_state, vtss_sdx_entry_
 
 #endif /* VTSS_SDX_CNT */
 
-// Return clk period in NS
+// Return clk period in picoseconds
 u32 vtss_fa_clk_period(vtss_core_clock_freq_t c)
 {
     u32 u;
 
+#if defined(VTSS_OPT_FPGA)
+    // Clock 84.211 MHz
+    u = 11875U;
+#else
     switch (c) {
     case VTSS_CORE_CLOCK_180MHZ: u = 5564U; break;
     case VTSS_CORE_CLOCK_250MHZ: u = 4000U; break;
@@ -361,6 +365,7 @@ u32 vtss_fa_clk_period(vtss_core_clock_freq_t c)
         u = 1600U; // Default
         break;
     }
+#endif
     return u;
 }
 
@@ -537,11 +542,17 @@ static u32 fa_target_bw(vtss_state_t *vtss_state)
     case VTSS_TARGET_LAN9698:       u = 102000U; break;
     // Laika:
     case VTSS_TARGET_P64H: u = 240000U; break;
-    default:               u = 0U; break;
+    case VTSS_TARGET_LAN9321:
+    case VTSS_TARGET_LAN9322:
+        // TBD
+        u = 10000U;
+        break;
+    default: u = 0U; break;
     }
     return u;
 }
 
+#if !defined(VTSS_OPT_FPGA)
 #if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAN932X)
 static vtss_rc fa_core_ref_clk_config(vtss_state_t *vtss_state)
 {
@@ -693,6 +704,7 @@ static vtss_rc fa_core_ref_clk_config(vtss_state_t *vtss_state)
     return VTSS_RC_OK;
 }
 #endif
+#endif
 
 static vtss_rc fa_core_clock_config(vtss_state_t *vtss_state)
 {
@@ -784,6 +796,11 @@ static vtss_rc fa_core_clock_config(vtss_state_t *vtss_state)
         }
         break;
 
+    case VTSS_TARGET_LAN9321:
+    case VTSS_TARGET_LAN9322:
+        // TBD
+        break;
+
     default:
         VTSS_E("Target (%x) not supported", vtss_state->create.target);
         rc = VTSS_RC_ERROR;
@@ -795,7 +812,11 @@ static vtss_rc fa_core_clock_config(vtss_state_t *vtss_state)
     vtss_state->init_conf.core_clock.freq = freq;
 
 #if defined(VTSS_ARCH_LAIKA)
+    // Laika only
     pol_upd_int = 1830;
+#elif defined(VTSS_ARCH_LAN932X)
+    // FPGA
+    pol_upd_int = 105;
 #elif defined(VTSS_ARCH_SPARX5)
     {
         u32 clk_div;
@@ -1092,7 +1113,9 @@ static vtss_rc vtss_fa_verify_target(vtss_state_t *vtss_state)
             rc = VTSS_RC_OK;
         }
         break;
-    default: VTSS_E("Target (%x) not supported", vtss_state->create.target); break;
+    case VTSS_TARGET_LAN9321:
+    case VTSS_TARGET_LAN9322: rc = VTSS_RC_OK; break;
+    default:                  VTSS_E("Target (%x) not supported", vtss_state->create.target); break;
     }
 
     if (rc == VTSS_RC_ERROR) {
@@ -1169,8 +1192,13 @@ vtss_rc vtss_cil_init_conf_set(struct vtss_state_s *vtss_state)
 #endif /* VTSS_OPT_EMUL/VTSS_ARCH_LAIKA */
     /* Read chip ID to check CPU interface */
     VTSS_RC(vtss_cil_misc_chip_id_get(vtss_state, &vtss_state->misc.chip_id));
-    VTSS_I("chip_id: 0x%04x, revision: 0x%04x",
+#if defined(VTSS_OPT_FPGA)
+    VTSS_E("chip_id: 0x%04x, revision: 0x%04x",
            vtss_state->misc.chip_id.part_number, vtss_state->misc.chip_id.revision);
+#else
+    VTSS_I("chip_id: 0x%04x, revision: 0x%04x", vtss_state->misc.chip_id.part_number,
+           vtss_state->misc.chip_id.revision);
+#endif
 
     /* Compare API target with chip part number */
     VTSS_RC(vtss_fa_verify_target(vtss_state));
@@ -1281,6 +1309,9 @@ static fa_cal_speed_t fa_cal_speed_get(vtss_state_t  *vtss_state,
 
 static i32 clock2bw(vtss_core_clock_freq_t freq)
 {
+#if defined(VTSS_OPT_FPGA)
+    return 28070; // 84.211/3
+#else
     if (freq == VTSS_CORE_CLOCK_250MHZ) {
         return 83000; /* 250000 / 3 = 83Gb */
     } else if (freq == VTSS_CORE_CLOCK_328MHZ) {
@@ -1295,6 +1326,7 @@ static i32 clock2bw(vtss_core_clock_freq_t freq)
         VTSS_E("Core clock not supported");
     }
     return 0;
+#endif
 }
 
 static vtss_internal_bw_t cal2bw(fa_cal_speed_t cal_spd)
@@ -1369,7 +1401,15 @@ vtss_rc fa_cell_calendar_auto(vtss_state_t *vtss_state)
     u32            i, p;
     vtss_port_no_t port_no;
     i32            port, this_bw, max_core_bw, bw = 0, port_bw = 0;
-    u32            replicator = (fa_is_target(vtss_state) ? 7U : 4U);
+    u32            replicator;
+
+#if defined(VTSS_ARCH_SPARX5)
+    replicator = 7U;
+#elif defined(VTSS_ARCH_LAN932X)
+    replicator = 3U;
+#else
+    replicator = 4U;
+#endif
 
     VTSS_I("Using Auto calendar");
     max_core_bw = clock2bw(vtss_state->init_conf.core_clock.freq);
@@ -2736,6 +2776,17 @@ static vtss_rc fa_feature_init(vtss_state_t *vtss_state)
         vtss_state->vtss_features[FEATURE_TIMESTAMP] = TRUE;
         vtss_state->vtss_features[FEATURE_REDBOX] = TRUE;
         break;
+
+    case VTSS_TARGET_LAN9321:
+    case VTSS_TARGET_LAN9322:
+        vtss_state->vtss_features[FEATURE_MAC_INDEX_TABLE] = TRUE;
+        vtss_state->vtss_features[FEATURE_QOS_FRAME_PREEMPTION] = TRUE;
+        vtss_state->vtss_features[FEATURE_SYNCE] = TRUE;
+        vtss_state->vtss_features[FEATURE_FRER] = TRUE;
+        vtss_state->vtss_features[FEATURE_PSFP] = TRUE;
+        vtss_state->vtss_features[FEATURE_TIMESTAMP] = TRUE;
+        break;
+
     default: rc = VTSS_RC_ERROR; break;
     }
 

@@ -34,6 +34,7 @@ vtss_trace_conf_t vtss_trace_conf[VTSS_TRACE_GROUP_COUNT] = {
     [VTSS_TRACE_GROUP_PORT] = {.level = {VTSS_TRACE_LEVEL_ERROR, VTSS_TRACE_LEVEL_ERROR}},
     [VTSS_TRACE_GROUP_PHY] = {.level = {VTSS_TRACE_LEVEL_ERROR, VTSS_TRACE_LEVEL_ERROR}},
     [VTSS_TRACE_GROUP_PACKET] = {.level = {VTSS_TRACE_LEVEL_ERROR, VTSS_TRACE_LEVEL_ERROR}},
+    [VTSS_TRACE_GROUP_AFI] = {.level = {VTSS_TRACE_LEVEL_ERROR, VTSS_TRACE_LEVEL_ERROR}},
     [VTSS_TRACE_GROUP_QOS] = {.level = {VTSS_TRACE_LEVEL_ERROR, VTSS_TRACE_LEVEL_ERROR}},
     [VTSS_TRACE_GROUP_HQOS] = {.level = {VTSS_TRACE_LEVEL_ERROR, VTSS_TRACE_LEVEL_ERROR}},
     [VTSS_TRACE_GROUP_L2] = {.level = {VTSS_TRACE_LEVEL_ERROR, VTSS_TRACE_LEVEL_ERROR}},
@@ -575,6 +576,8 @@ vtss_rc vtss_inst_create(const vtss_inst_create_t *const create, vtss_inst_t *co
     case VTSS_TARGET_LAN9691REDVAO:
     case VTSS_TARGET_LAN9692REDVAO:
     case VTSS_TARGET_LAN9693REDVAO:
+    case VTSS_TARGET_LAN9321:
+    case VTSS_TARGET_LAN9322:
         arch = VTSS_ARCH_ANT;
         VTSS_RC(vtss_fa_inst_create(vtss_state));
         break;

@@ -6453,7 +6453,9 @@ static vtss_rc fa_vcap_init(vtss_state_t *vtss_state)
     VTSS_RC(fa_vcap_initialize(vtss_state, FA_VCAP_TYPE_CLM_A)); /* VCAP_SUPER */
     VTSS_RC(fa_vcap_initialize(vtss_state, FA_VCAP_TYPE_ES0));
     VTSS_RC(fa_vcap_initialize(vtss_state, FA_VCAP_TYPE_ES2));
+#if !defined(VTSS_ARCH_LAN932X)
     VTSS_RC(fa_vcap_initialize(vtss_state, FA_VCAP_TYPE_IP6PFX));
+#endif
     // VTSS_RC(fa_vcap_super_test(vtss_state));
     VTSS_D("exit");
 

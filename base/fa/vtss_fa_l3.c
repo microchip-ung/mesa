@@ -18,6 +18,10 @@
 /* IPv6 counters are at this offset from the IPv4 counters of the router leg */
 #if defined(VTSS_ARCH_SPARX5)
 #define FA_L3_CNT_IP6_OFFSET 512U
+#elif defined(VTSS_OPT_FPGA)
+#define FA_L3_CNT_IP6_OFFSET 16U
+#elif defined(VTSS_ARCH_LAN932X)
+#define FA_L3_CNT_IP6_OFFSET 32U
 #else
 #define FA_L3_CNT_IP6_OFFSET 128U
 #endif
