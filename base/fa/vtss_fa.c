@@ -170,7 +170,7 @@ void vtss_fa_debug_cnt(lmu_ss_t            *ss,
     pr("\n");
 }
 
-#if defined(VTSS_ARCH_LAN969X)
+#if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAN932X)
 /* Read or write register indirectly */
 static vtss_rc lag_reg_indirect_access(vtss_state_t *vtss_state, u32 addr, u32 *value, BOOL is_write)
 {
@@ -1132,7 +1132,7 @@ vtss_rc vtss_cil_init_conf_set(struct vtss_state_s *vtss_state)
     VTSS_PROF_ENTER(LM_PROF_ID_MESA_INIT, 1);
     // Reset switch core if using SPI from external CPU
     VTSS_PROF_ENTER(LM_PROF_ID_MESA_INIT, 2);
-#if defined(VTSS_ARCH_LAN969X)
+#if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAN932X)
     if (vtss_state->init_conf.spi_bus) {
         REG_WR(VTSS_DEVCPU_GCB_SOFT_RST, VTSS_F_DEVCPU_GCB_SOFT_RST_SOFT_SWC_RST(1));
         VTSS_MSLEEP(100);

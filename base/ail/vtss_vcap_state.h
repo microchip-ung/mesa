@@ -60,13 +60,15 @@
 #define VTSS_FEATURE_ES2        /* VCAP ES2 */
 #if defined(VTSS_ARCH_SPARX5)
 #define VTSS_VCAP_SUPER_BLK_CNT 10U /* Number of VCAP_SUPER blocks */
+#elif defined(VTSS_ARCH_LAN932X)
+#define VTSS_VCAP_SUPER_BLK_CNT 8U /* Number of VCAP_SUPER blocks */
 #else
 #define VTSS_VCAP_SUPER_BLK_CNT 6U /* Number of VCAP_SUPER blocks */
 #endif
 #if defined(VTSS_ARCH_LAIKA)
 #define VTSS_VCAP_SUPER_ROW_CNT 64U /* Number of rows in one block (full rules) */
 #elif defined(VTSS_OPT_FPGA)
-#define VTSS_VCAP_SUPER_ROW_CNT 32U /* Number of rows in one block (full rules) */
+#define VTSS_VCAP_SUPER_ROW_CNT 4U /* Number of rows in one block (full rules) */
 #elif defined(VTSS_ARCH_LAN932X)
 #define VTSS_VCAP_SUPER_ROW_CNT 128U /* Number of rows in one block (full rules) */
 #else

@@ -112,7 +112,11 @@ typedef enum { FA_VCAP_SUPER, FA_VCAP_ES0, FA_VCAP_ES2, FA_VCAP_IP6PFX, FA_VCAP_
    IS2: One default action per port (70) in third lookup (73-142)
    IS2: One default action for fourth lookup (143) and two unused (144-145)
    LPM: No default action */
-#define FA_VCAP_SUPER_SW_COUNT     12U
+#if defined(VTSS_ARCH_LAN932X)
+#define FA_VCAP_SUPER_SW_COUNT 4U
+#else
+#define FA_VCAP_SUPER_SW_COUNT 12U
+#endif
 #define FA_VCAP_SUPER_BLK_COUNT    VTSS_VCAP_SUPER_BLK_CNT
 #define FA_VCAP_SUPER_ENTRY_COUNT  (FA_VCAP_SUPER_BLK_COUNT * VTSS_VCAP_SUPER_ROW_CNT)
 #define FA_VCAP_SUPER_ACTION_COUNT (FA_VCAP_SUPER_ENTRY_COUNT + 8U * RT_CHIP_PORTS_ALL + 6U)
@@ -3113,7 +3117,11 @@ vtss_rc vtss_fa_debug_lpm(vtss_state_t                  *vtss_state,
 
 /* The first counters are used for port default actions. For convenience, ACE
  * counters start from 100 */
+#if defined(VTSS_OPT_FPGA)
+#define FA_ACE_CNT_ID_BASE 10U
+#else
 #define FA_ACE_CNT_ID_BASE 100U
+#endif
 #define FA_ACE_CNT_ID_IPMC (FA_ACE_CNT_ID_BASE - 1U)
 #define FA_ACE_CNT_ID_DEF  (FA_ACE_CNT_ID_BASE - 4U)
 
