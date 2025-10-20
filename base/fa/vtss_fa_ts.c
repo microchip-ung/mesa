@@ -908,9 +908,11 @@ static io_delay_t seriel_25G_delay[VTSS_PORT_COUNT];
 static io_delay_t seriel_5G_delay[VTSS_PORT_COUNT];
 static io_delay_t qsgmii_1G_delay[VTSS_PORT_COUNT];
 static io_delay_t rgmii_1G_delay[VTSS_PORT_COUNT];
-static io_delay_t seriel_10G_kr_delay[VTSS_PORT_COUNT];
 static io_delay_t seriel_25G_kr_delay[VTSS_PORT_COUNT];
 static io_delay_t seriel_25G_rs_delay[VTSS_PORT_COUNT];
+#if defined(VTSS_FEATURE_PORT_KR) || defined(VTSS_FEATURE_PORT_KR_IRQ)
+static io_delay_t seriel_10G_kr_delay[VTSS_PORT_COUNT];
+#endif
 
 /*
  * Signal port status (configuration actually) change (used to detect and
@@ -2790,7 +2792,7 @@ static vtss_rc fa_ts_init(vtss_state_t *vtss_state)
         seriel_25G_rs_delay[63].rx = 448318;
         seriel_25G_rs_delay[63].tx = 155254;
     }
-#else
+#elif defined(VTSS_ARCH_LAN969X)
     if (vtss_state->init_conf.core_clock.freq == VTSS_CORE_CLOCK_328MHZ) {
         /* The below is based on numbers from front end simulation and is only
          * valid for 328 MHZ. (Laguna) */
