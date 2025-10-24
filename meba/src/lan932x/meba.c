@@ -30,6 +30,7 @@ typedef struct meba_board_state {
     board_type_t         type;
     uint32_t             port_cnt;
     lan932x_port_info_t *port;
+    mepa_device_t       *phy_devices[MAX_PORTS];
 } meba_board_state_t;
 
 /* Local mapping table */
@@ -47,13 +48,13 @@ typedef struct {
 static port_map_t *meba_port_map = NULL;
 
 static port_map_t port_table_fpga[] = {
-    {0, MESA_MIIM_CONTROLLER_1, 0, MESA_PORT_INTERFACE_QSGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER,
+    {0, MESA_MIIM_CONTROLLER_0, 7,  MESA_PORT_INTERFACE_QSGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER,
      MESA_BW_1G, 0, 0},
-    {1, MESA_MIIM_CONTROLLER_1, 1, MESA_PORT_INTERFACE_QSGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER,
+    {1, MESA_MIIM_CONTROLLER_0, 8,  MESA_PORT_INTERFACE_QSGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER,
      MESA_BW_1G, 0, 0},
-    {2, MESA_MIIM_CONTROLLER_1, 2, MESA_PORT_INTERFACE_QSGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER,
+    {2, MESA_MIIM_CONTROLLER_0, 9,  MESA_PORT_INTERFACE_QSGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER,
      MESA_BW_1G, 0, 0},
-    {3, MESA_MIIM_CONTROLLER_1, 3, MESA_PORT_INTERFACE_QSGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER,
+    {3, MESA_MIIM_CONTROLLER_0, 10, MESA_PORT_INTERFACE_QSGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER,
      MESA_BW_1G, 0, 0},
 };
 
@@ -200,7 +201,48 @@ static mesa_rc lan932x_status_led_set(meba_inst_t      inst,
     return MESA_RC_OK;
 }
 
-static mesa_rc lan932x_reset(meba_inst_t inst, meba_reset_point_t reset) { return MESA_RC_OK; }
+static mesa_rc lan932x_reset(meba_inst_t inst, meba_reset_point_t reset)
+{
+    mesa_rc             rc = MESA_RC_OK;
+    meba_board_state_t *board = INST2BOARD(inst);
+    mesa_port_no_t      port_no;
+    mepa_reset_param_t  rst_conf = {};
+
+    switch (reset) {
+    case MEBA_BOARD_INITIALIZE: break;
+    case MEBA_PORT_RESET:
+        rst_conf.media_intf = MESA_PHY_MEDIA_IF_CU;
+        rst_conf.reset_point = MEPA_RESET_POINT_PRE;
+        for (port_no = 0; port_no < board->port_cnt; port_no++) {
+            if ((rc = meba_phy_reset(inst, port_no, &rst_conf)) != MESA_RC_OK) {
+                T_E(inst, "Could not pre reset phy %d", port_no);
+            }
+        }
+        break;
+    case MEBA_PORT_RESET_POST:
+        rst_conf.media_intf = MESA_PHY_MEDIA_IF_CU;
+        rst_conf.reset_point = MEPA_RESET_POINT_POST;
+        for (port_no = 0; port_no < board->port_cnt; port_no++) {
+            if ((rc = meba_phy_reset(inst, port_no, &rst_conf)) != MESA_RC_OK) {
+                T_E(inst, "Could not post reset phy %d", port_no);
+            }
+        }
+        break;
+    case MEBA_STATUS_LED_INITIALIZE:
+    case MEBA_PORT_LED_INITIALIZE:
+    case MEBA_FAN_INITIALIZE:
+    case MEBA_SENSOR_INITIALIZE:     (void)mesa_temp_sensor_init(NULL, true); break;
+    case MEBA_INTERRUPT_INITIALIZE:  break;
+    case MEBA_SYNCE_DPLL_INITIALIZE: break;
+    case MEBA_POE_INITIALIZE:        break;
+    case MEBA_PHY_INITIALIZE:
+        inst->phy_devices = (mepa_device_t **)&board->phy_devices;
+        inst->phy_device_cnt = board->port_cnt;
+        meba_phy_driver_init(inst);
+        break;
+    }
+    return rc;
+}
 
 // IRQ Support
 static mesa_rc lan932x_event_enable(meba_inst_t inst, meba_event_t event_id, mesa_bool_t enable)
