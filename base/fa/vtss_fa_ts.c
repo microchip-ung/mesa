@@ -2934,6 +2934,7 @@ static vtss_rc fa_ts_init(vtss_state_t *vtss_state)
         rgmii_1G_delay[29].rx = 171936U;
         qsgmii_1G_delay[23].tx = 105058U;
 
+#if defined(VTSS_FEATURE_PORT_KR) || defined(VTSS_FEATURE_PORT_KR_IRQ)
         seriel_10G_kr_delay[0].rx = 345538U;
         seriel_10G_kr_delay[0].tx = 180780U;
         seriel_10G_kr_delay[4].rx = 345538U;
@@ -2954,6 +2955,7 @@ static vtss_rc fa_ts_init(vtss_state_t *vtss_state)
         seriel_10G_kr_delay[26].tx = 180780U;
         seriel_10G_kr_delay[27].rx = 345538U;
         seriel_10G_kr_delay[27].tx = 180780U;
+#endif
     }
 #endif
     return VTSS_RC_OK;
