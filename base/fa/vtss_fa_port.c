@@ -45,7 +45,7 @@ BOOL fla_port_is_2G5(vtss_state_t *vtss_state, u32 port)
     return (port >= 1U && port <= 31U) && ((port % 2U) == 1U);
 #endif
 #if defined(VTSS_ARCH_LAN932X)
-    return FALSE;
+    return TRUE;
 #endif
 }
 
@@ -2470,7 +2470,24 @@ static vtss_rc fa_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
 #elif defined(VTSS_ARCH_LAN932X)
 static vtss_rc la_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t port_no)
 {
-    // TBD
+    u32 i, tgt, p = VTSS_CHIP_PORT(port_no);
+
+    if (vtss_state->port.current_if_type[port_no] == vtss_state->port.conf[port_no].if_type) {
+        return VTSS_RC_OK; // Nothing to do
+    }
+
+    switch (vtss_state->port.conf[port_no].if_type) {
+    case VTSS_PORT_INTERFACE_QSGMII:
+        i = (p / 4U);
+        tgt = (i == 0U ? VTSS_TO_PORT_CONF_0 : VTSS_TO_PORT_CONF_1);
+        REG_WR(VTSS_PORT_CONF_SD_MODES(tgt), VTSS_F_PORT_CONF_SD_MODES_SD_MODE(2));
+        REG_WR(VTSS_PORT_CONF_QSGMII_CFG(tgt),
+               VTSS_F_PORT_CONF_QSGMII_CFG_ENA(1) | VTSS_F_PORT_CONF_QSGMII_CFG_E_DET_ENA(1));
+        break;
+    default:
+        // Empty on purpose
+        break;
+    }
     return VTSS_RC_OK;
 }
 #else
@@ -5166,7 +5183,24 @@ static vtss_rc fa_debug_mux(vtss_state_t                  *vtss_state,
                             lmu_ss_t                      *ss,
                             const vtss_debug_info_t *const info)
 {
-    // TBD
+    u32 i, tgt;
+
+    vtss_fa_debug_reg_header(ss, "PORT_CONF");
+    for (i = 0U; i < 2U; i++) {
+        tgt = (i == 0U ? VTSS_TO_PORT_CONF_0 : VTSS_TO_PORT_CONF_1);
+        vtss_fa_debug_reg_inst(vtss_state, ss, REG_ADDR(VTSS_PORT_CONF_SD_MODES(tgt)), i,
+                               "SD_MODES");
+        vtss_fa_debug_reg_inst(vtss_state, ss, REG_ADDR(VTSS_PORT_CONF_QSGMII_CFG(tgt)), i,
+                               "QSGMII_CFG");
+        vtss_fa_debug_reg_inst(vtss_state, ss, REG_ADDR(VTSS_PORT_CONF_QSGMII_STAT(tgt)), i,
+                               "QSGMII_STAT");
+#if defined(VTSS_TO_SUNRISE_TOP)
+        vtss_fa_debug_reg_inst(vtss_state, ss, REG_ADDR(VTSS_SUNRISE_TOP_SERDES_CFG(i)), i,
+                               "SUNRISE_TOP_SERDES_CFG");
+        vtss_fa_debug_reg_inst(vtss_state, ss, REG_ADDR(VTSS_SUNRISE_TOP_SERDES_STAT(i)), i,
+                               "SUNRISE_TOP_SERDES_STAT");
+#endif
+    }
     return VTSS_RC_OK;
 }
 #else // Laguna
@@ -5673,9 +5707,16 @@ static vtss_rc fa_port_init(vtss_state_t *vtss_state)
 
     /* Reset the Port Mux (not done through chip-soft-reset) */
 #if defined(VTSS_ARCH_LAN932X)
-    for (u32 i = 0; i < 2; i++) {
-        REG_WRM_CLR(VTSS_PORT_CONF_QSGMII_CFG(i), VTSS_M_PORT_CONF_QSGMII_CFG_ENA);
-        REG_WR(VTSS_PORT_CONF_USXGMII_CFG(i), 0);
+    for (u32 i = 0U; i < 2U; i++) {
+        u32 tgt = (i == 0U ? VTSS_TO_PORT_CONF_0 : VTSS_TO_PORT_CONF_1);
+        REG_WR(VTSS_PORT_CONF_SD_MODES(tgt), 0);
+        REG_WR(VTSS_PORT_CONF_QSGMII_CFG(tgt), 0);
+        REG_WR(VTSS_PORT_CONF_USXGMII_CFG(tgt), 0);
+#if defined(VTSS_TO_SUNRISE_TOP)
+        REG_WR(VTSS_SUNRISE_TOP_SERDES_CFG(i), VTSS_F_SUNRISE_TOP_SERDES_CFG_RESET_ALL(1));
+        VTSS_MSLEEP(10);
+        REG_WR(VTSS_SUNRISE_TOP_SERDES_CFG(i), VTSS_F_SUNRISE_TOP_SERDES_CFG_RESET_ALL(0));
+#endif
     }
 #else
 #if !defined(VTSS_ARCH_LAIKA)

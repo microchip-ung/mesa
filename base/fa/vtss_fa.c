@@ -814,7 +814,7 @@ static vtss_rc fa_core_clock_config(vtss_state_t *vtss_state)
 #if defined(VTSS_ARCH_LAIKA)
     // Laika only
     pol_upd_int = 1830;
-#elif defined(VTSS_ARCH_LAN932X)
+#elif defined(VTSS_OPT_FPGA)
     // FPGA
     pol_upd_int = 105;
 #elif defined(VTSS_ARCH_SPARX5)
@@ -1195,6 +1195,25 @@ vtss_rc vtss_cil_init_conf_set(struct vtss_state_s *vtss_state)
 #if defined(VTSS_OPT_FPGA)
     VTSS_E("chip_id: 0x%04x, revision: 0x%04x",
            vtss_state->misc.chip_id.part_number, vtss_state->misc.chip_id.revision);
+    {
+        uint32_t val, exp = VTSS_D_DEVCPU_GCB_BUILDID_BUILDID;
+
+        REG_RD(VTSS_DEVCPU_GCB_BUILDID, &val);
+        VTSS_E("build_id: %u, expected: %u", val, exp);
+#if defined(VTSS_OPSYS_LINUX)
+        for (i = 0U; i < 2U; i++) {
+            char       str[64];
+            time_t     r = (time_t)(i == 0U ? val : exp);
+            struct tm *t = localtime(&r);
+            (void)strftime(str, sizeof(str), "%Y-%m-%d %H:%M:%S", t);
+            VTSS_E("%s: %s", i == 0U ? "build_id" : "expected", str);
+        }
+#endif
+        if (val != exp) {
+            VTSS_E("mismatching build_id: %u, expected: %u", val, exp);
+            return VTSS_RC_ERROR;
+        }
+    }
 #else
     VTSS_I("chip_id: 0x%04x, revision: 0x%04x", vtss_state->misc.chip_id.part_number,
            vtss_state->misc.chip_id.revision);
