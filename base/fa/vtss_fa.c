@@ -552,8 +552,7 @@ static u32 fa_target_bw(vtss_state_t *vtss_state)
     return u;
 }
 
-#if !defined(VTSS_OPT_FPGA)
-#if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAN932X)
+#if defined(VTSS_ARCH_LAN969X)
 static vtss_rc fa_core_ref_clk_config(vtss_state_t *vtss_state)
 {
     vtss_core_ref_clk_t    r_freq = vtss_state->init_conf.core_clock.ref_freq;
@@ -704,7 +703,6 @@ static vtss_rc fa_core_ref_clk_config(vtss_state_t *vtss_state)
     return VTSS_RC_OK;
 }
 #endif
-#endif
 
 static vtss_rc fa_core_clock_config(vtss_state_t *vtss_state)
 {
@@ -817,6 +815,9 @@ static vtss_rc fa_core_clock_config(vtss_state_t *vtss_state)
 #elif defined(VTSS_OPT_FPGA)
     // FPGA
     pol_upd_int = 105;
+#elif defined(VTSS_ARCH_LAN932X)
+    // TBD
+    pol_upd_int = 555;
 #elif defined(VTSS_ARCH_SPARX5)
     {
         u32 clk_div;
@@ -1567,7 +1568,7 @@ static vtss_rc fa_dsm_set_calendar(vtss_state_t *vtss_state, u32 taxi, u32 *cale
 {
     u32 val;
 
-#if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAIKA)
+#if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAIKA) || defined(VTSS_ARCH_LAN932X)
     REG_RD(VTSS_DSM_TAXI_CAL_CFG(taxi), &val);
     u32 active_calendar = VTSS_X_DSM_TAXI_CAL_CFG_CAL_SEL_STAT(val);
     REG_WRM(VTSS_DSM_TAXI_CAL_CFG(taxi), VTSS_F_DSM_TAXI_CAL_CFG_CAL_PGM_SEL(active_calendar == 0U),
@@ -1589,7 +1590,7 @@ static vtss_rc fa_dsm_set_calendar(vtss_state_t *vtss_state, u32 taxi, u32 *cale
     if (val != len - 1U) {
         VTSS_E("Calendar length is not correct (%d)", val);
     }
-#if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAIKA)
+#if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAIKA) || defined(VTSS_ARCH_LAN932X)
     REG_WRM(VTSS_DSM_TAXI_CAL_CFG(taxi), VTSS_F_DSM_TAXI_CAL_CFG_CAL_SWITCH(1),
             VTSS_M_DSM_TAXI_CAL_CFG_CAL_SWITCH);
 #endif

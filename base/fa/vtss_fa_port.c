@@ -79,7 +79,7 @@ BOOL fla_port_is_10G(vtss_state_t *vtss_state, u32 port)
     return (port >= 0U && port <= 30U) && ((port % 2U) == 0U);
 #endif
 #if defined(VTSS_ARCH_LAN932X)
-    return (port == 0U || port == 4U);
+    return FALSE;
 #endif
 }
 
@@ -168,6 +168,9 @@ static u32 fla_port_dev_index(vtss_state_t *vtss_state, u32 port, BOOL modes)
     } else {
         VTSS_E("illegal  port number %d", port);
     }
+#endif
+#if defined(VTSS_ARCH_LAN932X)
+    idx = port;
 #endif
     return idx;
 }
@@ -5713,9 +5716,7 @@ static vtss_rc fa_port_init(vtss_state_t *vtss_state)
         REG_WR(VTSS_PORT_CONF_QSGMII_CFG(tgt), 0);
         REG_WR(VTSS_PORT_CONF_USXGMII_CFG(tgt), 0);
 #if defined(VTSS_TO_SUNRISE_TOP)
-        REG_WR(VTSS_SUNRISE_TOP_SERDES_CFG(i), VTSS_F_SUNRISE_TOP_SERDES_CFG_RESET_ALL(1));
-        VTSS_MSLEEP(10);
-        REG_WR(VTSS_SUNRISE_TOP_SERDES_CFG(i), VTSS_F_SUNRISE_TOP_SERDES_CFG_RESET_ALL(0));
+        REG_WR(VTSS_SUNRISE_TOP_SERDES_CFG(i), 0);
 #endif
     }
 #else
