@@ -1135,7 +1135,11 @@ vtss_rc vtss_cil_init_conf_set(struct vtss_state_s *vtss_state)
     VTSS_PROF_ENTER(LM_PROF_ID_MESA_INIT, 2);
 #if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAN932X)
     if (vtss_state->init_conf.spi_bus) {
+#if defined(VTSS_OPT_FPGA)
+        REG_WR(VTSS_DEVCPU_GCB_SOFT_RST, VTSS_F_DEVCPU_GCB_SOFT_RST_SOFT_CHIP_RST(1));
+#else
         REG_WR(VTSS_DEVCPU_GCB_SOFT_RST, VTSS_F_DEVCPU_GCB_SOFT_RST_SOFT_SWC_RST(1));
+#endif
         VTSS_MSLEEP(100);
         u32 val = 0U;
         (void)lag_reg_indirect_access(vtss_state, 0xE00C008CU, &val, TRUE);
@@ -2554,6 +2558,9 @@ static vtss_rc la_dsm_calc_calendar(vtss_state_t *vtss_state,
         }
 
         if (works) {
+#if defined(VTSS_OPT_FPGA)
+            cal_len = 6U;
+#endif
             *calendar_len = cal_len;
             return VTSS_RC_OK;
         }

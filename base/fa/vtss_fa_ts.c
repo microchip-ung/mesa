@@ -1782,6 +1782,13 @@ static vtss_rc fa_ts_init(vtss_state_t *vtss_state)
     default: VTSS_D("MISRA NON empty default"); break;
     }
 
+#if defined(VTSS_OPT_FPGA)
+    // 84.211 MHz gives a period of 11.875 ns (11 + 7/8 nsec)
+    // 0x800000000000000 * 7/8 is 0x700000000000000
+    // nominal_tod_increment = ((u64)(11) << 59U) + (u64)0x700000000000000;
+    nominal_tod_increment = (u64)0x5effdcfab9c2e000;
+#endif
+
     /* Configure the calculated increment */
     REG_WRM(VTSS_DEVCPU_PTP_PTP_DOM_CFG, VTSS_F_DEVCPU_PTP_PTP_DOM_CFG_PTP_CLKCFG_DIS(7),
             VTSS_M_DEVCPU_PTP_PTP_DOM_CFG_PTP_CLKCFG_DIS);
