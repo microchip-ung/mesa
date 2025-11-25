@@ -199,6 +199,26 @@ static const vtss_symreg_reg_t regs_within_ANA_AC_PS_STICKY_MASK[] = {
     {"STICKY_MASK"                          , 0x00000000, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
+static const vtss_symreg_reg_t regs_within_ANA_AC_ATS[] = {
+    //reg name                              , addr      , repl_cnt  , repl_width
+    {"ATS_CFG"                              , 0x00000000, 0x00000001, 0x00000001},
+    {"ATS_MAX_RES_CFG"                      , 0x00000001, 0x00000001, 0x00000001},
+    {"ATS_E2FD_CFG"                         , 0x00000002, 0x00000001, 0x00000001},
+    {"ATS_LRDC_CFG"                         , 0x00000003, 0x00000001, 0x00000001},
+    {NULL, 0, 0, 0}
+};
+static const vtss_symreg_reg_t regs_within_ANA_AC_ATS_ACCESS[] = {
+    //reg name                              , addr      , repl_cnt  , repl_width
+    {"ATS_COMMON_CFG"                       , 0x00000000, 0x00000001, 0x00000001},
+    {"ATS_ACCESS_CFG"                       , 0x00000001, 0x00000001, 0x00000001},
+    {NULL, 0, 0, 0}
+};
+static const vtss_symreg_reg_t regs_within_ANA_AC_ATS_STATE[] = {
+    //reg name                              , addr      , repl_cnt  , repl_width
+    {"ATS_STATE_NSEC"                       , 0x00000000, 0x00000001, 0x00000001},
+    {"ATS_STATE_SEC"                        , 0x00000001, 0x00000001, 0x00000001},
+    {NULL, 0, 0, 0}
+};
 static const vtss_symreg_reg_t regs_within_ANA_AC_FRER_GEN[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"FRER_GEN"                             , 0x00000000, 0x00000001, 0x00000001},
@@ -370,53 +390,58 @@ static const vtss_symreg_reg_t regs_within_ANA_AC_STAT_CNT_CFG_ERLEG[] = {
 };
 static const vtss_symreg_reggrp_t reggrps_within_ANA_AC[] = {
     //reggrp name                           , base_addr , repl_cnt  , repl_width, reg list
-    {"RAM_CTRL"                             , 0x00005175, 0x00000001, 0x00000001, regs_within_ANA_AC_RAM_CTRL},
+    {"RAM_CTRL"                             , 0x00005177, 0x00000001, 0x00000001, regs_within_ANA_AC_RAM_CTRL},
 #ifndef VTSS_RELEASE
-    {"COREMEM"                              , 0x00005176, 0x00000001, 0x00000004, regs_within_ANA_AC_COREMEM},
+    {"COREMEM"                              , 0x00005178, 0x00000001, 0x00000004, regs_within_ANA_AC_COREMEM},
 #endif
-    {"PS_COMMON"                            , 0x000052bb, 0x00000001, 0x0000009f, regs_within_ANA_AC_PS_COMMON},
+    {"PS_COMMON"                            , 0x000052db, 0x00000001, 0x0000009f, regs_within_ANA_AC_PS_COMMON},
     {"MIRROR_PROBE"                         , 0x00005224, 0x00000003, 0x00000008, regs_within_ANA_AC_MIRROR_PROBE},
     {"AGGR"                                 , 0x00005180, 0x00000010, 0x00000004, regs_within_ANA_AC_AGGR},
-    {"SRC"                                  , 0x000052a0, 0x0000001b, 0x00000001, regs_within_ANA_AC_SRC},
+    {"SRC"                                  , 0x000052c0, 0x0000001b, 0x00000001, regs_within_ANA_AC_SRC},
     {"SFLOW"                                , 0x00005200, 0x00000012, 0x00000002, regs_within_ANA_AC_SFLOW},
     {"UPSID"                                , 0x00004580, 0x00000020, 0x00000004, regs_within_ANA_AC_UPSID},
     {"GLAG"                                 , 0x00004568, 0x00000004, 0x00000001, regs_within_ANA_AC_GLAG},
     {"PGID"                                 , 0x00004000, 0x0000015a, 0x00000004, regs_within_ANA_AC_PGID},
     {"CSD"                                  , 0x00000000, 0x00001000, 0x00000004, regs_within_ANA_AC_CSD},
     {"LAG_RST"                              , 0x00004570, 0x00000004, 0x00000004, regs_within_ANA_AC_LAG_RST},
-    {"PS_STICKY"                            , 0x0000517a, 0x00000001, 0x00000001, regs_within_ANA_AC_PS_STICKY},
-    {"PS_STICKY_MASK"                       , 0x0000535a, 0x00000004, 0x00000010, regs_within_ANA_AC_PS_STICKY_MASK},
-    {"FRER_GEN"                             , 0x00004ae0, 0x00000020, 0x00000001, regs_within_ANA_AC_FRER_GEN},
+    {"PS_STICKY"                            , 0x0000517c, 0x00000001, 0x00000001, regs_within_ANA_AC_PS_STICKY},
+    {"PS_STICKY_MASK"                       , 0x0000537a, 0x00000004, 0x00000010, regs_within_ANA_AC_PS_STICKY_MASK},
+    {"ATS"                                  , 0x00004ae0, 0x00000008, 0x00000004, regs_within_ANA_AC_ATS},
 #ifndef VTSS_RELEASE
-    {"FRER_GEN_STATE_ACC"                   , 0x0000517b, 0x00000001, 0x00000001, regs_within_ANA_AC_FRER_GEN_STATE_ACC},
+    {"ATS_ACCESS"                           , 0x0000517d, 0x00000001, 0x00000002, regs_within_ANA_AC_ATS_ACCESS},
+#endif
+    {"ATS_STATE"                            , 0x00005174, 0x00000001, 0x00000002, regs_within_ANA_AC_ATS_STATE},
+    {"FRER_GEN"                             , 0x00005240, 0x00000020, 0x00000001, regs_within_ANA_AC_FRER_GEN},
+#ifndef VTSS_RELEASE
+    {"FRER_GEN_STATE_ACC"                   , 0x0000517f, 0x00000001, 0x00000001, regs_within_ANA_AC_FRER_GEN_STATE_ACC},
 #endif
 #ifndef VTSS_RELEASE
-    {"FRER_GEN_STATE"                       , 0x00005174, 0x00000001, 0x00000001, regs_within_ANA_AC_FRER_GEN_STATE},
+    {"FRER_GEN_STATE"                       , 0x00005176, 0x00000001, 0x00000001, regs_within_ANA_AC_FRER_GEN_STATE},
 #endif
-    {"TSN_SF"                               , 0x0000517c, 0x00000001, 0x00000001, regs_within_ANA_AC_TSN_SF},
-    {"TSN_SF_CFG"                           , 0x00005240, 0x00000020, 0x00000001, regs_within_ANA_AC_TSN_SF_CFG},
+    {"TSN_SF"                               , 0x0000523c, 0x00000001, 0x00000001, regs_within_ANA_AC_TSN_SF},
+    {"TSN_SF_CFG"                           , 0x00005260, 0x00000020, 0x00000001, regs_within_ANA_AC_TSN_SF_CFG},
 #ifndef VTSS_RELEASE
     {"TSN_SF_STATUS"                        , 0x0000456c, 0x00000001, 0x00000004, regs_within_ANA_AC_TSN_SF_STATUS},
 #endif
-    {"SG_ACCESS"                            , 0x0000517d, 0x00000001, 0x00000003, regs_within_ANA_AC_SG_ACCESS},
-    {"SG_CONFIG"                            , 0x00005260, 0x00000001, 0x00000020, regs_within_ANA_AC_SG_CONFIG},
+    {"SG_ACCESS"                            , 0x0000523d, 0x00000001, 0x00000003, regs_within_ANA_AC_SG_ACCESS},
+    {"SG_CONFIG"                            , 0x00005280, 0x00000001, 0x00000020, regs_within_ANA_AC_SG_CONFIG},
     {"SG_STATUS"                            , 0x00005170, 0x00000001, 0x00000004, regs_within_ANA_AC_SG_STATUS},
-    {"SG_STATUS_STICKY"                     , 0x0000523c, 0x00000001, 0x00000001, regs_within_ANA_AC_SG_STATUS_STICKY},
-    {"STAT_GLOBAL_CFG_PORT"                 , 0x0000539a, 0x00000001, 0x00000005, regs_within_ANA_AC_STAT_GLOBAL_CFG_PORT},
+    {"SG_STATUS_STICKY"                     , 0x000053ba, 0x00000001, 0x00000001, regs_within_ANA_AC_SG_STATUS_STICKY},
+    {"STAT_GLOBAL_CFG_PORT"                 , 0x000053bb, 0x00000001, 0x00000005, regs_within_ANA_AC_STAT_GLOBAL_CFG_PORT},
     {"STAT_CNT_CFG_PORT"                    , 0x00005000, 0x00000017, 0x00000010, regs_within_ANA_AC_STAT_CNT_CFG_PORT},
-    {"STAT_GLOBAL_CFG_ACL"                  , 0x0000539f, 0x00000001, 0x00000006, regs_within_ANA_AC_STAT_GLOBAL_CFG_ACL},
-    {"STAT_CNT_CFG_ACL"                     , 0x00005280, 0x00000008, 0x00000004, regs_within_ANA_AC_STAT_CNT_CFG_ACL},
-    {"STAT_GLOBAL_CFG_QUEUE"                , 0x000053a5, 0x00000001, 0x00000006, regs_within_ANA_AC_STAT_GLOBAL_CFG_QUEUE},
+    {"STAT_GLOBAL_CFG_ACL"                  , 0x000053c0, 0x00000001, 0x00000006, regs_within_ANA_AC_STAT_GLOBAL_CFG_ACL},
+    {"STAT_CNT_CFG_ACL"                     , 0x000052a0, 0x00000008, 0x00000004, regs_within_ANA_AC_STAT_CNT_CFG_ACL},
+    {"STAT_GLOBAL_CFG_QUEUE"                , 0x000053c6, 0x00000001, 0x00000006, regs_within_ANA_AC_STAT_GLOBAL_CFG_QUEUE},
     {"STAT_CNT_CFG_QUEUE"                   , 0x00004800, 0x000000b8, 0x00000004, regs_within_ANA_AC_STAT_CNT_CFG_QUEUE},
-    {"STAT_GLOBAL_CFG_ISDX"                 , 0x000053ab, 0x00000001, 0x00000015, regs_within_ANA_AC_STAT_GLOBAL_CFG_ISDX},
+    {"STAT_GLOBAL_CFG_ISDX"                 , 0x000053cc, 0x00000001, 0x00000015, regs_within_ANA_AC_STAT_GLOBAL_CFG_ISDX},
     {"STAT_CNT_CFG_ISDX"                    , 0x00004600, 0x00000020, 0x00000010, regs_within_ANA_AC_STAT_CNT_CFG_ISDX},
-    {"STAT_GLOBAL_CFG_BDLB"                 , 0x000053c0, 0x00000001, 0x00000006, regs_within_ANA_AC_STAT_GLOBAL_CFG_BDLB},
+    {"STAT_GLOBAL_CFG_BDLB"                 , 0x000053e1, 0x00000001, 0x00000006, regs_within_ANA_AC_STAT_GLOBAL_CFG_BDLB},
     {"STAT_CNT_CFG_BDLB"                    , 0x000051c0, 0x00000010, 0x00000004, regs_within_ANA_AC_STAT_CNT_CFG_BDLB},
-    {"STAT_GLOBAL_CFG_BUM"                  , 0x000053c6, 0x00000001, 0x00000012, regs_within_ANA_AC_STAT_GLOBAL_CFG_BUM},
+    {"STAT_GLOBAL_CFG_BUM"                  , 0x000053e7, 0x00000001, 0x00000012, regs_within_ANA_AC_STAT_GLOBAL_CFG_BUM},
     {"STAT_CNT_CFG_BUM"                     , 0x00004b00, 0x00000010, 0x00000010, regs_within_ANA_AC_STAT_CNT_CFG_BUM},
-    {"STAT_GLOBAL_CFG_IRLEG"                , 0x000053d8, 0x00000001, 0x00000018, regs_within_ANA_AC_STAT_GLOBAL_CFG_IRLEG},
+    {"STAT_GLOBAL_CFG_IRLEG"                , 0x000053f9, 0x00000001, 0x00000018, regs_within_ANA_AC_STAT_GLOBAL_CFG_IRLEG},
     {"STAT_CNT_CFG_IRLEG"                   , 0x00004c00, 0x00000020, 0x00000010, regs_within_ANA_AC_STAT_CNT_CFG_IRLEG},
-    {"STAT_GLOBAL_CFG_ERLEG"                , 0x000053f0, 0x00000001, 0x00000018, regs_within_ANA_AC_STAT_GLOBAL_CFG_ERLEG},
+    {"STAT_GLOBAL_CFG_ERLEG"                , 0x00005411, 0x00000001, 0x00000018, regs_within_ANA_AC_STAT_GLOBAL_CFG_ERLEG},
     {"STAT_CNT_CFG_ERLEG"                   , 0x00004e00, 0x00000020, 0x00000010, regs_within_ANA_AC_STAT_CNT_CFG_ERLEG},
     {NULL, 0, 0, 0, NULL}
 };
@@ -823,7 +848,8 @@ static const vtss_symreg_reg_t regs_within_ANA_L2_ISDX[] = {
     {"ISDX_BASE_CFG"                        , 0x0000000f, 0x00000001, 0x00000001},
     {"ISDX_COS_CFG"                         , 0x00000010, 0x00000008, 0x00000001},
     {"ISDX_LIMIT_CFG"                       , 0x00000018, 0x00000001, 0x00000001},
-    {"TSN_CFG"                              , 0x00000019, 0x00000001, 0x00000001},
+    {"TSN_ATS_CFG"                          , 0x00000019, 0x00000001, 0x00000001},
+    {"TSN_CFG"                              , 0x0000001a, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
 static const vtss_symreg_reg_t regs_within_ANA_L2_STICKY[] = {
@@ -1214,10 +1240,10 @@ static const vtss_symreg_reg_t regs_within_CHIP_TOP_M33_PLL_CFG[] = {
     {"M33_PLL_FREQ_CFG"                     , 0x00000001, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_CHIP_TOP_CORE_PLL_CFG[] = {
+static const vtss_symreg_reg_t regs_within_CHIP_TOP_MS_PLL_CFG[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
-    {"CORE_PLL_CFG"                         , 0x00000000, 0x00000001, 0x00000001},
-    {"CORE_PLL_FREQ_CFG"                    , 0x00000001, 0x00000001, 0x00000001},
+    {"MS_PLL_CFG"                           , 0x00000000, 0x00000001, 0x00000001},
+    {"MS_PLL_FREQ_CFG"                      , 0x00000001, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
 static const vtss_symreg_reg_t regs_within_CHIP_TOP_SOURCE_PLL_CFG[] = {
@@ -1243,6 +1269,10 @@ static const vtss_symreg_reg_t regs_within_CHIP_TOP_PLL_CHK[] = {
     {"PLL_CHK_CFG"                          , 0x00000000, 0x00000001, 0x00000001},
     {"PLL_FREQ_CNT"                         , 0x00000001, 0x00000001, 0x00000001},
     {"PLL_MONITOR"                          , 0x00000002, 0x00000001, 0x00000001},
+    {"CLK_MON_OUT_CFG"                      , 0x00000003, 0x00000001, 0x00000001},
+    {"REF_CLK_CHK_COUNT"                    , 0x00000004, 0x00000001, 0x00000001},
+    {"REF_CLK_CHK_TIME_CFG"                 , 0x00000005, 0x00000001, 0x00000001},
+    {"REF_CLK_CHK_CFG"                      , 0x00000006, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
 static const vtss_symreg_reg_t regs_within_CHIP_TOP_PVT_SENSOR[] = {
@@ -1280,6 +1310,14 @@ static const vtss_symreg_reg_t regs_within_CHIP_TOP_SYNC_ETH_CFG[] = {
     {"SYNC_ETH_CFG"                         , 0x00000000, 0x00000002, 0x00000001},
     {NULL, 0, 0, 0}
 };
+static const vtss_symreg_reg_t regs_within_CHIP_TOP_RESET_CAUSE[] = {
+    //reg name                              , addr      , repl_cnt  , repl_width
+    {"RST_DST_EN"                           , 0x00000000, 0x00000001, 0x00000001},
+    {"RST_SRC_EN"                           , 0x00000001, 0x00000001, 0x00000001},
+    {"RST_SRC_STICKY"                       , 0x00000002, 0x00000001, 0x00000001},
+    {"RST_SRC_STICKY_CLR"                   , 0x00000003, 0x00000001, 0x00000001},
+    {NULL, 0, 0, 0}
+};
 static const vtss_symreg_reggrp_t reggrps_within_CHIP_TOP[] = {
     //reggrp name                           , base_addr , repl_cnt  , repl_width, reg list
     {"RESET_CFG"                            , 0x00000000, 0x00000001, 0x00000001, regs_within_CHIP_TOP_RESET_CFG},
@@ -1288,15 +1326,16 @@ static const vtss_symreg_reggrp_t reggrps_within_CHIP_TOP[] = {
     {"HW_STAT"                              , 0x00000017, 0x00000001, 0x00000001, regs_within_CHIP_TOP_HW_STAT},
     {"R52_PLL_CFG"                          , 0x00000018, 0x00000001, 0x00000002, regs_within_CHIP_TOP_R52_PLL_CFG},
     {"M33_PLL_CFG"                          , 0x0000001a, 0x00000001, 0x00000002, regs_within_CHIP_TOP_M33_PLL_CFG},
-    {"CORE_PLL_CFG"                         , 0x0000001c, 0x00000001, 0x00000002, regs_within_CHIP_TOP_CORE_PLL_CFG},
+    {"MS_PLL_CFG"                           , 0x0000001c, 0x00000001, 0x00000002, regs_within_CHIP_TOP_MS_PLL_CFG},
     {"SOURCE_PLL_CFG"                       , 0x0000001e, 0x00000001, 0x00000002, regs_within_CHIP_TOP_SOURCE_PLL_CFG},
     {"QSPI_PLL_CFG"                         , 0x00000020, 0x00000001, 0x00000002, regs_within_CHIP_TOP_QSPI_PLL_CFG},
     {"SPARE_PLL_CFG"                        , 0x00000022, 0x00000001, 0x00000002, regs_within_CHIP_TOP_SPARE_PLL_CFG},
-    {"PLL_CHK"                              , 0x00000024, 0x00000001, 0x00000003, regs_within_CHIP_TOP_PLL_CHK},
-    {"PVT_SENSOR"                           , 0x00000027, 0x00000001, 0x00000003, regs_within_CHIP_TOP_PVT_SENSOR},
-    {"UVOV_ANA"                             , 0x0000002a, 0x00000001, 0x00000007, regs_within_CHIP_TOP_UVOV_ANA},
-    {"UVOV_DIG"                             , 0x00000031, 0x00000001, 0x00000017, regs_within_CHIP_TOP_UVOV_DIG},
-    {"SYNC_ETH_CFG"                         , 0x00000048, 0x00000001, 0x00000002, regs_within_CHIP_TOP_SYNC_ETH_CFG},
+    {"PLL_CHK"                              , 0x00000024, 0x00000001, 0x00000007, regs_within_CHIP_TOP_PLL_CHK},
+    {"PVT_SENSOR"                           , 0x0000002b, 0x00000001, 0x00000003, regs_within_CHIP_TOP_PVT_SENSOR},
+    {"UVOV_ANA"                             , 0x0000002e, 0x00000001, 0x00000007, regs_within_CHIP_TOP_UVOV_ANA},
+    {"UVOV_DIG"                             , 0x00000035, 0x00000001, 0x00000017, regs_within_CHIP_TOP_UVOV_DIG},
+    {"SYNC_ETH_CFG"                         , 0x0000004c, 0x00000001, 0x00000002, regs_within_CHIP_TOP_SYNC_ETH_CFG},
+    {"RESET_CAUSE"                          , 0x0000004e, 0x00000002, 0x00000004, regs_within_CHIP_TOP_RESET_CAUSE},
     {NULL, 0, 0, 0, NULL}
 };
 static const vtss_symreg_reg_t regs_within_DEV1G_DEV_CFG_STATUS[] = {
@@ -1487,13 +1526,6 @@ static const vtss_symreg_reg_t regs_within_DEVCPU_GCB_MIIM_READ_SCAN[] = {
     {"MII_SCAN_RSLTS_STICKY"                , 0x00000000, 0x00000007, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_DEVCPU_GCB_ROSC[] = {
-    //reg name                              , addr      , repl_cnt  , repl_width
-    {"ROSC_CFG"                             , 0x00000000, 0x00000004, 0x00000001},
-    {"ROSC_MEASURE_CFG"                     , 0x00000004, 0x00000001, 0x00000001},
-    {"ROSC_FREQ_CNT"                        , 0x00000005, 0x00000001, 0x00000001},
-    {NULL, 0, 0, 0}
-};
 static const vtss_symreg_reg_t regs_within_DEVCPU_GCB_SIO_CTRL[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"SIO_INPUT_DATA"                       , 0x00000000, 0x00000004, 0x00000001},
@@ -1548,14 +1580,11 @@ static const vtss_symreg_reggrp_t reggrps_within_DEVCPU_GCB[] = {
     {"VCORE_ACCESS"                         , 0x0000001c, 0x00000001, 0x00000005, regs_within_DEVCPU_GCB_VCORE_ACCESS},
     {"MIIM"                                 , 0x00000021, 0x00000007, 0x00000009, regs_within_DEVCPU_GCB_MIIM},
     {"MIIM_READ_SCAN"                       , 0x00000060, 0x00000001, 0x00000007, regs_within_DEVCPU_GCB_MIIM_READ_SCAN},
-#ifndef VTSS_RELEASE
-    {"ROSC"                                 , 0x00000067, 0x00000001, 0x00000006, regs_within_DEVCPU_GCB_ROSC},
-#endif
-    {"SIO_CTRL"                             , 0x0000006d, 0x00000001, 0x00000046, regs_within_DEVCPU_GCB_SIO_CTRL},
-    {"MEMITGR"                              , 0x000000b3, 0x00000001, 0x00000006, regs_within_DEVCPU_GCB_MEMITGR},
-    {"VRAP"                                 , 0x000000b9, 0x00000001, 0x00000001, regs_within_DEVCPU_GCB_VRAP},
-    {"PAD_CFG"                              , 0x000000ba, 0x00000001, 0x00000006, regs_within_DEVCPU_GCB_PAD_CFG},
-    {"TARGET_INTERRUPT_CTRL"                , 0x000000c0, 0x00000001, 0x00000002, regs_within_DEVCPU_GCB_TARGET_INTERRUPT_CTRL},
+    {"SIO_CTRL"                             , 0x00000067, 0x00000001, 0x00000046, regs_within_DEVCPU_GCB_SIO_CTRL},
+    {"MEMITGR"                              , 0x000000ad, 0x00000001, 0x00000006, regs_within_DEVCPU_GCB_MEMITGR},
+    {"VRAP"                                 , 0x000000b3, 0x00000001, 0x00000001, regs_within_DEVCPU_GCB_VRAP},
+    {"PAD_CFG"                              , 0x000000b4, 0x00000001, 0x00000006, regs_within_DEVCPU_GCB_PAD_CFG},
+    {"TARGET_INTERRUPT_CTRL"                , 0x000000ba, 0x00000001, 0x00000002, regs_within_DEVCPU_GCB_TARGET_INTERRUPT_CTRL},
     {NULL, 0, 0, 0, NULL}
 };
 static const vtss_symreg_reg_t regs_within_DEVCPU_ORG_DEVCPU_ORG[] = {
@@ -5078,15 +5107,15 @@ static const vtss_symreg_reg_t regs_within_TC10_COM_TC10_COM_REG[] = {
     {"WKP_COM_CTL2"                         , 0x00000002, 0x00000001, 0x00000001},
     {"WKP_COM_CTL3"                         , 0x00000003, 0x00000001, 0x00000001},
     {"WKP_COM_STS0"                         , 0x00000004, 0x00000001, 0x00000001},
-    {"WKP_COM_FWD_CTL0"                     , 0x00000005, 0x0000000f, 0x00000001},
-    {"WKP_COM_INT_STS"                      , 0x00000014, 0x00000001, 0x00000001},
-    {"WKP_COM_SAFE_CRIT_INT_EN"             , 0x00000015, 0x00000001, 0x00000001},
-    {"WKP_COM_NON_CRIT_INT_EN"              , 0x00000016, 0x00000001, 0x00000001},
-    {"WKP_COM_INT_TEST"                     , 0x00000017, 0x00000001, 0x00000001},
-    {"WKP_COM_FSM_STATE_CTL"                , 0x00000018, 0x00000001, 0x00000001},
-    {"WKP_COM_FSM_STATE_STS"                , 0x00000019, 0x00000001, 0x00000001},
-    {"WKP_COM_PAD_TEST"                     , 0x0000001a, 0x00000001, 0x00000001},
-    {"WKP_COM_TEST"                         , 0x0000001b, 0x00000001, 0x00000001},
+    {"WKP_COM_FWD_CTL0"                     , 0x00000005, 0x0000000d, 0x00000001},
+    {"WKP_COM_INT_STS"                      , 0x00000012, 0x00000001, 0x00000001},
+    {"WKP_COM_SAFE_CRIT_INT_EN"             , 0x00000013, 0x00000001, 0x00000001},
+    {"WKP_COM_NON_CRIT_INT_EN"              , 0x00000014, 0x00000001, 0x00000001},
+    {"WKP_COM_INT_TEST"                     , 0x00000015, 0x00000001, 0x00000001},
+    {"WKP_COM_FSM_STATE_CTL"                , 0x00000016, 0x00000001, 0x00000001},
+    {"WKP_COM_FSM_STATE_STS"                , 0x00000017, 0x00000001, 0x00000001},
+    {"WKP_COM_PAD_TEST"                     , 0x00000018, 0x00000001, 0x00000001},
+    {"WKP_COM_TEST"                         , 0x00000019, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
 static const vtss_symreg_reg_t regs_within_TC10_COM_ISOLATION_CFG[] = {
@@ -5112,9 +5141,9 @@ static const vtss_symreg_reg_t regs_within_TC10_COM_TC10_PORT_REG[] = {
 };
 static const vtss_symreg_reggrp_t reggrps_within_TC10_COM[] = {
     //reggrp name                           , base_addr , repl_cnt  , repl_width, reg list
-    {"TC10_COM_REG"                         , 0x00000000, 0x00000001, 0x0000001c, regs_within_TC10_COM_TC10_COM_REG},
-    {"ISOLATION_CFG"                        , 0x0000001c, 0x00000001, 0x00000001, regs_within_TC10_COM_ISOLATION_CFG},
-    {"TC10_PORT_REG"                        , 0x0000001d, 0x00000007, 0x0000000c, regs_within_TC10_COM_TC10_PORT_REG},
+    {"TC10_COM_REG"                         , 0x00000000, 0x00000001, 0x0000001a, regs_within_TC10_COM_TC10_COM_REG},
+    {"ISOLATION_CFG"                        , 0x0000001a, 0x00000001, 0x00000001, regs_within_TC10_COM_ISOLATION_CFG},
+    {"TC10_PORT_REG"                        , 0x0000001b, 0x00000007, 0x0000000c, regs_within_TC10_COM_TC10_PORT_REG},
     {NULL, 0, 0, 0, NULL}
 };
 static const vtss_symreg_reg_t regs_within_VCAP_ES0_VCAP_CORE_CFG[] = {
@@ -6601,11 +6630,6 @@ static const vtss_symreg_reg_t regs_within_APP_CPU_APP_CPU_REGS[] = {
     {"CFG_INTR_INV"                         , 0x0000002d, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_APP_CPU_FAIL_GPIO_REGS[] = {
-    //reg name                              , addr      , repl_cnt  , repl_width
-    {"FAIL_GPIO_CTL"                        , 0x00000000, 0x00000001, 0x00000001},
-    {NULL, 0, 0, 0}
-};
 static const vtss_symreg_reg_t regs_within_APP_CPU_BUSPROT_REGS[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"XDMAC_BUSPROT_STATUS"                 , 0x00000000, 0x00000001, 0x00000001},
@@ -6620,6 +6644,9 @@ static const vtss_symreg_reg_t regs_within_APP_CPU_BUSPROT_REGS[] = {
     {"R52PM_BUSPROT_STATUS"                 , 0x00000009, 0x00000001, 0x00000001},
     {"R52PS_BUSPROT_STATUS"                 , 0x0000000a, 0x00000001, 0x00000001},
     {"R52PLLPM_BUSPROT_STATUS"              , 0x0000000b, 0x00000001, 0x00000001},
+    {"TO_SECSS_BUSPROT_STATUS"              , 0x0000000c, 0x00000001, 0x00000001},
+    {"FROM_SECSS_BUSPROT_STATUS"            , 0x0000000d, 0x00000001, 0x00000001},
+    {"SBISTC_BUSPROT_STATUS"                , 0x0000000e, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
 static const vtss_symreg_reg_t regs_within_APP_CPU_CCPM_REGS[] = {
@@ -6687,24 +6714,24 @@ static const vtss_symreg_reg_t regs_within_APP_CPU_INTR[] = {
     {"INTR_IDENT1"                          , 0x00000025, 0x00000001, 0x00000001},
     {"INTR_IDENT2"                          , 0x00000026, 0x00000001, 0x00000001},
     {"INTR_IDENT3"                          , 0x00000027, 0x00000001, 0x00000001},
-    {"DST_INTR_MAP"                         , 0x00000028, 0x00000003, 0x00000001},
-    {"DST_INTR_MAP1"                        , 0x0000002b, 0x00000003, 0x00000001},
-    {"DST_INTR_MAP2"                        , 0x0000002e, 0x00000003, 0x00000001},
-    {"DST_INTR_MAP3"                        , 0x00000031, 0x00000003, 0x00000001},
-    {"DST_INTR_IDENT"                       , 0x00000034, 0x00000003, 0x00000001},
-    {"DST_INTR_IDENT1"                      , 0x00000037, 0x00000003, 0x00000001},
-    {"DST_INTR_IDENT2"                      , 0x0000003a, 0x00000003, 0x00000001},
-    {"DST_INTR_IDENT3"                      , 0x0000003d, 0x00000003, 0x00000001},
-    {"EXT_SRC_INTR_POL"                     , 0x00000040, 0x00000001, 0x00000001},
-    {"EXT_DST_INTR_POL"                     , 0x00000041, 0x00000001, 0x00000001},
-    {"EXT_DST_INTR_DRV"                     , 0x00000042, 0x00000001, 0x00000001},
-    {"DEV_INTR_POL"                         , 0x00000043, 0x00000001, 0x00000001},
-    {"DEV_INTR_RAW"                         , 0x00000044, 0x00000001, 0x00000001},
-    {"DEV_INTR_TRIGGER"                     , 0x00000045, 0x00000002, 0x00000001},
-    {"DEV_INTR_STICKY"                      , 0x00000047, 0x00000001, 0x00000001},
-    {"DEV_INTR_BYPASS"                      , 0x00000048, 0x00000001, 0x00000001},
-    {"DEV_INTR_ENA"                         , 0x00000049, 0x00000001, 0x00000001},
-    {"DEV_INTR_IDENT"                       , 0x0000004a, 0x00000001, 0x00000001},
+    {"DST_INTR_MAP"                         , 0x00000028, 0x00000005, 0x00000001},
+    {"DST_INTR_MAP1"                        , 0x0000002d, 0x00000005, 0x00000001},
+    {"DST_INTR_MAP2"                        , 0x00000032, 0x00000005, 0x00000001},
+    {"DST_INTR_MAP3"                        , 0x00000037, 0x00000005, 0x00000001},
+    {"DST_INTR_IDENT"                       , 0x0000003c, 0x00000005, 0x00000001},
+    {"DST_INTR_IDENT1"                      , 0x00000041, 0x00000005, 0x00000001},
+    {"DST_INTR_IDENT2"                      , 0x00000046, 0x00000005, 0x00000001},
+    {"DST_INTR_IDENT3"                      , 0x0000004b, 0x00000005, 0x00000001},
+    {"EXT_SRC_INTR_POL"                     , 0x00000050, 0x00000001, 0x00000001},
+    {"EXT_DST_INTR_POL"                     , 0x00000051, 0x00000001, 0x00000001},
+    {"EXT_DST_INTR_DRV"                     , 0x00000052, 0x00000001, 0x00000001},
+    {"DEV_INTR_POL"                         , 0x00000053, 0x00000001, 0x00000001},
+    {"DEV_INTR_RAW"                         , 0x00000054, 0x00000001, 0x00000001},
+    {"DEV_INTR_TRIGGER"                     , 0x00000055, 0x00000002, 0x00000001},
+    {"DEV_INTR_STICKY"                      , 0x00000057, 0x00000001, 0x00000001},
+    {"DEV_INTR_BYPASS"                      , 0x00000058, 0x00000001, 0x00000001},
+    {"DEV_INTR_ENA"                         , 0x00000059, 0x00000001, 0x00000001},
+    {"DEV_INTR_IDENT"                       , 0x0000005a, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
 static const vtss_symreg_reg_t regs_within_APP_CPU_OCR_REGS[] = {
@@ -6734,20 +6761,19 @@ static const vtss_symreg_reg_t regs_within_APP_CPU_SFR_REGS[] = {
 static const vtss_symreg_reggrp_t reggrps_within_APP_CPU[] = {
     //reggrp name                           , base_addr , repl_cnt  , repl_width, reg list
     {"APP_CPU_REGS"                         , 0x00000000, 0x00000001, 0x0000002e, regs_within_APP_CPU_APP_CPU_REGS},
-    {"FAIL_GPIO_REGS"                       , 0x0000002e, 0x00000001, 0x00000001, regs_within_APP_CPU_FAIL_GPIO_REGS},
-    {"BUSPROT_REGS"                         , 0x0000002f, 0x00000001, 0x0000000c, regs_within_APP_CPU_BUSPROT_REGS},
-    {"CCPM_REGS"                            , 0x0000003b, 0x00000001, 0x00000003, regs_within_APP_CPU_CCPM_REGS},
-    {"MIIM_TARGET"                          , 0x0000003e, 0x00000001, 0x00000001, regs_within_APP_CPU_MIIM_TARGET},
-    {"VCORE_ACC"                            , 0x0000003f, 0x00000001, 0x00000001, regs_within_APP_CPU_VCORE_ACC},
+    {"BUSPROT_REGS"                         , 0x0000002e, 0x00000001, 0x0000000f, regs_within_APP_CPU_BUSPROT_REGS},
+    {"CCPM_REGS"                            , 0x0000003d, 0x00000001, 0x00000003, regs_within_APP_CPU_CCPM_REGS},
+    {"MIIM_TARGET"                          , 0x00000040, 0x00000001, 0x00000001, regs_within_APP_CPU_MIIM_TARGET},
+    {"VCORE_ACC"                            , 0x00000041, 0x00000001, 0x00000001, regs_within_APP_CPU_VCORE_ACC},
 #ifndef VTSS_RELEASE
-    {"MSIX_ACC"                             , 0x00000040, 0x00000001, 0x00000001, regs_within_APP_CPU_MSIX_ACC},
+    {"MSIX_ACC"                             , 0x00000042, 0x00000001, 0x00000001, regs_within_APP_CPU_MSIX_ACC},
 #endif
 #ifndef VTSS_RELEASE
-    {"EXT_IF_ACC_STAT"                      , 0x00000041, 0x00000001, 0x00000001, regs_within_APP_CPU_EXT_IF_ACC_STAT},
+    {"EXT_IF_ACC_STAT"                      , 0x00000043, 0x00000001, 0x00000001, regs_within_APP_CPU_EXT_IF_ACC_STAT},
 #endif
-    {"INTR"                                 , 0x00000042, 0x00000001, 0x0000004b, regs_within_APP_CPU_INTR},
-    {"OCR_REGS"                             , 0x0000008d, 0x00000001, 0x0000002d, regs_within_APP_CPU_OCR_REGS},
-    {"SFR_REGS"                             , 0x000000ba, 0x00000001, 0x00000001, regs_within_APP_CPU_SFR_REGS},
+    {"INTR"                                 , 0x00000044, 0x00000001, 0x0000005b, regs_within_APP_CPU_INTR},
+    {"OCR_REGS"                             , 0x0000009f, 0x00000001, 0x0000002d, regs_within_APP_CPU_OCR_REGS},
+    {"SFR_REGS"                             , 0x000000cc, 0x00000001, 0x00000001, regs_within_APP_CPU_SFR_REGS},
     {NULL, 0, 0, 0, NULL}
 };
 static const vtss_symreg_reg_t regs_within_CPU_SYSCNT_CXTSGEN_REGISTERS[] = {
@@ -7169,7 +7195,7 @@ static const vtss_symreg_target_t vtss_symreg_targets[] = {
     {"SI_100T1_PHY"       ,    1, 0x0000001c, VTSS_IO_OFFSET1(0x00070000), reggrps_within_SI_E100T1_GF22FDX_WB},
     {"SUNRISE_TOP"        ,   -1, 0x00000028, VTSS_IO_OFFSET1(0x000a0000), reggrps_within_SUNRISE_TOP},
     {"TAS"                ,   -1, 0x00000426, VTSS_IO_OFFSET1(0x01098000), reggrps_within_TAS},
-    {"TC10_COM"           ,   -1, 0x0000060c, VTSS_IO_OFFSET1(0x01830000), reggrps_within_TC10_COM},
+    {"TC10_COM"           ,   -1, 0x00000038, VTSS_IO_OFFSET1(0x000e0000), reggrps_within_TC10_COM},
     {"VCAP_ES0"           ,   -1, 0x00000424, VTSS_IO_OFFSET1(0x01090000), reggrps_within_VCAP_ES0},
     {"VCAP_ES2"           ,   -1, 0x0000041e, VTSS_IO_OFFSET1(0x01078000), reggrps_within_VCAP_ES2},
     {"VCAP_SUPER"         ,   -1, 0x00000410, VTSS_IO_OFFSET1(0x01040000), reggrps_within_VCAP_SUPER},
