@@ -1298,11 +1298,6 @@ typedef struct {
  *
  **/
 vtss_rc vtss_symreg_data_get(const vtss_inst_t inst, vtss_symreg_data_t *const data);
-#else
-typedef struct {
-    unsigned short dummy;
-} vtss_symreg_data_t;
-
 #endif
 
 typedef enum {
