@@ -4939,9 +4939,9 @@ vtss_rc vtss_cil_vcap_hace_add(struct vtss_state_s     *vtss_state,
     vtss_vcap_range_chk_table_t *range_old, range_new;
     vtss_vcap_key_size_t         key_size = VTSS_VCAP_KEY_SIZE_HALF;
 #if defined(VTSS_ARCH_LAN932X)
-    vtss_vcap_key_size_t         key_lpm = VTSS_VCAP_KEY_SIZE_QUARTER;
+    vtss_vcap_key_size_t key_lpm = VTSS_VCAP_KEY_SIZE_QUARTER;
 #else
-    vtss_vcap_key_size_t         key_lpm = VTSS_VCAP_KEY_SIZE_TWELFTH;
+    vtss_vcap_key_size_t key_lpm = VTSS_VCAP_KEY_SIZE_TWELFTH;
 #endif
     int                          j;
     u32                          i, add_cnt = 0U, del_cnt = 0U, max, mod;
