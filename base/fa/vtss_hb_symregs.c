@@ -7244,11 +7244,6 @@ vtss_rc vtss_symreg_data_get(const vtss_inst_t inst, vtss_symreg_data_t *const d
     data->name_len_max = SYMREG_NAME_LEN_MAX;
     return VTSS_RC_OK;
 }
-
-#else /* VTSS_OPT_SYMREG */
-vtss_rc vtss_symreg_data_get(const vtss_inst_t inst, vtss_symreg_data_t *const data) {
-    return VTSS_RC_ERROR;
-}
 #endif /* VTSS_OPT_SYMREG */
 #endif /* VTSS_ARCH_LAN969X */
 
