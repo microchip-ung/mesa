@@ -45,7 +45,7 @@ BOOL fla_port_is_2G5(vtss_state_t *vtss_state, u32 port)
     return (port >= 1U && port <= 31U) && ((port % 2U) == 1U);
 #endif
 #if defined(VTSS_ARCH_LAN932X)
-    return TRUE;
+    return (port >= 2U && port <= 3U) || (port >= 6U && port <= 17);
 #endif
 }
 
@@ -61,8 +61,7 @@ BOOL fla_port_is_5G(vtss_state_t *vtss_state, u32 port)
     return (FALSE);
 #endif
 #if defined(VTSS_ARCH_LAN932X)
-    // TBD
-    return FALSE;
+    return (port == 1U || port == 5U);
 #endif
 }
 
@@ -79,7 +78,7 @@ BOOL fla_port_is_10G(vtss_state_t *vtss_state, u32 port)
     return (port >= 0U && port <= 30U) && ((port % 2U) == 0U);
 #endif
 #if defined(VTSS_ARCH_LAN932X)
-    return FALSE;
+    return (port == 0U || port == 4U);
 #endif
 }
 
