@@ -573,7 +573,7 @@ uint32_t mesa_capability(mesa_inst_t inst, mesa_cap_t cap)
         c = 0x0aU;
 #elif defined(VTSS_ARCH_LAN966X)
         c = 0x0dU;
-#elif defined(VTSS_ARCH_LAN969X)
+#elif defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAN932X)
         c = 0x0eU;
 #endif
         break;

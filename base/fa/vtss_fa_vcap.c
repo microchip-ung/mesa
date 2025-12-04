@@ -39,13 +39,11 @@ ES2_X3  -> ES2_X1 (action unchanged)
 
 /* TG values */
 #define FA_VCAP_TG_NONE 0x00U
+#define FA_VCAP_TG_X1   0x01U
+#define FA_VCAP_TG_X2   0x02U
 #if defined(VTSS_ARCH_LAN932X)
-#define FA_VCAP_TG_X1 0x01U
-#define FA_VCAP_TG_X2 0x02U
 #define FA_VCAP_TG_X4 0x04U
 #else
-#define FA_VCAP_TG_X1  0x01U
-#define FA_VCAP_TG_X2  0x02U
 #define FA_VCAP_TG_X3  0x04U
 #define FA_VCAP_TG_X6  0x08U
 #define FA_VCAP_TG_X12 0x10U
@@ -68,7 +66,9 @@ typedef enum {
     FA_VCAP_TYPE_NONE,
     FA_VCAP_TYPE_CLM_A,
     FA_VCAP_TYPE_CLM_B,
+#if !defined(VTSS_ARCH_LAN932X)
     FA_VCAP_TYPE_CLM_C,
+#endif
     FA_VCAP_TYPE_IS2_A,
     FA_VCAP_TYPE_IS2_B,
     FA_VCAP_TYPE_LPM,
@@ -114,17 +114,27 @@ typedef enum { FA_VCAP_SUPER, FA_VCAP_ES0, FA_VCAP_ES2, FA_VCAP_IP6PFX, FA_VCAP_
    LPM: No default action */
 #if defined(VTSS_ARCH_LAN932X)
 #define FA_VCAP_SUPER_SW_COUNT 4U
+#define FA_VCAP_CLM_CNT        4U // CLM-C not supported
 #else
 #define FA_VCAP_SUPER_SW_COUNT 12U
+#define FA_VCAP_CLM_CNT        6U
 #endif
-#define FA_VCAP_SUPER_BLK_COUNT    VTSS_VCAP_SUPER_BLK_CNT
-#define FA_VCAP_SUPER_ENTRY_COUNT  (FA_VCAP_SUPER_BLK_COUNT * VTSS_VCAP_SUPER_ROW_CNT)
-#define FA_VCAP_SUPER_ACTION_COUNT (FA_VCAP_SUPER_ENTRY_COUNT + 8U * RT_CHIP_PORTS_ALL + 6U)
+#define FA_VCAP_SUPER_BLK_COUNT   VTSS_VCAP_SUPER_BLK_CNT
+#define FA_VCAP_SUPER_ENTRY_COUNT (FA_VCAP_SUPER_BLK_COUNT * VTSS_VCAP_SUPER_ROW_CNT)
+#if defined(VTSS_ARCH_LAN932X)
+// TBD: Maybe use this define for all targets
+#define FA_VCAP_SUPER_ACTION_COUNT                                                                 \
+    (FA_VCAP_SUPER_ENTRY_COUNT + (FA_VCAP_CLM_CNT + 1U) * RT_CHIP_PORTS_ALL + 3U)
+#else
+#define FA_VCAP_SUPER_ACTION_COUNT                                                                 \
+    (FA_VCAP_SUPER_ENTRY_COUNT + (FA_VCAP_CLM_CNT + 2U) * RT_CHIP_PORTS_ALL + 6U)
+#endif
 
 #define FA_VCAP_SUPER_CLM_A_ACTION_BASE FA_VCAP_SUPER_ENTRY_COUNT
 #define FA_VCAP_SUPER_CLM_B_ACTION_BASE (FA_VCAP_SUPER_CLM_A_ACTION_BASE + 2U * RT_CHIP_PORTS_ALL)
-#define FA_VCAP_SUPER_CLM_C_ACTION_BASE (FA_VCAP_SUPER_CLM_B_ACTION_BASE + 2U * RT_CHIP_PORTS_ALL)
-#define FA_VCAP_SUPER_IS2_ACTION_BASE   (FA_VCAP_SUPER_CLM_C_ACTION_BASE + 2U * RT_CHIP_PORTS_ALL)
+#define FA_VCAP_SUPER_CLM_C_ACTION_BASE (FA_VCAP_SUPER_CLM_A_ACTION_BASE + 4U * RT_CHIP_PORTS_ALL)
+#define FA_VCAP_SUPER_IS2_ACTION_BASE                                                              \
+    (FA_VCAP_SUPER_CLM_A_ACTION_BASE + FA_VCAP_CLM_CNT * RT_CHIP_PORTS_ALL)
 
 // Number of ES2 rows
 #define FA_ES2_CNT (VTSS_ES2_CNT / 2U)
@@ -190,6 +200,7 @@ static const fa_vcap_type_props_t fa_vcap_type_info[FA_VCAP_TYPE_CNT] = {
                               .tg_width = FA_CLM_TGW,
                               .type_width = FA_CLM_TW,
                               },
+#if !defined(VTSS_ARCH_LAN932X)
     [FA_VCAP_TYPE_CLM_C] =
         {
                               .name = "CLM-C",
@@ -197,6 +208,7 @@ static const fa_vcap_type_props_t fa_vcap_type_info[FA_VCAP_TYPE_CNT] = {
                               .tg_width = FA_CLM_TGW,
                               .type_width = FA_CLM_TW,
                               },
+#endif
     [FA_VCAP_TYPE_IS2_A] =
         {
                               .name = "IS2-A",
@@ -295,7 +307,9 @@ static vtss_rc fa_vcap_reg_info_get(vtss_state_t *vtss_state, vtss_fa_vcap_reg_i
     switch (info->bank) {
     case FA_VCAP_TYPE_CLM_A:
     case FA_VCAP_TYPE_CLM_B:
+#if !defined(VTSS_ARCH_LAN932X)
     case FA_VCAP_TYPE_CLM_C:
+#endif
     case FA_VCAP_TYPE_IS2_A:
     case FA_VCAP_TYPE_IS2_B:
     case FA_VCAP_TYPE_LPM:
@@ -449,7 +463,9 @@ static fa_vcap_type_t fa_vcap_type(vtss_vcap_type_t type)
 {
     return (type == VTSS_VCAP_TYPE_CLM_A   ? FA_VCAP_TYPE_CLM_A
             : type == VTSS_VCAP_TYPE_CLM_B ? FA_VCAP_TYPE_CLM_B
+#if !defined(VTSS_ARCH_LAN932X)
             : type == VTSS_VCAP_TYPE_CLM_C ? FA_VCAP_TYPE_CLM_C
+#endif
             : type == VTSS_VCAP_TYPE_IS2   ? FA_VCAP_TYPE_IS2_A
             : type == VTSS_VCAP_TYPE_IS2_B ? FA_VCAP_TYPE_IS2_B
             : type == VTSS_VCAP_TYPE_ES2   ? FA_VCAP_TYPE_ES2
@@ -1173,6 +1189,7 @@ static void fa_debug_bits(fa_vcap_data_t *data, const char *name, u32 offset, u3
 #define FA_DEBUG_BITS(vcap, name, fld)    fa_debug_bits(data, name, vcap##_KO_##fld, vcap##_KL_##fld)
 #define FA_DEBUG_MAC(vcap, name, fld)     fa_debug_bits(data, name, vcap##_KO_##fld, 48)
 #define FA_DEBUG_BITS_64(vcap, name, fld) fa_debug_bits(data, name, vcap##_KO_##fld, 64)
+#define FA_DEBUG_BITS_80(vcap, name, fld) fa_debug_bits(data, name, vcap##_KO_##fld, 80)
 #define FA_DEBUG_BITS_96(vcap, name, fld) fa_debug_bits(data, name, vcap##_KO_##fld, 96)
 #define FA_DEBUG_IPV6(vcap, name, fld)    fa_debug_bits(data, name, vcap##_KO_##fld, 128)
 
@@ -1421,10 +1438,10 @@ static vtss_rc fa_debug_vcap(vtss_state_t                  *vtss_state,
                     data.vcap_type = VTSS_VCAP_TYPE_CLM_A;
                 } else if (blk < 4U) {
                     data.vcap_type = VTSS_VCAP_TYPE_CLM_B;
-                } else if (blk < 6U) {
-                    data.vcap_type = VTSS_VCAP_TYPE_CLM_C;
-                } else {
+                } else if (blk >= FA_VCAP_CLM_CNT) {
                     data.vcap_type = VTSS_VCAP_TYPE_IS2;
+                } else {
+                    data.vcap_type = VTSS_VCAP_TYPE_CLM_C;
                 }
             } else {
                 data.vcap_type = type;
@@ -1439,7 +1456,7 @@ static vtss_rc fa_debug_vcap(vtss_state_t                  *vtss_state,
 
             port = (offset % RT_CHIP_PORTS_ALL);
             port_no = VTSS_PORT_NO_NONE;
-            if (blk < 7U && !info->full) {
+            if (blk <= FA_VCAP_CLM_CNT && !info->full) {
                 /* Skip default port actions not included in port map and port
                  * list */
                 skip = TRUE;
@@ -1467,7 +1484,19 @@ static vtss_rc fa_debug_vcap(vtss_state_t                  *vtss_state,
             data.is_action = TRUE;
             pr("---------------------------------------------------------------\n");
             pr("%u-%u", addr, addr + fa_vcap_tg_count(tg) - 1U);
-            pr(", %s[%u,%u]", vtss_vcap_type_txt(data.vcap_type), blk & 1U, port);
+            if (blk < FA_VCAP_CLM_CNT) {
+                // CLM, lookup 0/1
+                blk &= 1U;
+            } else if (blk == FA_VCAP_CLM_CNT) {
+                // IS2, lookup 0
+                blk = 0U;
+            } else {
+                // IS2, lookup 1/2/3
+                blk = (port + 1U);
+                port = 0U;
+                port_no = VTSS_PORT_NO_NONE;
+            }
+            pr(", %s[%u,%u]", vtss_vcap_type_txt(data.vcap_type), blk, port);
             if (port_no != VTSS_PORT_NO_NONE) {
                 pr(" (port %u)", port_no);
             }
@@ -3539,6 +3568,13 @@ static vtss_rc fa_is2_entry_add(vtss_state_t     *vtss_state,
         fa_vcap_key_u48_set(data, IS2_KO_X12_L2_SMAC_0, &key->smac);
 #endif
 
+        // Offset to first bit after L4 payload
+#if defined(IS2_KO_IP_7TUPLE_OAM_Y1731)
+        offs = IS2_KO_IP_7TUPLE_OAM_Y1731;
+#else
+        offs = (IS2_KO_IP_7TUPLE_L4_PAYLOAD_1 + IS2_KL_IP_7TUPLE_L4_PAYLOAD_1);
+#endif
+
         switch (key->type) {
 #if defined(VTSS_FEATURE_ACL_EXT_ETYPE)
         case VTSS_ACE_TYPE_ANY: break;
@@ -3552,28 +3588,27 @@ static vtss_rc fa_is2_entry_add(vtss_state_t     *vtss_state,
                 info.dport.mask = fa_u8_to_u16(et.mask);
             }
             if (key->ptp.enable) {
-                fa_is2_ptp_key_set(data, IS2_KO_IP_7TUPLE_L4_PAYLOAD_0, &key->ptp.header);
+                fa_is2_ptp_key_set(data, offs - 64U, &key->ptp.header);
             } else {
-                fa_vcap_key_u16_set(data, IS2_KO_IP_7TUPLE_L4_PAYLOAD_0 + 48, &etype->data);
+                fa_vcap_key_u16_set(data, offs - 16U, &etype->data);
             }
             break;
         case VTSS_ACE_TYPE_LLC:
             info.etype_len = VTSS_VCAP_BIT_0;
             info.ip_snap = VTSS_VCAP_BIT_0;
             info.ip4 = VTSS_VCAP_BIT_0;
-            fa_vcap_key_u32_set(data, IS2_KO_IP_7TUPLE_L4_PAYLOAD_0 + 32, &llc->llc);
-            fa_vcap_key_u32_set(data, IS2_KO_IP_7TUPLE_L4_PAYLOAD_0, &llc->llc_ext);
+            fa_vcap_key_u32_set(data, offs - 32U, &llc->llc);
+            fa_vcap_key_u32_set(data, offs - 64U, &llc->llc_ext);
             break;
         case VTSS_ACE_TYPE_SNAP:
             info.etype_len = VTSS_VCAP_BIT_0;
             info.ip_snap = VTSS_VCAP_BIT_1;
             info.ip4 = VTSS_VCAP_BIT_0;
-            offs = IS2_KO_IP_7TUPLE_L4_PAYLOAD_0;
             for (i = 0U; i < 3U; i++) {
                 /* SNAP header */
-                fa_vcap_key_set(data, offs + 40U + i * 8U, 8U, i == 0U ? 0x03U : 0xaaU, 0xffU);
+                fa_vcap_key_set(data, offs - 24U + i * 8U, 8U, i == 0U ? 0x03U : 0xaaU, 0xffU);
             }
-            fa_vcap_key_u40_set(data, IS2_KO_IP_7TUPLE_L4_PAYLOAD_0, &snap->snap);
+            fa_vcap_key_u40_set(data, offs - 64U, &snap->snap);
             break;
         case VTSS_ACE_TYPE_ARP:
             info.etype_len = VTSS_VCAP_BIT_1;
@@ -3656,8 +3691,7 @@ static vtss_rc fa_is2_entry_add(vtss_state_t     *vtss_state,
                 udp_tcp = VTSS_VCAP_BIT_0;
                 info.dport.value = proto->value;
                 info.dport.mask = proto->mask;
-                offs = IS2_KO_IP_7TUPLE_L4_PAYLOAD_0;
-                fa_vcap_key_u48_set(data, offs + 16U, ipv4 != NULL ? &ipv4->data : &ipv6->data);
+                fa_vcap_key_u48_set(data, offs - 48U, ipv4 != NULL ? &ipv4->data : &ipv6->data);
             }
             FA_BIT_SET(IS2, IP_7TUPLE_TCP_UDP, udp_tcp);
             break;
