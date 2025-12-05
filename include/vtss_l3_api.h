@@ -156,14 +156,14 @@
 #define VTSS_RLEG_CNT   14U // Length of RLEG table (one RLEG used for discard route)
 #define VTSS_LPM_CNT    16U // Length of LPM table (one VCAP block supports 4 x 4 X1 entries)
 #define VTSS_ARP_CNT    0U  // Length of ARP table (no ECMP support)
-#define VTSS_LPM_MC_CNT 8U  // Length of LPM table for multicast entries (8 x 2 X2 entries)
-#define VTSS_MC_TBL_CNT 32U // Length of MC RLEG bit-mask table
+#define VTSS_LPM_MC_CNT 16U // Length of LPM table for multicast entries (4 x 4 X1 entries)
+#define VTSS_MC_TBL_CNT 64U // Length of MC RLEG bit-mask table
 #elif defined(VTSS_ARCH_LAN932X)
 #define VTSS_RLEG_CNT   30U  // Length of RLEG table (one RLEG used for discard route)
 #define VTSS_LPM_CNT    512U // Length of LPM table (one VCAP block supports 128 x 4 X1 entries)
 #define VTSS_ARP_CNT    0U   // Length of ARP table (no ECMP support)
-#define VTSS_LPM_MC_CNT 256U // Length of LPM table for multicast entries (128 x 2 X2 entries)
-#define VTSS_MC_TBL_CNT 32U  // Length of MC RLEG bit-mask table
+#define VTSS_LPM_MC_CNT 512U // Length of LPM table for multicast entries (128 x 4 X1 entries)
+#define VTSS_MC_TBL_CNT 64U  // Length of MC RLEG bit-mask table
 #else
 #if defined(VTSS_ARCH_SPARX5)
 #define VTSS_RLEG_CNT 128U /**< Length of RLEG table */

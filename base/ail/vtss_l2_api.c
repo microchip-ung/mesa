@@ -4908,8 +4908,7 @@ static vtss_rc vtss_cmn_tce_add(vtss_state_t           *vtss_state,
     if (stat != NULL) {
         u32 cosid, offs;
 
-#if defined(VTSS_ARCH_JAGUAR_2) || defined(VTSS_ARCH_SPARX5) || defined(VTSS_ARCH_LAN966X) ||      \
-    defined(VTSS_ARCH_LAN969X)
+#if defined(VTSS_ARCH_JAGUAR_2) || defined(VTSS_ARCH_FA) || defined(VTSS_ARCH_LAN966X)
         es0->esdx = stat->idx;
 #endif
         for (cosid = 0U; cosid < 8U; cosid++) {
@@ -7265,7 +7264,7 @@ static void vtss_debug_print_dlb(vtss_state_t                  *vtss_state,
                 pr("%-17s", "");
             }
             conf = &vtss_state->l2.pol_conf[pol->idx + j];
-#if defined(VTSS_ARCH_JAGUAR_2) || defined(VTSS_ARCH_SPARX5) || defined(VTSS_ARCH_LAN969X)
+#if defined(VTSS_ARCH_JAGUAR_2) || defined(VTSS_ARCH_FA)
             cm = conf->cm;
 #endif
             pr("%-7u%-5u%-8s%-4u%-4u%-6s%-12u%-12u%-12u%-12u", j, conf->enable ? 1U : 0U,

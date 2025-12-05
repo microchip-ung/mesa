@@ -1250,6 +1250,13 @@ static inline vtss_rc mc_rt_get_active(vtss_state_t                        *vtss
     return VTSS_RC_OK;
 }
 
+// IPv6 MC multipler for number of entries
+#if defined(VTSS_ARCH_LAN932X)
+#define VTSS_L3_IPV6_MC_CNT 3U
+#else
+#define VTSS_L3_IPV6_MC_CNT 4U
+#endif
+
 static inline vtss_rc mc_rt_add(vtss_state_t                        *vtss_state,
                                 const vtss_routing_mc_entry_t *const route)
 {
@@ -1258,7 +1265,7 @@ static inline vtss_rc mc_rt_add(vtss_state_t                        *vtss_state,
     vtss_vcap_obj_t      *obj = &vtss_state->vcap.lpm.obj;
     vtss_l3_mc_rt_t      *cur, *prev = NULL, net_new;
     int                   cmp = 1;
-    u8                    cnt;
+    u32                   cnt;
     u16                   new_tbl_id;
 
     /* Search for an existing network or a place to insert new network */
@@ -1282,16 +1289,13 @@ static inline vtss_rc mc_rt_add(vtss_state_t                        *vtss_state,
             VTSS_E("MC L3 Table is full");
             return VTSS_RC_ERROR;
         }
-        if ((cur = info->free_list) == NULL || info->free_cnt == 0U) {
+        cnt = (net_new.network.type == VTSS_IP_TYPE_IPV4 ? 1 : VTSS_L3_IPV6_MC_CNT);
+        if ((cur = info->free_list) == NULL || info->free_cnt < cnt) {
             /* Allocation failed */
             VTSS_E("no free mc entries");
             return VTSS_RC_ERROR;
         }
-        if (net_new.network.type == VTSS_IP_TYPE_IPV4) {
-            info->free_cnt--;
-        } else {
-            info->free_cnt = info->free_cnt < 4U ? 0U : info->free_cnt - 4U;
-        }
+        info->free_cnt -= cnt;
 
         info->free_list = cur->next;
         *cur = net_new;
@@ -1343,7 +1347,7 @@ static inline vtss_rc mc_rt_del(vtss_state_t                        *vtss_state,
     if (net_old.network.type == VTSS_IP_TYPE_IPV4) {
         info->free_cnt++;
     } else {
-        info->free_cnt += 4U;
+        info->free_cnt += VTSS_L3_IPV6_MC_CNT;
     }
     return mc_rt_update(vtss_state, cur, FALSE);
 }

@@ -25,7 +25,9 @@ $fa_rev0 = false
 
 test "conf" do
     epid = cap_get("PACKET_IFH_EPID")
-    if (epid == 11)
+    case epid
+    when 11
+        # FireAnt
         $is_fireant_arch = true
         $is_correct_order = false
         chip_id = $ts.dut.call("mesa_chip_id_get")
@@ -33,8 +35,8 @@ test "conf" do
             # FireAnt revision 0 does not support priority change and discard of small frames
             $fa_rev0 = true
         end
-    elsif (epid == 14)
-        # Laguna
+    when 14, 16
+        # Laguna/Hallberg
         $is_fireant_arch = true
     end
 

@@ -20,7 +20,10 @@ $ts = get_test_setup("mesa_pc_b2b_2x")
 # 17: IPv4 TCP DPORT, single value (no range checker needed)
 # 18: IPv4 UDP SPORT, wildcard (no range checker needed)
 
-range_cnt = (cap_get("SOC_FAMILY") == 10 ? 16 : 8)
+# Hallberg FPGA has too few ACL counters to do the full test
+fpga = cap_get("MISC_FPGA")
+
+range_cnt = (fpga == 0 && cap_get("SOC_FAMILY") == 10 ? 16 : 8)
 ace_cnt = (2 * range_cnt + 3)
 ace_cnt.times do |idx|
     id = (idx + 1)
@@ -60,7 +63,7 @@ ace_cnt.times do |idx|
         k["low"] = min
         k["high"] = max
         ace["action"]["port_action"] = "MESA_ACL_PORT_ACTION_FILTER"
-        if (id == (ace_cnt - 2))
+        if (id == (ace_cnt - 2) && fpga == 0)
             # No more range checkers, expect error
             $ts.dut.call_err("mesa_ace_add", 0, ace)
             next

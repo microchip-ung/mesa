@@ -262,8 +262,8 @@ def cmd_rx_ifh_push(ifh={}, pfx = true)
     when 13
         # Maserati
         cmd += "ifh-mas ign"
-    when 14
-        # Laguna
+    when 14, 16
+        # Laguna, Hallberg
         cmd += "ifh-la ign"
         port_name = "f-src-port"
         isdx_name = "vm1-isdx"

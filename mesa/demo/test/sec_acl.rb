@@ -753,8 +753,8 @@ test_table.each do |t|
         end
     end
     case epid
-    when 11, 14
-        # FireAnt/Laguna limitations
+    when 11, 14, 16
+        # FireAnt/Laguna/Hallberg limitations
         if (v.key?:sip_eq_dip or v.key?:sport_eq_dport or v.key?:seq_zero)
             skip = true
         end
@@ -773,8 +773,8 @@ test_table.each do |t|
             # IP/MAC filtering not supported
             skip = true
         end
-    elsif (epid != 14)
-        # Extended filtering for non-IP only supported for Laguna
+    elsif (epid != 14 && epid != 16)
+        # Extended filtering for non-IP only supported for Laguna/Hallberg
         skip_ext = true
     end
     if (ipv4 and acl_ext_mac == 0)
