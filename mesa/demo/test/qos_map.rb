@@ -15,7 +15,7 @@ $idx_tx = 0
 $idx_rx = 1
 $vid_a  = 10
 
-test "conf" do
+test "conf", false do
     t_i("C-ports")
     $ts.dut.port_list.each do |port|
         conf = $ts.dut.call("mesa_vlan_port_conf_get", port)
@@ -120,10 +120,13 @@ def map_set(map, values, cfg)
     end
 end
 
+emap_cnt = cap_get("QOS_EGRESS_MAP_CNT")
+
 # Run all or selected test
 sel = table_lookup(test_table, :sel)
 test_table.each do |t|
     next if (t[:sel] != sel)
+    next if (t[:tx_cfg][:key] == "DSCP_DPL" && (emap_cnt * 8) < 256)
     test t[:txt] do
         # Ingress port
         cfg = t[:rx_cfg]
