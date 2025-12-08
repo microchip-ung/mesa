@@ -904,7 +904,7 @@ vtss_rc vtss_cil_l2_iflow_conf_set(struct vtss_state_s *vtss_state, const vtss_i
 
     vtss_sdx_entry_t  *sdx = vtss_iflow_lookup(vtss_state, id);
     vtss_port_mask_t   pmask;
-    u32                isdx, value;
+    u32                isdx, val;
     vtss_iflow_conf_t *conf;
     BOOL               independent_mel = TRUE;
     BOOL               voe_valid = FALSE;
@@ -919,15 +919,15 @@ vtss_rc vtss_cil_l2_iflow_conf_set(struct vtss_state_s *vtss_state, const vtss_i
     conf = &sdx->conf;
     REG_WRX_PMASK(VTSS_ANA_L2_PORT_MASK_CFG, isdx, pmask);
 
-    value = (VTSS_F_ANA_L2_MISC_CFG_CT_DIS(conf->cut_through_disable ? 1 : 0) |
-             VTSS_F_ANA_L2_MISC_CFG_PIPELINE_PT(15));
+    val = (VTSS_F_ANA_L2_MISC_CFG_CT_DIS(conf->cut_through_disable ? 1 : 0) |
+           VTSS_F_ANA_L2_MISC_CFG_PIPELINE_PT(15));
 #if defined(VTSS_FEATURE_QOS_BUM_POLICER)
     if (conf->bum_enable) {
-        value |= (VTSS_M_ANA_L2_MISC_CFG_BUM_SLB_ENA |
-                  VTSS_F_ANA_L2_MISC_CFG_BUM_SLB_IDX(fa_bum_pol_id(conf->bum_id)));
+        val |= (VTSS_M_ANA_L2_MISC_CFG_BUM_SLB_ENA |
+                VTSS_F_ANA_L2_MISC_CFG_BUM_SLB_IDX(fa_bum_pol_id(conf->bum_id)));
     }
 #endif
-    REG_WR(VTSS_ANA_L2_MISC_CFG(isdx), value);
+    REG_WR(VTSS_ANA_L2_MISC_CFG(isdx), val);
 
 #if defined(VTSS_FEATURE_QOS_OT)
     REG_WR(VTSS_ANA_L2_QGRP_CFG(isdx), VTSS_F_ANA_L2_QGRP_CFG_QGRP_ENA(conf->ot ? 1 : 0) |
@@ -971,6 +971,7 @@ vtss_rc vtss_cil_l2_iflow_conf_set(struct vtss_state_s *vtss_state, const vtss_i
                                                                            conf->voi_idx)));
 #endif
 
+    val = 0U;
 #if defined(VTSS_FEATURE_FRER)
     if (vtss_state->vtss_features[FEATURE_FRER]) {
         REG_WR(VTSS_ANA_AC_FRER_GEN_FRER_GEN(isdx),
@@ -1007,17 +1008,20 @@ vtss_rc vtss_cil_l2_iflow_conf_set(struct vtss_state_s *vtss_state, const vtss_i
                        VTSS_F_EACL_FRER_EGR_PORT_FRER_EGR_PORT2(port[6]) |
                        VTSS_F_EACL_FRER_EGR_PORT_FRER_EGR_PORT3(port[7]));
         }
+#if defined(VTSS_M_ANA_L2_TSN_CFG_TSN_SEQID)
+        if (conf->frer.generation) {
+            val |= VTSS_F_ANA_L2_TSN_CFG_TSN_SEQID(isdx);
+        }
+#endif
     }
 #endif
 
 #if defined(VTSS_FEATURE_PSFP)
-    if (vtss_state->vtss_features[FEATURE_PSFP]) {
-        REG_WR(VTSS_ANA_L2_TSN_CFG(isdx),
-               VTSS_F_ANA_L2_TSN_CFG_TSN_SFID(conf->psfp.filter_enable
-                                                  ? fa_psfp_sfid(conf->psfp.filter_id)
-                                                  : 0U));
+    if (vtss_state->vtss_features[FEATURE_PSFP] && conf->psfp.filter_enable) {
+        val |= VTSS_F_ANA_L2_TSN_CFG_TSN_SFID(fa_psfp_sfid(conf->psfp.filter_id));
     }
 #endif
+    REG_WR(VTSS_ANA_L2_TSN_CFG(isdx), val);
     return VTSS_RC_OK;
 }
 #endif
