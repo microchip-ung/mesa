@@ -18,6 +18,7 @@ typedef enum {
     MESA_CHIP_FAMILY_SPARX5 = 9,   /**< SparX-5 */
     MESA_CHIP_FAMILY_LAN966X = 10, /**< LAN966X */
     MESA_CHIP_FAMILY_LAN969X = 11, /**< LAN969X */
+    MESA_CHIP_FAMILY_LAN932X = 12, /**< LAN932X */
 } mesa_chip_family_t;
 
 typedef enum {

@@ -108,11 +108,11 @@ typedef struct {
 #define VTSS_JR_STAT_CNT 2048U /* EVC statistics */
 #elif defined(VTSS_OPT_FPGA)
 #define VTSS_JR_SDX_CNT  31U  // ANA_L2:ISDX length minus 1
-#define VTSS_JR_POL_CNT  144U // LBSET_TBL length minus 18x8 (queue policers)
+#define VTSS_JR_POL_CNT  128U // LBSET_TBL length minus 18x8 (queue policers)
 #define VTSS_JR_STAT_CNT 32U  // 2 to the power of ISDX_BASE_ADDR width
 #elif defined(VTSS_ARCH_LAN932X)
 #define VTSS_JR_SDX_CNT  255U // ANA_L2:ISDX length minus 1
-#define VTSS_JR_POL_CNT  144U // LBSET_TBL length minus 18x8 (queue policers)
+#define VTSS_JR_POL_CNT  128U // LBSET_TBL length minus 18x8 (queue policers)
 #define VTSS_JR_STAT_CNT 256U // 2 to the power of ISDX_BASE_ADDR width
 #else
 #define VTSS_JR_SDX_CNT  4095U

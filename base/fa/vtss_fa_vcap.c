@@ -3332,34 +3332,31 @@ static vtss_rc fa_is2_action_set(vtss_state_t       *vtss_state,
     case VTSS_ACL_ADDR_UPDATE_DMAC_REPLACE:     break;
     case VTSS_ACL_ADDR_UPDATE_DMAC_REPLACE_MSB: dmac_offset_ena = 1U; break;
     case VTSS_ACL_ADDR_UPDATE_IGR_MAC_SWAP:
-#if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAIKA)
-        rew_sel = 1U;
-#else
-        rew_sel = 0U;
+#if defined(VTSS_ARCH_SPARX5)
         rt_mode = 0U;
+#else
+        rew_sel = 1U;
 #endif
         break;
     case VTSS_ACL_ADDR_UPDATE_IGR_DMAC_SMAC_INCR:
-#if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAIKA)
-        rew_sel = 2U;
-#else
-        rew_sel = 0U;
+#if defined(VTSS_ARCH_SPARX5)
         rt_mode = 0U;
+#else
+        rew_sel = 2U;
 #endif
         break;
     case VTSS_ACL_ADDR_UPDATE_IGR_DMAC_INCR_SMAC_REPLACE:
-#if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAIKA)
-        rew_sel = 3U;
-#else
-        rew_sel = 0U;
+#if defined(VTSS_ARCH_SPARX5)
         rt_mode = 0U;
+#else
+        rew_sel = 3U;
 #endif
         break;
     default:
         rt_mode = 0U; /* Routing mode */
         break;
     }
-#if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAIKA)
+#if !defined(VTSS_ARCH_SPARX5)
     FA_ACT_SET(IS2, BASE_TYPE_MAC_REW_SEL, rew_sel);
 #endif
     FA_ACT_SET(IS2, BASE_TYPE_ACL_RT_MODE, rew_sel > 0U ? 0U : rt_mode);

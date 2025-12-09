@@ -813,8 +813,8 @@ static vtss_rc fa_core_clock_config(vtss_state_t *vtss_state)
     // Laika only
     pol_upd_int = 1830;
 #elif defined(VTSS_OPT_FPGA)
-    // FPGA
-    pol_upd_int = 105;
+    // FPGA, 84.211 MHz (see POL_UPD_INT_CFG)
+    pol_upd_int = (84211U / 400U);
 #elif defined(VTSS_ARCH_LAN932X)
     // TBD
     pol_upd_int = 555;
@@ -2811,6 +2811,8 @@ static vtss_rc fa_feature_init(vtss_state_t *vtss_state)
         vtss_state->vtss_features[FEATURE_SYNCE] = TRUE;
         vtss_state->vtss_features[FEATURE_FRER] = TRUE;
         vtss_state->vtss_features[FEATURE_PSFP] = TRUE;
+        vtss_state->vtss_features[FEATURE_MRP] = TRUE;
+        vtss_state->vtss_features[FEATURE_MRP_V1] = TRUE;
         vtss_state->vtss_features[FEATURE_TIMESTAMP] = TRUE;
         break;
 

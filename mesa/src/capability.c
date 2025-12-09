@@ -475,6 +475,8 @@ uint32_t mesa_capability(mesa_inst_t inst, mesa_cap_t cap)
         c = (uint32_t)MESA_CHIP_FAMILY_LAN966X;
 #elif defined(VTSS_ARCH_LAN969X)
         c = (uint32_t)MESA_CHIP_FAMILY_LAN969X;
+#elif defined(VTSS_ARCH_LAN932X)
+        c = (uint32_t)MESA_CHIP_FAMILY_LAN932X;
 #else
         c = (uint32_t)MESA_CHIP_FAMILY_UNKNOWN;
 #endif
@@ -1267,8 +1269,8 @@ uint32_t mesa_capability(mesa_inst_t inst, mesa_cap_t cap)
         break;
 
     case MESA_CAP_ACL_PTP_DELAY:
-#if defined(VTSS_ARCH_OCELOT) || defined(VTSS_ARCH_JAGUAR_2) || defined(VTSS_ARCH_SPARX5) ||       \
-    defined(VTSS_ARCH_LAN966X) || defined(VTSS_ARCH_LAN969X)
+#if defined(VTSS_ARCH_OCELOT) || defined(VTSS_ARCH_JAGUAR_2) || defined(VTSS_ARCH_FA) ||           \
+    defined(VTSS_ARCH_LAN966X)
         c = 1U;
 #endif
         break;
@@ -1377,7 +1379,7 @@ uint32_t mesa_capability(mesa_inst_t inst, mesa_cap_t cap)
         break;
 
     case MESA_CAP_ACL_MAC_IGR:
-#if defined(VTSS_ARCH_LAN969X)
+#if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAN932X)
         c = 1U;
 #endif
         break;

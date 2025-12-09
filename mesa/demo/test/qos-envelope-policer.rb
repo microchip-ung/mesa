@@ -8,18 +8,8 @@ require_relative 'libeasy/utils'
 
 $ts = get_test_setup("mesa_pc_b2b_4x")
 
-################################################
-# Capability & Configuration
-################################################
-
-SUPPORTED_FAMILIES = [chip_family_to_id("MESA_CHIP_FAMILY_SPARX5"),
-                      chip_family_to_id("MESA_CHIP_FAMILY_LAN969X")]
-
-check_capabilities() do
-    assert(cap_get("QOS_COSID_CLASSIFICATION") == 1, "COSID classification not supported")
-    assert((cap_get("L2_XDLB") != 0) && (cap_get("L2_XFLOW") != 0), "Dual leaky Bucket it not supported")
-    assert(SUPPORTED_FAMILIES.include?(cap_get("MISC_CHIP_FAMILY")), "Must be a Fireant or Laguna")
-end
+# Check if envelope policing supported
+cap_check_exit("L2_DLB_ENVELOPE")
 
 $cos2_cir = 30_000
 $cos2_eir = 10_000
