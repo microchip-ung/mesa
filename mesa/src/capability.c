@@ -921,7 +921,7 @@ uint32_t mesa_capability(mesa_inst_t inst, mesa_cap_t cap)
         break;
 
     case MESA_CAP_L2_BUM_POL_CNT:
-#if defined(VTSS_FEATURE_QOS_BUM_POLICER)
+#if defined(VTSS_BUM_POLICER_CNT)
         c = VTSS_BUM_POLICER_CNT;
 #endif
         break;
@@ -935,6 +935,12 @@ uint32_t mesa_capability(mesa_inst_t inst, mesa_cap_t cap)
     case MESA_CAP_L2_VCL_KEY_SEL:
 #if defined(VTSS_FEATURE_VCL_KEY_SEL)
         c = 1U;
+#endif
+        break;
+
+    case MESA_CAP_L2_FRER_GEN_CNT:
+#if defined(VTSS_FRER_GEN_CNT)
+        c = VTSS_FRER_GEN_CNT;
 #endif
         break;
 

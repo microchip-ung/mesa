@@ -8,6 +8,15 @@
 
 /* - FRER compound streams ----------------------------------------- */
 
+// Number of sequence generators selected per ingress flow.
+// If not defined, a fixed one-to-one mapping is used
+#if defined(VTSS_ARCH_LAN932X)
+#define VTSS_FRER_GEN_CNT 31U
+#endif
+
+// FRER sequence generator ID
+typedef u16 vtss_frer_gen_id_t;
+
 // Number of member streams and compound streams */
 #if defined(VTSS_ARCH_LAN966X)
 #define VTSS_MSTREAM_CNT 512U
@@ -138,6 +147,9 @@ typedef struct {
     BOOL                   mstream_enable; // Enable/disable member stream
     vtss_frer_mstream_id_t mstream_id;     // Member stream base ID
     BOOL                   generation;     // Enable/disable sequence generation
+#if defined(VTSS_FRER_GEN_CNT)
+    vtss_frer_gen_id_t gen_id; // Sequence generator ID
+#endif
 #if defined(VTSS_FEATURE_FRER_IFLOW_POP)
     BOOL pop; // R-tag popping
 #endif

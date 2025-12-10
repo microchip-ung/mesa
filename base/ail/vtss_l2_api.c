@@ -4633,6 +4633,11 @@ vtss_rc vtss_iflow_conf_set(const vtss_inst_t              inst,
                 }
             }
 #endif
+#if defined(VTSS_FRER_GEN_CNT)
+            if (conf->frer.generation && conf->frer.gen_id >= VTSS_FRER_GEN_CNT) {
+                rc = VTSS_RC_ERROR;
+            }
+#endif
 #if defined(VTSS_FEATURE_XSTAT)
             if (conf->cnt_enable && rc == VTSS_RC_OK) {
                 vtss_xstat_entry_t *stat = vtss_istat_lookup(vtss_state, conf->cnt_id, TRUE);
@@ -6983,7 +6988,7 @@ static void vtss_debug_print_iflow(vtss_state_t                  *vtss_state,
             pr("MIP   ");
 #endif
 #if defined(VTSS_FEATURE_FRER)
-            pr("MSID  Generate  ");
+            pr("MSID  Gen   ");
 #endif
 #if defined(VTSS_FEATURE_FRER_IFLOW_POP)
             pr("Pop       ");
@@ -7015,7 +7020,14 @@ static void vtss_debug_print_iflow(vtss_state_t                  *vtss_state,
 #endif
 #if defined(VTSS_FEATURE_FRER)
         vtss_debug_print_w6(ss, conf->frer.mstream_enable, conf->frer.mstream_id);
-        pr("%-10s", vtss_bool_txt(conf->frer.generation));
+        {
+#if defined(VTSS_FRER_GEN_CNT)
+            u16 gen_id = conf->frer.gen_id;
+#else
+            u16 gen_id = sdx->sdx;
+#endif
+            vtss_debug_print_w6(ss, conf->frer.generation, gen_id);
+        }
 #endif
 #if defined(VTSS_FEATURE_FRER_IFLOW_POP)
         pr("%-10s", vtss_bool_txt(conf->frer.pop));

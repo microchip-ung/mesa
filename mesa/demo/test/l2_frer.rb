@@ -169,7 +169,10 @@ test "frame-io-generation" do
     # Enable sequence generation on port index 0
     iflow = $conf_table[0][:iflow]
     conf = $ts.dut.call("mesa_iflow_conf_get", iflow)
-    conf["frer"]["generation"] = true
+    frer = conf["frer"]
+    frer["generation"] = true
+    cnt = cap_get("L2_FRER_GEN_CNT")
+    frer["gen_id"] = (cnt == 0 ? 0 : (cnt - 1))
     $ts.dut.call("mesa_iflow_conf_set", iflow, conf)
 
     table = [{gen: 1, seq: 0, idx_tx: 0, idx_rx: [2,3]}, # Seq 0 generated on port index 0
@@ -178,7 +181,7 @@ test "frame-io-generation" do
     frer_test(table)
 
     # Disable sequence generation again
-    conf["frer"]["generation"] = false
+    frer["generation"] = false
     $ts.dut.call("mesa_iflow_conf_set", iflow, conf)
 end
 
@@ -239,5 +242,7 @@ end
 test_summary
 
 test "dump" do
-    #$ts.dut.run("mesa-cmd deb api ai vx act 10")
+    break
+    $ts.dut.run("mesa-cmd deb api ail vx act 5")
+    $ts.dut.run("mesa-cmd deb api ail vx act 10")
 end

@@ -9,6 +9,9 @@
 
 /* - FRER compound streams ----------------------------------------- */
 
+// FRER sequence generator ID
+typedef uint16_t mesa_frer_gen_id_t;
+
 // FRER compound stream ID.
 // Sequence recovery can be enabled to eliminate duplicate frames.
 typedef uint16_t mesa_frer_cstream_id_t;
@@ -122,10 +125,11 @@ mesa_rc mesa_frer_mstream_cnt_clear(const mesa_inst_t            inst,
 
 // FRER ingress flow configuration
 typedef struct {
-    mesa_bool_t            mstream_enable;         // Enable member stream
-    mesa_frer_mstream_id_t mstream_id;             // Member stream base ID
-    mesa_bool_t            generation;             // Enable/disable sequence generation
-    mesa_bool_t pop        CAP(L2_FRER_IFLOW_POP); // R-tag popping
+    mesa_bool_t               mstream_enable;         // Enable member stream
+    mesa_frer_mstream_id_t    mstream_id;             // Member stream base ID
+    mesa_bool_t               generation;             // Enable/disable sequence generation
+    mesa_frer_gen_id_t gen_id CAP(L2_FRER_GEN_CNT);   // Sequence generator
+    mesa_bool_t pop           CAP(L2_FRER_IFLOW_POP); // R-tag popping
 } mesa_frer_iflow_conf_t;
 
 /* - PSFP ---------------------------------------------------------- */

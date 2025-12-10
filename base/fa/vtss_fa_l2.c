@@ -974,9 +974,16 @@ vtss_rc vtss_cil_l2_iflow_conf_set(struct vtss_state_s *vtss_state, const vtss_i
     val = 0U;
 #if defined(VTSS_FEATURE_FRER)
     if (vtss_state->vtss_features[FEATURE_FRER]) {
-        REG_WR(VTSS_ANA_AC_FRER_GEN_FRER_GEN(isdx),
-               VTSS_F_ANA_AC_FRER_GEN_FRER_GEN_RESET(1) |
-                   VTSS_F_ANA_AC_FRER_GEN_FRER_GEN_ENABLE(conf->frer.generation));
+#if defined(VTSS_FRER_GEN_CNT)
+        u32 gen_id = (conf->frer.generation ? (conf->frer.gen_id + 1U) : 0U);
+#else
+        u32 gen_id = isdx;
+#endif
+        if (gen_id > 0U) {
+            REG_WR(VTSS_ANA_AC_FRER_GEN_FRER_GEN(gen_id),
+                   VTSS_F_ANA_AC_FRER_GEN_FRER_GEN_RESET(1) |
+                       VTSS_F_ANA_AC_FRER_GEN_FRER_GEN_ENABLE(conf->frer.generation));
+        }
         {
             vtss_xms_entry_t *ms;
             vtss_port_no_t    port_no;
@@ -1008,10 +1015,8 @@ vtss_rc vtss_cil_l2_iflow_conf_set(struct vtss_state_s *vtss_state, const vtss_i
                        VTSS_F_EACL_FRER_EGR_PORT_FRER_EGR_PORT2(port[6]) |
                        VTSS_F_EACL_FRER_EGR_PORT_FRER_EGR_PORT3(port[7]));
         }
-#if defined(VTSS_M_ANA_L2_TSN_CFG_TSN_SEQID)
-        if (conf->frer.generation) {
-            val |= VTSS_F_ANA_L2_TSN_CFG_TSN_SEQID(isdx);
-        }
+#if defined(VTSS_FRER_GEN_CNT)
+        val |= VTSS_F_ANA_L2_TSN_CFG_TSN_SEQID(gen_id);
 #endif
     }
 #endif
