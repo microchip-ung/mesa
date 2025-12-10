@@ -2946,8 +2946,7 @@ static vtss_rc fa_port_flush(vtss_state_t        *vtss_state,
                              const vtss_port_no_t port_no,
                              BOOL                 high_speed_dev)
 {
-    u32               port = VTSS_CHIP_PORT(port_no);
-    u32               tgt = high_speed_dev ? VTSS_TO_HIGH_DEV(port) : VTSS_TO_DEV2G5(port);
+    u32               tgt = 0, port = VTSS_CHIP_PORT(port_no);
     vtss_port_speed_t spd = vtss_state->port.current_speed[port_no];
     u32  spd_prm = (spd == VTSS_SPEED_10M ? 1000U : spd == VTSS_SPEED_100M ? 100U : 10U);
     BOOL rgmii = port_is_rgmii(vtss_state, port_no);
@@ -2956,6 +2955,7 @@ static vtss_rc fa_port_flush(vtss_state_t        *vtss_state,
 
     if (high_speed_dev) {
 #if defined(VTSS_TO_DEV10G_0)
+        tgt = VTSS_TO_HIGH_DEV(port);
         /* 1: Reset the PCS Rx clock domain  */
         REG_WRM_SET(VTSS_DEV10G_DEV_RST_CTRL(tgt), VTSS_M_DEV10G_DEV_RST_CTRL_PCS_RX_RST);
 
@@ -2963,6 +2963,7 @@ static vtss_rc fa_port_flush(vtss_state_t        *vtss_state,
         REG_WRM_CLR(VTSS_DEV10G_MAC_ENA_CFG(tgt), VTSS_M_DEV10G_MAC_ENA_CFG_RX_ENA);
 #endif
     } else {
+        tgt = VTSS_TO_DEV2G5(port);
         if (rgmii) {
 #if defined(VTSS_ARCH_LAN969X)
             REG_WRM_CLR(VTSS_DEVRGMII_MAC_ENA_CFG(tgt), VTSS_M_DEVRGMII_MAC_ENA_CFG_RX_ENA);
