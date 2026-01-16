@@ -214,6 +214,7 @@ for platform in $platform_list; do
             ts=dk-t38-0
             img=armv7_lan932x_fpga.itb
             dir=build-arm
+            name=Hallberg-FPGA
             ;;
 
         *)
