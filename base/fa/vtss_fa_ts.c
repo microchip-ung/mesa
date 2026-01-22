@@ -1783,10 +1783,10 @@ static vtss_rc fa_ts_init(vtss_state_t *vtss_state)
     }
 
 #if defined(VTSS_OPT_FPGA)
-    // 84.211 MHz gives a period of 11.875 ns (11 + 7/8 nsec)
-    // 0x800000000000000 * 7/8 is 0x700000000000000
-    // nominal_tod_increment = ((u64)(11) << 59U) + (u64)0x700000000000000;
-    nominal_tod_increment = (u64)0x5effdcfab9c2e000;
+    // 33.755 MHz gives a period of 29.625 ns (29 + 5/8 nsec)
+    // 0x800000000000000 * 5/8 is 0x500000000000000
+    // nominal_tod_increment = ((u64)(29) << 59U) + (u64)0x500000000000000;
+    nominal_tod_increment = (u64)0xed00000000000000;
 #endif
 
     /* Configure the calculated increment */

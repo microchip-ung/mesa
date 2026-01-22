@@ -2559,7 +2559,10 @@ static vtss_rc la_dsm_calc_calendar(vtss_state_t *vtss_state,
 
         if (works) {
 #if defined(VTSS_OPT_FPGA)
-            cal_len = 6U;
+            cal_len = 64U;
+            for (idx = 0U; idx < cal_len; idx++) {
+                calendar[idx] = (idx % 4U);
+            }
 #endif
             *calendar_len = cal_len;
             return VTSS_RC_OK;
