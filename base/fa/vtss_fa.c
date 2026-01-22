@@ -351,8 +351,8 @@ u32 vtss_fa_clk_period(vtss_core_clock_freq_t c)
     u32 u;
 
 #if defined(VTSS_OPT_FPGA)
-    // Clock 84.211 MHz
-    u = 11875U;
+    // Clock 33.755 MHz
+    u = 29625;
 #else
     switch (c) {
     case VTSS_CORE_CLOCK_180MHZ: u = 5564U; break;
@@ -813,8 +813,8 @@ static vtss_rc fa_core_clock_config(vtss_state_t *vtss_state)
     // Laika only
     pol_upd_int = 1830;
 #elif defined(VTSS_OPT_FPGA)
-    // FPGA, 84.211 MHz (see POL_UPD_INT_CFG)
-    pol_upd_int = (84211U / 400U);
+    // FPGA, 33.755 MHz (see POL_UPD_INT_CFG)
+    pol_upd_int = (33755U / 400U);
 #elif defined(VTSS_ARCH_LAN932X)
     // TBD
     pol_upd_int = 555;

@@ -4917,8 +4917,10 @@ static vtss_rc debug_tas_conf_print(vtss_state_t *vtss_state,
         pr("        %s: %u\n", "TAS_PORT_DLY", VTSS_X_HSCH_TAS_PROFILE_CONFIG_TAS_PORT_DLY(value));
         pr("        %s: %u\n", "TAS_CLOSE_DLY",
            VTSS_X_HSCH_TAS_PROFILE_CONFIG_TAS_CLOSE_DLY(value));
+#if defined(VTSS_X_HSCH_TAS_PROFILE_CONFIG_TAS_CBSHP_ENA)
         pr("        %s: %u\n", "TAS_CBSHP_ENA",
            VTSS_X_HSCH_TAS_PROFILE_CONFIG_TAS_CBSHP_ENA(value));
+#endif
 #endif
 
         REG_RD(VTSS_HSCH_TAS_LIST_CFG, &value);
