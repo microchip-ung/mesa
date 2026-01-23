@@ -99,6 +99,10 @@ void *vtss_scale_mem_get(vtss_scale_mem_t *mem, u32 cnt, size_t size);
 #include "vtss_clock_state.h"
 #endif
 
+#if defined(VTSS_FEATURE_MACSEC)
+#include "vtss_macsec_state.h"
+#endif
+
 extern const char *vtss_func;
 
 /* Call function in cold start mode only */
@@ -399,6 +403,10 @@ typedef struct vtss_state_s {
 #if defined(VTSS_FEATURE_AFI_SWC)
     vtss_afi_state_t afi;
 #endif /* VTSS_FEATURE_AFI_SWC */
+
+#if defined(VTSS_FEATURE_MACSEC)
+    vtss_macsec_state_t macsec;
+#endif
 
     struct {
         u8   vcore_cfg;      /* If supported by target */

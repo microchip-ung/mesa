@@ -51,6 +51,7 @@ vtss_trace_conf_t vtss_trace_conf[VTSS_TRACE_GROUP_COUNT] = {
     [VTSS_TRACE_GROUP_MRP] = {.level = {VTSS_TRACE_LEVEL_ERROR, VTSS_TRACE_LEVEL_ERROR}},
     [VTSS_TRACE_GROUP_TS] = {.level = {VTSS_TRACE_LEVEL_ERROR, VTSS_TRACE_LEVEL_ERROR}},
     [VTSS_TRACE_GROUP_CLOCK] = {.level = {VTSS_TRACE_LEVEL_ERROR, VTSS_TRACE_LEVEL_ERROR}},
+    [VTSS_TRACE_GROUP_MACSEC] = {.level = {VTSS_TRACE_LEVEL_ERROR, VTSS_TRACE_LEVEL_ERROR}},
 };
 
 /* ================================================================= *
@@ -216,6 +217,10 @@ static vtss_rc vtss_ail_create(vtss_state_t *vtss_state, BOOL create_pre)
 #if defined(VTSS_FEATURE_TIMESTAMP)
     VTSS_RC(vtss_ts_inst_create(vtss_state));
 #endif /* VTSS_FEATURE_TIMESTAMP */
+
+#if defined(VTSS_FEATURE_MACSEC)
+    VTSS_RC(vtss_macsec_inst_create(vtss_state));
+#endif
 
     return VTSS_RC_OK;
 }

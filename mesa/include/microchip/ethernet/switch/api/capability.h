@@ -517,6 +517,9 @@ typedef enum {
     MESA_CAP_MRP_V0,     /**< OAM generation 0 (Maserati) */
     MESA_CAP_MRP_V1,     /**< OAM generation 1 (Laguna) */
 
+    // MACsec
+    MESA_CAP_MACSEC = 2300,
+
 } mesa_cap_t;
 
 typedef struct mesa_state_s *mesa_inst_t; /**< Opaque instance */

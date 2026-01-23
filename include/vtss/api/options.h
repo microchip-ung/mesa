@@ -362,8 +362,11 @@
 #endif
 
 #endif // !VTSS_OPT_LIGHT
-#if !defined(VTSS_ARCH_LAIKA)
+#if !defined(VTSS_ARCH_LAIKA) && !defined(VTSS_ARCH_LAN932X)
 #define VTSS_FEATURE_SERDES_PRBS_TEST /**< PRBS test for SerDes */
+#endif
+#if defined(VTSS_ARCH_LAN932X)
+#define VTSS_FEATURE_MACSEC // IEEE 802.1AE MACsec
 #endif
 #endif // VTSS_ARCH_FA
 
@@ -951,6 +954,9 @@
 #endif
 #ifndef VTSS_OPT_DEBUG_PRINT_MRP
 #define VTSS_OPT_DEBUG_PRINT_MRP VTSS_OPT_DEBUG_PRINT_DEF
+#endif
+#ifndef VTSS_OPT_DEBUG_PRINT_MACSEC
+#define VTSS_OPT_DEBUG_PRINT_MACSEC VTSS_OPT_DEBUG_PRINT_DEF
 #endif
 
 // Trace
