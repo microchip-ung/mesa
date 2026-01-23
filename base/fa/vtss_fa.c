@@ -345,14 +345,18 @@ vtss_rc vtss_cil_l2_isdx_update(struct vtss_state_s *vtss_state, vtss_sdx_entry_
 
 #endif /* VTSS_SDX_CNT */
 
+#if defined(VTSS_OPT_FPGA)
+// FPGA core clock in kHz. If changed, PTP_CLK also needs update in vtss_fa_ts.c
+#define FA_CORE_CLK_KHZ 33755U
+#endif
+
 // Return clk period in picoseconds
 u32 vtss_fa_clk_period(vtss_core_clock_freq_t c)
 {
     u32 u;
 
 #if defined(VTSS_OPT_FPGA)
-    // Clock 33.755 MHz
-    u = 29625;
+    u = (1000000000U / FA_CORE_CLK_KHZ);
 #else
     switch (c) {
     case VTSS_CORE_CLOCK_180MHZ: u = 5564U; break;
@@ -813,8 +817,8 @@ static vtss_rc fa_core_clock_config(vtss_state_t *vtss_state)
     // Laika only
     pol_upd_int = 1830;
 #elif defined(VTSS_OPT_FPGA)
-    // FPGA, 33.755 MHz (see POL_UPD_INT_CFG)
-    pol_upd_int = (33755U / 400U);
+    // See POL_UPD_INT_CFG
+    pol_upd_int = (FA_CORE_CLK_KHZ / 400U);
 #elif defined(VTSS_ARCH_LAN932X)
     // TBD
     pol_upd_int = 555;
@@ -1334,7 +1338,7 @@ static fa_cal_speed_t fa_cal_speed_get(vtss_state_t  *vtss_state,
 static i32 clock2bw(vtss_core_clock_freq_t freq)
 {
 #if defined(VTSS_OPT_FPGA)
-    return 28070; // 84.211/3
+    return (FA_CORE_CLK_KHZ / 3U);
 #else
     if (freq == VTSS_CORE_CLOCK_250MHZ) {
         return 83000; /* 250000 / 3 = 83Gb */
