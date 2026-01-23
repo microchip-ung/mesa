@@ -25,5 +25,6 @@
 #include <microchip/ethernet/switch/api/clock.h>
 #include <microchip/ethernet/switch/api/synce.h>
 #include <microchip/ethernet/switch/api/ts.h>
+#include <microchip/ethernet/switch/api/macsec.h>
 
 #endif // MICROCHIP_ETHERNET_SWITCH_API_H
