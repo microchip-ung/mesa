@@ -238,6 +238,14 @@
 #define RT_TAS_NUMBER_OF_ENTRIES_PER_ROW VTSS_QOS_TAS_GCL_LEN_MAX
 #define RT_TAS_NUMBER_OF_ROWS            (VTSS_TAS_NUMBER_OF_ENTRIES / VTSS_TAS_NUMBER_OF_ENTRIES_PER_ROW)
 
+// ANA_AC_POL UPDATE CONSTANT
+#if defined(VTSS_OPT_FPGA)
+#define FA_CALC_RATE_UNIT   20092U
+#define FA_FPGA_POL_UPD_INT ((FA_CORE_CLK_KHZ * 1000) / (FA_CALC_RATE_UNIT * 16))
+#else
+#define FA_CALC_RATE_UNIT 25040U
+#endif
+
 // FA/LA runtimes macros
 #define VTSS_PORT_IS_2G5(port) fla_port_is_2G5(vtss_state, port)
 #define VTSS_PORT_IS_5G(port)  fla_port_is_5G(vtss_state, port)

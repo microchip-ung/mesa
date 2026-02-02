@@ -818,7 +818,7 @@ static vtss_rc fa_core_clock_config(vtss_state_t *vtss_state)
     pol_upd_int = 1830;
 #elif defined(VTSS_OPT_FPGA)
     // See POL_UPD_INT_CFG
-    pol_upd_int = (FA_CORE_CLK_KHZ / 400U);
+    pol_upd_int = FA_FPGA_POL_UPD_INT;
 #elif defined(VTSS_ARCH_LAN932X)
     // TBD
     pol_upd_int = 555;

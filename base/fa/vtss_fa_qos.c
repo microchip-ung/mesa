@@ -997,7 +997,7 @@ static vtss_rc fa_qos_policer_init(vtss_state_t *vtss_state)
 static u32 fa_calc_policer_rate(u32 rate, BOOL frame_rate)
 {
     if (!frame_rate) { /* input rate is measured in kbps */
-        rate = (u32)VTSS_DIV64(((u64)rate * 1000U) + 25039U, 25040U);
+        rate = (u32)VTSS_DIV64(((u64)rate * 1000U) + (FA_CALC_RATE_UNIT - 1U), FA_CALC_RATE_UNIT);
     } else { /* input rate is measured in fps */
         rate = (u32)VTSS_DIV64(((u64)rate) + 9U, 10U);
     }
