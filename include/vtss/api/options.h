@@ -365,7 +365,7 @@
 #if !defined(VTSS_ARCH_LAIKA) && !defined(VTSS_ARCH_LAN932X)
 #define VTSS_FEATURE_SERDES_PRBS_TEST /**< PRBS test for SerDes */
 #endif
-#if defined(VTSS_ARCH_LAN932X)
+#if defined(VTSS_ARCH_LAN932X) && defined(VTSS_OPT_FPGA)
 #define VTSS_FEATURE_MAC_SEC // IEEE 802.1AE MACsec
 #endif
 #endif // VTSS_ARCH_FA
