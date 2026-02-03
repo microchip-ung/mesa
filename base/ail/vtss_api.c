@@ -218,8 +218,8 @@ static vtss_rc vtss_ail_create(vtss_state_t *vtss_state, BOOL create_pre)
     VTSS_RC(vtss_ts_inst_create(vtss_state));
 #endif /* VTSS_FEATURE_TIMESTAMP */
 
-#if defined(VTSS_FEATURE_MACSEC)
-    VTSS_RC(vtss_macsec_inst_create(vtss_state));
+#if defined(VTSS_FEATURE_MAC_SEC)
+    VTSS_RC(vtss_mac_sec_inst_create(vtss_state));
 #endif
 
     return VTSS_RC_OK;

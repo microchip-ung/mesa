@@ -99,7 +99,7 @@ void *vtss_scale_mem_get(vtss_scale_mem_t *mem, u32 cnt, size_t size);
 #include "vtss_clock_state.h"
 #endif
 
-#if defined(VTSS_FEATURE_MACSEC)
+#if defined(VTSS_FEATURE_MAC_SEC)
 #include "vtss_macsec_state.h"
 #endif
 
@@ -404,8 +404,8 @@ typedef struct vtss_state_s {
     vtss_afi_state_t afi;
 #endif /* VTSS_FEATURE_AFI_SWC */
 
-#if defined(VTSS_FEATURE_MACSEC)
-    vtss_macsec_state_t macsec;
+#if defined(VTSS_FEATURE_MAC_SEC)
+    vtss_mac_sec_state_t mac_sec;
 #endif
 
     struct {

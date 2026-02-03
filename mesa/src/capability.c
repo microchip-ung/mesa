@@ -2155,8 +2155,8 @@ uint32_t mesa_capability(mesa_inst_t inst, mesa_cap_t cap)
         break;
 
     // MACsec
-    case MESA_CAP_MACSEC:
-#if defined(VTSS_FEATURE_MACSEC)
+    case MESA_CAP_MAC_SEC:
+#if defined(VTSS_FEATURE_MAC_SEC)
         c = 1;
 #endif
         break;

@@ -518,7 +518,7 @@ typedef enum {
     MESA_CAP_MRP_V1,     /**< OAM generation 1 (Laguna) */
 
     // MACsec
-    MESA_CAP_MACSEC = 2300,
+    MESA_CAP_MAC_SEC = 2300,
 
 } mesa_cap_t;
 

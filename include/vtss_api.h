@@ -79,8 +79,8 @@
 #include <vtss_clock_api.h>
 #endif
 
-#ifdef VTSS_FEATURE_MACSEC
-#include <vtss_macsec_swc_api.h>
+#ifdef VTSS_FEATURE_MAC_SEC
+#include <vtss_mac_sec_api.h>
 #endif
 
 #endif /* VTSS_API_H */

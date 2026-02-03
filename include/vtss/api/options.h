@@ -366,7 +366,7 @@
 #define VTSS_FEATURE_SERDES_PRBS_TEST /**< PRBS test for SerDes */
 #endif
 #if defined(VTSS_ARCH_LAN932X)
-#define VTSS_FEATURE_MACSEC // IEEE 802.1AE MACsec
+#define VTSS_FEATURE_MAC_SEC // IEEE 802.1AE MACsec
 #endif
 #endif // VTSS_ARCH_FA
 

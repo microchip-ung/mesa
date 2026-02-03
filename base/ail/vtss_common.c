@@ -364,7 +364,7 @@ static const char *const vtss_debug_group_name[VTSS_DEBUG_GROUP_COUNT] = {
 #if defined(VTSS_FEATURE_AFI_SWC)
     [VTSS_DEBUG_GROUP_AFI] = "AFI",
 #endif /* VTSS_FEATURE_AFI_SWC */
-#if defined(VTSS_FEATURE_MACSEC)
+#if defined(VTSS_FEATURE_MAC_SEC)
     [VTSS_DEBUG_GROUP_MACSEC] = "MACsec",
 #endif
     [VTSS_DEBUG_GROUP_SERDES] = "Serdes",
@@ -675,8 +675,8 @@ static vtss_rc vtss_debug_ail_print(vtss_state_t                  *vtss_state,
     vtss_debug_print_afi(vtss_state, ss, info);
 #endif
 
-#if defined(VTSS_FEATURE_MACSEC)
-    vtss_macsec_debug_print(vtss_state, ss, info);
+#if defined(VTSS_FEATURE_MAC_SEC)
+    vtss_mac_sec_debug_print(vtss_state, ss, info);
 #endif
 
     return VTSS_RC_OK;

@@ -4,18 +4,31 @@
 #ifndef VTSS_MACSEC_STATE_H
 #define VTSS_MACSEC_STATE_H
 
-#if defined(VTSS_FEATURE_MACSEC)
+#if defined(VTSS_FEATURE_MAC_SEC)
+
+#define VTSS_MAC_SEC_PORT_CNT 15
+#define VTSS_MAC_SEC_SECY_CNT 64
 
 typedef struct {
-    int dummy;
-} vtss_macsec_state_t;
+    BOOL                     enable;
+    u8                       lport;
+    u8                       vport;
+    vtss_mac_sec_port_t      port;
+    vtss_mac_sec_secy_conf_t conf;
+} vtss_mac_sec_secy_t;
 
-vtss_rc vtss_macsec_inst_create(struct vtss_state_s *vtss_state);
+typedef struct {
+    vtss_mac_sec_secy_t secy_table[VTSS_MAC_SEC_SECY_CNT];
+} vtss_mac_sec_state_t;
 
-void vtss_macsec_debug_print(struct vtss_state_s           *vtss_state,
-                             lmu_ss_t                      *ss,
-                             const vtss_debug_info_t *const info);
+vtss_rc vtss_mac_sec_inst_create(struct vtss_state_s *vtss_state);
 
-#endif // VTSS_FEATURE_MACSEC
+vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac_sec_secy_t *e);
+
+void vtss_mac_sec_debug_print(struct vtss_state_s           *vtss_state,
+                              lmu_ss_t                      *ss,
+                              const vtss_debug_info_t *const info);
+
+#endif // VTSS_FEATURE_MAC_SEC
 
 #endif // VTSS_MACSEC_STATE_H

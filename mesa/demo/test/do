@@ -26,12 +26,12 @@ platform_list=$platform
 case $platform in
     all)
         # All platforms
-        platform_list="ca1 ca2 oc st j2 mr mc m8 fa la"
+        platform_list="ca1 ca2 oc st j2 mr mc m8 fa la hb"
         ;;
 
     fam)
         # All families
-        platform_list="ca oc st j2 mc fa la"
+        platform_list="ca oc st j2 mc fa la hb"
         ;;
 
     ca|ca1|ca2|oc|st|j2)

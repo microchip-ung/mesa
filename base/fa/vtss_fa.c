@@ -456,9 +456,10 @@ vtss_rc vtss_cil_debug_info_print(struct vtss_state_s           *vtss_state,
 #if defined(VTSS_FEATURE_MRP)
     VTSS_RC(vtss_lan969x_mrp_debug_print(vtss_state, ss, info));
 #endif /* VTSS_FEATURE_MRP */
+#endif
 #if VTSS_OPT_DEBUG_PRINT_MACSEC
 #if defined(VTSS_FEATURE_MACSEC)
-    VTSS_RC(vtss_fa_macsec_debug_print(vtss_state, ss, info));
+    VTSS_RC(vtss_fa_mac_sec_debug_print(vtss_state, ss, info));
 #endif
 #endif
     return VTSS_RC_OK;
@@ -514,8 +515,8 @@ vtss_rc vtss_fa_init_groups(vtss_state_t *vtss_state, vtss_init_cmd_t cmd)
     VTSS_RC(vtss_es6514_clock_init(vtss_state, cmd));
 #endif
 
-#if defined(VTSS_FEATURE_MACSEC)
-    VTSS_RC(vtss_fa_macsec_init(vtss_state, cmd));
+#if defined(VTSS_FEATURE_MAC_SEC)
+    VTSS_RC(vtss_fa_mac_sec_init(vtss_state, cmd));
 #endif
 
     return VTSS_RC_OK;

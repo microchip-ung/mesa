@@ -849,11 +849,11 @@ vtss_rc        vtss_fa_voe_free(vtss_state_t       *vtss_state,
                                 vtss_voe_idx_t      voe_idx);
 #endif
 
-#if defined(VTSS_FEATURE_MACSEC)
-vtss_rc vtss_fa_macsec_init(vtss_state_t *vtss_state, vtss_init_cmd_t cmd);
-vtss_rc vtss_fa_macsec_debug_print(vtss_state_t                  *vtss_state,
-                                   lmu_ss_t                      *ss,
-                                   const vtss_debug_info_t *const info);
+#if defined(VTSS_FEATURE_MAC_SEC)
+vtss_rc vtss_fa_mac_sec_init(vtss_state_t *vtss_state, vtss_init_cmd_t cmd);
+vtss_rc vtss_fa_mac_sec_debug_print(vtss_state_t                  *vtss_state,
+                                    lmu_ss_t                      *ss,
+                                    const vtss_debug_info_t *const info);
 #endif
 
 #endif /* VTSS_ARCH_FA */
