@@ -43,7 +43,7 @@ typedef enum {
 
 // SecY configuration
 typedef struct {
-    vtss_mac_t        mac;                // 8.2.1 SCI MAC address (used by Tx SC)
+    vtss_mac_t        mac_addr;           // 8.2.1 SCI MAC address (used by Tx SC)
     vtss_mac_sec_vf_t validate_frames;    // 10.7.8 frame verification: validateFrames
     BOOL              replay_protect;     // 10.7.8 frame verification: replayProtect
     uint32_t          replay_window;      // 10.7.8 frame verification: replayWindow
