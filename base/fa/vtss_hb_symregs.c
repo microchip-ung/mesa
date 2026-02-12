@@ -1178,6 +1178,11 @@ static const vtss_symreg_reggrp_t reggrps_within_ASM[] = {
 #endif
     {NULL, 0, 0, 0, NULL}
 };
+static const vtss_symreg_reg_t regs_within_CHIP_TOP_SJTAG_MUX_CFG[] = {
+    //reg name                              , addr      , repl_cnt  , repl_width
+    {"SJTAG_MUX_CTRL"                       , 0x00000000, 0x00000001, 0x00000001},
+    {NULL, 0, 0, 0}
+};
 static const vtss_symreg_reg_t regs_within_CHIP_TOP_RESET_CFG[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"RESET_CFG"                            , 0x00000000, 0x00000001, 0x00000001},
@@ -1311,22 +1316,23 @@ static const vtss_symreg_reg_t regs_within_CHIP_TOP_RESET_CAUSE[] = {
 };
 static const vtss_symreg_reggrp_t reggrps_within_CHIP_TOP[] = {
     //reggrp name                           , base_addr , repl_cnt  , repl_width, reg list
-    {"RESET_CFG"                            , 0x00000000, 0x00000001, 0x00000001, regs_within_CHIP_TOP_RESET_CFG},
-    {"XTAL_CFG"                             , 0x00000001, 0x00000001, 0x00000001, regs_within_CHIP_TOP_XTAL_CFG},
-    {"MBIST_STAT"                           , 0x00000002, 0x00000001, 0x00000015, regs_within_CHIP_TOP_MBIST_STAT},
-    {"HW_STAT"                              , 0x00000017, 0x00000001, 0x00000001, regs_within_CHIP_TOP_HW_STAT},
-    {"R52_PLL_CFG"                          , 0x00000018, 0x00000001, 0x00000002, regs_within_CHIP_TOP_R52_PLL_CFG},
-    {"M33_PLL_CFG"                          , 0x0000001a, 0x00000001, 0x00000002, regs_within_CHIP_TOP_M33_PLL_CFG},
-    {"MS_PLL_CFG"                           , 0x0000001c, 0x00000001, 0x00000002, regs_within_CHIP_TOP_MS_PLL_CFG},
-    {"SOURCE_PLL_CFG"                       , 0x0000001e, 0x00000001, 0x00000002, regs_within_CHIP_TOP_SOURCE_PLL_CFG},
-    {"QSPI_PLL_CFG"                         , 0x00000020, 0x00000001, 0x00000002, regs_within_CHIP_TOP_QSPI_PLL_CFG},
-    {"SPARE_PLL_CFG"                        , 0x00000022, 0x00000001, 0x00000002, regs_within_CHIP_TOP_SPARE_PLL_CFG},
-    {"PLL_CHK"                              , 0x00000024, 0x00000001, 0x00000007, regs_within_CHIP_TOP_PLL_CHK},
-    {"PVT_SENSOR"                           , 0x0000002b, 0x00000001, 0x00000003, regs_within_CHIP_TOP_PVT_SENSOR},
-    {"UVOV_ANA"                             , 0x0000002e, 0x00000001, 0x00000007, regs_within_CHIP_TOP_UVOV_ANA},
-    {"UVOV_DIG"                             , 0x00000035, 0x00000001, 0x00000017, regs_within_CHIP_TOP_UVOV_DIG},
-    {"SYNC_ETH_CFG"                         , 0x0000004c, 0x00000001, 0x00000002, regs_within_CHIP_TOP_SYNC_ETH_CFG},
-    {"RESET_CAUSE"                          , 0x0000004e, 0x00000001, 0x00000009, regs_within_CHIP_TOP_RESET_CAUSE},
+    {"SJTAG_MUX_CFG"                        , 0x00000000, 0x00000001, 0x00000001, regs_within_CHIP_TOP_SJTAG_MUX_CFG},
+    {"RESET_CFG"                            , 0x00000001, 0x00000001, 0x00000001, regs_within_CHIP_TOP_RESET_CFG},
+    {"XTAL_CFG"                             , 0x00000002, 0x00000001, 0x00000001, regs_within_CHIP_TOP_XTAL_CFG},
+    {"MBIST_STAT"                           , 0x00000003, 0x00000001, 0x00000015, regs_within_CHIP_TOP_MBIST_STAT},
+    {"HW_STAT"                              , 0x00000018, 0x00000001, 0x00000001, regs_within_CHIP_TOP_HW_STAT},
+    {"R52_PLL_CFG"                          , 0x00000019, 0x00000001, 0x00000002, regs_within_CHIP_TOP_R52_PLL_CFG},
+    {"M33_PLL_CFG"                          , 0x0000001b, 0x00000001, 0x00000002, regs_within_CHIP_TOP_M33_PLL_CFG},
+    {"MS_PLL_CFG"                           , 0x0000001d, 0x00000001, 0x00000002, regs_within_CHIP_TOP_MS_PLL_CFG},
+    {"SOURCE_PLL_CFG"                       , 0x0000001f, 0x00000001, 0x00000002, regs_within_CHIP_TOP_SOURCE_PLL_CFG},
+    {"QSPI_PLL_CFG"                         , 0x00000021, 0x00000001, 0x00000002, regs_within_CHIP_TOP_QSPI_PLL_CFG},
+    {"SPARE_PLL_CFG"                        , 0x00000023, 0x00000001, 0x00000002, regs_within_CHIP_TOP_SPARE_PLL_CFG},
+    {"PLL_CHK"                              , 0x00000025, 0x00000001, 0x00000007, regs_within_CHIP_TOP_PLL_CHK},
+    {"PVT_SENSOR"                           , 0x0000002c, 0x00000001, 0x00000003, regs_within_CHIP_TOP_PVT_SENSOR},
+    {"UVOV_ANA"                             , 0x0000002f, 0x00000001, 0x00000007, regs_within_CHIP_TOP_UVOV_ANA},
+    {"UVOV_DIG"                             , 0x00000036, 0x00000001, 0x00000017, regs_within_CHIP_TOP_UVOV_DIG},
+    {"SYNC_ETH_CFG"                         , 0x0000004d, 0x00000001, 0x00000002, regs_within_CHIP_TOP_SYNC_ETH_CFG},
+    {"RESET_CAUSE"                          , 0x0000004f, 0x00000001, 0x00000009, regs_within_CHIP_TOP_RESET_CAUSE},
     {NULL, 0, 0, 0, NULL}
 };
 static const vtss_symreg_reg_t regs_within_DEV1G_DEV_CFG_STATUS[] = {
@@ -2352,28 +2358,28 @@ static const vtss_symreg_reg_t regs_within_MS_EBUF_MXBS[] = {
 };
 static const vtss_symreg_reg_t regs_within_MS_EBUF_MIBS[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
-    {"MIBS_CH_FIFO_CFG"                     , 0x00000000, 0x0000000f, 0x00000001},
-    {"MIBS_ERR"                             , 0x0000000f, 0x00000001, 0x00000001},
-    {"MIBS_CH_FIFO_FULL"                    , 0x00000010, 0x00000001, 0x00000001},
-    {"MIBS_MISC"                            , 0x00000012, 0x00000001, 0x00000001},
-    {"MIBS_CH_FLUSH"                        , 0x00000013, 0x00000001, 0x00000001},
+    {"MIBS_CH_FIFO_CFG"                     , 0x00000000, 0x00000004, 0x00000001},
+    {"MIBS_ERR"                             , 0x00000004, 0x00000001, 0x00000001},
+    {"MIBS_CH_FIFO_FULL"                    , 0x00000005, 0x00000001, 0x00000001},
+    {"MIBS_MISC"                            , 0x00000007, 0x00000001, 0x00000001},
+    {"MIBS_CH_FLUSH"                        , 0x00000008, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
 static const vtss_symreg_reg_t regs_within_MS_EBUF_MOBS[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
-    {"MOBS_CH_FIFO_CFG"                     , 0x00000000, 0x0000000f, 0x00000001},
-    {"MOBS_ERR"                             , 0x0000000f, 0x00000001, 0x00000001},
-    {"MOBS_CH_FIFO_FULL"                    , 0x00000010, 0x00000001, 0x00000001},
-    {"MOBS_MISC"                            , 0x00000012, 0x00000001, 0x00000001},
-    {"MOBS_CH_MISC"                         , 0x00000013, 0x0000000f, 0x00000001},
-    {"MOBS_CH_FLUSH"                        , 0x00000022, 0x00000001, 0x00000001},
+    {"MOBS_CH_FIFO_CFG"                     , 0x00000000, 0x00000004, 0x00000001},
+    {"MOBS_ERR"                             , 0x00000004, 0x00000001, 0x00000001},
+    {"MOBS_CH_FIFO_FULL"                    , 0x00000005, 0x00000001, 0x00000001},
+    {"MOBS_MISC"                            , 0x00000007, 0x00000001, 0x00000001},
+    {"MOBS_CH_MISC"                         , 0x00000008, 0x00000004, 0x00000001},
+    {"MOBS_CH_FLUSH"                        , 0x0000000c, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
 static const vtss_symreg_reggrp_t reggrps_within_MS_EBUF[] = {
     //reggrp name                           , base_addr , repl_cnt  , repl_width, reg list
     {"MXBS"                                 , 0x00000000, 0x00000001, 0x00000017, regs_within_MS_EBUF_MXBS},
-    {"MIBS"                                 , 0x00000017, 0x00000001, 0x00000014, regs_within_MS_EBUF_MIBS},
-    {"MOBS"                                 , 0x0000002b, 0x00000001, 0x00000023, regs_within_MS_EBUF_MOBS},
+    {"MIBS"                                 , 0x00000017, 0x00000001, 0x00000009, regs_within_MS_EBUF_MIBS},
+    {"MOBS"                                 , 0x00000020, 0x00000001, 0x0000000d, regs_within_MS_EBUF_MOBS},
     {NULL, 0, 0, 0, NULL}
 };
 static const vtss_symreg_reg_t regs_within_MS_ECPHR_TRANSFORM_RECORDS_PAGE0[] = {
@@ -2941,28 +2947,28 @@ static const vtss_symreg_reg_t regs_within_MS_IBUF_MXBS[] = {
 };
 static const vtss_symreg_reg_t regs_within_MS_IBUF_MIBS[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
-    {"MIBS_CH_FIFO_CFG"                     , 0x00000000, 0x0000000f, 0x00000001},
-    {"MIBS_ERR"                             , 0x0000000f, 0x00000001, 0x00000001},
-    {"MIBS_CH_FIFO_FULL"                    , 0x00000010, 0x00000001, 0x00000001},
-    {"MIBS_MISC"                            , 0x00000012, 0x00000001, 0x00000001},
-    {"MIBS_CH_FLUSH"                        , 0x00000013, 0x00000001, 0x00000001},
+    {"MIBS_CH_FIFO_CFG"                     , 0x00000000, 0x00000004, 0x00000001},
+    {"MIBS_ERR"                             , 0x00000004, 0x00000001, 0x00000001},
+    {"MIBS_CH_FIFO_FULL"                    , 0x00000005, 0x00000001, 0x00000001},
+    {"MIBS_MISC"                            , 0x00000007, 0x00000001, 0x00000001},
+    {"MIBS_CH_FLUSH"                        , 0x00000008, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
 static const vtss_symreg_reg_t regs_within_MS_IBUF_MOBS[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
-    {"MOBS_CH_FIFO_CFG"                     , 0x00000000, 0x0000000f, 0x00000001},
-    {"MOBS_ERR"                             , 0x0000000f, 0x00000001, 0x00000001},
-    {"MOBS_CH_FIFO_FULL"                    , 0x00000010, 0x00000001, 0x00000001},
-    {"MOBS_MISC"                            , 0x00000012, 0x00000001, 0x00000001},
-    {"MOBS_CH_MISC"                         , 0x00000013, 0x0000000f, 0x00000001},
-    {"MOBS_CH_FLUSH"                        , 0x00000022, 0x00000001, 0x00000001},
+    {"MOBS_CH_FIFO_CFG"                     , 0x00000000, 0x00000004, 0x00000001},
+    {"MOBS_ERR"                             , 0x00000004, 0x00000001, 0x00000001},
+    {"MOBS_CH_FIFO_FULL"                    , 0x00000005, 0x00000001, 0x00000001},
+    {"MOBS_MISC"                            , 0x00000007, 0x00000001, 0x00000001},
+    {"MOBS_CH_MISC"                         , 0x00000008, 0x00000004, 0x00000001},
+    {"MOBS_CH_FLUSH"                        , 0x0000000c, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
 static const vtss_symreg_reggrp_t reggrps_within_MS_IBUF[] = {
     //reggrp name                           , base_addr , repl_cnt  , repl_width, reg list
     {"MXBS"                                 , 0x00000000, 0x00000001, 0x00000017, regs_within_MS_IBUF_MXBS},
-    {"MIBS"                                 , 0x00000017, 0x00000001, 0x00000014, regs_within_MS_IBUF_MIBS},
-    {"MOBS"                                 , 0x0000002b, 0x00000001, 0x00000023, regs_within_MS_IBUF_MOBS},
+    {"MIBS"                                 , 0x00000017, 0x00000001, 0x00000009, regs_within_MS_IBUF_MIBS},
+    {"MOBS"                                 , 0x00000020, 0x00000001, 0x0000000d, regs_within_MS_IBUF_MOBS},
     {NULL, 0, 0, 0, NULL}
 };
 static const vtss_symreg_reg_t regs_within_MS_ICL_TCAM_KEY_MASK_PAGE0[] = {
@@ -4358,6 +4364,25 @@ static const vtss_symreg_reggrp_t reggrps_within_REW[] = {
 #endif
     {"GPTP_DOM"                             , 0x000011c0, 0x00000004, 0x00000010, regs_within_REW_GPTP_DOM},
     {"GPTP_COMMON_CFG"                      , 0x0000137c, 0x00000001, 0x00000028, regs_within_REW_GPTP_COMMON_CFG},
+    {NULL, 0, 0, 0, NULL}
+};
+static const vtss_symreg_reg_t regs_within_HIRZERSBISTC_SBISTC_BLOCK[] = {
+    //reg name                              , addr      , repl_cnt  , repl_width
+    {"FCTLR"                                , 0x00000000, 0x00000001, 0x00000001},
+    {"FPIR"                                 , 0x00000001, 0x00000001, 0x00000001},
+    {"FFMIR"                                , 0x00000002, 0x00000001, 0x00000001},
+    {"FPSTR"                                , 0x00000003, 0x00000001, 0x00000001},
+    {"FPSPR0"                               , 0x00000004, 0x00000001, 0x00000001},
+    {"FPSPR1"                               , 0x00000005, 0x00000001, 0x00000001},
+    {"FPSPR2"                               , 0x00000006, 0x00000001, 0x00000001},
+    {"FPCTR"                                , 0x00000024, 0x00000001, 0x00000001},
+    {"FPCFR"                                , 0x00000025, 0x00000001, 0x00000001},
+    {"FPCPR"                                , 0x00000026, 0x00000001, 0x00000001},
+    {NULL, 0, 0, 0}
+};
+static const vtss_symreg_reggrp_t reggrps_within_HIRZERSBISTC[] = {
+    //reggrp name                           , base_addr , repl_cnt  , repl_width, reg list
+    {"SBISTC_BLOCK"                         , 0x00000000, 0x00000001, 0x00000400, regs_within_HIRZERSBISTC_SBISTC_BLOCK},
     {NULL, 0, 0, 0, NULL}
 };
 static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_IEEE_PMA_PMD[] = {
@@ -5799,6 +5824,7 @@ static const vtss_symreg_reg_t regs_within_XQS_QLIMIT_SE[] = {
     {"QLIMIT_SE_USE"                        , 0x00000000, 0x00000001, 0x00000001},
     {"QLIMIT_CONG_CNT"                      , 0x00000001, 0x00000001, 0x00000001},
     {"QLIMIT_SE_SHR"                        , 0x00000002, 0x00000001, 0x00000001},
+    {"QLIMIT_SE_CLASS"                      , 0x00000003, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
 static const vtss_symreg_reg_t regs_within_XQS_QLIMIT_CFG[] = {
@@ -5821,6 +5847,7 @@ static const vtss_symreg_reg_t regs_within_XQS_QLIMIT_SHR[] = {
     {"QLIMIT_CONG_CNT_STAT"                 , 0x00000009, 0x00000001, 0x00000001},
     {"QLIMIT_SHR_FILL_STAT"                 , 0x0000000a, 0x00000001, 0x00000001},
     {"QLIMIT_SHR_WM_STAT"                   , 0x0000000b, 0x00000001, 0x00000001},
+    {"QLIMIT_CLASS"                         , 0x0000000c, 0x0000000c, 0x00000001},
     {NULL, 0, 0, 0}
 };
 static const vtss_symreg_reg_t regs_within_XQS_QLIMIT_MON[] = {
@@ -5828,6 +5855,7 @@ static const vtss_symreg_reg_t regs_within_XQS_QLIMIT_MON[] = {
     {"QLIMIT_MON_CFG"                       , 0x00000000, 0x00000001, 0x00000001},
     {"QLIMIT_CONG_CNT_MAX_STAT"             , 0x00000001, 0x00000001, 0x00000001},
     {"QLIMIT_SHR_FILL_MAX_STAT"             , 0x00000002, 0x00000001, 0x00000001},
+    {"QLIMIT_CLASS_USE_MAX_STAT"            , 0x00000003, 0x0000000c, 0x00000001},
     {NULL, 0, 0, 0}
 };
 static const vtss_symreg_reg_t regs_within_XQS_STAT[] = {
@@ -5844,8 +5872,8 @@ static const vtss_symreg_reggrp_t reggrps_within_XQS[] = {
     {"QLIMIT_QUEUE"                         , 0x000004a8, 0x00000004, 0x00000001, regs_within_XQS_QLIMIT_QUEUE},
     {"QLIMIT_SE"                            , 0x00000490, 0x00000004, 0x00000004, regs_within_XQS_QLIMIT_SE},
     {"QLIMIT_CFG"                           , 0x00000586, 0x00000001, 0x0000004a, regs_within_XQS_QLIMIT_CFG},
-    {"QLIMIT_SHR"                           , 0x000005d0, 0x00000004, 0x0000000c, regs_within_XQS_QLIMIT_SHR},
-    {"QLIMIT_MON"                           , 0x00000600, 0x00000004, 0x00000003, regs_within_XQS_QLIMIT_MON},
+    {"QLIMIT_SHR"                           , 0x000005d0, 0x00000004, 0x00000018, regs_within_XQS_QLIMIT_SHR},
+    {"QLIMIT_MON"                           , 0x00000630, 0x00000004, 0x0000000f, regs_within_XQS_QLIMIT_MON},
     {"STAT"                                 , 0x00000000, 0x00000400, 0x00000001, regs_within_XQS_STAT},
     {NULL, 0, 0, 0, NULL}
 };
@@ -6735,56 +6763,67 @@ static const vtss_symreg_reg_t regs_within_APP_CPU_INTR[] = {
     {"INTR_RAW1"                            , 0x00000001, 0x00000001, 0x00000001},
     {"INTR_RAW2"                            , 0x00000002, 0x00000001, 0x00000001},
     {"INTR_RAW3"                            , 0x00000003, 0x00000001, 0x00000001},
-    {"INTR_TRIGGER"                         , 0x00000004, 0x00000002, 0x00000001},
-    {"INTR_TRIGGER1"                        , 0x00000006, 0x00000002, 0x00000001},
-    {"INTR_TRIGGER2"                        , 0x00000008, 0x00000002, 0x00000001},
-    {"INTR_TRIGGER3"                        , 0x0000000a, 0x00000002, 0x00000001},
-    {"INTR_FORCE"                           , 0x0000000c, 0x00000001, 0x00000001},
-    {"INTR_FORCE1"                          , 0x0000000d, 0x00000001, 0x00000001},
-    {"INTR_FORCE2"                          , 0x0000000e, 0x00000001, 0x00000001},
-    {"INTR_FORCE3"                          , 0x0000000f, 0x00000001, 0x00000001},
-    {"INTR_STICKY"                          , 0x00000010, 0x00000001, 0x00000001},
-    {"INTR_STICKY1"                         , 0x00000011, 0x00000001, 0x00000001},
-    {"INTR_STICKY2"                         , 0x00000012, 0x00000001, 0x00000001},
-    {"INTR_STICKY3"                         , 0x00000013, 0x00000001, 0x00000001},
-    {"INTR_BYPASS"                          , 0x00000014, 0x00000001, 0x00000001},
-    {"INTR_BYPASS1"                         , 0x00000015, 0x00000001, 0x00000001},
-    {"INTR_BYPASS2"                         , 0x00000016, 0x00000001, 0x00000001},
-    {"INTR_BYPASS3"                         , 0x00000017, 0x00000001, 0x00000001},
-    {"INTR_ENA"                             , 0x00000018, 0x00000001, 0x00000001},
-    {"INTR_ENA1"                            , 0x00000019, 0x00000001, 0x00000001},
-    {"INTR_ENA2"                            , 0x0000001a, 0x00000001, 0x00000001},
-    {"INTR_ENA3"                            , 0x0000001b, 0x00000001, 0x00000001},
-    {"INTR_ENA_CLR"                         , 0x0000001c, 0x00000001, 0x00000001},
-    {"INTR_ENA_CLR1"                        , 0x0000001d, 0x00000001, 0x00000001},
-    {"INTR_ENA_CLR2"                        , 0x0000001e, 0x00000001, 0x00000001},
-    {"INTR_ENA_CLR3"                        , 0x0000001f, 0x00000001, 0x00000001},
-    {"INTR_ENA_SET"                         , 0x00000020, 0x00000001, 0x00000001},
-    {"INTR_ENA_SET1"                        , 0x00000021, 0x00000001, 0x00000001},
-    {"INTR_ENA_SET2"                        , 0x00000022, 0x00000001, 0x00000001},
-    {"INTR_ENA_SET3"                        , 0x00000023, 0x00000001, 0x00000001},
-    {"INTR_IDENT"                           , 0x00000024, 0x00000001, 0x00000001},
-    {"INTR_IDENT1"                          , 0x00000025, 0x00000001, 0x00000001},
-    {"INTR_IDENT2"                          , 0x00000026, 0x00000001, 0x00000001},
-    {"INTR_IDENT3"                          , 0x00000027, 0x00000001, 0x00000001},
-    {"DST_INTR_MAP"                         , 0x00000028, 0x00000004, 0x00000001},
-    {"DST_INTR_MAP1"                        , 0x0000002c, 0x00000004, 0x00000001},
-    {"DST_INTR_MAP2"                        , 0x00000030, 0x00000004, 0x00000001},
-    {"DST_INTR_MAP3"                        , 0x00000034, 0x00000004, 0x00000001},
-    {"DST_INTR_IDENT"                       , 0x00000038, 0x00000004, 0x00000001},
-    {"DST_INTR_IDENT1"                      , 0x0000003c, 0x00000004, 0x00000001},
-    {"DST_INTR_IDENT2"                      , 0x00000040, 0x00000004, 0x00000001},
-    {"DST_INTR_IDENT3"                      , 0x00000044, 0x00000004, 0x00000001},
-    {"EXT_SRC_INTR_POL"                     , 0x00000048, 0x00000001, 0x00000001},
-    {"EXT_DST_INTR_POL"                     , 0x00000049, 0x00000001, 0x00000001},
-    {"EXT_DST_INTR_DRV"                     , 0x0000004a, 0x00000001, 0x00000001},
-    {"DEV_INTR_POL"                         , 0x0000004b, 0x00000001, 0x00000001},
-    {"DEV_INTR_RAW"                         , 0x0000004c, 0x00000001, 0x00000001},
-    {"DEV_INTR_TRIGGER"                     , 0x0000004d, 0x00000002, 0x00000001},
-    {"DEV_INTR_STICKY"                      , 0x0000004f, 0x00000001, 0x00000001},
-    {"DEV_INTR_BYPASS"                      , 0x00000050, 0x00000001, 0x00000001},
-    {"DEV_INTR_ENA"                         , 0x00000051, 0x00000001, 0x00000001},
-    {"DEV_INTR_IDENT"                       , 0x00000052, 0x00000001, 0x00000001},
+    {"INTR_RAW4"                            , 0x00000004, 0x00000001, 0x00000001},
+    {"INTR_TRIGGER"                         , 0x00000005, 0x00000002, 0x00000001},
+    {"INTR_TRIGGER1"                        , 0x00000007, 0x00000002, 0x00000001},
+    {"INTR_TRIGGER2"                        , 0x00000009, 0x00000002, 0x00000001},
+    {"INTR_TRIGGER3"                        , 0x0000000b, 0x00000002, 0x00000001},
+    {"INTR_TRIGGER4"                        , 0x0000000d, 0x00000002, 0x00000001},
+    {"INTR_FORCE"                           , 0x0000000f, 0x00000001, 0x00000001},
+    {"INTR_FORCE1"                          , 0x00000010, 0x00000001, 0x00000001},
+    {"INTR_FORCE2"                          , 0x00000011, 0x00000001, 0x00000001},
+    {"INTR_FORCE3"                          , 0x00000012, 0x00000001, 0x00000001},
+    {"INTR_FORCE4"                          , 0x00000013, 0x00000001, 0x00000001},
+    {"INTR_STICKY"                          , 0x00000014, 0x00000001, 0x00000001},
+    {"INTR_STICKY1"                         , 0x00000015, 0x00000001, 0x00000001},
+    {"INTR_STICKY2"                         , 0x00000016, 0x00000001, 0x00000001},
+    {"INTR_STICKY3"                         , 0x00000017, 0x00000001, 0x00000001},
+    {"INTR_STICKY4"                         , 0x00000018, 0x00000001, 0x00000001},
+    {"INTR_BYPASS"                          , 0x00000019, 0x00000001, 0x00000001},
+    {"INTR_BYPASS1"                         , 0x0000001a, 0x00000001, 0x00000001},
+    {"INTR_BYPASS2"                         , 0x0000001b, 0x00000001, 0x00000001},
+    {"INTR_BYPASS3"                         , 0x0000001c, 0x00000001, 0x00000001},
+    {"INTR_BYPASS4"                         , 0x0000001d, 0x00000001, 0x00000001},
+    {"INTR_ENA"                             , 0x0000001e, 0x00000001, 0x00000001},
+    {"INTR_ENA1"                            , 0x0000001f, 0x00000001, 0x00000001},
+    {"INTR_ENA2"                            , 0x00000020, 0x00000001, 0x00000001},
+    {"INTR_ENA3"                            , 0x00000021, 0x00000001, 0x00000001},
+    {"INTR_ENA4"                            , 0x00000022, 0x00000001, 0x00000001},
+    {"INTR_ENA_CLR"                         , 0x00000023, 0x00000001, 0x00000001},
+    {"INTR_ENA_CLR1"                        , 0x00000024, 0x00000001, 0x00000001},
+    {"INTR_ENA_CLR2"                        , 0x00000025, 0x00000001, 0x00000001},
+    {"INTR_ENA_CLR3"                        , 0x00000026, 0x00000001, 0x00000001},
+    {"INTR_ENA_CLR4"                        , 0x00000027, 0x00000001, 0x00000001},
+    {"INTR_ENA_SET"                         , 0x00000028, 0x00000001, 0x00000001},
+    {"INTR_ENA_SET1"                        , 0x00000029, 0x00000001, 0x00000001},
+    {"INTR_ENA_SET2"                        , 0x0000002a, 0x00000001, 0x00000001},
+    {"INTR_ENA_SET3"                        , 0x0000002b, 0x00000001, 0x00000001},
+    {"INTR_ENA_SET4"                        , 0x0000002c, 0x00000001, 0x00000001},
+    {"INTR_IDENT"                           , 0x0000002d, 0x00000001, 0x00000001},
+    {"INTR_IDENT1"                          , 0x0000002e, 0x00000001, 0x00000001},
+    {"INTR_IDENT2"                          , 0x0000002f, 0x00000001, 0x00000001},
+    {"INTR_IDENT3"                          , 0x00000030, 0x00000001, 0x00000001},
+    {"INTR_IDENT4"                          , 0x00000031, 0x00000001, 0x00000001},
+    {"DST_INTR_MAP"                         , 0x00000032, 0x00000004, 0x00000001},
+    {"DST_INTR_MAP1"                        , 0x00000036, 0x00000004, 0x00000001},
+    {"DST_INTR_MAP2"                        , 0x0000003a, 0x00000004, 0x00000001},
+    {"DST_INTR_MAP3"                        , 0x0000003e, 0x00000004, 0x00000001},
+    {"DST_INTR_MAP4"                        , 0x00000042, 0x00000004, 0x00000001},
+    {"DST_INTR_IDENT"                       , 0x00000046, 0x00000004, 0x00000001},
+    {"DST_INTR_IDENT1"                      , 0x0000004a, 0x00000004, 0x00000001},
+    {"DST_INTR_IDENT2"                      , 0x0000004e, 0x00000004, 0x00000001},
+    {"DST_INTR_IDENT3"                      , 0x00000052, 0x00000004, 0x00000001},
+    {"DST_INTR_IDENT4"                      , 0x00000056, 0x00000004, 0x00000001},
+    {"EXT_SRC_INTR_POL"                     , 0x0000005a, 0x00000001, 0x00000001},
+    {"EXT_DST_INTR_POL"                     , 0x0000005b, 0x00000001, 0x00000001},
+    {"EXT_DST_INTR_DRV"                     , 0x0000005c, 0x00000001, 0x00000001},
+    {"DEV_INTR_POL"                         , 0x0000005d, 0x00000001, 0x00000001},
+    {"DEV_INTR_RAW"                         , 0x0000005e, 0x00000001, 0x00000001},
+    {"DEV_INTR_TRIGGER"                     , 0x0000005f, 0x00000002, 0x00000001},
+    {"DEV_INTR_STICKY"                      , 0x00000061, 0x00000001, 0x00000001},
+    {"DEV_INTR_BYPASS"                      , 0x00000062, 0x00000001, 0x00000001},
+    {"DEV_INTR_ENA"                         , 0x00000063, 0x00000001, 0x00000001},
+    {"DEV_INTR_IDENT"                       , 0x00000064, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
 static const vtss_symreg_reg_t regs_within_APP_CPU_OCR_REGS[] = {
@@ -6824,9 +6863,9 @@ static const vtss_symreg_reggrp_t reggrps_within_APP_CPU[] = {
 #ifndef VTSS_RELEASE
     {"EXT_IF_ACC_STAT"                      , 0x00000043, 0x00000001, 0x00000001, regs_within_APP_CPU_EXT_IF_ACC_STAT},
 #endif
-    {"INTR"                                 , 0x00000044, 0x00000001, 0x00000053, regs_within_APP_CPU_INTR},
-    {"OCR_REGS"                             , 0x00000097, 0x00000001, 0x0000002d, regs_within_APP_CPU_OCR_REGS},
-    {"SFR_REGS"                             , 0x000000c4, 0x00000001, 0x00000001, regs_within_APP_CPU_SFR_REGS},
+    {"INTR"                                 , 0x00000044, 0x00000001, 0x00000065, regs_within_APP_CPU_INTR},
+    {"OCR_REGS"                             , 0x000000a9, 0x00000001, 0x0000002d, regs_within_APP_CPU_OCR_REGS},
+    {"SFR_REGS"                             , 0x000000d6, 0x00000001, 0x00000001, regs_within_APP_CPU_SFR_REGS},
     {NULL, 0, 0, 0, NULL}
 };
 static const vtss_symreg_reg_t regs_within_CPU_SYSCNT_CXTSGEN_REGISTERS[] = {
@@ -7240,6 +7279,7 @@ static const vtss_symreg_target_t vtss_symreg_targets[] = {
     {"QRES"               ,   -1, 0x00000498, VTSS_IO_OFFSET1(0x01260000), reggrps_within_QRES},
     {"QSYS"               ,   -1, 0x00000416, VTSS_IO_OFFSET1(0x01058000), reggrps_within_QSYS},
     {"REW"                ,   -1, 0x000004a0, VTSS_IO_OFFSET1(0x01280000), reggrps_within_REW},
+    {"HIRZERSBISTC"       ,   -1, 0x00000029, VTSS_IO_OFFSET1(0x000a4000), reggrps_within_HIRZERSBISTC},
     {"SI_1000T1_PHY"      ,    0, 0x00000008, VTSS_IO_OFFSET1(0x00020000), reggrps_within_SI_E1000C100T1_GF22FDX_WB},
     {"SI_1000T1_PHY"      ,    1, 0x0000000c, VTSS_IO_OFFSET1(0x00030000), reggrps_within_SI_E1000C100T1_GF22FDX_WB},
     {"SI_1000T1_PHY"      ,    2, 0x00000010, VTSS_IO_OFFSET1(0x00040000), reggrps_within_SI_E1000C100T1_GF22FDX_WB},
