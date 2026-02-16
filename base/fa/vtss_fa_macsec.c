@@ -110,30 +110,30 @@ static vtss_rc fa_macsec_tcam_set(vtss_state_t *vtss_state, u16 i, vtss_fa_macse
 vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac_sec_secy_t *e)
 {
     u32                   port = VTSS_CHIP_PORT(e->port.port_no), val_tag, val_untag;
+    u8                    lport = e->lport, vport = e->vport;
     vtss_fa_macsec_tcam_t t = {};
 
     // LPORT mapping
     REG_WRM_CTL(VTSS_MS_IBUF_MACSEC_ENA, e->enable, VTSS_BIT(port));
-    REG_WR(VTSS_MS_IBUF_PORT_NUM_TO_CHIDS(port),
-           VTSS_F_MS_IBUF_PORT_NUM_TO_CHIDS_ECHID(e->lport) |
-               VTSS_F_MS_IBUF_PORT_NUM_TO_CHIDS_PCHID(e->lport));
-    REG_WR(VTSS_MS_IBUF_MOBS_CH_MISC(e->lport), VTSS_F_MS_IBUF_MOBS_CH_MISC_OTHER_CHID(e->lport));
-    REG_WR(VTSS_MS_IBUF_MIBS_CH_FIFO_CFG(e->lport),
+    REG_WR(VTSS_MS_IBUF_PORT_NUM_TO_CHIDS(port), VTSS_F_MS_IBUF_PORT_NUM_TO_CHIDS_ECHID(lport) |
+                                                     VTSS_F_MS_IBUF_PORT_NUM_TO_CHIDS_PCHID(lport));
+    REG_WR(VTSS_MS_IBUF_MOBS_CH_MISC(lport), VTSS_F_MS_IBUF_MOBS_CH_MISC_OTHER_CHID(lport));
+    REG_WR(VTSS_MS_IBUF_MIBS_CH_FIFO_CFG(lport),
            VTSS_F_MS_IBUF_MIBS_CH_FIFO_CFG_CH_FIFO_BASE_ADDR(0) |
                VTSS_F_MS_IBUF_MIBS_CH_FIFO_CFG_CH_FIFO_LEN(6));
-    REG_WR(VTSS_MS_IBUF_MOBS_CH_FIFO_CFG(e->lport),
+    REG_WR(VTSS_MS_IBUF_MOBS_CH_FIFO_CFG(lport),
            VTSS_F_MS_IBUF_MOBS_CH_FIFO_CFG_CH_FIFO_BASE_ADDR(0) |
                VTSS_F_MS_IBUF_MOBS_CH_FIFO_CFG_CH_FIFO_LEN(3));
 
     // VPORT mapping
     t.enable = e->enable;
-    t.lport = e->lport;
-    t.vport = e->vport;
+    t.lport = lport;
+    t.vport = vport;
     t.drop = !e->ctrl_enable;
-    VTSS_RC(fa_macsec_tcam_set(vtss_state, e->vport, &t));
+    VTSS_RC(fa_macsec_tcam_set(vtss_state, vport, &t));
 
     // EAPOL control frame detection
-    REG_WRM_SET(VTSS_MS_ICL_CP_MATCH_ENABLE_0(e->lport), VTSS_M_MS_ICL_CP_MATCH_ENABLE_0_E_TYPE_0);
+    REG_WRM_SET(VTSS_MS_ICL_CP_MATCH_ENABLE_0(lport), VTSS_M_MS_ICL_CP_MATCH_ENABLE_0_E_TYPE_0);
 
     // ICPHR
     val_untag = 0U;
@@ -145,67 +145,77 @@ vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac
     } else {
         val_tag = 0U;
     }
-    REG_WR(VTSS_MS_ICPHR_SAM_FLOW_CTRL1_0(e->vport),
+    REG_WR(VTSS_MS_ICPHR_SAM_FLOW_CTRL1_0(vport),
            VTSS_F_MS_ICPHR_SAM_FLOW_CTRL1_0_FLOW_TYPE(e->enable ? 2 : 0) |
                VTSS_F_MS_ICPHR_SAM_FLOW_CTRL1_0_ALLOW_TAGGED_DATA(1) |
                VTSS_F_MS_ICPHR_SAM_FLOW_CTRL1_0_ALLOW_UNTAGGED_DATA(1) |
                VTSS_F_MS_ICPHR_SAM_FLOW_CTRL1_0_VALIDATE_FRAMES_TAGGED(val_tag) |
                VTSS_F_MS_ICPHR_SAM_FLOW_CTRL1_0_VALIDATE_FRAMES_UNTAGGED(val_untag));
-    REG_WR(VTSS_MS_ICPHR_SAM_FLOW_CTRL2_0(e->vport),
+    REG_WR(VTSS_MS_ICPHR_SAM_FLOW_CTRL2_0(vport),
            VTSS_F_MS_ECPHR_SAM_FLOW_CTRL2_0_PRE_SECTAG_AUTH_LEN(12));
 
     return VTSS_RC_OK;
 }
 
-vtss_rc vtss_cil_mac_sec_rx_sc_set(struct vtss_state_s  *vtss_state,
-                                   vtss_mac_sec_rx_sc_t *e,
-                                   u8                    vport)
+// Little-endian encoding of SCI
+static u32 fa_sci_get(vtss_mac_sec_sci_t *sci, u8 idx)
 {
-    u32 val, m = VTSS_BIT(e->sc % 32);
-    u8 *p = e->sci.mac_addr.addr;
+    u8 *p = sci->mac_addr.addr;
+    u32 val;
+
+    if (idx == 0U) {
+        val = vtss_u32_le_get(p);
+    } else if (idx == 1U) {
+        val = fa_u16le(sci->port_id);
+        val = (val << 16);
+        val += vtss_u16_le_get(p + 4);
+    } else {
+        val = 0;
+    }
+    return val;
+}
+
+vtss_rc vtss_cil_mac_sec_rx_sc_set(struct vtss_state_s *vtss_state, vtss_mac_sec_rx_sc_t *e)
+{
+    u8  sc = e->sc;
+    u32 m = VTSS_BIT(sc % 32);
+    u8  vport = vtss_state->mac_sec.secy_table[e->sy].vport;
 
     // Enable/disable channel mapping
-    if (e->sc < 32) {
+    if (sc < 32) {
         REG_WRM_CTL(VTSS_MS_ICPHR_RXSC_ENTRY_ENABLE1, e->enable, m);
     } else {
         REG_WRM_CTL(VTSS_MS_ICPHR_RXSC_ENTRY_ENABLE2, e->enable, m);
     }
 
-    // LO: 32 MSB, little-endian
-    val = vtss_u32_le_get(p);
-    REG_WR(VTSS_MS_ICPHR_RXSC_CAM_SCI_LO_0(e->sc), val);
-    // HI: 32 LSB, little-endian
-    val = fa_u16le(e->sci.port_id);
-    val = (val << 16);
-    val += vtss_u16_le_get(p + 4);
-    REG_WR(VTSS_MS_ICPHR_RXSC_CAM_SCI_HI_0(e->sc), val);
-    REG_WR(VTSS_MS_ICPHR_RXSC_CAM_CTRL_0(e->sc),
-           VTSS_F_MS_ICPHR_RXSC_CAM_CTRL_0_VPORT_INDEX(vport));
+    REG_WR(VTSS_MS_ICPHR_RXSC_CAM_SCI_LO_0(sc), fa_sci_get(&e->sci, 0));
+    REG_WR(VTSS_MS_ICPHR_RXSC_CAM_SCI_HI_0(sc), fa_sci_get(&e->sci, 1));
+    REG_WR(VTSS_MS_ICPHR_RXSC_CAM_CTRL_0(sc), VTSS_F_MS_ICPHR_RXSC_CAM_CTRL_0_VPORT_INDEX(vport));
     return VTSS_RC_OK;
 }
 
-vtss_rc vtss_cil_mac_sec_rx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec_rx_sa_t *e, u8 sc)
+vtss_rc vtss_cil_mac_sec_rx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec_rx_sa_t *e)
 {
     u32                 ena = (e->enable ? 1U : 0U);
-    u32                 sa = e->sa;
+    u32                 val, iv[3], sa = e->sa;
     vtss_mac_sec_sak_t *sak = &e->conf.sak;
-    BOOL                ext = (sak->len == 32);
-    u8                 *p;
+    BOOL                xpn, ext = (sak->len == 32);
+    u8                 *p, an = e->an, sc = e->sc;
 
     // SC to SA mapping
-    if (e->an == 0U) {
+    if (an == 0U) {
         REG_WRM(VTSS_MS_ICPHR_SAM_SC_SA_MAP1_0(sc),
                 VTSS_F_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_INDEX0(sa) |
                     VTSS_F_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_IN_USE0(ena),
                 VTSS_M_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_INDEX0 |
                     VTSS_M_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_IN_USE0);
-    } else if (e->an == 1U) {
+    } else if (an == 1U) {
         REG_WRM(VTSS_MS_ICPHR_SAM_SC_SA_MAP1_0(sc),
                 VTSS_F_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_INDEX1(sa) |
                     VTSS_F_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_IN_USE1(ena),
                 VTSS_M_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_INDEX1 |
                     VTSS_M_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_IN_USE1);
-    } else if (e->an == 2U) {
+    } else if (an == 2U) {
         REG_WRM(VTSS_MS_ICPHR_SAM_SC_SA_MAP2_0(sc),
                 VTSS_F_MS_ICPHR_SAM_SC_SA_MAP2_0_SA_INDEX2(sa) |
                     VTSS_F_MS_ICPHR_SAM_SC_SA_MAP2_0_SA_IN_USE2(ena),
@@ -219,14 +229,33 @@ vtss_rc vtss_cil_mac_sec_rx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec
                     VTSS_M_MS_ICPHR_SAM_SC_SA_MAP2_0_SA_IN_USE3);
     }
 
-    REG_WR(VTSS_MS_ICPHR_XFORM_REC0_W0(sa), VTSS_F_MS_ICPHR_XFORM_REC0_W0_TOP(ena ? 15 : 0) |
-                                                VTSS_F_MS_ICPHR_XFORM_REC0_W0_ROLLOVER_MODE(1) |
-                                                VTSS_F_MS_ICPHR_XFORM_REC0_W0_UPDATE_SEQ(1) |
-                                                VTSS_F_MS_ICPHR_XFORM_REC0_W0_ENCR_AUTH(1) |
-                                                VTSS_F_MS_ICPHR_XFORM_REC0_W0_CRYPTO_ALG(5) |
-                                                VTSS_F_MS_ICPHR_XFORM_REC0_W0_SEQ_TYPE(1));
+    switch (vtss_state->mac_sec.secy_table[e->sy].conf.cipher_suite) {
+    case VTSS_MAC_SEC_CS_GCM_AES_128:
+        val = 5;
+        xpn = FALSE;
+        break;
+    case VTSS_MAC_SEC_CS_GCM_AES_256:
+        val = 7;
+        xpn = FALSE;
+        break;
+    case VTSS_MAC_SEC_CS_GCM_AES_XPN_128:
+        val = 5;
+        xpn = TRUE;
+        break;
+    default:
+        val = 7;
+        xpn = TRUE;
+        break;
+    }
+    REG_WR(VTSS_MS_ICPHR_XFORM_REC0_W0(sa),
+           VTSS_F_MS_ICPHR_XFORM_REC0_W0_TOP(ena ? 15 : 0) |
+               VTSS_F_MS_ICPHR_XFORM_REC0_W0_ROLLOVER_MODE(1) |
+               VTSS_F_MS_ICPHR_XFORM_REC0_W0_UPDATE_SEQ(1) |
+               VTSS_F_MS_ICPHR_XFORM_REC0_W0_ENCR_AUTH(1) |
+               VTSS_F_MS_ICPHR_XFORM_REC0_W0_CRYPTO_ALG(val) |
+               VTSS_F_MS_ICPHR_XFORM_REC0_W0_SEQ_TYPE(xpn ? 2 : 1));
     REG_WR(VTSS_MS_ICPHR_XFORM_REC0_W1(sa),
-           VTSS_F_MS_ICPHR_XFORM_REC0_W1_SC_INDEX(sc) | VTSS_F_MS_ICPHR_XFORM_REC0_W1_SA_AN(e->an));
+           VTSS_F_MS_ICPHR_XFORM_REC0_W1_SC_INDEX(sc) | VTSS_F_MS_ICPHR_XFORM_REC0_W1_SA_AN(an));
 
     // SA key
     p = sak->key;
@@ -247,6 +276,27 @@ vtss_rc vtss_cil_mac_sec_rx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec
     REG_WR(VTSS_MS_ICPHR_XFORM_REC0_W13(sa), vtss_u32_le_get(p + 12U));
 
     // Sequence number
+
+    // Initialization Vector (IV)
+    p = sak->salt;
+    if (xpn) {
+        iv[0] = (vtss_u32_le_get(p) ^ vtss_u32_le_get(e->conf.ssci.buf));
+        iv[1] = vtss_u32_le_get(p + 4U);
+        iv[2] = vtss_u32_le_get(p + 8U);
+    } else {
+        vtss_mac_sec_sci_t *s = &vtss_state->mac_sec.rx_sc_table[e->sc].sci;
+        iv[0] = fa_sci_get(s, 0);
+        iv[1] = fa_sci_get(s, 1);
+        if (iv[0] == 0xffffffffU && iv[1] == 0xffffffffU) {
+            // Experimental SCI, IV zero used
+            iv[0] = 0;
+            iv[1] = 0;
+        }
+        iv[2] = 0;
+    }
+    REG_WR(VTSS_MS_ICPHR_XFORM_REC0_W17(sa), iv[0]);
+    REG_WR(VTSS_MS_ICPHR_XFORM_REC0_W18(sa), iv[1]);
+    REG_WR(VTSS_MS_ICPHR_XFORM_REC0_W19(sa), iv[2]);
 
     return VTSS_RC_OK;
 }

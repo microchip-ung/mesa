@@ -11,10 +11,32 @@ $ts = get_test_setup("mesa_pc_b2b_4x")
 # Check if MACsec supported
 cap_check_exit("MAC_SEC")
 
+# Convert hex string to binary string
+def str_hex2bin(s)
+    return [s].pack('H*')
+end
+
+# Convert hex string to array of bytes
+def str_hex2array(s)
+    return [s].pack('H*').bytes
+end
+
 def macsec_test(t)
+    # General defaults
+    gen = fld_get(t, :gen, {})
+    cphr_def = fld_get(gen, :cphr, "128")
+    xpn_def = fld_get(gen, :xpn, false)
+    port_id_def = fld_get(gen, :port_id, 1)
+    mac_def = fld_get(gen, :mac, [0, 0, 0, 0, 0, 1])
+    key = "00112233445566778899aabbccddeeff"
+    if (cphr_def.include?("256"))
+        key += key
+    end
+    key_def = fld_get(gen, :key, key)
+    salt_def = fld_get(gen, :salt, "bbaa99887766554433221100")
+    ssci_def = fld_get(gen, :ssci, "11223344")
+
     # Add SecY entries
-    mac_def = [0, 0, 0, 0, 0, 1]
-    port_id_def = 1
     secy_tab = fld_get(t, :secy, [])
     secy_tab.each do |e|
         port = $ts.dut.p[e[:idx]]
@@ -30,7 +52,7 @@ def macsec_test(t)
         c["always_include_sci"] = false
         c["use_es"] = false
         c["use_scb"] = false
-        c["cipher_suite"] = ("MESA_MAC_SEC_CS_GCM_AES_" + fld_get(e, :cipher, "128"))
+        c["cipher_suite"] = ("MESA_MAC_SEC_CS_GCM_AES_" + (xpn_def ? "XPN_" : "") + cphr_def)
         c["confidentiality_offset"] = 0
         $ts.dut.call("mesa_mac_sec_secy_conf_add", mport, c)
         ctrl = e[:ctrl]
@@ -53,7 +75,6 @@ def macsec_test(t)
     end
 
     # Add Rx SA entries
-    def_key = fld_get(t, :key, "00112233445566778899aabbccddeeff")
     rxsa_tab = fld_get(t, :rxsa, [])
     rxsa_tab.each do |e|
         port = $ts.dut.p[e[:idx]]
@@ -70,26 +91,32 @@ def macsec_test(t)
         c["lowest_pn"] = { "pn": 0, "xpn": 0}
         s = {}
         # Key
-        key = fld_get(e, :key, def_key)
+        key = key_def
         len = (key.size / 2)
         (32 - len).times do
             key += "00"
         end
-        s["key"] = [key].pack('H*').bytes
+        s["key"] = str_hex2array(key)
         s["len"] = len
         # Hash calculated using key on 128 zero bits
-        key = key[0, 32]
+        key = key[0, len * 2]
         data = "00000000000000000000000000000000"
-        cipher = OpenSSL::Cipher.new("aes-128-ecb")
+        cphr = "aes-#{len * 8}-ecb"
+        cipher = OpenSSL::Cipher.new(cphr)
         cipher.encrypt
-        cipher.key = [key].pack('H*')
-        hash = cipher.update([data].pack('H*')).unpack1('H*')
+        cipher.key = str_hex2bin(key)
+        hash = cipher.update(str_hex2bin(data)).unpack1('H*')
+        s["hash"] = str_hex2array(hash)
+        salt = salt_def
+        s["salt"] = str_hex2array(salt)
+        c["sak"] = s
+        ssci = ssci_def
+        c["ssci"] =  { "buf": str_hex2array(ssci) }
+        t_i("cphr: #{cphr}")
         t_i("key : #{key}")
         t_i("hash: #{hash}")
-        s["hash"] = [hash].pack('H*').bytes
-        s["salt"] = [1,2,3,4,5,6,7,8,9,10,11,12]
-        c["sak"] = s
-        c["ssci"] =  { "buf": [1,2,3,4] }
+        t_i("salt: #{salt}")
+        t_i("ssci: #{ssci}")
         $ts.dut.call("mesa_mac_sec_rx_sa_add", mport, sci, an, c)
     end
 
@@ -124,46 +151,60 @@ def macsec_test(t)
                 sci = fld_get(sec, :sci, "")
                 # TCI: E/C/AN
                 tci = ((enc << 3) + (chg << 2) + an)
-                iv = "0000000000000000"
                 case sci
                 when "exp"
                     # Experimental, SCI = (BC, 0xffff)
                     sci = ""
+                    iv = "0000000000000000"
                 when "scb"
                     # TCI.ES = 1, TCI.SCB = 1, SCI = (SMAC, 0x0000)
                     sci = ""
                     tci += ((1 << 6) + (1 << 4))
+                    iv = (smac + "0000")
                 when ""
                     # TCI.ES = 1, TCI.SCB = 0, SCI = (SMAC, 0x0001)
                     tci += (1 << 6)
+                    iv = (smac + "0001")
                 else
                     # TCI.SC = 1, SCI added to SecTAG
                     tci += (1 << 5)
                     iv = sci
                 end
                 pn = ("%08x" % fld_get(sec, :pn, 1))
-                iv += pn
+                if (xpn_def)
+                    # XPN: IV is SSCI:PN xor SALT
+                    a = str_hex2array(ssci_def + "00000000" + pn)
+                    s = str_hex2array(salt_def)
+                    a.size.times do |i|
+                        a[i] = (a[i] ^ s[i])
+                    end
+                    iv = a.pack('C*').unpack1('H*')
+                else
+                    # PN: IV is SCI:PN
+                    iv += pn
+                end
                 tag = "88e5"
                 tag += ("%02x" % tci)
                 tag += ("%02x" % (len < 46 ? (len + 2) : 0))
                 tag += pn
                 tag += sci
-                key = fld_get(sec, :key, def_key)
+                key = key_def
                 auth = (dmac + smac + tag)
                 if (enc == 0)
                     auth += pl
                 end
+                cphr = ("aes-" + cphr_def + "-gcm")
+                t_i("cphr: #{cphr}")
                 t_i("key : #{key}")
                 t_i("iv  : #{iv}")
                 t_i("auth: #{auth}")
                 t_i("pl  : #{pl}")
-                cpr = fld_get(sec, :cpr, "128")
-                c = OpenSSL::Cipher.new("aes-#{cpr}-gcm")
+                c = OpenSSL::Cipher.new(cphr)
                 c.encrypt
-                c.key = [key].pack('H*')
-                c.iv = [iv].pack('H*')
-                c.auth_data = [auth].pack('H*')
-                pl_sec = (c.update([pl].pack('H*')) + c.final).unpack1('H*')
+                c.key = str_hex2bin(key)
+                c.iv = str_hex2bin(iv)
+                c.auth_data = str_hex2bin(auth)
+                pl_sec = (c.update(str_hex2bin(pl)) + c.final).unpack1('H*')
                 if (enc == 1)
                     # Secure payload used
                     pl = pl_sec
@@ -218,37 +259,61 @@ test_table =
         frm: [{et: "888e", fwd: [{idx_tx: 0}]}],
     },
     {
-        txt: "rx-unsec-data",
+        txt: "rx-unsec",
         secy: [{idx: 0, val_frm: "DISABLED", ctrl: true}],
         frm: [{fwd: [{idx_tx: 0, sec: {enc: 0}}]}],
     },
     {
-        txt: "rx-sci-def-sec-data",
+        txt: "rx-sci-def-sec-128",
         secy: [{idx: 0, ctrl: true}],
         rxsc: [{idx: 0}],
         rxsa: [{idx: 0}],
         frm: [{fwd: [{idx_tx: 0, sec: {}}]}],
     },
     {
-        txt: "rx-sci-scb-sec-data",
+        txt: "rx-sci-scb-sec-128",
         secy: [{idx: 0, ctrl: true}],
         rxsc: [{idx: 0, port_id: 0}],
         rxsa: [{idx: 0, port_id: 0}],
         frm: [{fwd: [{idx_tx: 0, sec: {sci: "scb"}}]}],
     },
     {
-        txt: "rx-sci-exp-sec-data",
+        txt: "rx-sci-exp-sec-128",
         secy: [{idx: 0, ctrl: true}],
         rxsc: [{idx: 0, mac: [0xff, 0xff, 0xff, 0xff, 0xff, 0xff], port_id: 0xffff}],
         rxsa: [{idx: 0, mac: [0xff, 0xff, 0xff, 0xff, 0xff, 0xff], port_id: 0xffff}],
         frm: [{fwd: [{idx_tx: 0, sec: {sci: "exp"}}]}],
     },
     {
-        txt: "rx-sci-set-sec-data",
+        txt: "rx-sci-set-sec-128",
         secy: [{idx: 0, ctrl: true}],
         rxsc: [{idx: 0, mac: [0x11, 0x22, 0x33, 0x44, 0x55, 0x66], port_id: 0x7788}],
         rxsa: [{idx: 0, mac: [0x11, 0x22, 0x33, 0x44, 0x55, 0x66], port_id: 0x7788}],
         frm: [{fwd: [{idx_tx: 0, sec: {sci: "1122334455667788"}}]}],
+    },
+    {
+        txt: "rx-sci-def-sec-256",
+        gen: {cphr: "256"},
+        secy: [{idx: 0, ctrl: true}],
+        rxsc: [{idx: 0}],
+        rxsa: [{idx: 0}],
+        frm: [{fwd: [{idx_tx: 0, sec: {}}]}],
+    },
+    {
+        txt: "rx-sci-def-sec-xpn-128",
+        gen: {xpn: true},
+        secy: [{idx: 0, ctrl: true}],
+        rxsc: [{idx: 0}],
+        rxsa: [{idx: 0}],
+        frm: [{fwd: [{idx_tx: 0, sec: {}}]}],
+    },
+    {
+        txt: "rx-sci-def-sec-xpn-256",
+        gen: {cphr: "256", xpn: true},
+        secy: [{idx: 0, ctrl: true}],
+        rxsc: [{idx: 0}],
+        rxsa: [{idx: 0}],
+        frm: [{fwd: [{idx_tx: 0, sec: {}}]}],
     },
 ]
 
