@@ -30,6 +30,9 @@ typedef struct {
     u8                 sy; // SecY index
     u8                 sc; // SC index
     vtss_mac_sec_sci_t sci;
+    u32                created;
+    u32                started;
+    u32                stopped;
 } vtss_mac_sec_rx_sc_t;
 
 typedef struct {
@@ -39,6 +42,9 @@ typedef struct {
     u8                        sa; // SA index
     vtss_mac_sec_an_t         an;
     vtss_mac_sec_rx_sa_conf_t conf;
+    u32                       created;
+    u32                       started;
+    u32                       stopped;
 } vtss_mac_sec_rx_sa_t;
 
 typedef struct {
@@ -51,7 +57,16 @@ vtss_rc vtss_mac_sec_inst_create(struct vtss_state_s *vtss_state);
 
 vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac_sec_secy_t *e);
 vtss_rc vtss_cil_mac_sec_rx_sc_set(struct vtss_state_s *vtss_state, vtss_mac_sec_rx_sc_t *e);
+vtss_rc vtss_cil_mac_sec_rx_sc_status_get(struct vtss_state_s         *vtss_state,
+                                          vtss_mac_sec_rx_sc_t        *e,
+                                          vtss_mac_sec_rx_sc_status_t *s);
 vtss_rc vtss_cil_mac_sec_rx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec_rx_sa_t *e);
+vtss_rc vtss_cil_mac_sec_rx_sa_ctrl_set(struct vtss_state_s             *vtss_state,
+                                        vtss_mac_sec_rx_sa_t            *e,
+                                        const vtss_mac_sec_rx_sa_ctrl_t *c);
+vtss_rc vtss_cil_mac_sec_rx_sa_status_get(struct vtss_state_s         *vtss_state,
+                                          vtss_mac_sec_rx_sa_t        *e,
+                                          vtss_mac_sec_rx_sa_status_t *s);
 
 void vtss_mac_sec_debug_print(struct vtss_state_s           *vtss_state,
                               lmu_ss_t                      *ss,

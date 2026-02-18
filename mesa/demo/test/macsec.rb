@@ -46,8 +46,8 @@ def macsec_test(t)
         mac = fld_get(e, :mac, mac_def)
         c["mac_addr"] = { "addr": mac }
         c["validate_frames"] = ("MESA_MAC_SEC_VF_" + fld_get(e, :val_frm, "STRICT"))
-        c["replay_protect"] = false
-        c["replay_window"] = 0
+        c["replay_protect"] = fld_get(e, :rep_prot, true)
+        c["replay_window"] = fld_get(e, :rep_win)
         c["protect_frames"] = false
         c["always_include_sci"] = false
         c["use_es"] = false
@@ -87,8 +87,8 @@ def macsec_test(t)
         an = fld_get(e, :an)
         c = {}
         c["xpn"] = false
-        c["next_pn"] = { "pn": 0, "xpn": 0}
-        c["lowest_pn"] = { "pn": 0, "xpn": 0}
+        c["next_pn"] = 0
+        c["lowest_pn"] = 0
         s = {}
         # Key
         key = key_def
@@ -118,6 +118,13 @@ def macsec_test(t)
         t_i("salt: #{salt}")
         t_i("ssci: #{ssci}")
         $ts.dut.call("mesa_mac_sec_rx_sa_add", mport, sci, an, c)
+
+        c = {}
+        c["enable"] = true
+        pn = fld_get(e, :next_pn)
+        c["upd_next_pn"] = (pn > 0)
+        c["next_pn"] = pn
+        $ts.dut.call("mesa_mac_sec_rx_sa_ctrl_set", mport, sci, an, c)
     end
 
     # Send frames
@@ -227,6 +234,37 @@ def macsec_test(t)
         $ts.pc.try(cmd + cmd_add)
     end
 
+    # Rx SC Status
+    rxsc_tab.each do |e|
+        st = fld_get(e, :st, nil)
+        next if st == nil
+        port = $ts.dut.p[e[:idx]]
+        port_id = fld_get(e, :secy_port_id, port_id_def)
+        mport = { port_no: port, port_id: port_id}
+        sci = {}
+        mac = fld_get(e, :mac, mac_def)
+        sci["mac_addr"] = { "addr": mac }
+        sci["port_id"] = fld_get(e, :port_id, port_id_def)
+        s = $ts.dut.call("mesa_mac_sec_rx_sc_status_get", mport, sci)
+        check_hash("rx_sc(#{port})", s, st)
+    end
+
+    # Rx SA Status
+    rxsa_tab.each do |e|
+        st = fld_get(e, :st, nil)
+        next if st == nil
+        port = $ts.dut.p[e[:idx]]
+        port_id = fld_get(e, :secy_port_id, port_id_def)
+        mport = { port_no: port, port_id: port_id}
+        sci = {}
+        mac = fld_get(e, :mac, mac_def)
+        sci["mac_addr"] = { "addr": mac }
+        sci["port_id"] = fld_get(e, :port_id, port_id_def)
+        an = fld_get(e, :an)
+        s = $ts.dut.call("mesa_mac_sec_rx_sa_status_get", mport, sci, an)
+        check_hash("rx_sa(#{port}, #{an})", s, st)
+    end
+
     # Return here when debugging a test
     #return
 
@@ -266,7 +304,7 @@ test_table =
     {
         txt: "rx-sci-def-sec-128",
         secy: [{idx: 0, ctrl: true}],
-        rxsc: [{idx: 0}],
+        rxsc: [{idx: 0, st: {receiving: true}}],
         rxsa: [{idx: 0}],
         frm: [{fwd: [{idx_tx: 0, sec: {}}]}],
     },
@@ -314,6 +352,24 @@ test_table =
         rxsc: [{idx: 0}],
         rxsa: [{idx: 0}],
         frm: [{fwd: [{idx_tx: 0, sec: {}}]}],
+    },
+    {
+        txt: "rx-replay-protect-enable",
+        secy: [{idx: 0, ctrl: true, rep_win: 3}],
+        rxsc: [{idx: 0}],
+        rxsa: [{idx: 0, next_pn: 10, st: {in_use: true, next_pn: 11, lowest_pn: 8}}],
+        frm: [{drop: true, fwd: [{idx_tx: 0, sec: {pn: 6}}]},
+              {fwd: [{idx_tx: 0, sec: {pn: 8}}]},
+              {fwd: [{idx_tx: 0, sec: {pn: 10}}]}],
+    },
+    {
+        txt: "rx-replay-protect-disable",
+        secy: [{idx: 0, ctrl: true, rep_prot: false, rep_win: 3}],
+        rxsc: [{idx: 0}],
+        rxsa: [{idx: 0}],
+        frm: [{fwd: [{idx_tx: 0, sec: {pn: 10}}]},
+              {fwd: [{idx_tx: 0, sec: {pn: 8}}]},
+              {fwd: [{idx_tx: 0, sec: {pn: 7}}]}],
     },
 ]
 

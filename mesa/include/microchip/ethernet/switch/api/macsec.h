@@ -61,7 +61,7 @@ typedef struct {
     mesa_bool_t       use_es;             // 10.7.17 frame generation: useES
     mesa_bool_t       use_scb;            // 10.7.17 frame generation: useSCB
     mesa_mac_sec_cs_t cipher_suite;       // 10.7.27 cipher suite selection: currentCipherSuite
-    uint32_t confidentiality_offset;      // 10.7.27 cipher suite selection: confidentialityOffset
+    uint8_t confidentiality_offset;       // 10.7.27 cipher suite selection: confidentialityOffset
 } mesa_mac_sec_secy_conf_t;
 
 // Add/update SecY entity configuration
@@ -177,10 +177,7 @@ typedef struct {
 } mesa_mac_sec_sak_t;
 
 // Packet number, 32-bit or 64-bit
-typedef union {
-    uint32_t pn;
-    uint64_t xpn;
-} mesa_mac_sec_pkt_num_t;
+typedef uint64_t mesa_mac_sec_pkt_num_t;
 
 // Short SCI (SSCI), used for XPN
 typedef struct {
@@ -189,11 +186,9 @@ typedef struct {
 
 // Rx SA configuration
 typedef struct {
-    mesa_bool_t            xpn;       // Extended packet number enable
-    mesa_mac_sec_pkt_num_t next_pn;   // 10.7.13 receive SA creation: nextPN
-    mesa_mac_sec_pkt_num_t lowest_pn; // 10.7.13 receive SA creation: lowestPN
-    mesa_mac_sec_sak_t     sak;       // 10.7.13 receive SA creation: SAK
-    mesa_mac_sec_ssci_t    ssci;      // 10.7.13 receive SA creation: ssci (XPN)
+    mesa_mac_sec_pkt_num_t next_pn; // 10.7.13 receive SA creation: nextPN
+    mesa_mac_sec_sak_t     sak;     // 10.7.13 receive SA creation: SAK
+    mesa_mac_sec_ssci_t    ssci;    // 10.7.13 receive SA creation: ssci (XPN)
 } mesa_mac_sec_rx_sa_conf_t;
 
 // Add Rx SA to Rx SC
@@ -218,9 +213,9 @@ mesa_rc mesa_mac_sec_rx_sa_del(const mesa_inst_t         inst,
 
 // Rx SA control
 typedef struct {
-    mesa_bool_t            enable;    // 10.7.15 receive SA control: enableReceive
-    mesa_mac_sec_pkt_num_t next_pn;   // 10.7.15 receive SA control: updtNextPN
-    mesa_mac_sec_pkt_num_t lowest_pn; // 10.7.15 receive SA control: updtLowestPN
+    mesa_bool_t            enable;      // 10.7.15 receive SA control: enableReceive
+    mesa_bool_t            upd_next_pn; // Update next_pn flag
+    mesa_mac_sec_pkt_num_t next_pn;     // 10.7.15 receive SA control: updtNextPN
 } mesa_mac_sec_rx_sa_ctrl_t;
 
 // Set Rx SA control
@@ -230,13 +225,6 @@ mesa_rc mesa_mac_sec_rx_sa_ctrl_set(const mesa_inst_t                inst,
                                     mesa_mac_sec_an_t                an,
                                     const mesa_mac_sec_rx_sa_ctrl_t *ctrl);
 
-// Get Rx SA control
-mesa_rc mesa_mac_sec_rx_sa_ctrl_get(const mesa_inst_t          inst,
-                                    mesa_mac_sec_port_t        port,
-                                    const mesa_mac_sec_sci_t  *sci,
-                                    mesa_mac_sec_an_t          an,
-                                    mesa_mac_sec_rx_sa_ctrl_t *ctrl);
-
 // Rx SA status
 typedef struct {
     mesa_bool_t            in_use;       // 10.7.14 receive SA status: inUse
@@ -245,7 +233,6 @@ typedef struct {
     uint32_t               created_time; // 10.7.14 receive SA status: createdTime
     uint32_t               started_time; // 10.7.14 receive SA status: startedTime
     uint32_t               stopped_time; // 10.7.14 receive SA status: stoppedTime
-    mesa_mac_sec_ssci_t    ssci;         // 10.7.14 receive SA status: ssci (XPN)
 } mesa_mac_sec_rx_sa_status_t;
 
 // Get Rx SA status
@@ -257,7 +244,6 @@ mesa_rc mesa_mac_sec_rx_sa_status_get(const mesa_inst_t            inst,
 
 // Tx SA configuration
 typedef struct {
-    mesa_bool_t            xpn;             // Extended packet number enable
     mesa_mac_sec_pkt_num_t next_pn;         // 10.7.22 transmit SA creation: nextPN
     mesa_bool_t            confidentiality; // 10.7.22 transmit SA creation: confidentiality
     mesa_mac_sec_sak_t     sak;             // 10.7.22 transmit SA creation: SAK

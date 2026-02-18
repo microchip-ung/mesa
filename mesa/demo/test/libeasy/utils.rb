@@ -217,6 +217,29 @@ def check_val_str(name, val, exp)
     check_val(name, val, exp, "%s")
 end
 
+def val2str(a)
+    str = a
+    if (a.kind_of?(Array))
+        str = "["
+        c = ""
+        a.each do |e|
+            str += "#{c}#{e}"
+            c = ","
+        end
+        str += "]"
+    end
+    return str
+end
+
+def check_hash(name, val, exp)
+    exp.each do |k, e|
+        k = k.to_s
+        v = val2str(val[k])
+        e = val2str(e)
+        check_val_str("#{name}[:#{k}]", v, e)
+    end
+end
+
 def cmd_tag_push(tag)
     cmd = ""
     if (tag.key?:tpid and tag[:tpid] != 0)

@@ -52,7 +52,7 @@ typedef struct {
     BOOL              use_es;             // 10.7.17 frame generation: useES
     BOOL              use_scb;            // 10.7.17 frame generation: useSCB
     vtss_mac_sec_cs_t cipher_suite;       // 10.7.27 cipher suite selection: currentCipherSuite
-    uint32_t confidentiality_offset;      // 10.7.27 cipher suite selection: confidentialityOffset
+    uint8_t confidentiality_offset;       // 10.7.27 cipher suite selection: confidentialityOffset
 } vtss_mac_sec_secy_conf_t;
 
 // Add/update SecY entity configuration
@@ -168,10 +168,7 @@ typedef struct {
 } vtss_mac_sec_sak_t;
 
 // Packet number, 32-bit or 64-bit
-typedef union {
-    uint32_t pn;
-    uint64_t xpn;
-} vtss_mac_sec_pkt_num_t;
+typedef uint64_t vtss_mac_sec_pkt_num_t;
 
 // Short SCI (SSCI), used for XPN
 typedef struct {
@@ -180,11 +177,9 @@ typedef struct {
 
 // Rx SA configuration
 typedef struct {
-    BOOL                   xpn;       // Extended packet number enable
-    vtss_mac_sec_pkt_num_t next_pn;   // 10.7.13 receive SA creation: nextPN
-    vtss_mac_sec_pkt_num_t lowest_pn; // 10.7.13 receive SA creation: lowestPN
-    vtss_mac_sec_sak_t     sak;       // 10.7.13 receive SA creation: SAK
-    vtss_mac_sec_ssci_t    ssci;      // 10.7.13 receive SA creation: ssci (XPN)
+    vtss_mac_sec_pkt_num_t next_pn; // 10.7.13 receive SA creation: nextPN
+    vtss_mac_sec_sak_t     sak;     // 10.7.13 receive SA creation: SAK
+    vtss_mac_sec_ssci_t    ssci;    // 10.7.13 receive SA creation: ssci (XPN)
 } vtss_mac_sec_rx_sa_conf_t;
 
 // Add Rx SA to Rx SC
@@ -209,9 +204,9 @@ vtss_rc vtss_mac_sec_rx_sa_del(const vtss_inst_t         inst,
 
 // Rx SA control
 typedef struct {
-    BOOL                   enable;    // 10.7.15 receive SA control: enableReceive
-    vtss_mac_sec_pkt_num_t next_pn;   // 10.7.15 receive SA control: updtNextPN
-    vtss_mac_sec_pkt_num_t lowest_pn; // 10.7.15 receive SA control: updtLowestPN
+    BOOL                   enable;      // 10.7.15 receive SA control: enableReceive
+    BOOL                   upd_next_pn; // Update next_pn flag
+    vtss_mac_sec_pkt_num_t next_pn;     // 10.7.15 receive SA control: updtNextPN
 } vtss_mac_sec_rx_sa_ctrl_t;
 
 // Set Rx SA control
@@ -221,13 +216,6 @@ vtss_rc vtss_mac_sec_rx_sa_ctrl_set(const vtss_inst_t                inst,
                                     vtss_mac_sec_an_t                an,
                                     const vtss_mac_sec_rx_sa_ctrl_t *ctrl);
 
-// Get Rx SA control
-vtss_rc vtss_mac_sec_rx_sa_ctrl_get(const vtss_inst_t          inst,
-                                    vtss_mac_sec_port_t        port,
-                                    const vtss_mac_sec_sci_t  *sci,
-                                    vtss_mac_sec_an_t          an,
-                                    vtss_mac_sec_rx_sa_ctrl_t *ctrl);
-
 // Rx SA status
 typedef struct {
     BOOL                   in_use;       // 10.7.14 receive SA status: inUse
@@ -236,7 +224,6 @@ typedef struct {
     uint32_t               created_time; // 10.7.14 receive SA status: createdTime
     uint32_t               started_time; // 10.7.14 receive SA status: startedTime
     uint32_t               stopped_time; // 10.7.14 receive SA status: stoppedTime
-    vtss_mac_sec_ssci_t    ssci;         // 10.7.14 receive SA status: ssci (XPN)
 } vtss_mac_sec_rx_sa_status_t;
 
 // Get Rx SA status
@@ -248,7 +235,6 @@ vtss_rc vtss_mac_sec_rx_sa_status_get(const vtss_inst_t            inst,
 
 // Tx SA configuration
 typedef struct {
-    BOOL                   xpn;             // Extended packet number enable
     vtss_mac_sec_pkt_num_t next_pn;         // 10.7.22 transmit SA creation: nextPN
     BOOL                   confidentiality; // 10.7.22 transmit SA creation: confidentiality
     vtss_mac_sec_sak_t     sak;             // 10.7.22 transmit SA creation: SAK
