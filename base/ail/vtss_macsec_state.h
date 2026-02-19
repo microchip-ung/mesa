@@ -68,6 +68,14 @@ vtss_rc vtss_cil_mac_sec_rx_sa_status_get(struct vtss_state_s         *vtss_stat
                                           vtss_mac_sec_rx_sa_t        *e,
                                           vtss_mac_sec_rx_sa_status_t *s);
 
+// Debug action flags
+#define VTSS_MAC_SEC_DBG_ALL   0xffU
+#define VTSS_MAC_SEC_DBG_SECY  0x01U
+#define VTSS_MAC_SEC_DBG_RX_SC 0x02U
+#define VTSS_MAC_SEC_DBG_RX_SA 0x04U
+#define VTSS_MAC_SEC_DBG_TX_SC 0x08U
+#define VTSS_MAC_SEC_DBG_TX_SA 0x10U
+
 void vtss_mac_sec_debug_print(struct vtss_state_s           *vtss_state,
                               lmu_ss_t                      *ss,
                               const vtss_debug_info_t *const info);

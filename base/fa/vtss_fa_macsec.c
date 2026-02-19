@@ -109,9 +109,10 @@ static vtss_rc fa_macsec_tcam_set(vtss_state_t *vtss_state, u16 i, vtss_fa_macse
 
 vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac_sec_secy_t *e)
 {
-    u32                   port = VTSS_CHIP_PORT(e->port.port_no), val_tag, val_untag;
-    u8                    lport = e->lport, vport = e->vport;
-    vtss_fa_macsec_tcam_t t = {};
+    u32                       port = VTSS_CHIP_PORT(e->port.port_no), val_tag, val_untag;
+    u8                        offs, lport = e->lport, vport = e->vport;
+    vtss_mac_sec_secy_conf_t *c = &e->conf;
+    vtss_fa_macsec_tcam_t     t = {};
 
     // LPORT mapping
     REG_WRM_CTL(VTSS_MS_IBUF_MACSEC_ENA, e->enable, VTSS_BIT(port));
@@ -137,23 +138,26 @@ vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac
 
     // ICPHR
     val_untag = 0U;
-    if (e->conf.validate_frames == VTSS_MAC_SEC_VF_STRICT) {
+    if (c->validate_frames == VTSS_MAC_SEC_VF_STRICT) {
         val_tag = 2U;
         val_untag = 1U;
-    } else if (e->conf.validate_frames == VTSS_MAC_SEC_VF_CHECK) {
+    } else if (c->validate_frames == VTSS_MAC_SEC_VF_CHECK) {
         val_tag = 1U;
     } else {
         val_tag = 0U;
     }
     REG_WR(VTSS_MS_ICPHR_SAM_FLOW_CTRL1_0(vport),
            VTSS_F_MS_ICPHR_SAM_FLOW_CTRL1_0_FLOW_TYPE(e->enable ? 2 : 0) |
-               VTSS_F_MS_ICPHR_SAM_FLOW_CTRL1_0_REPLAY_PROTECT(e->conf.replay_protect) |
+               VTSS_F_MS_ICPHR_SAM_FLOW_CTRL1_0_REPLAY_PROTECT(c->replay_protect) |
                VTSS_F_MS_ICPHR_SAM_FLOW_CTRL1_0_ALLOW_TAGGED_DATA(1) |
                VTSS_F_MS_ICPHR_SAM_FLOW_CTRL1_0_ALLOW_UNTAGGED_DATA(1) |
                VTSS_F_MS_ICPHR_SAM_FLOW_CTRL1_0_VALIDATE_FRAMES_TAGGED(val_tag) |
                VTSS_F_MS_ICPHR_SAM_FLOW_CTRL1_0_VALIDATE_FRAMES_UNTAGGED(val_untag));
+    offs = c->confidentiality_offset;
     REG_WR(VTSS_MS_ICPHR_SAM_FLOW_CTRL2_0(vport),
-           VTSS_F_MS_ECPHR_SAM_FLOW_CTRL2_0_PRE_SECTAG_AUTH_LEN(12));
+           VTSS_F_MS_ICPHR_SAM_FLOW_CTRL2_0_PRE_SECTAG_AUTH_LEN(12) |
+               VTSS_F_MS_ICPHR_SAM_FLOW_CTRL2_0_CONFIDENTIALITY_OFFSET(offs) |
+               VTSS_F_MS_ICPHR_SAM_FLOW_CTRL2_0_CONFIDENTIALITY_OFFSET_6(offs > 63 ? 1 : 0));
 
     return VTSS_RC_OK;
 }
@@ -384,7 +388,7 @@ vtss_rc vtss_cil_mac_sec_rx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec
     if (e->enable) {
         // Save timestamps when creating SA
         REG_RD(VTSS_MS_ICPHR_XFORM_REC0_W0(sa), &val);
-        if (VTSS_X_MS_ECPHR_XFORM_REC0_W0_TOP(val) == 0U) {
+        if (VTSS_X_MS_ICPHR_XFORM_REC0_W0_TOP(val) == 0U) {
             e->created = fa_mac_sec_uptime();
             e->started = 0;
             e->stopped = 0;
@@ -636,10 +640,17 @@ static vtss_rc fa_debug_macsec_icphr(vtss_state_t                  *vtss_state,
 
 {
     fa_macsec_pr_t t;
-    u32            i, val, map1, map2;
+    u32            i, val, map1, map2, a = info->action;
+
+    if (a == 0) {
+        a = VTSS_MAC_SEC_DBG_ALL;
+    }
 
     // SecY table
     for (i = 0U; i < VTSS_MAC_SEC_SECY_CNT; i++) {
+        if ((a & VTSS_MAC_SEC_DBG_SECY) == 0U) {
+            break;
+        }
         REG_RD(VTSS_MS_ICPHR_SAM_FLOW_CTRL1_0(i), &val);
         if (VTSS_X_MS_ICPHR_SAM_FLOW_CTRL1_0_FLOW_TYPE(val) == 0U) {
             continue;
@@ -655,6 +666,9 @@ static vtss_rc fa_debug_macsec_icphr(vtss_state_t                  *vtss_state,
     t.ss = ss;
     t.full = info->full;
     for (i = 0U; i < VTSS_MAC_SEC_SECY_CNT; i++) {
+        if ((a & VTSS_MAC_SEC_DBG_SECY) == 0U) {
+            break;
+        }
         VTSS_FMT(t.buf, "MS_ICPHR:SECY_COUNTERS[%u]", i);
         t.hdr = TRUE;
         FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, SECY_0_TRANSFORMERRPKTS_LO(i), "TransErrPkts");
@@ -681,6 +695,9 @@ static vtss_rc fa_debug_macsec_icphr(vtss_state_t                  *vtss_state,
 
     // SC table
     for (i = 0U; i < VTSS_MAC_SEC_RX_SC_CNT; i++) {
+        if ((a & VTSS_MAC_SEC_DBG_RX_SC) == 0U) {
+            break;
+        }
         if (i < 32) {
             REG_RD(VTSS_MS_ICPHR_RXSC_ENTRY_ENABLE1, &val);
         } else {
@@ -698,6 +715,9 @@ static vtss_rc fa_debug_macsec_icphr(vtss_state_t                  *vtss_state,
 
     // SA mappings
     for (i = 0U; i < VTSS_MAC_SEC_RX_SC_CNT; i++) {
+        if ((a & VTSS_MAC_SEC_DBG_RX_SC) == 0U) {
+            break;
+        }
         REG_RD(VTSS_MS_ICPHR_SAM_SC_SA_MAP1_0(i), &map1);
         REG_RD(VTSS_MS_ICPHR_SAM_SC_SA_MAP2_0(i), &map2);
         if (VTSS_X_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_IN_USE0(map1) == 0 &&
@@ -714,6 +734,9 @@ static vtss_rc fa_debug_macsec_icphr(vtss_state_t                  *vtss_state,
 
     // SA keys
     for (i = 0U; i < VTSS_MAC_SEC_RX_SA_CNT; i++) {
+        if ((a & VTSS_MAC_SEC_DBG_RX_SA) == 0U) {
+            break;
+        }
         REG_RD(VTSS_MS_ICPHR_XFORM_REC0_W0(i), &val);
         if (VTSS_X_MS_ICPHR_XFORM_REC0_W0_TOP(val) == 0) {
             continue;
@@ -744,6 +767,9 @@ static vtss_rc fa_debug_macsec_icphr(vtss_state_t                  *vtss_state,
 
     // SA counters
     for (i = 0U; i < VTSS_MAC_SEC_RX_SA_CNT; i++) {
+        if ((a & VTSS_MAC_SEC_DBG_RX_SA) == 0U) {
+            break;
+        }
         VTSS_FMT(t.buf, "MS_ICPHR:SA_COUNTERS[%u]", i);
         t.hdr = TRUE;
         FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, SA_0_INOCTETSDECRYPTED_LO(i), "InOctsDecrypt");
@@ -767,8 +793,12 @@ static vtss_rc fa_debug_macsec(vtss_state_t                  *vtss_state,
                                lmu_ss_t                      *ss,
                                const vtss_debug_info_t *const info)
 {
-    VTSS_RC(fa_debug_macsec_ibuf(vtss_state, ss, info));
-    VTSS_RC(fa_debug_macsec_icl(vtss_state, ss, info));
+    u32 a = info->action;
+
+    if (a == 0 || (a & VTSS_MAC_SEC_DBG_SECY) > 0U) {
+        VTSS_RC(fa_debug_macsec_ibuf(vtss_state, ss, info));
+        VTSS_RC(fa_debug_macsec_icl(vtss_state, ss, info));
+    }
     VTSS_RC(fa_debug_macsec_icphr(vtss_state, ss, info));
     return VTSS_RC_OK;
 }

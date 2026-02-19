@@ -641,22 +641,37 @@ void vtss_mac_sec_debug_print(struct vtss_state_s           *vtss_state,
                               lmu_ss_t                      *ss,
                               const vtss_debug_info_t *const info)
 {
-    u32                  i;
+    u32                  i, a = info->action;
     BOOL                 hdr = TRUE;
     vtss_mac_sec_port_t *p;
     vtss_mac_sec_sci_t  *sci;
     lmu_fmt_buf_t        buf;
-
-    const char *txt;
+    const char          *txt;
 
     if (!vtss_debug_group_enabled(ss, info, VTSS_DEBUG_GROUP_MACSEC)) {
         return;
+    }
+
+    if (a == 0) {
+        if (info->has_action) {
+            pr("MACSec debug group actions:\n");
+            pr("0x%02x: SecY\n", VTSS_MAC_SEC_DBG_SECY);
+            pr("0x%02x: Rx SC\n", VTSS_MAC_SEC_DBG_RX_SC);
+            pr("0x%02x: Rx SA\n", VTSS_MAC_SEC_DBG_RX_SA);
+            pr("0x%02x: Tx SC\n", VTSS_MAC_SEC_DBG_TX_SC);
+            pr("0x%02x: Tx SA\n", VTSS_MAC_SEC_DBG_TX_SA);
+            return;
+        }
+        a = VTSS_MAC_SEC_DBG_ALL;
     }
 
     // SecYs
     for (i = 0; i < VTSS_MAC_SEC_SECY_CNT; i++) {
         vtss_mac_sec_secy_t      *e = &vtss_state->mac_sec.secy_table[i];
         vtss_mac_sec_secy_conf_t *c = &e->conf;
+        if ((a & VTSS_MAC_SEC_DBG_SECY) == 0U) {
+            break;
+        }
         if (!e->enable) {
             continue;
         }
@@ -666,6 +681,8 @@ void vtss_mac_sec_debug_print(struct vtss_state_s           *vtss_state,
             pr("SY  Port  ID      LP/VP  Cipher  Offs  MAC                ValFrm/RepProt/RepWin  Prot/InclSci/UseEs/UseScb\n");
         }
         p = &e->port;
+        VTSS_FMT(buf, "%u/%u", e->lport, e->vport);
+        pr("%-4u%-6u0x%04x  %-7s", e->sy, p->port_no, p->port_id, &buf);
         if (c->cipher_suite == VTSS_MAC_SEC_CS_GCM_AES_128) {
             txt = "128";
         } else if (c->cipher_suite == VTSS_MAC_SEC_CS_GCM_AES_256) {
@@ -675,8 +692,6 @@ void vtss_mac_sec_debug_print(struct vtss_state_s           *vtss_state,
         } else {
             txt = "XPN256";
         }
-        VTSS_FMT(buf, "%u/%u", e->lport, e->vport);
-        pr("%-4u%-6u0x%04x  %-7s", e->sy, p->port_no, p->port_id, &buf);
         pr("%-8s%-6u%-19s", txt, c->confidentiality_offset, vtss_mac_txt(&c->mac_addr));
         if (c->validate_frames == VTSS_MAC_SEC_VF_STRICT) {
             txt = "Strict";
@@ -700,6 +715,9 @@ void vtss_mac_sec_debug_print(struct vtss_state_s           *vtss_state,
     for (i = 0; i < VTSS_MAC_SEC_RX_SC_CNT; i++) {
         vtss_mac_sec_rx_sc_t       *e = &vtss_state->mac_sec.rx_sc_table[i];
         vtss_mac_sec_rx_sc_status_t s;
+        if ((a & VTSS_MAC_SEC_DBG_RX_SC) == 0U) {
+            break;
+        }
         if (!e->enable || vtss_cil_mac_sec_rx_sc_status_get(vtss_state, e, &s) != VTSS_RC_OK) {
             continue;
         }
@@ -724,6 +742,9 @@ void vtss_mac_sec_debug_print(struct vtss_state_s           *vtss_state,
     for (i = 0; i < VTSS_MAC_SEC_RX_SA_CNT; i++) {
         vtss_mac_sec_rx_sa_t       *e = &vtss_state->mac_sec.rx_sa_table[i];
         vtss_mac_sec_rx_sa_status_t s;
+        if ((a & VTSS_MAC_SEC_DBG_RX_SA) == 0U) {
+            break;
+        }
         if (!e->enable || vtss_cil_mac_sec_rx_sa_status_get(vtss_state, e, &s) != VTSS_RC_OK) {
             continue;
         }

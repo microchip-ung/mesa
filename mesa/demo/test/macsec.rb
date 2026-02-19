@@ -24,7 +24,9 @@ end
 def macsec_test(t)
     # General defaults
     gen = fld_get(t, :gen, {})
+    len_def = fld_get(gen, :len, 46)
     cphr_def = fld_get(gen, :cphr, "128")
+    offs_def = fld_get(gen, :offs)
     xpn_def = fld_get(gen, :xpn, false)
     port_id_def = fld_get(gen, :port_id, 1)
     mac_def = fld_get(gen, :mac, [0, 0, 0, 0, 0, 1])
@@ -53,9 +55,9 @@ def macsec_test(t)
         c["use_es"] = false
         c["use_scb"] = false
         c["cipher_suite"] = ("MESA_MAC_SEC_CS_GCM_AES_" + (xpn_def ? "XPN_" : "") + cphr_def)
-        c["confidentiality_offset"] = 0
+        c["confidentiality_offset"] = offs_def
         $ts.dut.call("mesa_mac_sec_secy_conf_add", mport, c)
-        ctrl = e[:ctrl]
+        ctrl = fld_get(e, :ctrl, true)
         if (ctrl != nil)
             $ts.dut.call("mesa_mac_sec_secy_ctrl_set", mport, {enable: ctrl})
         end
@@ -134,7 +136,7 @@ def macsec_test(t)
         cmd_add = ""
         dmac = fld_get(f, :dmac, "ffffffffffff")
         smac = fld_get(f, :smac, "000000000001")
-        len = fld_get(f, :len, 46)
+        len = len_def
         pl_def = fld_get(f, :et, "aaaa")
         len.times do |i|
             pl_def += ("%02x" % i)
@@ -197,26 +199,30 @@ def macsec_test(t)
                 tag += sci
                 key = key_def
                 auth = (dmac + smac + tag)
+                offs = (2 * offs_def)
+                pl_len = pl.size
                 if (enc == 0)
-                    auth += pl
+                    # No encryption
+                    offs = pl_len
                 end
+                # Clear payload
+                pl_clr = pl[0, offs]
+                # Secure payload, to be encrypted
+                pl_sec = pl[offs, pl_len - offs]
+                auth += pl_clr
                 cphr = ("aes-" + cphr_def + "-gcm")
                 t_i("cphr: #{cphr}")
                 t_i("key : #{key}")
                 t_i("iv  : #{iv}")
                 t_i("auth: #{auth}")
-                t_i("pl  : #{pl}")
+                t_i("pl  : #{pl_sec}")
                 c = OpenSSL::Cipher.new(cphr)
                 c.encrypt
                 c.key = str_hex2bin(key)
                 c.iv = str_hex2bin(iv)
                 c.auth_data = str_hex2bin(auth)
-                pl_sec = (c.update(str_hex2bin(pl)) + c.final).unpack1('H*')
-                if (enc == 1)
-                    # Secure payload used
-                    pl = pl_sec
-                end
-                pl = (tag + pl + c.auth_tag.unpack1('H*'))
+                pl_sec = (c.update(str_hex2bin(pl_sec)) + c.final).unpack1('H*')
+                pl = (tag + pl_clr + pl_sec + c.auth_tag.unpack1('H*'))
             end
             cmd += (" name f#{idx} data hex " + dmac + smac + pl)
             cmd_add += " #{dir} #{$ts.pc.p[idx]} name f#{idx}"
@@ -283,48 +289,56 @@ test_table =
     },
     {
         txt: "rx-controlled-port-disabled",
-        secy: [{idx: 0}],
+        secy: [{idx: 0, ctrl: nil}],
         frm: [{drop: true, fwd: [{idx_tx: 0}]}],
     },
     {
         txt: "rx-controlled-port-enabled",
-        secy: [{idx: 0, val_frm: "DISABLED", ctrl: true}],
+        secy: [{idx: 0, val_frm: "DISABLED"}],
         frm: [{fwd: [{idx_tx: 0}]}],
     },
     {
         txt: "rx-uncontrolled-port",
-        secy: [{idx: 0}],
+        secy: [{idx: 0, ctrl: nil}],
         frm: [{et: "888e", fwd: [{idx_tx: 0}]}],
     },
     {
         txt: "rx-unsec",
-        secy: [{idx: 0, val_frm: "DISABLED", ctrl: true}],
+        secy: [{idx: 0, val_frm: "DISABLED"}],
         frm: [{fwd: [{idx_tx: 0, sec: {enc: 0}}]}],
     },
     {
         txt: "rx-sci-def-sec-128",
-        secy: [{idx: 0, ctrl: true}],
+        secy: [{idx: 0}],
         rxsc: [{idx: 0, st: {receiving: true}}],
         rxsa: [{idx: 0}],
         frm: [{fwd: [{idx_tx: 0, sec: {}}]}],
     },
     {
+        txt: "rx-sci-def-sec-128-offset-30",
+        gen: {offs: 30},
+        secy: [{idx: 0}],
+        rxsc: [{idx: 0}],
+        rxsa: [{idx: 0}],
+        frm: [{fwd: [{idx_tx: 0, sec: {}}]}],
+    },
+    {
         txt: "rx-sci-scb-sec-128",
-        secy: [{idx: 0, ctrl: true}],
+        secy: [{idx: 0}],
         rxsc: [{idx: 0, port_id: 0}],
         rxsa: [{idx: 0, port_id: 0}],
         frm: [{fwd: [{idx_tx: 0, sec: {sci: "scb"}}]}],
     },
     {
         txt: "rx-sci-exp-sec-128",
-        secy: [{idx: 0, ctrl: true}],
+        secy: [{idx: 0}],
         rxsc: [{idx: 0, mac: [0xff, 0xff, 0xff, 0xff, 0xff, 0xff], port_id: 0xffff}],
         rxsa: [{idx: 0, mac: [0xff, 0xff, 0xff, 0xff, 0xff, 0xff], port_id: 0xffff}],
         frm: [{fwd: [{idx_tx: 0, sec: {sci: "exp"}}]}],
     },
     {
         txt: "rx-sci-set-sec-128",
-        secy: [{idx: 0, ctrl: true}],
+        secy: [{idx: 0}],
         rxsc: [{idx: 0, mac: [0x11, 0x22, 0x33, 0x44, 0x55, 0x66], port_id: 0x7788}],
         rxsa: [{idx: 0, mac: [0x11, 0x22, 0x33, 0x44, 0x55, 0x66], port_id: 0x7788}],
         frm: [{fwd: [{idx_tx: 0, sec: {sci: "1122334455667788"}}]}],
@@ -332,7 +346,7 @@ test_table =
     {
         txt: "rx-sci-def-sec-256",
         gen: {cphr: "256"},
-        secy: [{idx: 0, ctrl: true}],
+        secy: [{idx: 0}],
         rxsc: [{idx: 0}],
         rxsa: [{idx: 0}],
         frm: [{fwd: [{idx_tx: 0, sec: {}}]}],
@@ -340,7 +354,7 @@ test_table =
     {
         txt: "rx-sci-def-sec-xpn-128",
         gen: {xpn: true},
-        secy: [{idx: 0, ctrl: true}],
+        secy: [{idx: 0}],
         rxsc: [{idx: 0}],
         rxsa: [{idx: 0}],
         frm: [{fwd: [{idx_tx: 0, sec: {}}]}],
@@ -348,14 +362,22 @@ test_table =
     {
         txt: "rx-sci-def-sec-xpn-256",
         gen: {cphr: "256", xpn: true},
-        secy: [{idx: 0, ctrl: true}],
+        secy: [{idx: 0}],
+        rxsc: [{idx: 0}],
+        rxsa: [{idx: 0}],
+        frm: [{fwd: [{idx_tx: 0, sec: {}}]}],
+    },
+    {
+        txt: "rx-sci-def-sec-xpn-256-offset-50",
+        gen: {cphr: "256", xpn: true, offs: 50, len: 60},
+        secy: [{idx: 0}],
         rxsc: [{idx: 0}],
         rxsa: [{idx: 0}],
         frm: [{fwd: [{idx_tx: 0, sec: {}}]}],
     },
     {
         txt: "rx-replay-protect-enable",
-        secy: [{idx: 0, ctrl: true, rep_win: 3}],
+        secy: [{idx: 0, rep_win: 3}],
         rxsc: [{idx: 0}],
         rxsa: [{idx: 0, next_pn: 10, st: {in_use: true, next_pn: 11, lowest_pn: 8}}],
         frm: [{drop: true, fwd: [{idx_tx: 0, sec: {pn: 6}}]},
@@ -364,7 +386,7 @@ test_table =
     },
     {
         txt: "rx-replay-protect-disable",
-        secy: [{idx: 0, ctrl: true, rep_prot: false, rep_win: 3}],
+        secy: [{idx: 0, rep_prot: false, rep_win: 3}],
         rxsc: [{idx: 0}],
         rxsa: [{idx: 0}],
         frm: [{fwd: [{idx_tx: 0, sec: {pn: 10}}]},
