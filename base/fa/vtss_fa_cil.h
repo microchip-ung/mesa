@@ -813,6 +813,9 @@ vtss_rc vtss_fa_vcap_port_update(vtss_state_t *vtss_state, vtss_port_no_t port_n
 #if defined(VTSS_FEATURE_ES2)
 vtss_rc vtss_fa_es2_mirror_update(vtss_state_t *vtss_state);
 #endif
+vtss_rc vtss_fa_vcap_macsec_es2_set(vtss_state_t     *vtss_state,
+                                    vtss_port_no_t    port_no,
+                                    vtss_es2_entry_t *es2);
 vtss_rc vtss_fa_vcap_debug_print(vtss_state_t                  *vtss_state,
                                  lmu_ss_t                      *ss,
                                  const vtss_debug_info_t *const info);

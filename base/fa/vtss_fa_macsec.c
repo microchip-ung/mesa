@@ -103,18 +103,18 @@ static vtss_rc fa_macsec_tcam_set(vtss_state_t *vtss_state, u16 i, vtss_fa_macse
            VTSS_F_MS_ICL_TCAM_POLICY0_VPORT_INDEX(e->vport) |
                VTSS_F_MS_ICL_TCAM_POLICY0_DROP(e->drop ? 1U : 0U) |
                VTSS_F_MS_ICL_TCAM_POLICY0_CONTROL_PKT(e->control ? 1U : 0U));
-
     return VTSS_RC_OK;
 }
 
 vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac_sec_secy_t *e)
 {
     u32                       port = VTSS_CHIP_PORT(e->port.port_no), val_tag, val_untag;
-    u8                        offs, lport = e->lport, vport = e->vport;
+    u8                        offs, offs6, lport = e->lport, vport = e->vport;
     vtss_mac_sec_secy_conf_t *c = &e->conf;
     vtss_fa_macsec_tcam_t     t = {};
+    vtss_es2_entry_t          es2 = {};
 
-    // LPORT mapping
+    // LPORT ingress mapping
     REG_WRM_CTL(VTSS_MS_IBUF_MACSEC_ENA, e->enable, VTSS_BIT(port));
     REG_WR(VTSS_MS_IBUF_PORT_NUM_TO_CHIDS(port), VTSS_F_MS_IBUF_PORT_NUM_TO_CHIDS_ECHID(lport) |
                                                      VTSS_F_MS_IBUF_PORT_NUM_TO_CHIDS_PCHID(lport));
@@ -126,12 +126,34 @@ vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac
            VTSS_F_MS_IBUF_MOBS_CH_FIFO_CFG_CH_FIFO_BASE_ADDR(0) |
                VTSS_F_MS_IBUF_MOBS_CH_FIFO_CFG_CH_FIFO_LEN(3));
 
-    // VPORT mapping
+    // LPORT egress mapping
+    REG_WRM_CTL(VTSS_MS_EBUF_MACSEC_ENA, e->enable, VTSS_BIT(port));
+    REG_WR(VTSS_MS_EBUF_PORT_NUM_TO_CHIDS(port), VTSS_F_MS_EBUF_PORT_NUM_TO_CHIDS_ECHID(lport) |
+                                                     VTSS_F_MS_EBUF_PORT_NUM_TO_CHIDS_PCHID(lport));
+    REG_WR(VTSS_MS_EBUF_MOBS_CH_MISC(lport), VTSS_F_MS_EBUF_MOBS_CH_MISC_OTHER_CHID(lport));
+    REG_WR(VTSS_MS_EBUF_MIBS_CH_FIFO_CFG(lport),
+           VTSS_F_MS_EBUF_MIBS_CH_FIFO_CFG_CH_FIFO_BASE_ADDR(0) |
+               VTSS_F_MS_EBUF_MIBS_CH_FIFO_CFG_CH_FIFO_LEN(6));
+    REG_WR(VTSS_MS_EBUF_MOBS_CH_FIFO_CFG(lport),
+           VTSS_F_MS_EBUF_MOBS_CH_FIFO_CFG_CH_FIFO_BASE_ADDR(0) |
+               VTSS_F_MS_EBUF_MOBS_CH_FIFO_CFG_CH_FIFO_LEN(5));
+
+    // VPORT ingress mapping
     t.enable = e->enable;
     t.lport = lport;
     t.vport = vport;
     t.drop = !e->ctrl_enable;
     VTSS_RC(fa_macsec_tcam_set(vtss_state, vport, &t));
+
+    // VPORT egress mapping
+    es2.action.vport_ena = e->enable;
+    es2.action.vport = vport;
+    if (e->enable && c->protect_frames) {
+        // Frame size change, 24 bytes (2) or 32 bytes (3)
+        // TBD: Depends on number of Rx/Tx channels ?
+        es2.action.frm_size_chg = (c->always_include_sci ? 3 : 2);
+    }
+    VTSS_RC(vtss_fa_vcap_macsec_es2_set(vtss_state, port, &es2));
 
     // EAPOL control frame detection
     REG_WRM_SET(VTSS_MS_ICL_CP_MATCH_ENABLE_0(lport), VTSS_M_MS_ICL_CP_MATCH_ENABLE_0_E_TYPE_0);
@@ -154,11 +176,27 @@ vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac
                VTSS_F_MS_ICPHR_SAM_FLOW_CTRL1_0_VALIDATE_FRAMES_TAGGED(val_tag) |
                VTSS_F_MS_ICPHR_SAM_FLOW_CTRL1_0_VALIDATE_FRAMES_UNTAGGED(val_untag));
     offs = c->confidentiality_offset;
+    offs6 = (offs > 63 ? 1 : 0);
     REG_WR(VTSS_MS_ICPHR_SAM_FLOW_CTRL2_0(vport),
            VTSS_F_MS_ICPHR_SAM_FLOW_CTRL2_0_PRE_SECTAG_AUTH_LEN(12) |
                VTSS_F_MS_ICPHR_SAM_FLOW_CTRL2_0_CONFIDENTIALITY_OFFSET(offs) |
-               VTSS_F_MS_ICPHR_SAM_FLOW_CTRL2_0_CONFIDENTIALITY_OFFSET_6(offs > 63 ? 1 : 0));
+               VTSS_F_MS_ICPHR_SAM_FLOW_CTRL2_0_CONFIDENTIALITY_OFFSET_6(offs6));
 
+    // ECPHR
+    REG_WR(VTSS_MS_ECPHR_SAM_FLOW_CTRL1_0(vport),
+           VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_FLOW_TYPE(e->enable ? 3 : 0) |
+               VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_DROP_ACTION(2) |
+               VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_PROTECT_FRAMES(1) |
+               VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_CONF_PROTECT(c->protect_frames) |
+               VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_INCLUDE_SCI(c->always_include_sci) |
+               VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_USE_ES(c->use_es) |
+               VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_USE_SCB(c->use_scb) |
+               VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_ALLOW_DATA_PKTS(e->ctrl_enable));
+    REG_WRM(VTSS_MS_ECPHR_SAM_FLOW_CTRL2_0(vport),
+            VTSS_F_MS_ECPHR_SAM_FLOW_CTRL2_0_CONFIDENTIALITY_OFFSET(offs) |
+                VTSS_F_MS_ECPHR_SAM_FLOW_CTRL2_0_CONFIDENTIALITY_OFFSET_6(offs6),
+            VTSS_M_MS_ECPHR_SAM_FLOW_CTRL2_0_CONFIDENTIALITY_OFFSET |
+                VTSS_M_MS_ECPHR_SAM_FLOW_CTRL2_0_CONFIDENTIALITY_OFFSET_6);
     return VTSS_RC_OK;
 }
 
@@ -188,6 +226,15 @@ static u32 fa_mac_sec_uptime(void)
 
     VTSS_MTIMER_START(&t, 0);
     return t.timeout.tv_sec;
+}
+
+static void fa_mac_sec_ts_init(vtss_mac_sec_ts_t *t, BOOL sc)
+{
+    u32 ts = fa_mac_sec_uptime();
+
+    t->created = ts;
+    t->started = (sc ? ts : 0);
+    t->stopped = (sc ? ts : 0);
 }
 
 typedef struct {
@@ -254,6 +301,18 @@ static vtss_rc fa_macsec_rx_sc_state_get(vtss_state_t *vtss_state, u8 sc, BOOL *
     return VTSS_RC_OK;
 }
 
+static vtss_rc fa_macsec_tx_sc_state_get(vtss_state_t *vtss_state, u8 sy, u8 *an)
+{
+    u32 val;
+
+    *an = VTSS_MAC_SEC_SA_AN_CNT;
+    REG_RD(VTSS_MS_ECPHR_SAM_SC_SA_MAP1_0(sy), &val);
+    if (VTSS_X_MS_ECPHR_SAM_SC_SA_MAP1_0_SA_IN_USE(val) > 0U) {
+        *an = VTSS_X_MS_ECPHR_SAM_SC_SA_MAP1_0_SA_INDEX(val);
+    }
+    return VTSS_RC_OK;
+}
+
 vtss_rc vtss_cil_mac_sec_rx_sc_set(struct vtss_state_s *vtss_state, vtss_mac_sec_rx_sc_t *e)
 {
     u8  sc = e->sc;
@@ -271,9 +330,7 @@ vtss_rc vtss_cil_mac_sec_rx_sc_set(struct vtss_state_s *vtss_state, vtss_mac_sec
 
     // Save timestamps when creating channel
     if ((val & msk) == 0U && e->enable) {
-        e->created = fa_mac_sec_uptime();
-        e->started = e->created;
-        e->stopped = e->created;
+        fa_mac_sec_ts_init(&e->ts, TRUE);
     }
 
     REG_WR(VTSS_MS_ICPHR_RXSC_CAM_SCI_LO_0(sc), fa_sci_get(&e->sci, 0));
@@ -290,97 +347,54 @@ vtss_rc vtss_cil_mac_sec_rx_sc_status_get(struct vtss_state_s         *vtss_stat
     VTSS_RC(fa_macsec_rx_sc_state_get(vtss_state, e->sc, &s->receiving));
 
     // Timestamps
-    s->created_time = e->created;
-    s->started_time = e->started;
-    s->stopped_time = e->stopped;
+    s->created_time = e->ts.created;
+    s->started_time = e->ts.started;
+    s->stopped_time = e->ts.stopped;
+    return VTSS_RC_OK;
+}
 
+vtss_rc vtss_cil_mac_sec_tx_sc_set(struct vtss_state_s *vtss_state, vtss_mac_sec_tx_sc_t *e)
+{
+    u32 val;
+
+    // We use the AUTH_LEN field to indicate whether the Tx SC has been created
+    REG_RD(VTSS_MS_ECPHR_SAM_FLOW_CTRL2_0(e->sy), &val);
+    REG_WRM(VTSS_MS_ECPHR_SAM_FLOW_CTRL2_0(e->sy),
+            VTSS_F_MS_ECPHR_SAM_FLOW_CTRL2_0_PRE_SECTAG_AUTH_LEN(e->enable ? 12 : 0),
+            VTSS_M_MS_ECPHR_SAM_FLOW_CTRL2_0_PRE_SECTAG_AUTH_LEN);
+
+    // Save timestamps when creating channel
+    if (e->enable && VTSS_X_MS_ECPHR_SAM_FLOW_CTRL2_0_PRE_SECTAG_AUTH_LEN(val) == 0U) {
+        fa_mac_sec_ts_init(&e->ts, TRUE);
+    }
+    return VTSS_RC_OK;
+}
+
+vtss_rc vtss_cil_mac_sec_tx_sc_status_get(struct vtss_state_s         *vtss_state,
+                                          vtss_mac_sec_tx_sc_t        *e,
+                                          vtss_mac_sec_tx_sc_status_t *s)
+{
+    u8 an;
+
+    // State
+    VTSS_RC(fa_macsec_tx_sc_state_get(vtss_state, e->sy, &an));
+    s->transmitting = (an < VTSS_MAC_SEC_SA_AN_CNT);
+
+    // Timestamps
+    s->created_time = e->ts.created;
+    s->started_time = e->ts.started;
+    s->stopped_time = e->ts.stopped;
     return VTSS_RC_OK;
 }
 
 /* - Secure Association (SA) management ------------------------------------- */
-
-vtss_rc vtss_cil_mac_sec_rx_sa_ctrl_set(struct vtss_state_s             *vtss_state,
-                                        vtss_mac_sec_rx_sa_t            *e,
-                                        const vtss_mac_sec_rx_sa_ctrl_t *c)
-{
-    u32                   val, ena = (c->enable ? 1U : 0U);
-    u8                    sc = e->sc, sa = e->sa, an = e->an;
-    BOOL                  rx_pre, rx_post, in_use_pre, in_use_post;
-    vtss_mac_sec_rx_sc_t *s;
-    fa_macsec_pn_t        pn;
-
-    // SC to SA mapping
-    VTSS_RC(fa_macsec_rx_sa_state_get(vtss_state, sc, an, &in_use_pre));
-    VTSS_RC(fa_macsec_rx_sc_state_get(vtss_state, sc, &rx_pre));
-    if (an == 0U) {
-        REG_WRM(VTSS_MS_ICPHR_SAM_SC_SA_MAP1_0(sc),
-                VTSS_F_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_INDEX0(sa) |
-                    VTSS_F_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_IN_USE0(ena),
-                VTSS_M_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_INDEX0 |
-                    VTSS_M_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_IN_USE0);
-    } else if (an == 1U) {
-        REG_WRM(VTSS_MS_ICPHR_SAM_SC_SA_MAP1_0(sc),
-                VTSS_F_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_INDEX1(sa) |
-                    VTSS_F_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_IN_USE1(ena),
-                VTSS_M_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_INDEX1 |
-                    VTSS_M_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_IN_USE1);
-    } else if (an == 2U) {
-        REG_WRM(VTSS_MS_ICPHR_SAM_SC_SA_MAP2_0(sc),
-                VTSS_F_MS_ICPHR_SAM_SC_SA_MAP2_0_SA_INDEX2(sa) |
-                    VTSS_F_MS_ICPHR_SAM_SC_SA_MAP2_0_SA_IN_USE2(ena),
-                VTSS_M_MS_ICPHR_SAM_SC_SA_MAP2_0_SA_INDEX2 |
-                    VTSS_M_MS_ICPHR_SAM_SC_SA_MAP2_0_SA_IN_USE2);
-    } else {
-        REG_WRM(VTSS_MS_ICPHR_SAM_SC_SA_MAP2_0(sc),
-                VTSS_F_MS_ICPHR_SAM_SC_SA_MAP2_0_SA_INDEX3(sa) |
-                    VTSS_F_MS_ICPHR_SAM_SC_SA_MAP2_0_SA_IN_USE3(ena),
-                VTSS_M_MS_ICPHR_SAM_SC_SA_MAP2_0_SA_INDEX3 |
-                    VTSS_M_MS_ICPHR_SAM_SC_SA_MAP2_0_SA_IN_USE3);
-    }
-    VTSS_RC(fa_macsec_rx_sa_state_get(vtss_state, sc, an, &in_use_post));
-    VTSS_RC(fa_macsec_rx_sc_state_get(vtss_state, sc, &rx_post));
-
-    // Update SA timestamps if inUse changed
-    if (in_use_post != in_use_pre) {
-        if (in_use_post) {
-            e->started = fa_mac_sec_uptime();
-        } else {
-            e->stopped = fa_mac_sec_uptime();
-        }
-    }
-
-    // Update SC timestamps if Rx state changed
-    if (rx_post != rx_pre) {
-        s = &vtss_state->mac_sec.rx_sc_table[sc];
-        if (rx_post) {
-            s->started = fa_mac_sec_uptime();
-        } else {
-            s->stopped = fa_mac_sec_uptime();
-        }
-    }
-
-    // Update nextPN
-    if (c->upd_next_pn) {
-        REG_RD(VTSS_MS_ICPHR_EIP66_NEXTPN_CTRL, &val);
-        if (VTSS_X_MS_ICPHR_EIP66_NEXTPN_CTRL_ENABLE_UPDATE(val) == 0U) {
-            pn = fa_macsec_pn_put(c->next_pn);
-            REG_WR(VTSS_MS_ICPHR_EIP66_NEXTPN_LO, pn.lsb);
-            REG_WR(VTSS_MS_ICPHR_EIP66_NEXTPN_HI, pn.msb);
-            REG_WR(VTSS_MS_ICPHR_EIP66_NEXTPN_CTX_ADDR, sa);
-            REG_WR(VTSS_MS_ICPHR_EIP66_NEXTPN_CTRL,
-                   VTSS_F_MS_ICPHR_EIP66_NEXTPN_CTRL_ENABLE_UPDATE(1));
-        }
-    }
-
-    return VTSS_RC_OK;
-}
 
 vtss_rc vtss_cil_mac_sec_rx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec_rx_sa_t *e)
 {
     u32                       val, upd_seq, iv[3], sa = e->sa;
     vtss_mac_sec_sak_t       *sak = &e->conf.sak;
     BOOL                      xpn, ext = (sak->len == 32);
-    u8                       *p, sc = e->sc, an = e->an;
+    u8                       *p, sc = e->sc;
     vtss_mac_sec_secy_conf_t *c = &vtss_state->mac_sec.secy_table[e->sy].conf;
     vtss_mac_sec_rx_sa_ctrl_t ctrl = {};
     fa_macsec_pn_t            pn;
@@ -389,9 +403,7 @@ vtss_rc vtss_cil_mac_sec_rx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec
         // Save timestamps when creating SA
         REG_RD(VTSS_MS_ICPHR_XFORM_REC0_W0(sa), &val);
         if (VTSS_X_MS_ICPHR_XFORM_REC0_W0_TOP(val) == 0U) {
-            e->created = fa_mac_sec_uptime();
-            e->started = 0;
-            e->stopped = 0;
+            fa_mac_sec_ts_init(&e->ts, FALSE);
         }
     } else {
         // Delete by disabling SA
@@ -425,7 +437,7 @@ vtss_rc vtss_cil_mac_sec_rx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec
                VTSS_F_MS_ICPHR_XFORM_REC0_W0_CRYPTO_ALG(val) |
                VTSS_F_MS_ICPHR_XFORM_REC0_W0_SEQ_TYPE(xpn ? 2 : 1));
     REG_WR(VTSS_MS_ICPHR_XFORM_REC0_W1(sa),
-           VTSS_F_MS_ICPHR_XFORM_REC0_W1_SC_INDEX(sc) | VTSS_F_MS_ICPHR_XFORM_REC0_W1_SA_AN(an));
+           VTSS_F_MS_ICPHR_XFORM_REC0_W1_SC_INDEX(sc) | VTSS_F_MS_ICPHR_XFORM_REC0_W1_SA_AN(e->an));
 
     // SA key
     p = sak->key;
@@ -471,7 +483,82 @@ vtss_rc vtss_cil_mac_sec_rx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec
     REG_WR(VTSS_MS_ICPHR_XFORM_REC0_W17(sa), iv[0]);
     REG_WR(VTSS_MS_ICPHR_XFORM_REC0_W18(sa), iv[1]);
     REG_WR(VTSS_MS_ICPHR_XFORM_REC0_W19(sa), iv[2]);
+    return VTSS_RC_OK;
+}
 
+vtss_rc vtss_cil_mac_sec_rx_sa_ctrl_set(struct vtss_state_s             *vtss_state,
+                                        vtss_mac_sec_rx_sa_t            *e,
+                                        const vtss_mac_sec_rx_sa_ctrl_t *c)
+{
+    u32                   ts, val, ena = (c->enable ? 1U : 0U);
+    u8                    sc = e->sc, sa = e->sa, an = e->an;
+    BOOL                  rx_pre, rx_post, in_use_pre, in_use_post;
+    vtss_mac_sec_rx_sc_t *s;
+    fa_macsec_pn_t        pn;
+
+    // SC to SA mapping
+    VTSS_RC(fa_macsec_rx_sa_state_get(vtss_state, sc, an, &in_use_pre));
+    VTSS_RC(fa_macsec_rx_sc_state_get(vtss_state, sc, &rx_pre));
+    if (an == 0U) {
+        REG_WRM(VTSS_MS_ICPHR_SAM_SC_SA_MAP1_0(sc),
+                VTSS_F_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_INDEX0(sa) |
+                    VTSS_F_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_IN_USE0(ena),
+                VTSS_M_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_INDEX0 |
+                    VTSS_M_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_IN_USE0);
+    } else if (an == 1U) {
+        REG_WRM(VTSS_MS_ICPHR_SAM_SC_SA_MAP1_0(sc),
+                VTSS_F_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_INDEX1(sa) |
+                    VTSS_F_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_IN_USE1(ena),
+                VTSS_M_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_INDEX1 |
+                    VTSS_M_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_IN_USE1);
+    } else if (an == 2U) {
+        REG_WRM(VTSS_MS_ICPHR_SAM_SC_SA_MAP2_0(sc),
+                VTSS_F_MS_ICPHR_SAM_SC_SA_MAP2_0_SA_INDEX2(sa) |
+                    VTSS_F_MS_ICPHR_SAM_SC_SA_MAP2_0_SA_IN_USE2(ena),
+                VTSS_M_MS_ICPHR_SAM_SC_SA_MAP2_0_SA_INDEX2 |
+                    VTSS_M_MS_ICPHR_SAM_SC_SA_MAP2_0_SA_IN_USE2);
+    } else {
+        REG_WRM(VTSS_MS_ICPHR_SAM_SC_SA_MAP2_0(sc),
+                VTSS_F_MS_ICPHR_SAM_SC_SA_MAP2_0_SA_INDEX3(sa) |
+                    VTSS_F_MS_ICPHR_SAM_SC_SA_MAP2_0_SA_IN_USE3(ena),
+                VTSS_M_MS_ICPHR_SAM_SC_SA_MAP2_0_SA_INDEX3 |
+                    VTSS_M_MS_ICPHR_SAM_SC_SA_MAP2_0_SA_IN_USE3);
+    }
+    VTSS_RC(fa_macsec_rx_sa_state_get(vtss_state, sc, an, &in_use_post));
+    VTSS_RC(fa_macsec_rx_sc_state_get(vtss_state, sc, &rx_post));
+
+    // Update SA timestamps if inUse changed
+    ts = fa_mac_sec_uptime();
+    if (in_use_post != in_use_pre) {
+        if (in_use_post) {
+            e->ts.started = ts;
+        } else {
+            e->ts.stopped = ts;
+        }
+    }
+
+    // Update SC timestamps if Rx state changed
+    if (rx_post != rx_pre) {
+        s = &vtss_state->mac_sec.rx_sc_table[sc];
+        if (rx_post) {
+            s->ts.started = ts;
+        } else {
+            s->ts.stopped = ts;
+        }
+    }
+
+    // Update nextPN
+    if (c->upd_next_pn) {
+        REG_RD(VTSS_MS_ICPHR_EIP66_NEXTPN_CTRL, &val);
+        if (VTSS_X_MS_ICPHR_EIP66_NEXTPN_CTRL_ENABLE_UPDATE(val) == 0U) {
+            pn = fa_macsec_pn_put(c->next_pn);
+            REG_WR(VTSS_MS_ICPHR_EIP66_NEXTPN_LO, pn.lsb);
+            REG_WR(VTSS_MS_ICPHR_EIP66_NEXTPN_HI, pn.msb);
+            REG_WR(VTSS_MS_ICPHR_EIP66_NEXTPN_CTX_ADDR, sa);
+            REG_WR(VTSS_MS_ICPHR_EIP66_NEXTPN_CTRL,
+                   VTSS_F_MS_ICPHR_EIP66_NEXTPN_CTRL_ENABLE_UPDATE(1));
+        }
+    }
     return VTSS_RC_OK;
 }
 
@@ -494,18 +581,182 @@ vtss_rc vtss_cil_mac_sec_rx_sa_status_get(struct vtss_state_s         *vtss_stat
     s->lowest_pn = (s->next_pn > window ? (s->next_pn - window) : 0);
 
     // Timestamps
-    s->created_time = e->created;
-    s->started_time = e->started;
-    s->stopped_time = e->stopped;
+    s->created_time = e->ts.created;
+    s->started_time = e->ts.started;
+    s->stopped_time = e->ts.stopped;
+    return VTSS_RC_OK;
+}
 
+vtss_rc vtss_cil_mac_sec_tx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec_tx_sa_t *e)
+{
+    u32                       val, iv[2];
+    vtss_mac_sec_sak_t       *sak = &e->conf.sak;
+    BOOL                      xpn, ext = (sak->len == 32);
+    u8                       *p, sy = e->sy, sa = e->sa;
+    vtss_mac_sec_secy_t      *s = &vtss_state->mac_sec.secy_table[sy];
+    vtss_mac_sec_tx_sa_ctrl_t ctrl = {};
+    vtss_mac_sec_sci_t        sci;
+    fa_macsec_pn_t            pn;
+
+    if (e->enable) {
+        // Save timestamps when creating SA
+        REG_RD(VTSS_MS_ECPHR_XFORM_REC0_W0(sa), &val);
+        if (VTSS_X_MS_ECPHR_XFORM_REC0_W0_TOP(val) == 0U) {
+            fa_mac_sec_ts_init(&e->ts, FALSE);
+        }
+    } else {
+        // Delete by disabling SA
+        VTSS_RC(vtss_cil_mac_sec_tx_sa_ctrl_set(vtss_state, e, &ctrl));
+    }
+
+    switch (s->conf.cipher_suite) {
+    case VTSS_MAC_SEC_CS_GCM_AES_128:
+        val = 5;
+        xpn = FALSE;
+        break;
+    case VTSS_MAC_SEC_CS_GCM_AES_256:
+        val = 7;
+        xpn = FALSE;
+        break;
+    case VTSS_MAC_SEC_CS_GCM_AES_XPN_128:
+        val = 5;
+        xpn = TRUE;
+        break;
+    default:
+        val = 7;
+        xpn = TRUE;
+        break;
+    }
+    REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W0(sa),
+           VTSS_F_MS_ECPHR_XFORM_REC0_W0_TOP(e->enable ? 6 : 0) |
+               VTSS_F_MS_ECPHR_XFORM_REC0_W0_ROLLOVER_MODE(1) |
+               VTSS_F_MS_ECPHR_XFORM_REC0_W0_UPDATE_SEQ(1) |
+               VTSS_F_MS_ECPHR_XFORM_REC0_W0_ENCR_AUTH(1) |
+               VTSS_F_MS_ECPHR_XFORM_REC0_W0_CRYPTO_ALG(val) |
+               VTSS_F_MS_ECPHR_XFORM_REC0_W0_AN(e->an) |
+               VTSS_F_MS_ECPHR_XFORM_REC0_W0_SEQ_TYPE(xpn ? 2 : 1));
+    REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W1(sa), VTSS_F_MS_ECPHR_XFORM_REC0_W1_SC_INDEX(sy));
+
+    // SA key
+    p = sak->key;
+    REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W2(sa), vtss_u32_le_get(p + 0U));
+    REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W3(sa), vtss_u32_le_get(p + 4U));
+    REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W4(sa), vtss_u32_le_get(p + 8U));
+    REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W5(sa), vtss_u32_le_get(p + 12U));
+    REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W6(sa), ext ? vtss_u32_le_get(p + 16U) : 0);
+    REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W7(sa), ext ? vtss_u32_le_get(p + 20U) : 0);
+    REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W8(sa), ext ? vtss_u32_le_get(p + 24U) : 0);
+    REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W9(sa), ext ? vtss_u32_le_get(p + 28U) : 0);
+
+    // SA hash
+    p = sak->hash;
+    REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W10(sa), vtss_u32_le_get(p + 0U));
+    REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W11(sa), vtss_u32_le_get(p + 4U));
+    REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W12(sa), vtss_u32_le_get(p + 8U));
+    REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W13(sa), vtss_u32_le_get(p + 12U));
+
+    // Sequence number
+    pn = fa_macsec_pn_put(e->conf.next_pn);
+    REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W14(sa), pn.lsb);
+    REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W15(sa), pn.msb);
+
+    // MTU
+    REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W16(sa), 2000);
+
+    // Initialization Vector (IV)
+    p = sak->salt;
+    val = (vtss_u32_le_get(p) ^ vtss_u32_le_get(e->conf.ssci.buf));
+    REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W17(sa), val);
+    REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W18(sa), vtss_u32_le_get(p + 4U));
+    REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W19(sa), vtss_u32_le_get(p + 8U));
+
+    // SCI
+    sci.mac_addr = s->conf.mac_addr;
+    sci.port_id = s->port.port_id;
+    iv[0] = fa_sci_get(&sci, 0);
+    iv[1] = fa_sci_get(&sci, 1);
+    if (iv[0] == 0xffffffffU && iv[1] == 0xffffffffU) {
+        // Experimental SCI, IV zero used
+        iv[0] = 0;
+        iv[1] = 0;
+    }
+    REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W20(sa), iv[0]);
+    REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W21(sa), iv[1]);
+
+    return VTSS_RC_OK;
+}
+
+vtss_rc vtss_cil_mac_sec_tx_sa_ctrl_set(struct vtss_state_s             *vtss_state,
+                                        vtss_mac_sec_tx_sa_t            *e,
+                                        const vtss_mac_sec_tx_sa_ctrl_t *c)
+{
+    u32                   ts, i, ena = (c->enable ? 1U : 0U);
+    u8                    an_pre, an_post, sy = e->sy;
+    vtss_mac_sec_tx_sa_t *s;
+    vtss_mac_sec_ts_t    *t;
+
+    // SC to SA mapping
+    VTSS_RC(fa_macsec_tx_sc_state_get(vtss_state, sy, &an_pre));
+    REG_WR(VTSS_MS_ECPHR_SAM_SC_SA_MAP1_0(sy), VTSS_F_MS_ECPHR_SAM_SC_SA_MAP1_0_SA_INDEX(e->sa) |
+                                                   VTSS_F_MS_ECPHR_SAM_SC_SA_MAP1_0_SA_IN_USE(ena));
+    VTSS_RC(fa_macsec_tx_sc_state_get(vtss_state, sy, &an_post));
+
+    // Update Tx SA/SC timestamps if inUse changed
+    if (an_post != an_pre) {
+        ts = fa_mac_sec_uptime();
+        // Tx SC timestamps
+        t = &vtss_state->mac_sec.tx_sc_table[e->sc].ts;
+        if (an_pre < VTSS_MAC_SEC_SA_AN_CNT) {
+            t->stopped = ts;
+        }
+        if (an_post < VTSS_MAC_SEC_SA_AN_CNT) {
+            t->started = ts;
+        }
+        // Tx SA timestamps
+        for (i = 0; i < VTSS_MAC_SEC_TX_SA_CNT; i++) {
+            s = &vtss_state->mac_sec.tx_sa_table[i];
+            if (s->enable && s->sc == e->sc) {
+                t = &s->ts;
+                if (s->an == an_post) {
+                    t->started = ts;
+                }
+                if (s->an == an_pre) {
+                    t->stopped = ts;
+                }
+            }
+        }
+    }
+    return VTSS_RC_OK;
+}
+
+vtss_rc vtss_cil_mac_sec_tx_sa_status_get(struct vtss_state_s         *vtss_state,
+                                          vtss_mac_sec_tx_sa_t        *e,
+                                          vtss_mac_sec_tx_sa_status_t *s)
+{
+    u8             an;
+    fa_macsec_pn_t pn;
+
+    // State/InUse
+    VTSS_RC(fa_macsec_tx_sc_state_get(vtss_state, e->sy, &an));
+    s->in_use = (an == e->an);
+
+    // Find nextPN
+    REG_RD(VTSS_MS_ECPHR_XFORM_REC0_W14(e->sa), &pn.lsb);
+    REG_RD(VTSS_MS_ECPHR_XFORM_REC0_W15(e->sa), &pn.msb);
+    s->next_pn = fa_macsec_pn_get(pn);
+
+    s->confidentiality = e->conf.confidentiality;
+
+    // Timestamps
+    s->created_time = e->ts.created;
+    s->started_time = e->ts.started;
+    s->stopped_time = e->ts.stopped;
     return VTSS_RC_OK;
 }
 
 /* - Debug print --------------------------------------------------- */
 
-static vtss_rc fa_debug_macsec_ibuf(vtss_state_t                  *vtss_state,
-                                    lmu_ss_t                      *ss,
-                                    const vtss_debug_info_t *const info)
+static vtss_rc fa_debug_macsec_ibuf(vtss_state_t *vtss_state, lmu_ss_t *ss, vtss_debug_info_t *info)
 {
     u32 i;
 
@@ -517,24 +768,21 @@ static vtss_rc fa_debug_macsec_ibuf(vtss_state_t                  *vtss_state,
     pr("\n");
 
     vtss_fa_debug_reg_header(ss, "MS_IBUF:MIBS");
-    for (i = 0U; i < VTSS_MAC_SEC_PORT_CNT; i++) {
+    for (i = 0U; i < VTSS_MAC_SEC_LPORT_CNT; i++) {
         FA_DEBUG_REGX_NAME(ss, MS_IBUF, MIBS_CH_FIFO_CFG, i, "MIBS_CH_FIFO_CFG");
     }
     pr("\n");
 
     vtss_fa_debug_reg_header(ss, "MS_IBUF:MOBS");
-    for (i = 0U; i < VTSS_MAC_SEC_PORT_CNT; i++) {
+    for (i = 0U; i < VTSS_MAC_SEC_LPORT_CNT; i++) {
         FA_DEBUG_REGX_NAME(ss, MS_IBUF, MOBS_CH_FIFO_CFG, i, "MOBS_CH_FIFO_CFG");
         FA_DEBUG_REGX_NAME(ss, MS_IBUF, MOBS_CH_MISC, i, "MOBS_CH_MISC");
     }
     pr("\n");
-
     return VTSS_RC_OK;
 }
 
-static vtss_rc fa_debug_macsec_icl(vtss_state_t                  *vtss_state,
-                                   lmu_ss_t                      *ss,
-                                   const vtss_debug_info_t *const info)
+static vtss_rc fa_debug_macsec_icl(vtss_state_t *vtss_state, lmu_ss_t *ss, vtss_debug_info_t *info)
 
 {
     u32 i, j, val;
@@ -600,12 +848,11 @@ static vtss_rc fa_debug_macsec_icl(vtss_state_t                  *vtss_state,
     pr("\n");
 
     vtss_fa_debug_reg_header(ss, "MS_ICL:CH_SET_PAGE0");
-    for (i = 0U; i < VTSS_MAC_SEC_PORT_CNT; i++) {
+    for (i = 0U; i < VTSS_MAC_SEC_LPORT_CNT; i++) {
         FA_DEBUG_REGX_NAME(ss, MS_ICL, CP_MATCH_MODE_0, i, "CP_MATCH_MODE_0");
         FA_DEBUG_REGX_NAME(ss, MS_ICL, CP_MATCH_ENABLE_0, i, "CP_MATCH_ENABLE_0");
     }
     pr("\n");
-
     return VTSS_RC_OK;
 }
 
@@ -646,9 +893,9 @@ static vtss_rc fa_debug_macsec_icphr(vtss_state_t                  *vtss_state,
         a = VTSS_MAC_SEC_DBG_ALL;
     }
 
-    // SecY table
+    // Rx SecY table
     for (i = 0U; i < VTSS_MAC_SEC_SECY_CNT; i++) {
-        if ((a & VTSS_MAC_SEC_DBG_SECY) == 0U) {
+        if ((a & VTSS_MAC_SEC_DBG_RX_SECY) == 0U) {
             break;
         }
         REG_RD(VTSS_MS_ICPHR_SAM_FLOW_CTRL1_0(i), &val);
@@ -661,12 +908,12 @@ static vtss_rc fa_debug_macsec_icphr(vtss_state_t                  *vtss_state,
         pr("\n");
     }
 
-    // SecY counters
+    // Rx SecY counters
     t.vs = vtss_state;
     t.ss = ss;
     t.full = info->full;
     for (i = 0U; i < VTSS_MAC_SEC_SECY_CNT; i++) {
-        if ((a & VTSS_MAC_SEC_DBG_SECY) == 0U) {
+        if ((a & VTSS_MAC_SEC_DBG_RX_SECY) == 0U) {
             break;
         }
         VTSS_FMT(t.buf, "MS_ICPHR:SECY_COUNTERS[%u]", i);
@@ -693,7 +940,7 @@ static vtss_rc fa_debug_macsec_icphr(vtss_state_t                  *vtss_state,
         }
     }
 
-    // SC table
+    // Rx SC table
     for (i = 0U; i < VTSS_MAC_SEC_RX_SC_CNT; i++) {
         if ((a & VTSS_MAC_SEC_DBG_RX_SC) == 0U) {
             break;
@@ -713,7 +960,7 @@ static vtss_rc fa_debug_macsec_icphr(vtss_state_t                  *vtss_state,
         pr("\n");
     }
 
-    // SA mappings
+    // Rx SA mappings
     for (i = 0U; i < VTSS_MAC_SEC_RX_SC_CNT; i++) {
         if ((a & VTSS_MAC_SEC_DBG_RX_SC) == 0U) {
             break;
@@ -732,7 +979,7 @@ static vtss_rc fa_debug_macsec_icphr(vtss_state_t                  *vtss_state,
         pr("\n");
     }
 
-    // SA keys
+    // Rx SA keys
     for (i = 0U; i < VTSS_MAC_SEC_RX_SA_CNT; i++) {
         if ((a & VTSS_MAC_SEC_DBG_RX_SA) == 0U) {
             break;
@@ -765,7 +1012,7 @@ static vtss_rc fa_debug_macsec_icphr(vtss_state_t                  *vtss_state,
         pr("\n");
     }
 
-    // SA counters
+    // Rx SA counters
     for (i = 0U; i < VTSS_MAC_SEC_RX_SA_CNT; i++) {
         if ((a & VTSS_MAC_SEC_DBG_RX_SA) == 0U) {
             break;
@@ -789,17 +1036,171 @@ static vtss_rc fa_debug_macsec_icphr(vtss_state_t                  *vtss_state,
     return VTSS_RC_OK;
 }
 
+static vtss_rc fa_debug_macsec_ebuf(vtss_state_t                  *vtss_state,
+                                    lmu_ss_t                      *ss,
+                                    const vtss_debug_info_t *const info)
+{
+    u32 i;
+
+    vtss_fa_debug_reg_header(ss, "MS_EBUF:MXBS");
+    FA_DEBUG_REG_NAME(ss, MS_EBUF, MACSEC_ENA, "MACSEC_ENA");
+    for (i = 0U; i < RT_CHIP_PORTS; i++) {
+        FA_DEBUG_REGX_NAME(ss, MS_EBUF, PORT_NUM_TO_CHIDS, i, "PNUM_TO_CHIDS");
+    }
+    pr("\n");
+
+    vtss_fa_debug_reg_header(ss, "MS_EBUF:MIBS");
+    for (i = 0U; i < VTSS_MAC_SEC_LPORT_CNT; i++) {
+        FA_DEBUG_REGX_NAME(ss, MS_EBUF, MIBS_CH_FIFO_CFG, i, "MIBS_CH_FIFO_CFG");
+    }
+    pr("\n");
+
+    vtss_fa_debug_reg_header(ss, "MS_EBUF:MOBS");
+    for (i = 0U; i < VTSS_MAC_SEC_LPORT_CNT; i++) {
+        FA_DEBUG_REGX_NAME(ss, MS_EBUF, MOBS_CH_FIFO_CFG, i, "MOBS_CH_FIFO_CFG");
+        FA_DEBUG_REGX_NAME(ss, MS_EBUF, MOBS_CH_MISC, i, "MOBS_CH_MISC");
+    }
+    pr("\n");
+    return VTSS_RC_OK;
+}
+
+static vtss_rc fa_debug_macsec_ecphr(vtss_state_t      *vtss_state,
+                                     lmu_ss_t          *ss,
+                                     vtss_debug_info_t *info)
+
+{
+    fa_macsec_pr_t t;
+    u32            i, val, a = info->action;
+
+    // Tx SecY table
+    for (i = 0U; i < VTSS_MAC_SEC_SECY_CNT; i++) {
+        if ((a & VTSS_MAC_SEC_DBG_TX_SECY) == 0U) {
+            break;
+        }
+        REG_RD(VTSS_MS_ECPHR_SAM_FLOW_CTRL1_0(i), &val);
+        if (VTSS_X_MS_ECPHR_SAM_FLOW_CTRL1_0_FLOW_TYPE(val) == 0U) {
+            continue;
+        }
+        vtss_fa_debug_reg_header(ss, "MS_ECPHR:FLOW_CONTROL_PAGE");
+        FA_DEBUG_REGX_NAME(ss, MS_ECPHR, SAM_FLOW_CTRL1_0, i, "SAM_FLOW_CTRL1");
+        FA_DEBUG_REGX_NAME(ss, MS_ECPHR, SAM_FLOW_CTRL2_0, i, "SAM_FLOW_CTRL2");
+        pr("\n");
+    }
+
+    // Tx SecY counters
+    t.vs = vtss_state;
+    t.ss = ss;
+    t.full = info->full;
+    for (i = 0U; i < VTSS_MAC_SEC_SECY_CNT; i++) {
+        if ((a & VTSS_MAC_SEC_DBG_TX_SECY) == 0U) {
+            break;
+        }
+        VTSS_FMT(t.buf, "MS_ECPHR:SECY_COUNTERS[%u]", i);
+        t.hdr = TRUE;
+        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, SECY_0_TRANSFORMERRPKTS_LO(i), "TransErrPkts");
+        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, SECY_0_OUTPKTSCTRL_LO(i), "OutPktsCtrl");
+        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, SECY_0_OUTPKTSUNTAGGED_LO(i), "OutPktsUntagged");
+        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, SECY_0_OUTPKTSSANOTINUSE_LO(i), "OutPktsSANotInUse");
+        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, IFC0_0_IFOUTOCTETSUNCONTROLLED_LO(i), "OutOctsUnctrl");
+        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, IFC0_0_IFOUTOCTETSCONTROLLED_LO(i), "OutOctsCtrl");
+        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, IFC0_0_IFOUTUCASTPKTSUNCONTROLLED_LO(i), "OutUcUnctrl");
+        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, IFC0_0_IFOUTMULTICASTPKTSUNCONTROLLED_LO(i),
+                            "OutMcUnctrl");
+        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, IFC0_0_IFOUTBROADCASTPKTSUNCONTROLLED_LO(i),
+                            "OutBcUnctrl");
+        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, IFC1_0_IFOUTOCTETSCOMMON_LO(i), "OutOctsCommon");
+        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, IFC1_0_IFOUTUCASTPKTSCONTROLLED_LO(i), "OutUcCtrl");
+        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, IFC1_0_IFOUTMULTICASTPKTSCONTROLLED_LO(i), "OutMcCtrl");
+        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, IFC1_0_IFOUTBROADCASTPKTSCONTROLLED_LO(i), "OutBcCtrl");
+        if (!t.hdr) {
+            pr("\n");
+        }
+    }
+
+    // Tx SA mappings
+    for (i = 0U; i < VTSS_MAC_SEC_TX_SC_CNT; i++) {
+        if ((a & VTSS_MAC_SEC_DBG_TX_SC) == 0U) {
+            break;
+        }
+        REG_RD(VTSS_MS_ECPHR_SAM_SC_SA_MAP1_0(i), &val);
+        if (VTSS_X_MS_ECPHR_SAM_SC_SA_MAP1_0_SA_IN_USE(val) == 0) {
+            continue;
+        }
+        vtss_fa_debug_reg_header(ss, "MS_ECPHR:SAM_SC_MAP");
+        FA_DEBUG_REGX_NAME(ss, MS_ECPHR, SAM_SC_SA_MAP1_0, i, "MAP1");
+        pr("\n");
+    }
+
+    // Tx SA keys
+    for (i = 0U; i < VTSS_MAC_SEC_TX_SA_CNT; i++) {
+        if ((a & VTSS_MAC_SEC_DBG_TX_SA) == 0U) {
+            break;
+        }
+        REG_RD(VTSS_MS_ECPHR_XFORM_REC0_W0(i), &val);
+        if (VTSS_X_MS_ECPHR_XFORM_REC0_W0_TOP(val) == 0) {
+            continue;
+        }
+        vtss_fa_debug_reg_header(ss, "MS_ECPHR:TRANSFORM_RECORDS_PAGE");
+        FA_DEBUG_REGX_NAME(ss, MS_ECPHR, XFORM_REC0_W0, i, "W0");
+        FA_DEBUG_REGX_NAME(ss, MS_ECPHR, XFORM_REC0_W1, i, "W1");
+        FA_DEBUG_REGX_NAME(ss, MS_ECPHR, XFORM_REC0_W2, i, "W2");
+        FA_DEBUG_REGX_NAME(ss, MS_ECPHR, XFORM_REC0_W3, i, "W3");
+        FA_DEBUG_REGX_NAME(ss, MS_ECPHR, XFORM_REC0_W4, i, "W4");
+        FA_DEBUG_REGX_NAME(ss, MS_ECPHR, XFORM_REC0_W5, i, "W5");
+        FA_DEBUG_REGX_NAME(ss, MS_ECPHR, XFORM_REC0_W6, i, "W6");
+        FA_DEBUG_REGX_NAME(ss, MS_ECPHR, XFORM_REC0_W7, i, "W7");
+        FA_DEBUG_REGX_NAME(ss, MS_ECPHR, XFORM_REC0_W8, i, "W8");
+        FA_DEBUG_REGX_NAME(ss, MS_ECPHR, XFORM_REC0_W9, i, "W9");
+        FA_DEBUG_REGX_NAME(ss, MS_ECPHR, XFORM_REC0_W10, i, "W10");
+        FA_DEBUG_REGX_NAME(ss, MS_ECPHR, XFORM_REC0_W11, i, "W11");
+        FA_DEBUG_REGX_NAME(ss, MS_ECPHR, XFORM_REC0_W12, i, "W12");
+        FA_DEBUG_REGX_NAME(ss, MS_ECPHR, XFORM_REC0_W13, i, "W13");
+        FA_DEBUG_REGX_NAME(ss, MS_ECPHR, XFORM_REC0_W14, i, "W14");
+        FA_DEBUG_REGX_NAME(ss, MS_ECPHR, XFORM_REC0_W15, i, "W15");
+        FA_DEBUG_REGX_NAME(ss, MS_ECPHR, XFORM_REC0_W16, i, "W16");
+        FA_DEBUG_REGX_NAME(ss, MS_ECPHR, XFORM_REC0_W17, i, "W17");
+        FA_DEBUG_REGX_NAME(ss, MS_ECPHR, XFORM_REC0_W18, i, "W18");
+        FA_DEBUG_REGX_NAME(ss, MS_ECPHR, XFORM_REC0_W19, i, "W19");
+        pr("\n");
+    }
+
+    // Tx SA counters
+    for (i = 0U; i < VTSS_MAC_SEC_TX_SA_CNT; i++) {
+        if ((a & VTSS_MAC_SEC_DBG_TX_SA) == 0U) {
+            break;
+        }
+        VTSS_FMT(t.buf, "MS_ECPHR:SA_COUNTERS[%u]", i);
+        t.hdr = TRUE;
+        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, SA_0_OUTOCTETSENCRYPTEDPROTECTED_LO(i), "OutOctsEncrypt");
+        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, SA_0_OUTPKTSENCRYPTEDPROTECTED_LO(i), "OutPktsEncrypt");
+        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, SA_0_OUTPKTSTOOLONG_LO(i), "OutPktsTooLong");
+        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, SA_0_OUTPKTSSANOTINUSE_LO(i), "OutktsSANotInUse");
+        if (!t.hdr) {
+            pr("\n");
+        }
+    }
+    return VTSS_RC_OK;
+}
+
 static vtss_rc fa_debug_macsec(vtss_state_t                  *vtss_state,
                                lmu_ss_t                      *ss,
                                const vtss_debug_info_t *const info)
 {
-    u32 a = info->action;
+    vtss_debug_info_t i = *info;
 
-    if (a == 0 || (a & VTSS_MAC_SEC_DBG_SECY) > 0U) {
-        VTSS_RC(fa_debug_macsec_ibuf(vtss_state, ss, info));
-        VTSS_RC(fa_debug_macsec_icl(vtss_state, ss, info));
+    if (i.action == 0) {
+        i.action = VTSS_MAC_SEC_DBG_ALL;
     }
-    VTSS_RC(fa_debug_macsec_icphr(vtss_state, ss, info));
+
+    if ((i.action & VTSS_MAC_SEC_DBG_RX_SECY) > 0U) {
+        VTSS_RC(fa_debug_macsec_ibuf(vtss_state, ss, &i));
+        VTSS_RC(fa_debug_macsec_icl(vtss_state, ss, &i));
+    }
+    VTSS_RC(fa_debug_macsec_icphr(vtss_state, ss, &i));
+    if ((i.action & VTSS_MAC_SEC_DBG_TX_SECY) > 0U) {
+        VTSS_RC(fa_debug_macsec_ebuf(vtss_state, ss, &i));
+    }
+    VTSS_RC(fa_debug_macsec_ecphr(vtss_state, ss, &i));
     return VTSS_RC_OK;
 }
 

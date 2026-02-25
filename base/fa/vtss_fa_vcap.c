@@ -139,6 +139,9 @@ typedef enum { FA_VCAP_SUPER, FA_VCAP_ES0, FA_VCAP_ES2, FA_VCAP_IP6PFX, FA_VCAP_
 // Number of ES2 rows
 #define FA_ES2_CNT (VTSS_ES2_CNT / 2U)
 
+// ES2 second lookup has one default action per port and CPU queue
+#define FA_ES2_DEF_PORTS (RT_CHIP_PORTS + 8U)
+
 static fa_vcap_props_t fa_vcap_info[FA_VCAP_CNT] = {
     [FA_VCAP_SUPER] =
         {
@@ -885,6 +888,96 @@ static vtss_rc fa_vcap_super_block_move(vtss_state_t *vtss_state, u32 block, BOO
     return fa_vcap_cmd(vtss_state, &info);
 }
 
+static u32 fa_acl_port_cnt_id(u32 port)
+{
+    /* By default, many rules map to counter 0, so we start with counter 1 */
+    return (port + 1U);
+}
+
+typedef struct {
+    u8 *mem;
+    u16 min;
+    u16 max;
+} vtss_fa_cnt_info_t;
+
+/* The first counters are used for port default actions. For convenience, ACE
+ * counters start from 100 */
+#if defined(VTSS_OPT_FPGA)
+#define FA_ACE_CNT_ID_BASE 10U
+#else
+#define FA_ACE_CNT_ID_BASE 100U
+#endif
+#define FA_ACE_CNT_ID_IPMC (FA_ACE_CNT_ID_BASE - 1U)
+#define FA_ACE_CNT_ID_DEF  (FA_ACE_CNT_ID_BASE - 4U)
+
+static vtss_rc fa_acl_cnt_info_get(vtss_state_t       *vtss_state,
+                                   vtss_vcap_type_t    type,
+                                   vtss_fa_cnt_info_t *info)
+{
+    vtss_rc rc = VTSS_RC_OK;
+
+    switch (type) {
+    case VTSS_VCAP_TYPE_IS2:
+        info->mem = vtss_state->vcap.acl_cnt_alloc;
+        info->min = FA_ACE_CNT_ID_BASE;
+        info->max = VTSS_ACL_CNT_SIZE;
+        break;
+    case VTSS_VCAP_TYPE_IS2_B:
+        info->mem = vtss_state->vcap.is2b_cnt_alloc;
+        info->min = FA_ACE_CNT_ID_BASE;
+        info->max = VTSS_ACL_CNT_SIZE;
+        break;
+    case VTSS_VCAP_TYPE_ES2: info->mem = vtss_state->vcap.es2_cnt_alloc;
+#if defined(VTSS_FEATURE_MAC_SEC)
+        // Reserve counters for default actions used by MACSec
+        // One counter for lookup 0
+        // One counter for each port in lookup 1
+        // One common counter CPU queues in lookup 1
+        info->min = (RT_CHIP_PORTS + 2U);
+#else
+        info->min = 1U; /* Start from 1, since counter zero is used by default rules */
+#endif
+        info->max = VTSS_ES2_CNT_SIZE;
+        break;
+    default:
+        VTSS_E("illegal type");
+        rc = VTSS_RC_ERROR;
+        break;
+    }
+    return rc;
+}
+
+static u16 fa_ace_cnt_id_alloc(vtss_state_t *vtss_state, vtss_vcap_type_t type)
+{
+    u16                cnt_id;
+    vtss_fa_cnt_info_t info;
+
+    if (fa_acl_cnt_info_get(vtss_state, type, &info) == VTSS_RC_OK) {
+        for (cnt_id = info.min; cnt_id < info.max; cnt_id++) {
+            if (VTSS_BF_GET(info.mem, cnt_id) == 0) {
+                VTSS_BF_SET(info.mem, cnt_id, TRUE);
+                return cnt_id;
+            }
+        }
+        VTSS_E("no %s counter free", vtss_vcap_type_txt(type));
+    }
+    return 0U;
+}
+
+static vtss_rc fa_ace_cnt_id_free(vtss_state_t *vtss_state, vtss_vcap_type_t type, u32 cnt_id)
+{
+    vtss_fa_cnt_info_t info;
+
+    if (fa_acl_cnt_info_get(vtss_state, type, &info) == VTSS_RC_OK) {
+        if (VTSS_BF_GET(info.mem, cnt_id) == 0) {
+            VTSS_E("%s counter %u already free", vtss_vcap_type_txt(type), cnt_id);
+            return VTSS_RC_ERROR;
+        }
+        VTSS_BF_SET(info.mem, cnt_id, FALSE);
+    }
+    return VTSS_RC_OK;
+}
+
 /* - VCAP ---------------------------------------------------------- */
 
 static vtss_vcap_range_chk_table_t *fa_vcap_range_get(vtss_state_t    *vtss_state,
@@ -1431,7 +1524,13 @@ static vtss_rc fa_debug_vcap(vtss_state_t                  *vtss_state,
         if (u >= props->props->entry_count && !mpls_terse) {
             /* Default action */
             offset = (u - props->props->entry_count);
-            blk = (offset / RT_CHIP_PORTS_ALL);
+            if (type == VTSS_VCAP_TYPE_ES2) {
+                blk = (offset < FA_ES2_DEF_PORTS ? 1 : 0);
+                port = offset;
+            } else {
+                blk = (offset / RT_CHIP_PORTS_ALL);
+                port = (offset % RT_CHIP_PORTS_ALL);
+            }
             tg = FA_VCAP_TG_QUARTER;
             if (props->props->vcap_super) {
                 if (blk < 2U) {
@@ -1454,9 +1553,9 @@ static vtss_rc fa_debug_vcap(vtss_state_t                  *vtss_state,
                 continue;
             }
 
-            port = (offset % RT_CHIP_PORTS_ALL);
             port_no = VTSS_PORT_NO_NONE;
-            if (blk <= FA_VCAP_CLM_CNT && !info->full) {
+            if (blk <= FA_VCAP_CLM_CNT && (type != VTSS_VCAP_TYPE_ES2 || port < RT_CHIP_PORTS) &&
+                !info->full) {
                 /* Skip default port actions not included in port map and port
                  * list */
                 skip = TRUE;
@@ -1490,11 +1589,11 @@ static vtss_rc fa_debug_vcap(vtss_state_t                  *vtss_state,
             } else if (blk == FA_VCAP_CLM_CNT) {
                 // IS2, lookup 0
                 blk = 0U;
+                port_no = VTSS_PORT_NO_NONE;
             } else {
                 // IS2, lookup 1/2/3
                 blk = (port + 1U);
                 port = 0U;
-                port_no = VTSS_PORT_NO_NONE;
             }
             pr(", %s[%u,%u]", vtss_vcap_type_txt(data.vcap_type), blk, port);
             if (port_no != VTSS_PORT_NO_NONE) {
@@ -3144,16 +3243,6 @@ vtss_rc vtss_fa_debug_lpm(vtss_state_t                  *vtss_state,
 #define FA_RLEG_STAT_IRACL 0U
 #define FA_RLEG_STAT_ERACL 1U
 
-/* The first counters are used for port default actions. For convenience, ACE
- * counters start from 100 */
-#if defined(VTSS_OPT_FPGA)
-#define FA_ACE_CNT_ID_BASE 10U
-#else
-#define FA_ACE_CNT_ID_BASE 100U
-#endif
-#define FA_ACE_CNT_ID_IPMC (FA_ACE_CNT_ID_BASE - 1U)
-#define FA_ACE_CNT_ID_DEF  (FA_ACE_CNT_ID_BASE - 4U)
-
 #if defined(VTSS_FEATURE_IS2)
 static vtss_rc fa_is2_cnt_get(vtss_state_t    *vtss_state,
                               vtss_vcap_type_t type,
@@ -4330,6 +4419,20 @@ static void fa_es2_mirror_set(vtss_state_t *vtss_state, fa_vcap_data_t *data)
     FA_ACT_SET(ES2, BASE_TYPE_MIRROR_PROBE_ID, fwd_mode == 0U ? 0U : FA_MIRROR_PROBE_TX + 1U);
 }
 
+#if defined(VTSS_FEATURE_MAC_SEC)
+static void fa_es2_macsec_set(fa_vcap_data_t *data, vtss_es2_entry_t *e)
+{
+    vtss_es2_action_t *a = &e->action;
+
+    FA_ACT_SET(ES2, BASE_TYPE_MS_EGR_SOF_CL_ENA, a->vport_ena);
+    FA_ACT_SET(ES2, BASE_TYPE_VPORT_VLD, a->vport_ena);
+    FA_ACT_SET(ES2, BASE_TYPE_VPORT, a->vport);
+    FA_ACT_SET(ES2, BASE_TYPE_CTRL_PKT, a->ctrl_pkt);
+    FA_ACT_SET(ES2, BASE_TYPE_SECTAG_OFFSET, 12);
+    FA_ACT_SET(ES2, BASE_TYPE_FRM_SIZE_CHG, a->ctrl_pkt ? 0 : a->frm_size_chg);
+}
+#endif
+
 static vtss_rc fa_es2_entry_add(vtss_state_t     *vtss_state,
                                 vtss_vcap_idx_t  *idx,
                                 vtss_vcap_data_t *vcap_data,
@@ -4534,6 +4637,11 @@ static vtss_rc fa_es2_entry_add(vtss_state_t     *vtss_state,
         // Empty on purpose
     }
     FA_ACT_SET(ES2, BASE_TYPE_CNT_ID, is2->cnt_id);
+#if defined(VTSS_FEATURE_MAC_SEC)
+    if (is2->es2 != NULL) {
+        fa_es2_macsec_set(data, is2->es2);
+    }
+#endif
     VTSS_RC(fa_es2_cnt_set(vtss_state, is2->cnt_id, counter));
 
     return fa_vcap_entry_cmd(vtss_state, data, addr, data->tg, FA_VCAP_CMD_WRITE, FA_VCAP_SEL_ALL);
@@ -4609,7 +4717,16 @@ static const vtss_vcap_dbg_t fa_es2_dbg_act[] = {
     FA_DBG_VCAP_ACT_ENA(ES2, "police", BASE_TYPE_POLICE_ENA, BASE_TYPE_POLICE_IDX),
     FA_DBG_VCAP_ACT(ES2, "police_remark", BASE_TYPE_POLICE_REMARK),
     FA_DBG_VCAP_ACT(ES2, "rew_cmd", BASE_TYPE_ES2_REW_CMD),
+#if defined(VTSS_FEATURE_MAC_SEC)
+    FA_DBG_VCAP_ACT_NL(ES2, "ignore_pipeline_ctrl", BASE_TYPE_IGNORE_PIPELINE_CTRL),
+    FA_DBG_VCAP_ACT(ES2, "egr_sof_cl", BASE_TYPE_MS_EGR_SOF_CL_ENA),
+    FA_DBG_VCAP_ACT(ES2, "ctrl_pkt", BASE_TYPE_CTRL_PKT),
+    FA_DBG_VCAP_ACT_ENA(ES2, "vport", BASE_TYPE_VPORT_VLD, BASE_TYPE_VPORT),
+    FA_DBG_VCAP_ACT(ES2, "sectag_offs", BASE_TYPE_SECTAG_OFFSET),
+    FA_DBG_VCAP_ACT(ES2, "frm_size_chg", BASE_TYPE_FRM_SIZE_CHG),
+#else
     FA_DBG_VCAP_ACT(ES2, "ignore_pipeline_ctrl", BASE_TYPE_IGNORE_PIPELINE_CTRL),
+#endif
 };
 
 static const vtss_vcap_dbg_t fa_es2_dbg_key_half[] = {
@@ -4689,6 +4806,90 @@ static const vtss_vcap_dbg_t fa_es2_dbg_key_ip4_tcp_udp[] = {
     FA_DBG_VCAP_BITS_NL(ES2, "l4_urg", IP4_TCP_UDP_L4_URG),
     FA_DBG_VCAP_BITS_64(ES2, "l4_payload", IP4_TCP_UDP_L4_PAYLOAD_0),
 };
+
+#if defined(VTSS_FEATURE_MAC_SEC)
+static vtss_rc fa_es2_port_action_set(vtss_state_t *vtss_state, u32 port, vtss_es2_entry_t *es2)
+{
+    fa_vcap_data_t vcap_data = {}, *data = &vcap_data;
+    u32            addr, cnt_id;
+
+    data->vcap_type = VTSS_VCAP_TYPE_ES2;
+    data->type = FA_VCAP_TG_QUARTER;
+    cnt_id = ((port < RT_CHIP_PORTS ? port : RT_CHIP_PORTS) + 1U);
+    fa_es2_macsec_set(data, es2);
+    FA_ACT_SET(ES2, BASE_TYPE_CNT_ID, cnt_id);
+    addr = ((FA_ES2_CNT + port) * FA_VCAP_SUPER_SW_COUNT);
+    return fa_vcap_entry_cmd(vtss_state, data, addr, data->type, FA_VCAP_CMD_WRITE,
+                             FA_VCAP_SEL_ACTION);
+}
+
+vtss_rc vtss_fa_vcap_macsec_es2_set(vtss_state_t     *vtss_state,
+                                    vtss_port_no_t    port_no,
+                                    vtss_es2_entry_t *es2)
+{
+    vtss_vcap_obj_t     *obj = &vtss_state->vcap.es2.obj;
+    vtss_vcap_user_t     user = VTSS_ES2_USER_MACSEC;
+    vtss_vcap_id_t       id = (VTSS_CHIP_PORT(port_no) + 1U);
+    vtss_vcap_data_t     data;
+    vtss_is2_data_t     *is2 = &data.u.is2;
+    vtss_is2_entry_t     entry, *e = &entry;
+    vtss_res_chg_t       chg = {};
+    vtss_vcap_key_size_t key_size = VTSS_VCAP_KEY_SIZE_HALF;
+    u16                  cnt_id = 0U;
+    vtss_hace_t         *hace = &e->ace;
+    vtss_hace_key_t     *key = &hace->key;
+    vtss_ace_u16_t      *etype = &key->etype.etype;
+    vtss_port_mask_t     pmask;
+    u32                  port = VTSS_CHIP_PORT(port_no);
+
+    // Port default action
+    VTSS_RC(fa_es2_port_action_set(vtss_state, port, es2));
+
+    // Lookup rule and allocated counter ID
+    if (vtss_vcap_lookup(vtss_state, obj, user, id, &data, NULL) == VTSS_RC_OK) {
+        cnt_id = is2->cnt_id;
+    }
+
+    // ES2 rule for EAPOL control frames
+    if (es2->action.vport_ena) {
+        // Add rule
+        chg.add_key[key_size] = 1;
+        if (cnt_id == 0U) {
+            cnt_id = fa_ace_cnt_id_alloc(vtss_state, obj->type);
+            if (cnt_id == 0U) {
+                VTSS_E("no ES2 counter free");
+                return VTSS_RC_ERROR;
+            }
+        } else {
+            chg.del_key[data.key_size] = 1;
+        }
+        VTSS_RC(vtss_cmn_vcap_res_check(obj, &chg));
+
+        vtss_vcap_is2_init(&data, &entry);
+        data.key_size = key_size;
+        is2->cnt_id = cnt_id;
+        is2->es2 = es2;
+        VTSS_RC(vtss_hace_init(NULL, VTSS_ACE_TYPE_ETYPE, hace));
+        hace->id = id;
+        key->port_list[port_no] = TRUE;
+        vtss_port_mask_get(vtss_state, key->port_list, &pmask);
+        e->mask[0] = pmask.m[0];
+        etype->value[0] = 0x88;
+        etype->value[1] = 0x8e;
+        etype->mask[0] = 0xff;
+        etype->mask[1] = 0xff;
+        es2->action.ctrl_pkt = TRUE;
+        VTSS_RC(vtss_vcap_add(vtss_state, obj, user, id, VTSS_VCAP_ID_LAST, &data, FALSE));
+    } else {
+        // Delete rule
+        if (cnt_id > 0U) {
+            VTSS_RC(fa_ace_cnt_id_free(vtss_state, obj->type, cnt_id));
+            VTSS_RC(vtss_vcap_del(vtss_state, obj, user, id));
+        }
+    }
+    return VTSS_RC_OK;
+}
+#endif
 
 static vtss_rc fa_debug_es2(vtss_state_t *vtss_state, fa_vcap_data_t *data)
 {
@@ -4862,79 +5063,6 @@ vtss_rc vtss_fa_vcap_debug_print(vtss_state_t                  *vtss_state,
 }
 
 /* - ACL ----------------------------------------------------------- */
-
-static u32 fa_acl_port_cnt_id(u32 port)
-{
-    /* By default, many rules map to counter 0, so we start with counter 1 */
-    return (port + 1U);
-}
-
-typedef struct {
-    u8 *mem;
-    u16 min;
-    u16 max;
-} vtss_fa_cnt_info_t;
-
-static vtss_rc fa_acl_cnt_info_get(vtss_state_t       *vtss_state,
-                                   vtss_vcap_type_t    type,
-                                   vtss_fa_cnt_info_t *info)
-{
-    vtss_rc rc = VTSS_RC_OK;
-
-    switch (type) {
-    case VTSS_VCAP_TYPE_IS2:
-        info->mem = vtss_state->vcap.acl_cnt_alloc;
-        info->min = FA_ACE_CNT_ID_BASE;
-        info->max = VTSS_ACL_CNT_SIZE;
-        break;
-    case VTSS_VCAP_TYPE_IS2_B:
-        info->mem = vtss_state->vcap.is2b_cnt_alloc;
-        info->min = FA_ACE_CNT_ID_BASE;
-        info->max = VTSS_ACL_CNT_SIZE;
-        break;
-    case VTSS_VCAP_TYPE_ES2:
-        info->mem = vtss_state->vcap.es2_cnt_alloc;
-        info->min = 1U; /* Start from 1, since counter zero is used by default rules */
-        info->max = VTSS_ES2_CNT_SIZE;
-        break;
-    default:
-        VTSS_E("illegal type");
-        rc = VTSS_RC_ERROR;
-        break;
-    }
-    return rc;
-}
-
-static u16 fa_ace_cnt_id_alloc(vtss_state_t *vtss_state, vtss_vcap_type_t type)
-{
-    u16                cnt_id;
-    vtss_fa_cnt_info_t info;
-
-    if (fa_acl_cnt_info_get(vtss_state, type, &info) == VTSS_RC_OK) {
-        for (cnt_id = info.min; cnt_id < info.max; cnt_id++) {
-            if (VTSS_BF_GET(info.mem, cnt_id) == 0) {
-                VTSS_BF_SET(info.mem, cnt_id, TRUE);
-                return cnt_id;
-            }
-        }
-        VTSS_E("no %s counter free", vtss_vcap_type_txt(type));
-    }
-    return 0U;
-}
-
-static vtss_rc fa_ace_cnt_id_free(vtss_state_t *vtss_state, vtss_vcap_type_t type, u32 cnt_id)
-{
-    vtss_fa_cnt_info_t info;
-
-    if (fa_acl_cnt_info_get(vtss_state, type, &info) == VTSS_RC_OK) {
-        if (VTSS_BF_GET(info.mem, cnt_id) == 0) {
-            VTSS_E("%s counter %u already free", vtss_vcap_type_txt(type), cnt_id);
-            return VTSS_RC_ERROR;
-        }
-        VTSS_BF_SET(info.mem, cnt_id, FALSE);
-    }
-    return VTSS_RC_OK;
-}
 
 /* ACE ID offset used to add/delete multiple IS2/ES2 rules per ACE */
 #define FA_ACE_ID_OFFSET 0x100000000U
@@ -6478,7 +6606,7 @@ static vtss_rc fa_vcap_info_init(vtss_state_t *vtss_state)
     fa_vcap_info[FA_VCAP_ES0].action_count = (VTSS_ES0_CNT + RT_CHIP_PORTS);
     fa_vcap_info[FA_VCAP_ES2].sw_count = FA_VCAP_SUPER_SW_COUNT;
     fa_vcap_info[FA_VCAP_ES2].entry_count = FA_ES2_CNT;
-    fa_vcap_info[FA_VCAP_ES2].action_count = (FA_ES2_CNT + 74U);
+    fa_vcap_info[FA_VCAP_ES2].action_count = (FA_ES2_CNT + FA_ES2_DEF_PORTS + 1U);
     fa_vcap_info[FA_VCAP_IP6PFX].entry_count = RT_IP6PFX_CNT;
     fa_vcap_info[FA_VCAP_IP6PFX].action_count = RT_IP6PFX_CNT;
 
@@ -6650,6 +6778,13 @@ static vtss_rc fa_vcap_port_map(vtss_state_t *vtss_state)
         REG_WR(VTSS_VCAP_ES2_VCAP_CORE_IDX, VTSS_F_VCAP_ES2_VCAP_CORE_IDX_CORE_IDX(i));
         REG_WR(VTSS_VCAP_ES2_VCAP_CORE_MAP, VTSS_F_VCAP_ES2_VCAP_CORE_MAP_CORE_MAP(1));
     }
+
+#if defined(VTSS_FEATURE_MAC_SEC)
+    for (port = 0; port < FA_ES2_DEF_PORTS; port++) {
+        vtss_es2_entry_t es2 = {};
+        VTSS_RC(fa_es2_port_action_set(vtss_state, port, &es2));
+    }
+#endif
 
     /* Use Jaguar-2 style IPv4 fragment filtering in CLM/IS2/ES2 */
     REG_WRM_SET(VTSS_ANA_ACL_VCAP_S2_FRAGMENT_CFG,

@@ -7,13 +7,23 @@
 #if defined(VTSS_FEATURE_MAC_SEC)
 
 #if defined(VTSS_OPT_FPGA)
-#define VTSS_MAC_SEC_PORT_CNT 4
+#define VTSS_MAC_SEC_LPORT_CNT 4U
 #else
-#define VTSS_MAC_SEC_PORT_CNT 15
+#define VTSS_MAC_SEC_LPORT_CNT 15U
 #endif
-#define VTSS_MAC_SEC_SECY_CNT  64
-#define VTSS_MAC_SEC_RX_SC_CNT 64
-#define VTSS_MAC_SEC_RX_SA_CNT 128
+#define VTSS_MAC_SEC_SECY_CNT  32U
+#define VTSS_MAC_SEC_RX_SC_CNT 64U
+#define VTSS_MAC_SEC_RX_SA_CNT 128U
+#define VTSS_MAC_SEC_TX_SC_CNT 32U
+#define VTSS_MAC_SEC_TX_SA_CNT 64U
+
+#define VTSS_MAC_SEC_SA_AN_CNT 4U
+
+typedef struct {
+    u32 created;
+    u32 started;
+    u32 stopped;
+} vtss_mac_sec_ts_t;
 
 typedef struct {
     BOOL                     enable;
@@ -30,9 +40,7 @@ typedef struct {
     u8                 sy; // SecY index
     u8                 sc; // SC index
     vtss_mac_sec_sci_t sci;
-    u32                created;
-    u32                started;
-    u32                stopped;
+    vtss_mac_sec_ts_t  ts;
 } vtss_mac_sec_rx_sc_t;
 
 typedef struct {
@@ -42,15 +50,32 @@ typedef struct {
     u8                        sa; // SA index
     vtss_mac_sec_an_t         an;
     vtss_mac_sec_rx_sa_conf_t conf;
-    u32                       created;
-    u32                       started;
-    u32                       stopped;
+    vtss_mac_sec_ts_t         ts;
 } vtss_mac_sec_rx_sa_t;
+
+typedef struct {
+    BOOL              enable;
+    u8                sy; // SecY index
+    u8                sc; // SC index
+    vtss_mac_sec_ts_t ts;
+} vtss_mac_sec_tx_sc_t;
+
+typedef struct {
+    BOOL                      enable;
+    u8                        sy; // SecY index
+    u8                        sc; // SC index
+    u8                        sa; // SA index
+    vtss_mac_sec_an_t         an;
+    vtss_mac_sec_tx_sa_conf_t conf;
+    vtss_mac_sec_ts_t         ts;
+} vtss_mac_sec_tx_sa_t;
 
 typedef struct {
     vtss_mac_sec_secy_t  secy_table[VTSS_MAC_SEC_SECY_CNT];
     vtss_mac_sec_rx_sc_t rx_sc_table[VTSS_MAC_SEC_RX_SC_CNT];
     vtss_mac_sec_rx_sa_t rx_sa_table[VTSS_MAC_SEC_RX_SA_CNT];
+    vtss_mac_sec_tx_sc_t tx_sc_table[VTSS_MAC_SEC_TX_SC_CNT];
+    vtss_mac_sec_tx_sa_t tx_sa_table[VTSS_MAC_SEC_TX_SA_CNT];
 } vtss_mac_sec_state_t;
 
 vtss_rc vtss_mac_sec_inst_create(struct vtss_state_s *vtss_state);
@@ -67,14 +92,26 @@ vtss_rc vtss_cil_mac_sec_rx_sa_ctrl_set(struct vtss_state_s             *vtss_st
 vtss_rc vtss_cil_mac_sec_rx_sa_status_get(struct vtss_state_s         *vtss_state,
                                           vtss_mac_sec_rx_sa_t        *e,
                                           vtss_mac_sec_rx_sa_status_t *s);
+vtss_rc vtss_cil_mac_sec_tx_sc_set(struct vtss_state_s *vtss_state, vtss_mac_sec_tx_sc_t *e);
+vtss_rc vtss_cil_mac_sec_tx_sc_status_get(struct vtss_state_s         *vtss_state,
+                                          vtss_mac_sec_tx_sc_t        *e,
+                                          vtss_mac_sec_tx_sc_status_t *s);
+vtss_rc vtss_cil_mac_sec_tx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec_tx_sa_t *e);
+vtss_rc vtss_cil_mac_sec_tx_sa_ctrl_set(struct vtss_state_s             *vtss_state,
+                                        vtss_mac_sec_tx_sa_t            *e,
+                                        const vtss_mac_sec_tx_sa_ctrl_t *c);
+vtss_rc vtss_cil_mac_sec_tx_sa_status_get(struct vtss_state_s         *vtss_state,
+                                          vtss_mac_sec_tx_sa_t        *e,
+                                          vtss_mac_sec_tx_sa_status_t *s);
 
 // Debug action flags
-#define VTSS_MAC_SEC_DBG_ALL   0xffU
-#define VTSS_MAC_SEC_DBG_SECY  0x01U
-#define VTSS_MAC_SEC_DBG_RX_SC 0x02U
-#define VTSS_MAC_SEC_DBG_RX_SA 0x04U
-#define VTSS_MAC_SEC_DBG_TX_SC 0x08U
-#define VTSS_MAC_SEC_DBG_TX_SA 0x10U
+#define VTSS_MAC_SEC_DBG_ALL     0xffU
+#define VTSS_MAC_SEC_DBG_RX_SECY 0x01U
+#define VTSS_MAC_SEC_DBG_RX_SC   0x02U
+#define VTSS_MAC_SEC_DBG_RX_SA   0x04U
+#define VTSS_MAC_SEC_DBG_TX_SECY 0x10U
+#define VTSS_MAC_SEC_DBG_TX_SC   0x20U
+#define VTSS_MAC_SEC_DBG_TX_SA   0x40U
 
 void vtss_mac_sec_debug_print(struct vtss_state_s           *vtss_state,
                               lmu_ss_t                      *ss,

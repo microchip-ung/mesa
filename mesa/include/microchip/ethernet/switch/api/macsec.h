@@ -278,12 +278,6 @@ mesa_rc mesa_mac_sec_tx_sa_ctrl_set(const mesa_inst_t                inst,
                                     mesa_mac_sec_an_t                an,
                                     const mesa_mac_sec_tx_sa_ctrl_t *ctrl);
 
-// Get Tx SA control
-mesa_rc mesa_mac_sec_tx_sa_ctrl_get(const mesa_inst_t          inst,
-                                    mesa_mac_sec_port_t        port,
-                                    mesa_mac_sec_an_t          an,
-                                    mesa_mac_sec_tx_sa_ctrl_t *ctrl);
-
 // Tx SA status
 typedef struct {
     mesa_bool_t            in_use;          // 10.7.23 transmit SA status: inUse

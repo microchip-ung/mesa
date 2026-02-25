@@ -177,8 +177,9 @@ typedef u64 vtss_vcap_id_t;
 #define VTSS_LPM_USER_L3_MC 42U // L3 Mulitcast
 
 // ES2 users
-#define VTSS_ES2_USER_EVACL 50U // E-VACL
-#define VTSS_ES2_USER_EPACL 51U // E-PACL
+#define VTSS_ES2_USER_EVACL  50U // E-VACL
+#define VTSS_ES2_USER_EPACL  51U // E-PACL
+#define VTSS_ES2_USER_MACSEC 52U // MACSEC
 
 typedef u8 vtss_vcap_user_t;
 
@@ -728,6 +729,22 @@ typedef struct {
 } vtss_is2_action_t;
 
 typedef struct {
+    BOOL dummy;
+} vtss_es2_key_t;
+
+typedef struct {
+    BOOL vport_ena;
+    u8   vport;
+    BOOL ctrl_pkt;
+    u8   frm_size_chg;
+} vtss_es2_action_t;
+
+typedef struct {
+    vtss_es2_key_t    key;
+    vtss_es2_action_t action;
+} vtss_es2_entry_t;
+
+typedef struct {
     u32 srange; /* Source port range */
     u32 drange; /* Destination port range */
 #if defined(VTSS_ARCH_JAGUAR_2) || defined(VTSS_ARCH_FA)
@@ -739,6 +756,7 @@ typedef struct {
 #endif                        /* VTSS_ARCH_LUTON26 */
     vtss_is2_action_t action; /* ACE action */
     vtss_is2_entry_t *entry;  /* ACE data */
+    vtss_es2_entry_t *es2;    /* Optional ES2 data */
 } vtss_is2_data_t;
 #endif /* VTSS_FEATURE_IS2 */
 

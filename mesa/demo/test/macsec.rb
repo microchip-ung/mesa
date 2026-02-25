@@ -21,6 +21,37 @@ def str_hex2array(s)
     return [s].pack('H*').bytes
 end
 
+def sa_conf_get(key, salt, ssci)
+    c = {}
+    c["next_pn"] = 0
+    s = {}
+    # Key
+    len = (key.size / 2)
+    (32 - len).times do
+        key += "00"
+    end
+    s["key"] = str_hex2array(key)
+    s["len"] = len
+    # Hash calculated using key on 128 zero bits
+    key = key[0, len * 2]
+    data = "00000000000000000000000000000000"
+    cphr = "aes-#{len * 8}-ecb"
+    cipher = OpenSSL::Cipher.new(cphr)
+    cipher.encrypt
+    cipher.key = str_hex2bin(key)
+    hash = cipher.update(str_hex2bin(data)).unpack1('H*')
+    s["hash"] = str_hex2array(hash)
+    s["salt"] = str_hex2array(salt)
+    c["sak"] = s
+    c["ssci"] =  { "buf": str_hex2array(ssci) }
+    t_i("cphr: #{cphr}")
+    t_i("key : #{key}")
+    t_i("hash: #{hash}")
+    t_i("salt: #{salt}")
+    t_i("ssci: #{ssci}")
+    return c
+end
+
 def macsec_test(t)
     # General defaults
     gen = fld_get(t, :gen, {})
@@ -50,10 +81,10 @@ def macsec_test(t)
         c["validate_frames"] = ("MESA_MAC_SEC_VF_" + fld_get(e, :val_frm, "STRICT"))
         c["replay_protect"] = fld_get(e, :rep_prot, true)
         c["replay_window"] = fld_get(e, :rep_win)
-        c["protect_frames"] = false
-        c["always_include_sci"] = false
-        c["use_es"] = false
-        c["use_scb"] = false
+        c["protect_frames"] = fld_get(e, :prot_frm, true)
+        c["always_include_sci"] = fld_get(e, :incl_sci, false)
+        c["use_es"] = fld_get(e, :use_es, true)
+        c["use_scb"] = fld_get(e, :use_scb, false)
         c["cipher_suite"] = ("MESA_MAC_SEC_CS_GCM_AES_" + (xpn_def ? "XPN_" : "") + cphr_def)
         c["confidentiality_offset"] = offs_def
         $ts.dut.call("mesa_mac_sec_secy_conf_add", mport, c)
@@ -87,38 +118,7 @@ def macsec_test(t)
         sci["mac_addr"] = { "addr": mac }
         sci["port_id"] = fld_get(e, :port_id, port_id_def)
         an = fld_get(e, :an)
-        c = {}
-        c["xpn"] = false
-        c["next_pn"] = 0
-        c["lowest_pn"] = 0
-        s = {}
-        # Key
-        key = key_def
-        len = (key.size / 2)
-        (32 - len).times do
-            key += "00"
-        end
-        s["key"] = str_hex2array(key)
-        s["len"] = len
-        # Hash calculated using key on 128 zero bits
-        key = key[0, len * 2]
-        data = "00000000000000000000000000000000"
-        cphr = "aes-#{len * 8}-ecb"
-        cipher = OpenSSL::Cipher.new(cphr)
-        cipher.encrypt
-        cipher.key = str_hex2bin(key)
-        hash = cipher.update(str_hex2bin(data)).unpack1('H*')
-        s["hash"] = str_hex2array(hash)
-        salt = salt_def
-        s["salt"] = str_hex2array(salt)
-        c["sak"] = s
-        ssci = ssci_def
-        c["ssci"] =  { "buf": str_hex2array(ssci) }
-        t_i("cphr: #{cphr}")
-        t_i("key : #{key}")
-        t_i("hash: #{hash}")
-        t_i("salt: #{salt}")
-        t_i("ssci: #{ssci}")
+        c = sa_conf_get(key_def, salt_def, ssci_def)
         $ts.dut.call("mesa_mac_sec_rx_sa_add", mport, sci, an, c)
 
         c = {}
@@ -127,6 +127,31 @@ def macsec_test(t)
         c["upd_next_pn"] = (pn > 0)
         c["next_pn"] = pn
         $ts.dut.call("mesa_mac_sec_rx_sa_ctrl_set", mport, sci, an, c)
+    end
+
+    # Add Tx SC entries
+    txsc_tab = fld_get(t, :txsc, [])
+    txsc_tab.each do |e|
+        port = $ts.dut.p[e[:idx]]
+        port_id = fld_get(e, :port_id, port_id_def)
+        mport = { port_no: port, port_id: port_id}
+        $ts.dut.call("mesa_mac_sec_tx_sc_add", mport)
+    end
+
+    # Add Tx SA entries
+    txsa_tab = fld_get(t, :txsa, [])
+    txsa_tab.each do |e|
+        port = $ts.dut.p[e[:idx]]
+        port_id = fld_get(e, :secy_port_id, port_id_def)
+        mport = { port_no: port, port_id: port_id}
+        an = fld_get(e, :an)
+        c = sa_conf_get(key_def, salt_def, ssci_def)
+        c["confidentiality"] = false
+        $ts.dut.call("mesa_mac_sec_tx_sa_add", mport, an, c)
+
+        c = {}
+        c["enable"] = true
+        $ts.dut.call("mesa_mac_sec_tx_sa_ctrl_set", mport, an, c)
     end
 
     # Send frames
@@ -283,6 +308,7 @@ end
 
 test_table =
 [
+    # Ingress tests
     {
         txt: "rx-no-macsec-forward",
         frm: [{fwd: [{idx_tx: 0}]}],
@@ -393,6 +419,26 @@ test_table =
               {fwd: [{idx_tx: 0, sec: {pn: 8}}]},
               {fwd: [{idx_tx: 0, sec: {pn: 7}}]}],
     },
+
+    # Egress tests
+    {
+        txt: "tx-controlled-port-enabled",
+        secy: [{idx: 0}],
+        txsc: [{idx: 0}],
+        txsa: [{idx: 0}],
+        frm: [{fwd: [{idx_tx: 1}, {idx_rx: 0, sec: {}}]}],
+    },
+
+    # Configuration
+    {
+        txt: "rx-sci-def-sec-128",
+        secy: [{idx: 0}],
+        rxsc: [{idx: 0}],
+        rxsa: [{idx: 0}],
+        txsc: [{idx: 0}],
+        txsa: [{idx: 0}],
+    },
+
 ]
 
 # Run all or selected test
@@ -407,6 +453,15 @@ end
 test_summary
 
 test "dump" do
-    #$ts.dut.run("mesa-cmd deb api macsec action 0x00000000")
+    break
+    $ts.dut.run("mesa-cmd deb api macsec action 0xff")
+    port_list = ""
+    $ts.dut.p.each do |port|
+        if (port_list != "")
+            port_list += ","
+        end
+        port_list += "#{port + 1}"
+    end
+    #$ts.dut.run("mesa-cmd deb api ci acl #{port_list} action 5")
 end
 

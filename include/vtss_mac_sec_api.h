@@ -269,12 +269,6 @@ vtss_rc vtss_mac_sec_tx_sa_ctrl_set(const vtss_inst_t                inst,
                                     vtss_mac_sec_an_t                an,
                                     const vtss_mac_sec_tx_sa_ctrl_t *ctrl);
 
-// Get Tx SA control
-vtss_rc vtss_mac_sec_tx_sa_ctrl_get(const vtss_inst_t          inst,
-                                    vtss_mac_sec_port_t        port,
-                                    vtss_mac_sec_an_t          an,
-                                    vtss_mac_sec_tx_sa_ctrl_t *ctrl);
-
 // Tx SA status
 typedef struct {
     BOOL                   in_use;          // 10.7.23 transmit SA status: inUse

@@ -2391,6 +2391,7 @@ static void vtss_vcap_debug_print(lmu_ss_t                      *ss,
                 : user == VTSS_LPM_USER_L3_MC   ? "L3_MC"
                 : user == VTSS_ES2_USER_EVACL   ? "E-VACL"
                 : user == VTSS_ES2_USER_EPACL   ? "E-PACL"
+                : user == VTSS_ES2_USER_MACSEC  ? "MACSEC"
                                                 : "?");
         key_size = cur->data.key_size;
         pr("%-7u%-10s%-6d%-10s0x%08x:0x%08x (%u:%u)\n", i, vtss_vcap_key_size2txt(key_size), user,
