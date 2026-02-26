@@ -1525,7 +1525,7 @@ static vtss_rc fa_debug_vcap(vtss_state_t                  *vtss_state,
             /* Default action */
             offset = (u - props->props->entry_count);
             if (type == VTSS_VCAP_TYPE_ES2) {
-                blk = (offset < FA_ES2_DEF_PORTS ? 1 : 0);
+                blk = (offset < FA_ES2_DEF_PORTS ? 1U : 0U);
                 port = offset;
             } else {
                 blk = (offset / RT_CHIP_PORTS_ALL);
