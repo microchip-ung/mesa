@@ -943,11 +943,11 @@ void vtss_mac_sec_debug_print(struct vtss_state_s           *vtss_state,
         pr("\n");
     }
     if (!hdr) {
-        hdr = TRUE;
         pr("\n");
     }
 
     // Rx SCs
+    hdr = TRUE;
     for (i = 0; i < VTSS_MAC_SEC_RX_SC_CNT; i++) {
         vtss_mac_sec_rx_sc_t       *e = &vtss_state->mac_sec.rx_sc_table[i];
         vtss_mac_sec_rx_sc_status_t s;
@@ -970,11 +970,11 @@ void vtss_mac_sec_debug_print(struct vtss_state_s           *vtss_state,
         pr("%u/%u/%u\n", s.created_time, s.started_time, s.stopped_time);
     }
     if (!hdr) {
-        hdr = TRUE;
         pr("\n");
     }
 
     // Rx SAs
+    hdr = TRUE;
     for (i = 0; i < VTSS_MAC_SEC_RX_SA_CNT; i++) {
         vtss_mac_sec_rx_sa_t       *e = &vtss_state->mac_sec.rx_sa_table[i];
         vtss_mac_sec_rx_sa_status_t s;
@@ -999,11 +999,11 @@ void vtss_mac_sec_debug_print(struct vtss_state_s           *vtss_state,
         pr("%u/%u/%u\n", s.created_time, s.started_time, s.stopped_time);
     }
     if (!hdr) {
-        hdr = TRUE;
         pr("\n");
     }
 
     // Tx SCs
+    hdr = TRUE;
     for (i = 0; i < VTSS_MAC_SEC_TX_SC_CNT; i++) {
         vtss_mac_sec_tx_sc_t       *e = &vtss_state->mac_sec.tx_sc_table[i];
         vtss_mac_sec_tx_sc_status_t s;
@@ -1025,11 +1025,11 @@ void vtss_mac_sec_debug_print(struct vtss_state_s           *vtss_state,
         pr("%u/%u/%u\n", s.created_time, s.started_time, s.stopped_time);
     }
     if (!hdr) {
-        hdr = TRUE;
         pr("\n");
     }
 
     // Tx SAs
+    hdr = TRUE;
     for (i = 0; i < VTSS_MAC_SEC_TX_SA_CNT; i++) {
         vtss_mac_sec_tx_sa_t       *e = &vtss_state->mac_sec.tx_sa_table[i];
         vtss_mac_sec_tx_sa_status_t s;
@@ -1052,7 +1052,6 @@ void vtss_mac_sec_debug_print(struct vtss_state_s           *vtss_state,
         pr("%u/%u/%u\n", s.created_time, s.started_time, s.stopped_time);
     }
     if (!hdr) {
-        hdr = TRUE;
         pr("\n");
     }
 }

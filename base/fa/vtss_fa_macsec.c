@@ -111,6 +111,7 @@ vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac
     u32                       port = VTSS_CHIP_PORT(e->port.port_no), val_tag, val_untag;
     u8                        offs, offs6, lport = e->lport, vport = e->vport;
     vtss_mac_sec_secy_conf_t *c = &e->conf;
+    BOOL                      incl_sci = c->always_include_sci;
     vtss_fa_macsec_tcam_t     t = {};
     vtss_es2_entry_t          es2 = {};
 
@@ -151,7 +152,7 @@ vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac
     if (e->enable && c->protect_frames) {
         // Frame size change, 24 bytes (2) or 32 bytes (3)
         // TBD: Depends on number of Rx/Tx channels ?
-        es2.action.frm_size_chg = (c->always_include_sci ? 3 : 2);
+        es2.action.frm_size_chg = (incl_sci ? 3 : 2);
     }
     VTSS_RC(vtss_fa_vcap_macsec_es2_set(vtss_state, port, &es2));
 
@@ -183,15 +184,20 @@ vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac
                VTSS_F_MS_ICPHR_SAM_FLOW_CTRL2_0_CONFIDENTIALITY_OFFSET_6(offs6));
 
     // ECPHR
-    REG_WR(VTSS_MS_ECPHR_SAM_FLOW_CTRL1_0(vport),
-           VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_FLOW_TYPE(e->enable ? 3 : 0) |
-               VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_DROP_ACTION(2) |
-               VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_PROTECT_FRAMES(1) |
-               VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_CONF_PROTECT(c->protect_frames) |
-               VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_INCLUDE_SCI(c->always_include_sci) |
-               VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_USE_ES(c->use_es) |
-               VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_USE_SCB(c->use_scb) |
-               VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_ALLOW_DATA_PKTS(e->ctrl_enable));
+    REG_WRM(VTSS_MS_ECPHR_SAM_FLOW_CTRL1_0(vport),
+            VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_FLOW_TYPE(e->enable ? 3 : 0) |
+                VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_DROP_ACTION(2) |
+                VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_PROTECT_FRAMES(c->protect_frames) |
+                VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_INCLUDE_SCI(incl_sci) |
+                VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_USE_ES(incl_sci ? 0 : c->use_es) |
+                VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_USE_SCB(c->use_scb) |
+                VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_ALLOW_DATA_PKTS(e->ctrl_enable),
+            VTSS_M_MS_ECPHR_SAM_FLOW_CTRL1_0_FLOW_TYPE |
+                VTSS_M_MS_ECPHR_SAM_FLOW_CTRL1_0_DROP_ACTION |
+                VTSS_M_MS_ECPHR_SAM_FLOW_CTRL1_0_PROTECT_FRAMES |
+                VTSS_M_MS_ECPHR_SAM_FLOW_CTRL1_0_INCLUDE_SCI |
+                VTSS_M_MS_ECPHR_SAM_FLOW_CTRL1_0_USE_ES | VTSS_M_MS_ECPHR_SAM_FLOW_CTRL1_0_USE_SCB |
+                VTSS_M_MS_ECPHR_SAM_FLOW_CTRL1_0_ALLOW_DATA_PKTS);
     REG_WRM(VTSS_MS_ECPHR_SAM_FLOW_CTRL2_0(vport),
             VTSS_F_MS_ECPHR_SAM_FLOW_CTRL2_0_CONFIDENTIALITY_OFFSET(offs) |
                 VTSS_F_MS_ECPHR_SAM_FLOW_CTRL2_0_CONFIDENTIALITY_OFFSET_6(offs6),
@@ -594,8 +600,9 @@ vtss_rc vtss_cil_mac_sec_tx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec
     BOOL                      xpn, ext = (sak->len == 32);
     u8                       *p, sy = e->sy, sa = e->sa;
     vtss_mac_sec_secy_t      *s = &vtss_state->mac_sec.secy_table[sy];
+    vtss_mac_sec_secy_conf_t *c = &s->conf;
     vtss_mac_sec_tx_sa_ctrl_t ctrl = {};
-    vtss_mac_sec_sci_t        sci;
+    vtss_mac_sec_sci_t        sci = {};
     fa_macsec_pn_t            pn;
 
     if (e->enable) {
@@ -609,7 +616,7 @@ vtss_rc vtss_cil_mac_sec_tx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec
         VTSS_RC(vtss_cil_mac_sec_tx_sa_ctrl_set(vtss_state, e, &ctrl));
     }
 
-    switch (s->conf.cipher_suite) {
+    switch (c->cipher_suite) {
     case VTSS_MAC_SEC_CS_GCM_AES_128:
         val = 5;
         xpn = FALSE;
@@ -671,15 +678,14 @@ vtss_rc vtss_cil_mac_sec_tx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec
     REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W19(sa), vtss_u32_le_get(p + 8U));
 
     // SCI
-    sci.mac_addr = s->conf.mac_addr;
-    sci.port_id = s->port.port_id;
+    if (c->always_include_sci || c->use_es) {
+        sci.mac_addr = c->mac_addr;
+        sci.port_id = (c->always_include_sci ? s->port.port_id : (c->use_scb ? 0 : 1));
+    } else {
+        // Experimental SCI, IV zero used
+    }
     iv[0] = fa_sci_get(&sci, 0);
     iv[1] = fa_sci_get(&sci, 1);
-    if (iv[0] == 0xffffffffU && iv[1] == 0xffffffffU) {
-        // Experimental SCI, IV zero used
-        iv[0] = 0;
-        iv[1] = 0;
-    }
     REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W20(sa), iv[0]);
     REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W21(sa), iv[1]);
 
@@ -691,7 +697,7 @@ vtss_rc vtss_cil_mac_sec_tx_sa_ctrl_set(struct vtss_state_s             *vtss_st
                                         const vtss_mac_sec_tx_sa_ctrl_t *c)
 {
     u32                   ts, i, ena = (c->enable ? 1U : 0U);
-    u8                    an_pre, an_post, sy = e->sy;
+    u8                    an_pre, an_post, vport, sy = e->sy;
     vtss_mac_sec_tx_sa_t *s;
     vtss_mac_sec_ts_t    *t;
 
@@ -711,6 +717,10 @@ vtss_rc vtss_cil_mac_sec_tx_sa_ctrl_set(struct vtss_state_s             *vtss_st
         }
         if (an_post < VTSS_MAC_SEC_SA_AN_CNT) {
             t->started = ts;
+            vport = vtss_state->mac_sec.secy_table[sy].vport;
+            REG_WRM(VTSS_MS_ECPHR_SAM_FLOW_CTRL1_0(vport),
+                    VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_CONF_PROTECT(e->conf.confidentiality),
+                    VTSS_M_MS_ECPHR_SAM_FLOW_CTRL1_0_CONF_PROTECT);
         }
         // Tx SA timestamps
         for (i = 0; i < VTSS_MAC_SEC_TX_SA_CNT; i++) {
