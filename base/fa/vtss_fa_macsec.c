@@ -314,7 +314,8 @@ static vtss_rc fa_macsec_tx_sc_state_get(vtss_state_t *vtss_state, u8 sy, u8 *an
     *an = VTSS_MAC_SEC_SA_AN_CNT;
     REG_RD(VTSS_MS_ECPHR_SAM_SC_SA_MAP1_0(sy), &val);
     if (VTSS_X_MS_ECPHR_SAM_SC_SA_MAP1_0_SA_IN_USE(val) > 0U) {
-        *an = VTSS_X_MS_ECPHR_SAM_SC_SA_MAP1_0_SA_INDEX(val);
+        val = VTSS_X_MS_ECPHR_SAM_SC_SA_MAP1_0_SA_INDEX(val);
+        *an = vtss_state->mac_sec.tx_sa_table[val].an;
     }
     return VTSS_RC_OK;
 }
@@ -577,7 +578,7 @@ vtss_rc vtss_cil_mac_sec_rx_sa_status_get(struct vtss_state_s         *vtss_stat
     vtss_mac_sec_pkt_num_t window;
 
     // State/inUse
-    VTSS_RC(fa_macsec_rx_sa_state_get(vtss_state, e->sc, sa, &s->in_use));
+    VTSS_RC(fa_macsec_rx_sa_state_get(vtss_state, e->sc, e->an, &s->in_use));
 
     // Find nextPN and lowestPN
     REG_RD(VTSS_MS_ICPHR_XFORM_REC0_W14(sa), &pn.lsb);
