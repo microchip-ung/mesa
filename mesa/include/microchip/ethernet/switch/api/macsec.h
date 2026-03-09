@@ -94,9 +94,8 @@ mesa_rc mesa_mac_sec_secy_ctrl_get(const mesa_inst_t         inst,
 
 // SecY port status type
 typedef struct {
-    mesa_bool_t mac_enabled;             // MAC_Enabled
-    mesa_bool_t mac_operational;         // MAC_OPerational
-    mesa_bool_t oper_point_to_point_mac; // operPointToPointMAC
+    mesa_bool_t mac_enabled;     // MAC_Enabled
+    mesa_bool_t mac_operational; // MAC_OPerational
 } mesa_mac_sec_port_status_t;
 
 // SecY port status
@@ -109,6 +108,47 @@ typedef struct {
 mesa_rc mesa_mac_sec_secy_port_status_get(const mesa_inst_t                inst,
                                           mesa_mac_sec_port_t              port,
                                           mesa_mac_sec_secy_port_status_t *status);
+
+// SecY port counters
+typedef struct {
+    uint64_t in_octets;   // 10.7.3/10.7.6: ifInOctets
+    uint64_t in_uc_pkts;  // 10.7.3/10.7.6: ifInUcastPkts
+    uint64_t in_mc_pkts;  // 10.7.3/10.7.6: ifInMulticastPkts
+    uint64_t in_bc_pkts;  // 10.7.3/10.7.6: ifInBroadcastPkts
+    uint64_t in_discards; // 10.7.3/10.7.6: ifInDiscards
+    uint64_t in_errors;   // 10.7.3/10.7.6: ifInErrors
+    uint64_t out_octets;  // 10.7.3/10.7.6: ifOutOctets
+    uint64_t out_uc_pkts; // 10.7.3/10.7.6: ifOutUcastPkts
+    uint64_t out_mc_pkts; // 10.7.3/10.7.6: ifOutMulticastPkts
+    uint64_t out_bc_pkts; // 10.7.3/10.7.6: ifOutBroadcastPkts
+    uint64_t out_errors;  // 10.7.3/10.7.6: ifOutErrors
+} mesa_mac_sec_port_counters_t;
+
+// SecY verification/generation counters
+typedef struct {
+    uint64_t in_pkts_untagged;    // 10.7.9 InPktsUntagged
+    uint64_t in_pkts_no_tag;      // 10.7.9 InPktsNoTag
+    uint64_t in_pkts_bad_tag;     // 10.7.9 InPktsBadTag
+    uint64_t in_pkts_no_sa;       // 10.7.9 InPktsNoSA
+    uint64_t in_pkts_no_sci;      // 10.7.9 InPktsNoSCI (IEEE802.1AE-2006)
+    uint64_t in_pkts_unknown_sci; // 10.7.9 InPktsUnknownSCI (IEEE802.1AE-2006)
+    uint64_t out_pkts_untagged;   // 10.7.18 OutPktsUntagged
+} mesa_mac_sec_secy_counters_t;
+
+// SecY counters
+typedef struct {
+    mesa_mac_sec_port_counters_t uncontrolled; // 10.7.3 uncontrolled port statistics
+    mesa_mac_sec_port_counters_t controlled;   // 10.7.6 controlled port statistics
+    mesa_mac_sec_secy_counters_t secy;         // 10.7.9/10.7.18 SecY statistics
+} mesa_mac_sec_secy_port_counters_t;
+
+// Get SecY counters
+mesa_rc mesa_mac_sec_secy_counters_get(const mesa_inst_t                  inst,
+                                       mesa_mac_sec_port_t                port,
+                                       mesa_mac_sec_secy_port_counters_t *cnt);
+
+// Clear SecY counters
+mesa_rc mesa_mac_sec_secy_counters_clr(const mesa_inst_t inst, mesa_mac_sec_port_t port);
 
 /* - Secure Channel (SC) management ----------------------------------------- */
 
@@ -148,14 +188,16 @@ mesa_rc mesa_mac_sec_tx_sc_add(const mesa_inst_t inst, mesa_mac_sec_port_t port)
 // Delete Tx SC from SecY
 mesa_rc mesa_mac_sec_tx_sc_del(const mesa_inst_t inst, mesa_mac_sec_port_t port);
 
+// Association number (0-3)
+typedef uint8_t mesa_mac_sec_an_t;
+
 // Tx SC status
 typedef struct {
-    mesa_mac_sec_sci_t sci;          // SCI
-    mesa_bool_t        transmitting; // 10.7.21 transmit SC status: transmitting
-    uint16_t           encoding_sa;  // 10.7.21 transmit SC status: encodingSA
-    uint32_t           created_time; // 10.7.21 transmit SC status: createdTime
-    uint32_t           started_time; // 10.7.21 transmit SC status: startedTime
-    uint32_t           stopped_time; // 10.7.21 transmit SC status: stoppedTime
+    mesa_bool_t       transmitting; // 10.7.21 transmit SC status: transmitting
+    mesa_mac_sec_an_t encoding_sa;  // 10.7.21 transmit SC status: encodingSA
+    uint32_t          created_time; // 10.7.21 transmit SC status: createdTime
+    uint32_t          started_time; // 10.7.21 transmit SC status: startedTime
+    uint32_t          stopped_time; // 10.7.21 transmit SC status: stoppedTime
 } mesa_mac_sec_tx_sc_status_t;
 
 // Get Tx SC status
@@ -165,15 +207,11 @@ mesa_rc mesa_mac_sec_tx_sc_status_get(const mesa_inst_t            inst,
 
 /* - Secure Association (SA) management ------------------------------------- */
 
-// Association number (0-3)
-typedef uint8_t mesa_mac_sec_an_t;
-
 // AES key, 128-bit or 256-bit
 typedef struct {
-    uint8_t  key[32];  // Buffer containing the key
-    uint32_t len;      // Length of key in bytes (16 or 32)
-    uint8_t  hash[16]; // Buffer containing the 128-bit AES key hash
-    uint8_t  salt[12]; // Salt used for XPN
+    uint8_t key[32];  // Buffer containing the key
+    uint8_t hash[16]; // Buffer containing the 128-bit AES key hash
+    uint8_t salt[12]; // Salt used for XPN
 } mesa_mac_sec_sak_t;
 
 // Packet number, 32-bit or 64-bit
@@ -242,6 +280,33 @@ mesa_rc mesa_mac_sec_rx_sa_status_get(const mesa_inst_t            inst,
                                       mesa_mac_sec_an_t            an,
                                       mesa_mac_sec_rx_sa_status_t *status);
 
+// Rx SA counters
+typedef struct {
+    uint64_t pkts_ok;           // 10.7.9 (Rx SC) InPktsOK
+    uint64_t pkts_unchecked;    // 10.7.9 (Rx SC) InPktsUnchecked
+    uint64_t pkts_invalid;      // 10.7.9 (Rx SC) InPktsInvalid
+    uint64_t pkts_not_valid;    // 10.7.9 (Rx SC) InPktsNotValid
+    uint64_t pkts_delayed;      // 10.7.9 (Rx SC) InPktsDelayed
+    uint64_t pkts_late;         // 10.7.9 (Rx SC) InPktsLate
+    uint64_t pkts_not_using_sa; // 10.7.9 (Rx SC) InPktsNotUsingSA (IEEE802.1AE-2006)
+    uint64_t pkts_unused_sa;    // 10.7.9 (Rx SC) InPktsUnusedSA (IEEE802.1AE-2006)
+    uint64_t octets_validated;  // 10.7.10 (SecY) InOctetsValidated
+    uint64_t octets_decrypted;  // 10.7.19 (SecY) InOctetsDecrypted
+} mesa_mac_sec_rx_sa_counters_t;
+
+// Get Rx SA counters
+mesa_rc mesa_mac_sec_rx_sa_counters_get(const mesa_inst_t              inst,
+                                        mesa_mac_sec_port_t            port,
+                                        const mesa_mac_sec_sci_t      *sci,
+                                        mesa_mac_sec_an_t              an,
+                                        mesa_mac_sec_rx_sa_counters_t *cnt);
+
+// Clear Rx SA counters
+mesa_rc mesa_mac_sec_rx_sa_counters_clr(const mesa_inst_t         inst,
+                                        mesa_mac_sec_port_t       port,
+                                        const mesa_mac_sec_sci_t *sci,
+                                        mesa_mac_sec_an_t         an);
+
 // Tx SA configuration
 typedef struct {
     mesa_mac_sec_pkt_num_t next_pn;         // 10.7.22 transmit SA creation: nextPN
@@ -280,13 +345,12 @@ mesa_rc mesa_mac_sec_tx_sa_ctrl_set(const mesa_inst_t                inst,
 
 // Tx SA status
 typedef struct {
-    mesa_bool_t            in_use;          // 10.7.23 transmit SA status: inUse
-    mesa_mac_sec_pkt_num_t next_pn;         // 10.7.23 transmit SA status: nextPN
-    mesa_bool_t            confidentiality; // 10.7.23 transmit SA status: confidentiality
-    uint32_t               created_time;    // 10.7.23 transmit SA status: createdTime
-    uint32_t               started_time;    // 10.7.23 transmit SA status: startedTime
-    uint32_t               stopped_time;    // 10.7.23 transmit SA status: stoppedTime
-    mesa_mac_sec_ssci_t    ssci;            // 10.7.23 transmit SA status: ssci (XPN)
+    mesa_bool_t            in_use;       // 10.7.23 transmit SA status: inUse
+    mesa_mac_sec_pkt_num_t next_pn;      // 10.7.23 transmit SA status: nextPN
+    uint32_t               created_time; // 10.7.23 transmit SA status: createdTime
+    uint32_t               started_time; // 10.7.23 transmit SA status: startedTime
+    uint32_t               stopped_time; // 10.7.23 transmit SA status: stoppedTime
+    mesa_mac_sec_ssci_t    ssci;         // 10.7.23 transmit SA status: ssci (XPN)
 } mesa_mac_sec_tx_sa_status_t;
 
 // Get Tx SA status
@@ -294,6 +358,24 @@ mesa_rc mesa_mac_sec_tx_sa_status_get(const mesa_inst_t            inst,
                                       mesa_mac_sec_port_t          port,
                                       mesa_mac_sec_an_t            an,
                                       mesa_mac_sec_tx_sa_status_t *status);
+
+// Tx SA counters
+typedef struct {
+    uint64_t pkts_too_long;    // 10.7.18 (SecY) OutPktsTooLong
+    uint64_t pkts_prot_encr;   // 10.7.18 (Tx SC/SA) OutPktsProtected/OutPktsEncrypted
+    uint64_t octets_prot_encr; // 10.7.19 (SecY) OutOctetsProtected/OutOctetsEncrypted
+} mesa_mac_sec_tx_sa_counters_t;
+
+// Get Tx SA counters
+mesa_rc mesa_mac_sec_tx_sa_counters_get(const mesa_inst_t              inst,
+                                        mesa_mac_sec_port_t            port,
+                                        mesa_mac_sec_an_t              an,
+                                        mesa_mac_sec_tx_sa_counters_t *cnt);
+
+// Clear Tx SA counters
+mesa_rc mesa_mac_sec_tx_sa_counters_clr(const mesa_inst_t   inst,
+                                        mesa_mac_sec_port_t port,
+                                        mesa_mac_sec_an_t   an);
 
 #include <microchip/ethernet/hdr_end.h>
 #endif // MICROCHIP_ETHERNET_SWITCH_API_MACSEC

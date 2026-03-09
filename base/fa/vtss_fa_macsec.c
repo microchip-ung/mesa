@@ -151,7 +151,6 @@ vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac
     es2.action.vport = vport;
     if (e->enable && c->protect_frames) {
         // Frame size change, 24 bytes (2) or 32 bytes (3)
-        // TBD: Depends on number of Rx/Tx channels ?
         es2.action.frm_size_chg = (incl_sci ? 3 : 2);
     }
     VTSS_RC(vtss_fa_vcap_macsec_es2_set(vtss_state, port, &es2));
@@ -203,6 +202,85 @@ vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac
                 VTSS_F_MS_ECPHR_SAM_FLOW_CTRL2_0_CONFIDENTIALITY_OFFSET_6(offs6),
             VTSS_M_MS_ECPHR_SAM_FLOW_CTRL2_0_CONFIDENTIALITY_OFFSET |
                 VTSS_M_MS_ECPHR_SAM_FLOW_CTRL2_0_CONFIDENTIALITY_OFFSET_6);
+    return VTSS_RC_OK;
+}
+
+#define FA_MACSEC_CNT(tgt, addr, p)                                                                \
+    fa_macsec_cnt(vtss_state, REG_ADDR(VTSS_MS_##tgt##_##addr), c == NULL ? NULL : p)
+
+static void fa_macsec_cnt(vtss_state_t *vtss_state, u32 addr, uint64_t *c)
+{
+    u32 val = 0;
+    u64 cnt;
+
+    if (c == NULL) {
+        // Clear counter
+        (void)vtss_fa_wr(vtss_state, addr, val);
+        (void)vtss_fa_wr(vtss_state, addr + 1U, val);
+    } else {
+        // Read counter (MSB, LSB)
+        if (vtss_fa_rd(vtss_state, addr + 1U, &val) == VTSS_RC_OK) {
+            cnt = val;
+            cnt <<= 32U;
+            if (vtss_fa_rd(vtss_state, addr, &val) == VTSS_RC_OK) {
+                cnt += val;
+            }
+            *c += cnt;
+        }
+    }
+}
+
+vtss_rc vtss_cil_mac_sec_secy_port_counters_get(struct vtss_state_s               *vtss_state,
+                                                vtss_mac_sec_secy_t               *e,
+                                                vtss_mac_sec_secy_port_counters_t *c)
+{
+    vtss_mac_sec_port_counters_t *p = NULL;
+    vtss_mac_sec_secy_counters_t *s = NULL;
+    u8                            i = e->sy;
+
+    // Uncontrolled port
+    if (c != NULL) {
+        VTSS_MEMSET(c, 0, sizeof(*c));
+        p = &c->uncontrolled;
+        s = &c->secy;
+    }
+    FA_MACSEC_CNT(ICPHR, IFC0_0_IFINOCTETSUNCONTROLLED_LO(i), &p->in_octets);
+    FA_MACSEC_CNT(ICPHR, IFC0_0_IFINUCASTPKTSUNCONTROLLED_LO(i), &p->in_uc_pkts);
+    FA_MACSEC_CNT(ICPHR, IFC0_0_IFINMULTICASTPKTSUNCONTROLLED_LO(i), &p->in_mc_pkts);
+    FA_MACSEC_CNT(ICPHR, IFC0_0_IFINBROADCASTPKTSUNCONTROLLED_LO(i), &p->in_bc_pkts);
+    FA_MACSEC_CNT(ECPHR, IFC0_0_IFOUTOCTETSUNCONTROLLED_LO(i), &p->out_octets);
+    FA_MACSEC_CNT(ECPHR, IFC0_0_IFOUTUCASTPKTSUNCONTROLLED_LO(i), &p->out_uc_pkts);
+    FA_MACSEC_CNT(ECPHR, IFC0_0_IFOUTMULTICASTPKTSUNCONTROLLED_LO(i), &p->out_mc_pkts);
+    FA_MACSEC_CNT(ECPHR, IFC0_0_IFOUTBROADCASTPKTSUNCONTROLLED_LO(i), &p->out_bc_pkts);
+
+    // Controlled port
+    if (c != NULL) {
+        p = &c->controlled;
+    }
+    FA_MACSEC_CNT(ICPHR, IFC1_0_IFINOCTETSCONTROLLED_LO(i), &p->in_octets);
+    FA_MACSEC_CNT(ICPHR, IFC1_0_IFINUCASTPKTSCONTROLLED_LO(i), &p->in_uc_pkts);
+    FA_MACSEC_CNT(ICPHR, IFC1_0_IFINMULTICASTPKTSCONTROLLED_LO(i), &p->in_mc_pkts);
+    FA_MACSEC_CNT(ICPHR, IFC1_0_IFINBROADCASTPKTSCONTROLLED_LO(i), &p->in_bc_pkts);
+    FA_MACSEC_CNT(ICPHR, SECY_0_INPKTSNOTAG_LO(i), &p->in_discards);
+    FA_MACSEC_CNT(ICPHR, SECY_0_INPKTSBADTAG_LO(i), &p->in_errors);
+    FA_MACSEC_CNT(ICPHR, SECY_0_INPKTSNOSCI_LO(i), &p->in_errors);
+    // UknownSCI not an error
+    // FA_MACSEC_CNT(ICPHR, SECY_0_INPKTSUNKNOWNSCI_LO(i), &p->in_errors);
+    FA_MACSEC_CNT(ICPHR, SECY_0_INPKTSSANOTINUSE_LO(i), &p->in_errors);
+    FA_MACSEC_CNT(ECPHR, IFC0_0_IFOUTOCTETSCONTROLLED_LO(i), &p->out_octets);
+    FA_MACSEC_CNT(ECPHR, IFC1_0_IFOUTUCASTPKTSCONTROLLED_LO(i), &p->out_uc_pkts);
+    FA_MACSEC_CNT(ECPHR, IFC1_0_IFOUTMULTICASTPKTSCONTROLLED_LO(i), &p->out_mc_pkts);
+    FA_MACSEC_CNT(ECPHR, IFC1_0_IFOUTBROADCASTPKTSCONTROLLED_LO(i), &p->out_bc_pkts);
+
+    // SecY counters
+    FA_MACSEC_CNT(ICPHR, SECY_0_INPKTSUNTAGGED_LO(i), &s->in_pkts_untagged);
+    FA_MACSEC_CNT(ICPHR, SECY_0_INPKTSNOTAG_LO(i), &s->in_pkts_no_tag);
+    FA_MACSEC_CNT(ICPHR, SECY_0_INPKTSBADTAG_LO(i), &s->in_pkts_bad_tag);
+    FA_MACSEC_CNT(ICPHR, SECY_0_INPKTSNOSCI_LO(i), &s->in_pkts_no_sci);
+    FA_MACSEC_CNT(ICPHR, SECY_0_INPKTSUNKNOWNSCI_LO(i), &s->in_pkts_unknown_sci);
+    FA_MACSEC_CNT(ICPHR, SECY_0_INPKTSSANOTINUSE_LO(i), &s->in_pkts_no_sa);
+    FA_MACSEC_CNT(ECPHR, SECY_0_OUTPKTSUNTAGGED_LO(i), &s->out_pkts_untagged);
+
     return VTSS_RC_OK;
 }
 
@@ -386,6 +464,7 @@ vtss_rc vtss_cil_mac_sec_tx_sc_status_get(struct vtss_state_s         *vtss_stat
     // State
     VTSS_RC(fa_macsec_tx_sc_state_get(vtss_state, e->sy, &an));
     s->transmitting = (an < VTSS_MAC_SEC_SA_AN_CNT);
+    s->encoding_sa = (s->transmitting ? an : 0U);
 
     // Timestamps
     s->created_time = e->ts.created;
@@ -400,7 +479,7 @@ vtss_rc vtss_cil_mac_sec_rx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec
 {
     u32                       val, upd_seq, iv[3], sa = e->sa;
     vtss_mac_sec_sak_t       *sak = &e->conf.sak;
-    BOOL                      xpn, ext = (sak->len == 32);
+    BOOL                      xpn, ext;
     u8                       *p, sc = e->sc;
     vtss_mac_sec_secy_conf_t *c = &vtss_state->mac_sec.secy_table[e->sy].conf;
     vtss_mac_sec_rx_sa_ctrl_t ctrl = {};
@@ -448,6 +527,7 @@ vtss_rc vtss_cil_mac_sec_rx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec
 
     // SA key
     p = sak->key;
+    ext = (val == 7);
     REG_WR(VTSS_MS_ICPHR_XFORM_REC0_W2(sa), vtss_u32_le_get(p + 0U));
     REG_WR(VTSS_MS_ICPHR_XFORM_REC0_W3(sa), vtss_u32_le_get(p + 4U));
     REG_WR(VTSS_MS_ICPHR_XFORM_REC0_W4(sa), vtss_u32_le_get(p + 8U));
@@ -594,11 +674,33 @@ vtss_rc vtss_cil_mac_sec_rx_sa_status_get(struct vtss_state_s         *vtss_stat
     return VTSS_RC_OK;
 }
 
+vtss_rc vtss_cil_mac_sec_rx_sa_counters_get(struct vtss_state_s           *vtss_state,
+                                            vtss_mac_sec_rx_sa_t          *e,
+                                            vtss_mac_sec_rx_sa_counters_t *c)
+{
+    u8 i = e->sa;
+
+    if (c != NULL) {
+        VTSS_MEMSET(c, 0, sizeof(*c));
+    }
+    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSOK_LO(i), &c->pkts_ok);
+    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSUNCHECKED_LO(i), &c->pkts_unchecked);
+    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSINVALID_LO(i), &c->pkts_invalid);
+    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSNOTVALID_LO(i), &c->pkts_not_valid);
+    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSDELAYED_LO(i), &c->pkts_delayed);
+    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSLATE_LO(i), &c->pkts_late);
+    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSNOTUSINGSA_LO(i), &c->pkts_not_using_sa);
+    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSUNUSEDSA_LO(i), &c->pkts_unused_sa);
+    FA_MACSEC_CNT(ICPHR, SA_0_INOCTETSVALIDATED_LO(i), &c->octets_validated);
+    FA_MACSEC_CNT(ICPHR, SA_0_INOCTETSDECRYPTED_LO(i), &c->octets_decrypted);
+    return VTSS_RC_OK;
+}
+
 vtss_rc vtss_cil_mac_sec_tx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec_tx_sa_t *e)
 {
     u32                       val, iv[2];
     vtss_mac_sec_sak_t       *sak = &e->conf.sak;
-    BOOL                      xpn, ext = (sak->len == 32);
+    BOOL                      xpn, ext;
     u8                       *p, sy = e->sy, sa = e->sa;
     vtss_mac_sec_secy_t      *s = &vtss_state->mac_sec.secy_table[sy];
     vtss_mac_sec_secy_conf_t *c = &s->conf;
@@ -647,6 +749,7 @@ vtss_rc vtss_cil_mac_sec_tx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec
 
     // SA key
     p = sak->key;
+    ext = (val == 7);
     REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W2(sa), vtss_u32_le_get(p + 0U));
     REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W3(sa), vtss_u32_le_get(p + 4U));
     REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W4(sa), vtss_u32_le_get(p + 8U));
@@ -756,12 +859,25 @@ vtss_rc vtss_cil_mac_sec_tx_sa_status_get(struct vtss_state_s         *vtss_stat
     REG_RD(VTSS_MS_ECPHR_XFORM_REC0_W15(e->sa), &pn.msb);
     s->next_pn = fa_macsec_pn_get(pn);
 
-    s->confidentiality = e->conf.confidentiality;
-
     // Timestamps
     s->created_time = e->ts.created;
     s->started_time = e->ts.started;
     s->stopped_time = e->ts.stopped;
+    return VTSS_RC_OK;
+}
+
+vtss_rc vtss_cil_mac_sec_tx_sa_counters_get(struct vtss_state_s           *vtss_state,
+                                            vtss_mac_sec_tx_sa_t          *e,
+                                            vtss_mac_sec_tx_sa_counters_t *c)
+{
+    u8 i = e->sa;
+
+    if (c != NULL) {
+        VTSS_MEMSET(c, 0, sizeof(*c));
+    }
+    FA_MACSEC_CNT(ECPHR, SA_0_OUTPKTSTOOLONG_LO(i), &c->pkts_too_long);
+    FA_MACSEC_CNT(ECPHR, SA_0_OUTPKTSENCRYPTEDPROTECTED_LO(i), &c->pkts_prot_encr);
+    FA_MACSEC_CNT(ECPHR, SA_0_OUTOCTETSENCRYPTEDPROTECTED_LO(i), &c->octets_prot_encr);
     return VTSS_RC_OK;
 }
 
@@ -876,7 +992,7 @@ typedef struct {
 } fa_macsec_pr_t;
 
 #define FA_DEBUG_MACSEC_CNT(buf, tgt, addr, name)                                                  \
-    fa_debug_macsec_cnt(buf, REG_ADDR(VTSS_##tgt##_##addr), name)
+    fa_debug_macsec_cnt(buf, REG_ADDR(VTSS_MS_##tgt##_##addr), name)
 
 static void fa_debug_macsec_cnt(fa_macsec_pr_t *t, u32 addr, const char *name)
 {
@@ -929,23 +1045,23 @@ static vtss_rc fa_debug_macsec_icphr(vtss_state_t                  *vtss_state,
         }
         VTSS_FMT(t.buf, "MS_ICPHR:SECY_COUNTERS[%u]", i);
         t.hdr = TRUE;
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, SECY_0_TRANSFORMERRPKTS_LO(i), "TransErrPkts");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, SECY_0_INPKTSCTRL_LO(i), "InPktsCtrl");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, SECY_0_INPKTSUNTAGGED_LO(i), "InPktsUntagged");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, SECY_0_INPKTSNOTAG_LO(i), "InPktsNoTag");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, SECY_0_INPKTSBADTAG_LO(i), "InPktsBadTag");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, SECY_0_INPKTSNOSCI_LO(i), "InPktsNoSCI");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, SECY_0_INPKTSUNKNOWNSCI_LO(i), "InPktsUnknownSCI");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, SECY_0_INPKTSTAGGEDCTRL_LO(i), "InPktsTaggedCtrl");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, SECY_0_INPKTSSANOTINUSE_LO(i), "InPktsSANotInUse");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, IFC0_0_IFINOCTETSUNCONTROLLED_LO(i), "InOctsUnctrl");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, IFC0_0_IFINUCASTPKTSUNCONTROLLED_LO(i), "InUcUnctrl");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, IFC0_0_IFINMULTICASTPKTSUNCONTROLLED_LO(i), "InMcUnctrl");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, IFC0_0_IFINBROADCASTPKTSUNCONTROLLED_LO(i), "InBcUnctrl");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, IFC1_0_IFINOCTETSCONTROLLED_LO(i), "InOctsCtrl");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, IFC1_0_IFINUCASTPKTSCONTROLLED_LO(i), "InUcCtrl");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, IFC1_0_IFINMULTICASTPKTSCONTROLLED_LO(i), "InMcCtrl");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, IFC1_0_IFINBROADCASTPKTSCONTROLLED_LO(i), "InBcCtrl");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, SECY_0_TRANSFORMERRPKTS_LO(i), "TransErrPkts");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, SECY_0_INPKTSCTRL_LO(i), "InPktsCtrl");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, SECY_0_INPKTSUNTAGGED_LO(i), "InPktsUntagged");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, SECY_0_INPKTSNOTAG_LO(i), "InPktsNoTag");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, SECY_0_INPKTSBADTAG_LO(i), "InPktsBadTag");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, SECY_0_INPKTSNOSCI_LO(i), "InPktsNoSCI");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, SECY_0_INPKTSUNKNOWNSCI_LO(i), "InPktsUnknownSCI");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, SECY_0_INPKTSTAGGEDCTRL_LO(i), "InPktsTaggedCtrl");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, SECY_0_INPKTSSANOTINUSE_LO(i), "InPktsSANotInUse");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, IFC0_0_IFINOCTETSUNCONTROLLED_LO(i), "InOctsUnctrl");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, IFC0_0_IFINUCASTPKTSUNCONTROLLED_LO(i), "InUcUnctrl");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, IFC0_0_IFINMULTICASTPKTSUNCONTROLLED_LO(i), "InMcUnctrl");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, IFC0_0_IFINBROADCASTPKTSUNCONTROLLED_LO(i), "InBcUnctrl");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, IFC1_0_IFINOCTETSCONTROLLED_LO(i), "InOctsCtrl");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, IFC1_0_IFINUCASTPKTSCONTROLLED_LO(i), "InUcCtrl");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, IFC1_0_IFINMULTICASTPKTSCONTROLLED_LO(i), "InMcCtrl");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, IFC1_0_IFINBROADCASTPKTSCONTROLLED_LO(i), "InBcCtrl");
         if (!t.hdr) {
             pr("\n");
         }
@@ -1030,16 +1146,16 @@ static vtss_rc fa_debug_macsec_icphr(vtss_state_t                  *vtss_state,
         }
         VTSS_FMT(t.buf, "MS_ICPHR:SA_COUNTERS[%u]", i);
         t.hdr = TRUE;
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, SA_0_INOCTETSDECRYPTED_LO(i), "InOctsDecrypt");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, SA_0_INOCTETSVALIDATED_LO(i), "InOctsValidated");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, SA_0_INPKTSUNCHECKED_LO(i), "InPktsUnchecked");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, SA_0_INPKTSDELAYED_LO(i), "InPktsDelayed");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, SA_0_INPKTSLATE_LO(i), "InPktsLate");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, SA_0_INPKTSOK_LO(i), "InPktsOk");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, SA_0_INPKTSINVALID_LO(i), "InPktsInvalid");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, SA_0_INPKTSNOTVALID_LO(i), "InPktsNotvalid");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, SA_0_INPKTSNOTUSINGSA_LO(i), "InPktsNotUsingSA");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ICPHR, SA_0_INPKTSUNUSEDSA_LO(i), "InPktsUnUsedSA");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, SA_0_INOCTETSDECRYPTED_LO(i), "InOctsDecrypt");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, SA_0_INOCTETSVALIDATED_LO(i), "InOctsValidated");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, SA_0_INPKTSUNCHECKED_LO(i), "InPktsUnchecked");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, SA_0_INPKTSDELAYED_LO(i), "InPktsDelayed");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, SA_0_INPKTSLATE_LO(i), "InPktsLate");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, SA_0_INPKTSOK_LO(i), "InPktsOk");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, SA_0_INPKTSINVALID_LO(i), "InPktsInvalid");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, SA_0_INPKTSNOTVALID_LO(i), "InPktsNotvalid");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, SA_0_INPKTSNOTUSINGSA_LO(i), "InPktsNotUsingSA");
+        FA_DEBUG_MACSEC_CNT(&t, ICPHR, SA_0_INPKTSUNUSEDSA_LO(i), "InPktsUnUsedSA");
         if (!t.hdr) {
             pr("\n");
         }
@@ -1108,21 +1224,19 @@ static vtss_rc fa_debug_macsec_ecphr(vtss_state_t      *vtss_state,
         }
         VTSS_FMT(t.buf, "MS_ECPHR:SECY_COUNTERS[%u]", i);
         t.hdr = TRUE;
-        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, SECY_0_TRANSFORMERRPKTS_LO(i), "TransErrPkts");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, SECY_0_OUTPKTSCTRL_LO(i), "OutPktsCtrl");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, SECY_0_OUTPKTSUNTAGGED_LO(i), "OutPktsUntagged");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, SECY_0_OUTPKTSSANOTINUSE_LO(i), "OutPktsSANotInUse");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, IFC0_0_IFOUTOCTETSUNCONTROLLED_LO(i), "OutOctsUnctrl");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, IFC0_0_IFOUTOCTETSCONTROLLED_LO(i), "OutOctsCtrl");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, IFC0_0_IFOUTUCASTPKTSUNCONTROLLED_LO(i), "OutUcUnctrl");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, IFC0_0_IFOUTMULTICASTPKTSUNCONTROLLED_LO(i),
-                            "OutMcUnctrl");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, IFC0_0_IFOUTBROADCASTPKTSUNCONTROLLED_LO(i),
-                            "OutBcUnctrl");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, IFC1_0_IFOUTOCTETSCOMMON_LO(i), "OutOctsCommon");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, IFC1_0_IFOUTUCASTPKTSCONTROLLED_LO(i), "OutUcCtrl");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, IFC1_0_IFOUTMULTICASTPKTSCONTROLLED_LO(i), "OutMcCtrl");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, IFC1_0_IFOUTBROADCASTPKTSCONTROLLED_LO(i), "OutBcCtrl");
+        FA_DEBUG_MACSEC_CNT(&t, ECPHR, SECY_0_TRANSFORMERRPKTS_LO(i), "TransErrPkts");
+        FA_DEBUG_MACSEC_CNT(&t, ECPHR, SECY_0_OUTPKTSCTRL_LO(i), "OutPktsCtrl");
+        FA_DEBUG_MACSEC_CNT(&t, ECPHR, SECY_0_OUTPKTSUNTAGGED_LO(i), "OutPktsUntagged");
+        FA_DEBUG_MACSEC_CNT(&t, ECPHR, SECY_0_OUTPKTSSANOTINUSE_LO(i), "OutPktsSANotInUse");
+        FA_DEBUG_MACSEC_CNT(&t, ECPHR, IFC0_0_IFOUTOCTETSUNCONTROLLED_LO(i), "OutOctsUnctrl");
+        FA_DEBUG_MACSEC_CNT(&t, ECPHR, IFC0_0_IFOUTOCTETSCONTROLLED_LO(i), "OutOctsCtrl");
+        FA_DEBUG_MACSEC_CNT(&t, ECPHR, IFC0_0_IFOUTUCASTPKTSUNCONTROLLED_LO(i), "OutUcUnctrl");
+        FA_DEBUG_MACSEC_CNT(&t, ECPHR, IFC0_0_IFOUTMULTICASTPKTSUNCONTROLLED_LO(i), "OutMcUnctrl");
+        FA_DEBUG_MACSEC_CNT(&t, ECPHR, IFC0_0_IFOUTBROADCASTPKTSUNCONTROLLED_LO(i), "OutBcUnctrl");
+        FA_DEBUG_MACSEC_CNT(&t, ECPHR, IFC1_0_IFOUTOCTETSCOMMON_LO(i), "OutOctsCommon");
+        FA_DEBUG_MACSEC_CNT(&t, ECPHR, IFC1_0_IFOUTUCASTPKTSCONTROLLED_LO(i), "OutUcCtrl");
+        FA_DEBUG_MACSEC_CNT(&t, ECPHR, IFC1_0_IFOUTMULTICASTPKTSCONTROLLED_LO(i), "OutMcCtrl");
+        FA_DEBUG_MACSEC_CNT(&t, ECPHR, IFC1_0_IFOUTBROADCASTPKTSCONTROLLED_LO(i), "OutBcCtrl");
         if (!t.hdr) {
             pr("\n");
         }
@@ -1182,10 +1296,10 @@ static vtss_rc fa_debug_macsec_ecphr(vtss_state_t      *vtss_state,
         }
         VTSS_FMT(t.buf, "MS_ECPHR:SA_COUNTERS[%u]", i);
         t.hdr = TRUE;
-        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, SA_0_OUTOCTETSENCRYPTEDPROTECTED_LO(i), "OutOctsEncrypt");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, SA_0_OUTPKTSENCRYPTEDPROTECTED_LO(i), "OutPktsEncrypt");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, SA_0_OUTPKTSTOOLONG_LO(i), "OutPktsTooLong");
-        FA_DEBUG_MACSEC_CNT(&t, MS_ECPHR, SA_0_OUTPKTSSANOTINUSE_LO(i), "OutktsSANotInUse");
+        FA_DEBUG_MACSEC_CNT(&t, ECPHR, SA_0_OUTOCTETSENCRYPTEDPROTECTED_LO(i), "OutOctsEncrypt");
+        FA_DEBUG_MACSEC_CNT(&t, ECPHR, SA_0_OUTPKTSENCRYPTEDPROTECTED_LO(i), "OutPktsEncrypt");
+        FA_DEBUG_MACSEC_CNT(&t, ECPHR, SA_0_OUTPKTSTOOLONG_LO(i), "OutPktsTooLong");
+        FA_DEBUG_MACSEC_CNT(&t, ECPHR, SA_0_OUTPKTSSANOTINUSE_LO(i), "OutktsSANotInUse");
         if (!t.hdr) {
             pr("\n");
         }

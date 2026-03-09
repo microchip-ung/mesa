@@ -240,6 +240,16 @@ def check_hash(name, val, exp)
     end
 end
 
+def check_hash_def(name, val, exp, d = 0)
+    exp = exp.transform_keys(&:to_s)
+    val.each do |k, e|
+        v = val2str(e)
+        e = exp[k]
+        e = val2str(e == nil ? d : e)
+        check_val_str("#{name}[:#{k}]", v, e)
+    end
+end
+
 def cmd_tag_push(tag)
     cmd = ""
     if (tag.key?:tpid and tag[:tpid] != 0)

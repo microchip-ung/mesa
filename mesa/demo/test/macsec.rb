@@ -195,12 +195,13 @@ def macsec_test(t)
             sec = e[:sec]
             if (sec != nil)
                 # MACsec frame
+                ver = fld_get(sec, :ver, 0)
                 enc = fld_get(sec, :enc, 1)
                 chg = fld_get(sec, :chg, enc)
                 an = fld_get(sec, :an)
                 sci = fld_get(sec, :sci, "")
                 # TCI: E/C/AN
-                tci = ((enc << 3) + (chg << 2) + an)
+                tci = ((ver << 7) + (enc << 3) + (chg << 2) + an)
                 case sci
                 when "exp"
                     # Experimental, SCI = (BC, 0xffff)
@@ -290,7 +291,26 @@ def macsec_test(t)
         $ts.pc.try(cmd + cmd_add)
     end
 
-    # Rx SC Status
+    # SecY port status and counters
+    secy_tab.each do |e|
+        port = $ts.dut.p[fld_get(e, :idx)]
+        port_id = fld_get(e, :port_id, port_id_def)
+        mport = { port_no: port, port_id: port_id}
+        st = fld_get(e, :st, nil)
+        if (st != nil)
+            s = $ts.dut.call("mesa_mac_sec_secy_port_status_get", mport)
+            check_hash("secy(#{port})[:controlled]", s["controlled"], st)
+        end
+        ct = fld_get(e, :ct, nil)
+        if (ct != nil)
+            c = $ts.dut.call("mesa_mac_sec_secy_counters_get", mport)
+            check_hash_def("cnt(#{port})[:uncontrolled]", c["uncontrolled"], fld_get(ct, :up, {}))
+            check_hash_def("cnt(#{port})[:controlled]", c["controlled"], fld_get(ct, :cp, {}))
+            check_hash_def("cnt(#{port})[:secy]", c["secy"], fld_get(ct, :sy, {}))
+        end
+    end
+
+    # Rx SC status
     rxsc_tab.each do |e|
         st = fld_get(e, :st, nil)
         next if st == nil
@@ -305,10 +325,8 @@ def macsec_test(t)
         check_hash("rx_sc(#{port})", s, st)
     end
 
-    # Rx SA Status
+    # Rx SA status and counters
     rxsa_tab.each do |e|
-        st = fld_get(e, :st, nil)
-        next if st == nil
         port = $ts.dut.p[fld_get(e, :idx)]
         port_id = fld_get(e, :secy_port_id, port_id_def)
         mport = { port_no: port, port_id: port_id}
@@ -317,11 +335,19 @@ def macsec_test(t)
         sci["mac_addr"] = { "addr": mac }
         sci["port_id"] = fld_get(e, :port_id, port_id_def)
         an = fld_get(e, :an)
-        s = $ts.dut.call("mesa_mac_sec_rx_sa_status_get", mport, sci, an)
-        check_hash("rx_sa(#{port}, #{an})", s, st)
+        st = fld_get(e, :st, nil)
+        if (st != nil)
+            s = $ts.dut.call("mesa_mac_sec_rx_sa_status_get", mport, sci, an)
+            check_hash("rx_sa(#{port}, #{an})", s, st)
+        end
+        ct = fld_get(e, :ct, nil)
+        if (ct != nil)
+            c = $ts.dut.call("mesa_mac_sec_rx_sa_counters_get", mport, sci, an)
+            check_hash_def("cnt(#{port})[:rx_sa]", c, ct)
+        end
     end
 
-    # Tx SC Status
+    # Tx SC status
     txsc_tab.each do |e|
         st = fld_get(e, :st, nil)
         next if st == nil
@@ -332,16 +358,22 @@ def macsec_test(t)
         check_hash("tx_sc(#{port})", s, st)
     end
 
-    # Tx SA Status
+    # Tx SA status and counters
     txsa_tab.each do |e|
-        st = fld_get(e, :st, nil)
-        next if st == nil
         port = $ts.dut.p[fld_get(e, :idx)]
         port_id = fld_get(e, :secy_port_id, port_id_def)
         mport = { port_no: port, port_id: port_id}
         an = fld_get(e, :an)
-        s = $ts.dut.call("mesa_mac_sec_tx_sa_status_get", mport, an)
-        check_hash("tx_sa(#{port}, #{an})", s, st)
+        st = fld_get(e, :st, nil)
+        if (st != nil)
+            s = $ts.dut.call("mesa_mac_sec_tx_sa_status_get", mport, an)
+            check_hash("tx_sa(#{port}, #{an})", s, st)
+        end
+        ct = fld_get(e, :ct, nil)
+        if (ct != nil)
+            c = $ts.dut.call("mesa_mac_sec_tx_sa_counters_get", mport, an)
+            check_hash_def("cnt(#{port})[:tx_sa]", c, ct)
+        end
     end
 
     # Return here when debugging a test
@@ -371,19 +403,26 @@ test_table =
     },
     {
         txt: "rx-controlled-port-disabled",
-        secy: [{ctrl: nil}],
+        secy: [{ctrl: nil, st: {mac_enabled: false, mac_operational: false}}],
         frm: [{drop: true, fwd: [{idx_tx: 0}]}],
     },
     {
         txt: "rx-controlled-port-enabled",
-        secy: [{val_frm: "DISABLED"}],
+        secy: [{val_frm: "DISABLED",
+                ct: {up: {in_octets: 60, in_bc_pkts: 1},
+                     cp: {in_octets: 60, in_bc_pkts: 1},
+                     sy: {in_pkts_untagged: 1}}}],
         frm: [{fwd: [{idx_tx: 0}]}],
     },
     {
         txt: "rx-uncontrolled-port",
         npi: 1,
-        secy: [{ctrl: nil}],
-        frm: [{drop: true, dmac: "0180c2000003", et: "888e", fwd: [{idx_tx: 0}, {idx_rx: 1, ifh_rx: 0}]}],
+        secy: [{ctrl: nil,
+                ct: {up: {in_octets: 60, in_mc_pkts: 1},
+                     cp: {in_discards: 1},
+                     sy: {in_pkts_no_tag: 1}}}],
+        frm: [{drop: true, dmac: "0180c2000003", et: "888e",
+               fwd: [{idx_tx: 0}, {idx_rx: 1, ifh_rx: 0}]}],
     },
     {
         txt: "rx-unsec",
@@ -392,9 +431,11 @@ test_table =
     },
     {
         txt: "rx-sci-def-sec-128",
-        secy: [{}],
+        secy: [{ct: {up: {in_octets: 84, in_bc_pkts: 1},
+                     cp: {in_octets: 60, in_bc_pkts: 1},
+                     sy: {}}}],
         rxsc: [{st: {receiving: true}}],
-        rxsa: [{}],
+        rxsa: [{ct: {pkts_ok: 1, octets_decrypted: 48}}],
         frm: [{fwd: [{idx_tx: 0, sec: {}}]}],
     },
     {
@@ -462,7 +503,9 @@ test_table =
         txt: "rx-replay-protect-enable",
         secy: [{rep_win: 3}],
         rxsc: [{}],
-        rxsa: [{next_pn: 10, st: {in_use: true, next_pn: 11, lowest_pn: 8}}],
+        rxsa: [{next_pn: 10,
+                st: {in_use: true, next_pn: 11, lowest_pn: 8},
+                ct: {pkts_ok: 2, pkts_late: 1, octets_decrypted: 144}}],
         frm: [{drop: true, fwd: [{idx_tx: 0, sec: {pn: 6}}]},
               {fwd: [{idx_tx: 0, sec: {pn: 8}}]},
               {fwd: [{idx_tx: 0, sec: {pn: 10}}]}],
@@ -485,20 +528,24 @@ test_table =
     },
     {
         txt: "tx-controlled-port-enabled",
-        secy: [{prot_frm: false}],
+        secy: [{prot_frm: false,
+                ct: {cp: {out_octets: 60, out_bc_pkts: 1},
+                     sy: {out_pkts_untagged: 1}}}],
         frm: [{fwd: [{idx_tx: 1}]}],
     },
     {
         txt: "tx-uncontrolled-port",
         npi: 1,
-        secy: [{}],
-        frm: [{drop: true, dmac: "0180c2000003", et: "888e", fwd: [{idx_tx: 1, ifh_tx: 0}, {idx_rx: 0}]}],
+        secy: [{ct: {up: {out_octets: 60, out_mc_pkts: 1}}}],
+        frm: [{drop: true, dmac: "0180c2000003", et: "888e",
+               fwd: [{idx_tx: 1, ifh_tx: 0}, {idx_rx: 0}]}],
     },
     {
         txt: "tx-sci-def-sec-128",
-        secy: [{}],
+        secy: [{ct: {cp: {out_octets: 60, out_bc_pkts: 1}}}],
         txsc: [{st: {transmitting: true}}],
-        txsa: [{st: {in_use: true}}],
+        txsa: [{st: {in_use: true},
+                ct: {pkts_prot_encr: 1, octets_prot_encr: 48}}],
         frm: [{fwd: [{idx_tx: 1},{idx_rx: 0, sec: {}}]}],
     },
     {
@@ -567,7 +614,8 @@ test_table =
     {
         # 2xSecY, 4xRxSC, 8xRxSA, 2xTxSC, 4xTxSA
         txt: "rx-tx-conf-status",
-        secy: [{idx: 0}, {idx: 1}],
+        secy: [{idx: 0, st: {mac_enabled: true, mac_operational: true}},
+               {idx: 1, st: {mac_enabled: true, mac_operational: true}}],
         rxsc: [{idx: 0, st: {receiving: true}},
                {idx: 0, sci_port_id: 2, st: {receiving: true}},
                {idx: 1, st: {receiving: true}},
@@ -580,9 +628,44 @@ test_table =
                {idx: 1, an: 1, st: {in_use: true}},
                {idx: 1, sci_port_id: 2, st: {in_use: true}},
                {idx: 1, sci_port_id: 2, an: 1, st: {in_use: true}}],
-        txsc: [{idx: 0, st: {transmitting: true}}, {idx: 1, st: {transmitting: true}}],
+        txsc: [{idx: 0, st: {transmitting: true, encoding_sa: 1}},
+               {idx: 1, st: {transmitting: true, encoding_sa: 1}}],
         txsa: [{idx: 0, st: {in_use: false}}, {idx: 0, an: 1, st: {in_use: true}},
                {idx: 1, st: {in_use: false}}, {idx: 1, an: 1, st: {in_use: true}}],
+    },
+    {
+        txt: "rx-strict-counters",
+        secy: [{idx: 0,
+                ct: {up: {in_octets: 320, in_uc_pkts: 1, in_bc_pkts: 3},
+                     cp: {in_discards: 1, in_errors: 3},
+                     sy: {in_pkts_no_tag: 1, in_pkts_bad_tag: 1, in_pkts_no_sci: 1, in_pkts_no_sa: 1}}}],
+        rxsc: [{}],
+        rxsa: [{ct: {pkts_not_using_sa: 1}}],
+        frm: [
+            # in_octets: 60+0, uc_pkts: 1+0, in_discards: 1, no_tag: 1
+            {drop: true, dmac: "000000000010", fwd: [{idx_tx: 0}]},
+            # in_octets: 84+0, bc_pkts: 1+0, in_errors: 1, bad_tag: 1
+            {drop: true, fwd: [{idx_tx: 0, sec: {ver: 1}}]},
+            # in_octets: 92+0, bc_pkts: 1+0, in_errors: 1, no_sci: 1,
+            {drop: true, fwd: [{idx_tx: 0, sec: {sci: "1122334455667788"}}]},
+            # in_octets: 84+0, bc_pkts: 1+0, in_errors: 1, no_sa: 1,
+            {drop: true, fwd: [{idx_tx: 0, sec: {an: 1}}]},
+        ],
+    },
+    {
+        txt: "rx-no-check-counters",
+        secy: [{idx: 0, val_frm: "DISABLED",
+                ct: {up: {in_octets: 152, in_bc_pkts: 2, in_pkts_untagged: 1},
+                     cp: {in_octets: 120, in_bc_pkts: 2, in_pkts_unknown_sci: 1},
+                     sy: {in_pkts_untagged: 1, in_pkts_unknown_sci: 1}}}],
+        rxsc: [{}],
+        rxsa: [{ct: {}}],
+        frm: [
+            # in_octets: 60+60, bc_pkts: 1+1, in_pkts_untagged: 1
+            {fwd: [{idx_tx: 0}]},
+            # in_octets: 92+60, bc_pkts: 1+1, in_pkts_unknown_sci: 1
+            {fwd: [{idx_tx: 0, sec: {enc: 0, sci: "1122334455667788"}}]},
+        ],
     },
 ]
 

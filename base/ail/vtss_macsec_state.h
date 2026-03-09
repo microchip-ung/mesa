@@ -81,6 +81,9 @@ typedef struct {
 vtss_rc vtss_mac_sec_inst_create(struct vtss_state_s *vtss_state);
 
 vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac_sec_secy_t *e);
+vtss_rc vtss_cil_mac_sec_secy_port_counters_get(struct vtss_state_s               *vtss_state,
+                                                vtss_mac_sec_secy_t               *e,
+                                                vtss_mac_sec_secy_port_counters_t *c);
 vtss_rc vtss_cil_mac_sec_rx_sc_set(struct vtss_state_s *vtss_state, vtss_mac_sec_rx_sc_t *e);
 vtss_rc vtss_cil_mac_sec_rx_sc_status_get(struct vtss_state_s         *vtss_state,
                                           vtss_mac_sec_rx_sc_t        *e,
@@ -92,6 +95,9 @@ vtss_rc vtss_cil_mac_sec_rx_sa_ctrl_set(struct vtss_state_s             *vtss_st
 vtss_rc vtss_cil_mac_sec_rx_sa_status_get(struct vtss_state_s         *vtss_state,
                                           vtss_mac_sec_rx_sa_t        *e,
                                           vtss_mac_sec_rx_sa_status_t *s);
+vtss_rc vtss_cil_mac_sec_rx_sa_counters_get(struct vtss_state_s           *vtss_state,
+                                            vtss_mac_sec_rx_sa_t          *e,
+                                            vtss_mac_sec_rx_sa_counters_t *c);
 vtss_rc vtss_cil_mac_sec_tx_sc_set(struct vtss_state_s *vtss_state, vtss_mac_sec_tx_sc_t *e);
 vtss_rc vtss_cil_mac_sec_tx_sc_status_get(struct vtss_state_s         *vtss_state,
                                           vtss_mac_sec_tx_sc_t        *e,
@@ -103,6 +109,9 @@ vtss_rc vtss_cil_mac_sec_tx_sa_ctrl_set(struct vtss_state_s             *vtss_st
 vtss_rc vtss_cil_mac_sec_tx_sa_status_get(struct vtss_state_s         *vtss_state,
                                           vtss_mac_sec_tx_sa_t        *e,
                                           vtss_mac_sec_tx_sa_status_t *s);
+vtss_rc vtss_cil_mac_sec_tx_sa_counters_get(struct vtss_state_s           *vtss_state,
+                                            vtss_mac_sec_tx_sa_t          *e,
+                                            vtss_mac_sec_tx_sa_counters_t *c);
 
 // Debug action flags
 #define VTSS_MAC_SEC_DBG_ALL     0xffU

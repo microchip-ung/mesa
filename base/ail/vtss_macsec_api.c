@@ -131,6 +131,42 @@ vtss_rc vtss_mac_sec_secy_conf_get(const vtss_inst_t         inst,
     return rc;
 }
 
+// Delete Rx SA, clearing counters
+static vtss_rc vtss_mac_sec_rx_sa_clr(vtss_state_t *vtss_state, vtss_mac_sec_rx_sa_t *e)
+{
+    vtss_rc rc1, rc2;
+
+    e->enable = FALSE;
+    rc1 = vtss_cil_mac_sec_rx_sa_set(vtss_state, e);
+    rc2 = vtss_cil_mac_sec_rx_sa_counters_get(vtss_state, e, NULL);
+    return (rc1 == VTSS_RC_OK ? rc2 : rc1);
+}
+
+// Delete Rx SC
+static vtss_rc vtss_mac_sec_rx_sc_clr(vtss_state_t *vtss_state, vtss_mac_sec_rx_sc_t *e)
+{
+    e->enable = FALSE;
+    return vtss_cil_mac_sec_rx_sc_set(vtss_state, e);
+}
+
+// Delete Tx SA, clearing counters
+static vtss_rc vtss_mac_sec_tx_sa_clr(vtss_state_t *vtss_state, vtss_mac_sec_tx_sa_t *e)
+{
+    vtss_rc rc1, rc2;
+
+    e->enable = FALSE;
+    rc1 = vtss_cil_mac_sec_tx_sa_set(vtss_state, e);
+    rc2 = vtss_cil_mac_sec_tx_sa_counters_get(vtss_state, e, NULL);
+    return (rc1 == VTSS_RC_OK ? rc2 : rc1);
+}
+
+// Delete Rx SC
+static vtss_rc vtss_mac_sec_tx_sc_clr(vtss_state_t *vtss_state, vtss_mac_sec_tx_sc_t *e)
+{
+    e->enable = FALSE;
+    return vtss_cil_mac_sec_tx_sc_set(vtss_state, e);
+}
+
 // Delete SecY entity configuration
 vtss_rc vtss_mac_sec_secy_conf_del(const vtss_inst_t inst, vtss_mac_sec_port_t port)
 {
@@ -149,8 +185,7 @@ vtss_rc vtss_mac_sec_secy_conf_del(const vtss_inst_t inst, vtss_mac_sec_port_t p
             for (i = 0; i < VTSS_MAC_SEC_RX_SA_CNT; i++) {
                 vtss_mac_sec_rx_sa_t *d = &vtss_state->mac_sec.rx_sa_table[i];
                 if (d->enable && d->sy == e->sy) {
-                    d->enable = FALSE;
-                    rc2 = vtss_cil_mac_sec_rx_sa_set(vtss_state, d);
+                    rc2 = vtss_mac_sec_rx_sa_clr(vtss_state, d);
                     if (rc2 != VTSS_RC_OK) {
                         rc = rc2;
                     }
@@ -161,8 +196,7 @@ vtss_rc vtss_mac_sec_secy_conf_del(const vtss_inst_t inst, vtss_mac_sec_port_t p
             for (i = 0; i < VTSS_MAC_SEC_RX_SC_CNT; i++) {
                 vtss_mac_sec_rx_sc_t *d = &vtss_state->mac_sec.rx_sc_table[i];
                 if (d->enable && d->sy == e->sy) {
-                    d->enable = FALSE;
-                    rc2 = vtss_cil_mac_sec_rx_sc_set(vtss_state, d);
+                    rc2 = vtss_mac_sec_rx_sc_clr(vtss_state, d);
                     if (rc2 != VTSS_RC_OK) {
                         rc = rc2;
                     }
@@ -173,8 +207,7 @@ vtss_rc vtss_mac_sec_secy_conf_del(const vtss_inst_t inst, vtss_mac_sec_port_t p
             for (i = 0; i < VTSS_MAC_SEC_TX_SA_CNT; i++) {
                 vtss_mac_sec_tx_sa_t *d = &vtss_state->mac_sec.tx_sa_table[i];
                 if (d->enable && d->sy == e->sy) {
-                    d->enable = FALSE;
-                    rc2 = vtss_cil_mac_sec_tx_sa_set(vtss_state, d);
+                    rc2 = vtss_mac_sec_tx_sa_clr(vtss_state, d);
                     if (rc2 != VTSS_RC_OK) {
                         rc = rc2;
                     }
@@ -185,12 +218,17 @@ vtss_rc vtss_mac_sec_secy_conf_del(const vtss_inst_t inst, vtss_mac_sec_port_t p
             for (i = 0; i < VTSS_MAC_SEC_TX_SC_CNT; i++) {
                 vtss_mac_sec_tx_sc_t *d = &vtss_state->mac_sec.tx_sc_table[i];
                 if (d->enable && d->sy == e->sy) {
-                    d->enable = FALSE;
-                    rc2 = vtss_cil_mac_sec_tx_sc_set(vtss_state, d);
+                    rc2 = vtss_mac_sec_tx_sc_clr(vtss_state, d);
                     if (rc2 != VTSS_RC_OK) {
                         rc = rc2;
                     }
                 }
+            }
+
+            // Clear counters
+            rc2 = vtss_cil_mac_sec_secy_port_counters_get(vtss_state, e, NULL);
+            if (rc2 != VTSS_RC_OK) {
+                rc = rc2;
             }
 
             // Delete SecY
@@ -255,7 +293,89 @@ vtss_rc vtss_mac_sec_secy_port_status_get(const vtss_inst_t                inst,
                                           vtss_mac_sec_port_t              port,
                                           vtss_mac_sec_secy_port_status_t *status)
 {
-    return VTSS_RC_OK;
+    vtss_state_t               *vtss_state;
+    vtss_rc                     rc;
+    vtss_mac_sec_secy_t        *e;
+    vtss_mac_sec_port_status_t *u, *c;
+    vtss_mac_sec_tx_sc_t       *t;
+    vtss_mac_sec_tx_sc_status_t ts;
+    vtss_mac_sec_rx_sc_t       *r;
+    vtss_mac_sec_rx_sc_status_t rs;
+    u16                         i;
+    BOOL                        ena = FALSE;
+
+    VTSS_ENTER();
+    if ((rc = vtss_inst_port_no_check(inst, &vtss_state, port.port_no)) == VTSS_RC_OK) {
+        e = vtss_mac_sec_secy_lookup(vtss_state, port);
+        if (e == NULL) {
+            rc = VTSS_RC_ERROR;
+        } else {
+            // Uncontrolled status (10.7.2)
+            u = &status->uncontrolled;
+            u->mac_enabled = !vtss_state->port.conf[port.port_no].power_down;
+            u->mac_operational = vtss_state->l2.port_state[port.port_no];
+
+            // Controlled port status (10.7.4)
+            c = &status->controlled;
+            if (e->ctrl_enable && u->mac_enabled) {
+                // Look for transmitting SC
+                for (i = 0; i < VTSS_MAC_SEC_TX_SC_CNT; i++) {
+                    t = &vtss_state->mac_sec.tx_sc_table[i];
+                    if (t->enable && t->sy == e->sy) {
+                        if (vtss_cil_mac_sec_tx_sc_status_get(vtss_state, t, &ts) == VTSS_RC_OK) {
+                            ena = ts.transmitting;
+                        }
+                        break;
+                    }
+                }
+            }
+            if (ena) {
+                // Look for receiving SC
+                ena = FALSE;
+                for (i = 0; i < VTSS_MAC_SEC_RX_SC_CNT; i++) {
+                    r = &vtss_state->mac_sec.rx_sc_table[i];
+                    if (r->enable && r->sy == e->sy) {
+                        if (vtss_cil_mac_sec_rx_sc_status_get(vtss_state, r, &rs) == VTSS_RC_OK) {
+                            if (rs.receiving) {
+                                ena = TRUE;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            c->mac_enabled = ena;
+            c->mac_operational = (ena && u->mac_operational);
+        }
+    }
+    VTSS_EXIT();
+    return rc;
+}
+
+vtss_rc vtss_mac_sec_secy_counters_get(const vtss_inst_t                  inst,
+                                       vtss_mac_sec_port_t                port,
+                                       vtss_mac_sec_secy_port_counters_t *cnt)
+{
+    vtss_state_t        *vtss_state;
+    vtss_rc              rc;
+    vtss_mac_sec_secy_t *e;
+
+    VTSS_ENTER();
+    if ((rc = vtss_inst_port_no_check(inst, &vtss_state, port.port_no)) == VTSS_RC_OK) {
+        e = vtss_mac_sec_secy_lookup(vtss_state, port);
+        if (e == NULL) {
+            rc = VTSS_RC_ERROR;
+        } else {
+            rc = vtss_cil_mac_sec_secy_port_counters_get(vtss_state, e, cnt);
+        }
+    }
+    VTSS_EXIT();
+    return rc;
+}
+
+vtss_rc vtss_mac_sec_secy_counters_clr(const vtss_inst_t inst, vtss_mac_sec_port_t port)
+{
+    return vtss_mac_sec_secy_counters_get(inst, port, NULL);
 }
 
 /* - Secure Channel (SC) management ----------------------------------------- */
@@ -351,8 +471,7 @@ vtss_rc vtss_mac_sec_rx_sc_del(const vtss_inst_t         inst,
             for (i = 0; i < VTSS_MAC_SEC_RX_SA_CNT; i++) {
                 vtss_mac_sec_rx_sa_t *d = &vtss_state->mac_sec.rx_sa_table[i];
                 if (d->enable && d->sc == e->sc) {
-                    d->enable = FALSE;
-                    rc2 = vtss_cil_mac_sec_rx_sa_set(vtss_state, d);
+                    rc2 = vtss_mac_sec_rx_sa_clr(vtss_state, d);
                     if (rc2 != VTSS_RC_OK) {
                         rc = rc2;
                     }
@@ -360,8 +479,7 @@ vtss_rc vtss_mac_sec_rx_sc_del(const vtss_inst_t         inst,
             }
 
             // Delete Rx SC
-            e->enable = FALSE;
-            rc2 = vtss_cil_mac_sec_rx_sc_set(vtss_state, e);
+            rc2 = vtss_mac_sec_rx_sc_clr(vtss_state, e);
             if (rc2 != VTSS_RC_OK) {
                 rc = rc2;
             }
@@ -409,7 +527,7 @@ static vtss_mac_sec_tx_sc_t *vtss_mac_sec_tx_sc_lookup(vtss_state_t       *vtss_
         return NULL;
     }
 
-    // Add/lookup Rx SC
+    // Add/lookup Tx SC
     for (i = 0; i < VTSS_MAC_SEC_TX_SC_CNT; i++) {
         e = &vtss_state->mac_sec.tx_sc_table[i];
         if (e->enable) {
@@ -471,8 +589,7 @@ vtss_rc vtss_mac_sec_tx_sc_del(const vtss_inst_t inst, vtss_mac_sec_port_t port)
             for (i = 0; i < VTSS_MAC_SEC_TX_SA_CNT; i++) {
                 vtss_mac_sec_tx_sa_t *d = &vtss_state->mac_sec.tx_sa_table[i];
                 if (d->enable && d->sc == e->sc) {
-                    d->enable = FALSE;
-                    rc2 = vtss_cil_mac_sec_tx_sa_set(vtss_state, d);
+                    rc2 = vtss_mac_sec_tx_sa_clr(vtss_state, d);
                     if (rc2 != VTSS_RC_OK) {
                         rc = rc2;
                     }
@@ -480,8 +597,7 @@ vtss_rc vtss_mac_sec_tx_sc_del(const vtss_inst_t inst, vtss_mac_sec_port_t port)
             }
 
             // Delete Rx SC
-            e->enable = FALSE;
-            rc2 = vtss_cil_mac_sec_tx_sc_set(vtss_state, e);
+            rc2 = vtss_mac_sec_tx_sc_clr(vtss_state, e);
             if (rc2 != VTSS_RC_OK) {
                 rc = rc2;
             }
@@ -638,8 +754,7 @@ vtss_rc vtss_mac_sec_rx_sa_del(const vtss_inst_t         inst,
         if (e == NULL) {
             rc = LM_RC_ERROR;
         } else {
-            e->enable = FALSE;
-            rc = vtss_cil_mac_sec_rx_sa_set(vtss_state, e);
+            rc = vtss_mac_sec_rx_sa_clr(vtss_state, e);
         }
     }
     VTSS_EXIT();
@@ -692,6 +807,38 @@ vtss_rc vtss_mac_sec_rx_sa_status_get(const vtss_inst_t            inst,
     }
     VTSS_EXIT();
     return rc;
+}
+
+vtss_rc vtss_mac_sec_rx_sa_counters_get(const vtss_inst_t              inst,
+                                        vtss_mac_sec_port_t            port,
+                                        const vtss_mac_sec_sci_t      *sci,
+                                        vtss_mac_sec_an_t              an,
+                                        vtss_mac_sec_rx_sa_counters_t *cnt)
+{
+    vtss_state_t         *vtss_state;
+    vtss_rc               rc;
+    vtss_mac_sec_rx_sa_t *e;
+
+    VTSS_ENTER();
+    if ((rc = vtss_inst_port_no_check(inst, &vtss_state, port.port_no)) == VTSS_RC_OK) {
+        e = vtss_mac_sec_rx_sa_lookup(vtss_state, port, sci, an, FALSE);
+        if (e == NULL) {
+            rc = LM_RC_ERROR;
+        } else {
+            rc = vtss_cil_mac_sec_rx_sa_counters_get(vtss_state, e, cnt);
+        }
+    }
+    VTSS_EXIT();
+    return rc;
+}
+
+// Clear Rx SA counters
+vtss_rc vtss_mac_sec_rx_sa_counters_clr(const vtss_inst_t         inst,
+                                        vtss_mac_sec_port_t       port,
+                                        const vtss_mac_sec_sci_t *sci,
+                                        vtss_mac_sec_an_t         an)
+{
+    return vtss_mac_sec_rx_sa_counters_get(inst, port, sci, an, NULL);
 }
 
 static vtss_mac_sec_tx_sa_t *vtss_mac_sec_tx_sa_lookup(vtss_state_t       *vtss_state,
@@ -857,6 +1004,36 @@ vtss_rc vtss_mac_sec_tx_sa_status_get(const vtss_inst_t            inst,
     return rc;
 }
 
+vtss_rc vtss_mac_sec_tx_sa_counters_get(const vtss_inst_t              inst,
+                                        vtss_mac_sec_port_t            port,
+                                        vtss_mac_sec_an_t              an,
+                                        vtss_mac_sec_tx_sa_counters_t *cnt)
+{
+    vtss_state_t         *vtss_state;
+    vtss_rc               rc;
+    vtss_mac_sec_tx_sa_t *e;
+
+    VTSS_ENTER();
+    if ((rc = vtss_inst_port_no_check(inst, &vtss_state, port.port_no)) == VTSS_RC_OK) {
+        e = vtss_mac_sec_tx_sa_lookup(vtss_state, port, an, FALSE);
+        if (e == NULL) {
+            rc = LM_RC_ERROR;
+        } else {
+            rc = vtss_cil_mac_sec_tx_sa_counters_get(vtss_state, e, cnt);
+        }
+    }
+    VTSS_EXIT();
+    return rc;
+}
+
+// Clear Rx SA counters
+vtss_rc vtss_mac_sec_tx_sa_counters_clr(const vtss_inst_t   inst,
+                                        vtss_mac_sec_port_t port,
+                                        vtss_mac_sec_an_t   an)
+{
+    return vtss_mac_sec_tx_sa_counters_get(inst, port, an, NULL);
+}
+
 /* - Instance create and initialization ---------------------------- */
 
 vtss_rc vtss_mac_sec_inst_create(struct vtss_state_s *vtss_state)
@@ -1016,12 +1193,12 @@ void vtss_mac_sec_debug_print(struct vtss_state_s           *vtss_state,
         if (hdr) {
             hdr = FALSE;
             pr("TxSC    SecY  SecY    SCI                Status\n");
-            pr("SY  SC  Port  ID      MAC                Tx   Time\n");
+            pr("SY  SC  Port  ID      MAC                Tx   AN  Time\n");
         }
         p = &vtss_state->mac_sec.secy_table[e->sy].port;
         c = &vtss_state->mac_sec.secy_table[e->sy].conf;
         pr("%-4u%-4u%-6u0x%04x  ", e->sy, e->sc, p->port_no, p->port_id);
-        pr("%s  %-5s", vtss_mac_txt(&c->mac_addr), vtss_yn_txt(s.transmitting));
+        pr("%s  %-5s%4u", vtss_mac_txt(&c->mac_addr), vtss_yn_txt(s.transmitting), s.encoding_sa);
         pr("%u/%u/%u\n", s.created_time, s.started_time, s.stopped_time);
     }
     if (!hdr) {
@@ -1042,13 +1219,13 @@ void vtss_mac_sec_debug_print(struct vtss_state_s           *vtss_state,
         if (hdr) {
             hdr = FALSE;
             pr("TxSA        SecY  SecY    SCI                    Status\n");
-            pr("SY  SC  SA  Port  ID      MAC                AN  InUse  Confid  NextPN      Time\n");
+            pr("SY  SC  SA  Port  ID      MAC                AN  InUse  NextPN      Time\n");
         }
         p = &vtss_state->mac_sec.secy_table[e->sy].port;
         c = &vtss_state->mac_sec.secy_table[e->sy].conf;
         pr("%-4u%-4u%-4u%-6u0x%04x  ", e->sy, e->sc, e->sa, p->port_no, p->port_id);
         pr("%s  %-4u", vtss_mac_txt(&c->mac_addr), e->an);
-        pr("%-7s%-8s%-12" PRIu64, vtss_yn_txt(s.in_use), vtss_yn_txt(s.confidentiality), s.next_pn);
+        pr("%-7s%-12" PRIu64, vtss_yn_txt(s.in_use), s.next_pn);
         pr("%u/%u/%u\n", s.created_time, s.started_time, s.stopped_time);
     }
     if (!hdr) {
