@@ -4428,8 +4428,8 @@ static void fa_es2_macsec_set(fa_vcap_data_t *data, vtss_es2_entry_t *e)
     FA_ACT_SET(ES2, BASE_TYPE_VPORT_VLD, a->vport_ena);
     FA_ACT_SET(ES2, BASE_TYPE_VPORT, a->vport);
     FA_ACT_SET(ES2, BASE_TYPE_CTRL_PKT, a->ctrl_pkt);
-    FA_ACT_SET(ES2, BASE_TYPE_SECTAG_OFFSET, 12);
-    FA_ACT_SET(ES2, BASE_TYPE_FRM_SIZE_CHG, a->ctrl_pkt ? 0 : a->frm_size_chg);
+    FA_ACT_SET(ES2, BASE_TYPE_SECTAG_OFFSET, a->sectag_offs);
+    FA_ACT_SET(ES2, BASE_TYPE_FRM_SIZE_CHG, a->frm_size_chg);
 }
 #endif
 
@@ -4823,68 +4823,102 @@ static vtss_rc fa_es2_port_action_set(vtss_state_t *vtss_state, u32 port, vtss_e
                              FA_VCAP_SEL_ACTION);
 }
 
-vtss_rc vtss_fa_vcap_macsec_es2_set(vtss_state_t     *vtss_state,
-                                    vtss_port_no_t    port_no,
-                                    vtss_es2_entry_t *es2)
+vtss_rc vtss_fa_vcap_macsec_es2_set(vtss_state_t *vtss_state, vtss_es2_macsec_t *ms)
 {
     vtss_vcap_obj_t     *obj = &vtss_state->vcap.es2.obj;
-    vtss_vcap_user_t     user = VTSS_ES2_USER_MACSEC;
-    vtss_vcap_id_t       id = (VTSS_CHIP_PORT(port_no) + 1U);
+    vtss_vcap_user_t     user;
+    vtss_vcap_user_t     user_begin = VTSS_ES2_USER_MS_EAPOL_VLAN;
+    vtss_vcap_user_t     user_end = (VTSS_ES2_USER_MS_DATA_PORT + 1U);
+    u32                  i;
+    vtss_vcap_id_t       id = (ms->vport + 1U);
     vtss_vcap_data_t     data;
     vtss_is2_data_t     *is2 = &data.u.is2;
     vtss_is2_entry_t     entry, *e = &entry;
+    vtss_es2_entry_t     es2 = {};
+    vtss_es2_action_t   *a = &es2.action;
     vtss_res_chg_t       chg = {};
     vtss_vcap_key_size_t key_size = VTSS_VCAP_KEY_SIZE_HALF;
-    u16                  cnt_id = 0U;
+    u16                  cnt_id, cnt_list[4];
     vtss_hace_t         *hace = &e->ace;
     vtss_hace_key_t     *key = &hace->key;
     vtss_ace_u16_t      *etype = &key->etype.etype;
     vtss_port_mask_t     pmask;
-    u32                  port = VTSS_CHIP_PORT(port_no);
 
-    // Port default action
-    VTSS_RC(fa_es2_port_action_set(vtss_state, port, es2));
-
-    // Lookup rule and allocated counter ID
-    if (vtss_vcap_lookup(vtss_state, obj, user, id, &data, NULL) == VTSS_RC_OK) {
-        cnt_id = is2->cnt_id;
+    // Lookup existing rules and counters
+    for (user = user_begin; user < user_end; user++) {
+        cnt_id = 0;
+        if (vtss_vcap_lookup(vtss_state, obj, user, id, &data, NULL) == VTSS_RC_OK) {
+            cnt_id = is2->cnt_id;
+            chg.del_key[data.key_size] = 1;
+        }
+        cnt_list[user - user_begin] = cnt_id;
     }
 
-    // ES2 rule for EAPOL control frames
-    if (es2->action.vport_ena) {
-        // Add rule
-        chg.add_key[key_size] = 1;
-        if (cnt_id == 0U) {
+    // Check that we have resources for rules in 2 of the lists.
+    // There are more counters than rules, so there are enough counters
+    if (ms->enable) {
+        chg.add_key[key_size] = 2;
+        VTSS_RC(vtss_cmn_vcap_res_check(obj, &chg));
+    }
+
+    // Delete resources
+    for (user = user_begin; user < user_end; user++) {
+        cnt_id = cnt_list[user - user_begin];
+        if (cnt_id > 0U) {
+            VTSS_RC(fa_ace_cnt_id_free(vtss_state, obj->type, cnt_id));
+            VTSS_RC(vtss_vcap_del(vtss_state, obj, user, id));
+        }
+    }
+
+    // Add resources
+    if (ms->enable) {
+        a->vport_ena = TRUE;
+        a->vport = ms->vport;
+        for (i = 0; i < 2U; i++) {
             cnt_id = fa_ace_cnt_id_alloc(vtss_state, obj->type);
             if (cnt_id == 0U) {
                 VTSS_E("no ES2 counter free");
                 return VTSS_RC_ERROR;
             }
-        } else {
-            chg.del_key[data.key_size] = 1;
-        }
-        VTSS_RC(vtss_cmn_vcap_res_check(obj, &chg));
-
-        vtss_vcap_is2_init(&data, &entry);
-        data.key_size = key_size;
-        is2->cnt_id = cnt_id;
-        is2->es2 = es2;
-        VTSS_RC(vtss_hace_init(NULL, VTSS_ACE_TYPE_ETYPE, hace));
-        hace->id = id;
-        key->port_list[port_no] = TRUE;
-        vtss_port_mask_get(vtss_state, key->port_list, &pmask);
-        e->mask[0] = pmask.m[0];
-        etype->value[0] = 0x88;
-        etype->value[1] = 0x8e;
-        etype->mask[0] = 0xff;
-        etype->mask[1] = 0xff;
-        es2->action.ctrl_pkt = TRUE;
-        VTSS_RC(vtss_vcap_add(vtss_state, obj, user, id, VTSS_VCAP_ID_LAST, &data, FALSE));
-    } else {
-        // Delete rule
-        if (cnt_id > 0U) {
-            VTSS_RC(fa_ace_cnt_id_free(vtss_state, obj->type, cnt_id));
-            VTSS_RC(vtss_vcap_del(vtss_state, obj, user, id));
+            vtss_vcap_is2_init(&data, &entry);
+            data.key_size = key_size;
+            is2->cnt_id = cnt_id;
+            is2->es2 = &es2;
+            VTSS_RC(vtss_hace_init(NULL, i == 0U ? VTSS_ACE_TYPE_ETYPE : VTSS_ACE_TYPE_ANY, hace));
+            hace->id = id;
+            key->port_list[ms->port_no] = TRUE;
+            vtss_port_mask_get(vtss_state, key->port_list, &pmask);
+            e->mask[0] = pmask.m[0];
+            if (i == 0U) {
+                // EAPOL rule
+                if (ms->eapol_tagged) {
+                    // VLAN rule
+                    user = VTSS_ES2_USER_MS_EAPOL_VLAN;
+                    key->vlan.vid.value = ms->vid;
+                    key->vlan.vid.mask = 0xfff;
+                } else {
+                    user = VTSS_ES2_USER_MS_EAPOL_PORT;
+                }
+                etype->value[0] = 0x88;
+                etype->value[1] = 0x8e;
+                etype->mask[0] = 0xff;
+                etype->mask[1] = 0xff;
+                a->ctrl_pkt = TRUE;
+            } else {
+                // DATA rule
+                if (ms->vid > 0U) {
+                    // VLAN rule
+                    user = VTSS_ES2_USER_MS_DATA_VLAN;
+                    key->vlan.vid.value = ms->vid;
+                    key->vlan.vid.mask = 0xfff;
+                } else {
+                    user = VTSS_ES2_USER_MS_DATA_PORT;
+                }
+                a->ctrl_pkt = FALSE;
+                a->frm_size_chg = ms->frm_size_chg;
+                a->sectag_offs = 12;
+            }
+            VTSS_RC(vtss_vcap_add(vtss_state, obj, user, id, VTSS_VCAP_ID_LAST, &data, FALSE));
         }
     }
     return VTSS_RC_OK;

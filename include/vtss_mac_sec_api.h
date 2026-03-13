@@ -52,7 +52,9 @@ typedef struct {
     BOOL              use_es;             // 10.7.17 frame generation: useES
     BOOL              use_scb;            // 10.7.17 frame generation: useSCB
     vtss_mac_sec_cs_t cipher_suite;       // 10.7.27 cipher suite selection: currentCipherSuite
-    uint8_t confidentiality_offset;       // 10.7.27 cipher suite selection: confidentialityOffset
+    uint8_t    confidentiality_offset;    // 10.7.27 cipher suite selection: confidentialityOffset
+    vtss_vid_t vid;                       // If non-zero, VID used for ingress/egress classification
+    BOOL       eapol_tagged;              // Enable ingress/egress EAPOL frame VLAN tagging
 } vtss_mac_sec_secy_conf_t;
 
 // Add/update SecY entity configuration

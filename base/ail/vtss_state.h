@@ -211,6 +211,7 @@ typedef enum {
 /* Ethernet types */
 #define VTSS_ETYPE_TAG_C 0x8100U
 #define VTSS_ETYPE_TAG_S 0x88a8U
+#define VTSS_ETYPE_EAPOL 0x888eU
 
 #if defined(VTSS_FEATURE_EEE)
 #define VTSS_EEE_TIMER_TABLE_CNT 128

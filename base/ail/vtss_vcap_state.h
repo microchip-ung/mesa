@@ -177,9 +177,12 @@ typedef u64 vtss_vcap_id_t;
 #define VTSS_LPM_USER_L3_MC 42U // L3 Mulitcast
 
 // ES2 users
-#define VTSS_ES2_USER_EVACL  50U // E-VACL
-#define VTSS_ES2_USER_EPACL  51U // E-PACL
-#define VTSS_ES2_USER_MACSEC 52U // MACSEC
+#define VTSS_ES2_USER_EVACL         50U // E-VACL
+#define VTSS_ES2_USER_EPACL         51U // E-PACL
+#define VTSS_ES2_USER_MS_EAPOL_VLAN 52U // MACSEC/EAPOL-VLAN
+#define VTSS_ES2_USER_MS_EAPOL_PORT 53U // MACSEC/EAPOL-PORT
+#define VTSS_ES2_USER_MS_DATA_VLAN  54U // MACSEC/DATA-VLAN
+#define VTSS_ES2_USER_MS_DATA_PORT  55U // MACSEC/DATA-PORT
 
 typedef u8 vtss_vcap_user_t;
 
@@ -737,6 +740,7 @@ typedef struct {
     u8   vport;
     BOOL ctrl_pkt;
     u8   frm_size_chg;
+    u8   sectag_offs;
 } vtss_es2_action_t;
 
 typedef struct {

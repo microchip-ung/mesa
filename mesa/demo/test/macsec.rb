@@ -85,12 +85,30 @@ def macsec_test(t)
         $ts.dut.call("mesa_npi_conf_set", c)
     end
 
+    # Port configuration
+    cfg_tab = fld_get(t, :cfg, [])
+    cfg_old = {}
+    cfg_tab.each do |e|
+        port = $ts.dut.p[e[:idx]]
+        c = $ts.dut.call("mesa_vlan_port_conf_get", port)
+        cfg_old = c.dup
+        c["pvid"] = fld_get(e, :pvid, 1)
+        c["untagged_vid"] = fld_get(e, :uvid, 1)
+        $ts.dut.call("mesa_vlan_port_conf_set", port, c)
+    end
+
+    # VLAN configuration
+    vln = fld_get(t, :vln, [])
+    vln.each do |e|
+        $ts.dut.call("mesa_vlan_port_members_set", e[:vid], port_idx_list_str(e[:idx_list]))
+    end
+
     # Add SecY entries
     secy_tab = fld_get(t, :secy, [])
     secy_tab.each do |e|
         port = $ts.dut.p[fld_get(e, :idx)]
         port_id = fld_get(e, :port_id, port_id_def)
-        mport = { port_no: port, port_id: port_id}
+        mport = {port_no: port, port_id: port_id}
         c = {}
         mac = fld_get(e, :mac, mac_def)
         c["mac_addr"] = { "addr": mac }
@@ -103,6 +121,8 @@ def macsec_test(t)
         c["use_scb"] = fld_get(e, :use_scb, false)
         c["cipher_suite"] = ("MESA_MAC_SEC_CS_GCM_AES_" + (xpn_def ? "XPN_" : "") + cphr_def)
         c["confidentiality_offset"] = offs_def
+        c["vid"] = fld_get(e, :vid)
+        c["eapol_tagged"] = fld_get(e, :eapol_tagged, false)
         $ts.dut.call("mesa_mac_sec_secy_conf_add", mport, c)
         ctrl = fld_get(e, :ctrl, true)
         if (ctrl != nil)
@@ -115,7 +135,7 @@ def macsec_test(t)
     rxsc_tab.each do |e|
         port = $ts.dut.p[fld_get(e, :idx)]
         port_id = fld_get(e, :port_id, port_id_def)
-        mport = { port_no: port, port_id: port_id}
+        mport = {port_no: port, port_id: port_id}
         sci = {}
         mac = fld_get(e, :mac, mac_def)
         sci["mac_addr"] = { "addr": mac }
@@ -128,7 +148,7 @@ def macsec_test(t)
     rxsa_tab.each do |e|
         port = $ts.dut.p[fld_get(e, :idx)]
         port_id = fld_get(e, :port_id, port_id_def)
-        mport = { port_no: port, port_id: port_id}
+        mport = {port_no: port, port_id: port_id}
         sci = {}
         mac = fld_get(e, :mac, mac_def)
         sci["mac_addr"] = { "addr": mac }
@@ -150,7 +170,7 @@ def macsec_test(t)
     txsc_tab.each do |e|
         port = $ts.dut.p[fld_get(e, :idx)]
         port_id = fld_get(e, :port_id, port_id_def)
-        mport = { port_no: port, port_id: port_id}
+        mport = {port_no: port, port_id: port_id}
         $ts.dut.call("mesa_mac_sec_tx_sc_add", mport)
     end
 
@@ -159,7 +179,7 @@ def macsec_test(t)
     txsa_tab.each do |e|
         port = $ts.dut.p[fld_get(e, :idx)]
         port_id = fld_get(e, :port_id, port_id_def)
-        mport = { port_no: port, port_id: port_id}
+        mport = {port_no: port, port_id: port_id}
         an = fld_get(e, :an)
         c = sa_conf_get(key_def, salt_def, ssci_def)
         c["confidentiality"] = fld_get(e, :confid, true)
@@ -175,10 +195,16 @@ def macsec_test(t)
     frm_tab.each do |f|
         cmd = "ef"
         cmd_add = ""
-        dmac = fld_get(f, :dmac, "ffffffffffff")
+        eapol = fld_get(f, :eapol, false)
+        dmac = fld_get(f, :dmac, eapol ? "0180c2000003" : "ffffffffffff")
         smac = fld_get(f, :smac, "000000000001")
         len = len_def
-        pl_def = fld_get(f, :et, "aaaa")
+        pl_def = ""
+        vid = fld_get(f, :vid)
+        if (vid > 0)
+            pl_def += ("8100" + ("%04x" % vid))
+        end
+        pl_def += fld_get(f, :et, eapol ? "888e" : "aaaa")
         len.times do |i|
             pl_def += ("%02x" % i)
         end
@@ -273,7 +299,12 @@ def macsec_test(t)
             end
             ifh_tx = fld_get(e, :ifh_tx, nil)
             if (ifh_tx != nil)
-                cmd += (" " + cmd_tx_ifh_push({dst_port: $ts.dut.p[ifh_tx]}))
+                info = {dst_port: $ts.dut.p[ifh_tx]}
+                vid = fld_get(e, :ifh_vid)
+                if (vid > 0)
+                    info[:tag] = {"tpid"=>0, "pcp"=>0, "dei"=>false, "vid"=>vid}
+                end
+                cmd += (" " + cmd_tx_ifh_push(info))
             end
             cmd += (" data hex " + dmac + smac + pl)
             cmd_add += " #{dir} #{$ts.pc.p[idx]} name f#{idx}"
@@ -295,7 +326,7 @@ def macsec_test(t)
     secy_tab.each do |e|
         port = $ts.dut.p[fld_get(e, :idx)]
         port_id = fld_get(e, :port_id, port_id_def)
-        mport = { port_no: port, port_id: port_id}
+        mport = {port_no: port, port_id: port_id}
         st = fld_get(e, :st, nil)
         if (st != nil)
             s = $ts.dut.call("mesa_mac_sec_secy_port_status_get", mport)
@@ -315,12 +346,12 @@ def macsec_test(t)
         st = fld_get(e, :st, nil)
         next if st == nil
         port = $ts.dut.p[fld_get(e, :idx)]
-        port_id = fld_get(e, :secy_port_id, port_id_def)
-        mport = { port_no: port, port_id: port_id}
+        port_id = fld_get(e, :port_id, port_id_def)
+        mport = {port_no: port, port_id: port_id}
         sci = {}
         mac = fld_get(e, :mac, mac_def)
         sci["mac_addr"] = { "addr": mac }
-        sci["port_id"] = fld_get(e, :port_id, port_id_def)
+        sci["port_id"] = fld_get(e, :sci_port_id, port_id_def)
         s = $ts.dut.call("mesa_mac_sec_rx_sc_status_get", mport, sci)
         check_hash("rx_sc(#{port})", s, st)
     end
@@ -328,12 +359,12 @@ def macsec_test(t)
     # Rx SA status and counters
     rxsa_tab.each do |e|
         port = $ts.dut.p[fld_get(e, :idx)]
-        port_id = fld_get(e, :secy_port_id, port_id_def)
-        mport = { port_no: port, port_id: port_id}
+        port_id = fld_get(e, :port_id, port_id_def)
+        mport = {port_no: port, port_id: port_id}
         sci = {}
         mac = fld_get(e, :mac, mac_def)
         sci["mac_addr"] = { "addr": mac }
-        sci["port_id"] = fld_get(e, :port_id, port_id_def)
+        sci["port_id"] = fld_get(e, :sci_port_id, port_id_def)
         an = fld_get(e, :an)
         st = fld_get(e, :st, nil)
         if (st != nil)
@@ -353,7 +384,7 @@ def macsec_test(t)
         next if st == nil
         port = $ts.dut.p[fld_get(e, :idx)]
         port_id = fld_get(e, :secy_port_id, port_id_def)
-        mport = { port_no: port, port_id: port_id}
+        mport = {port_no: port, port_id: port_id}
         s = $ts.dut.call("mesa_mac_sec_tx_sc_status_get", mport)
         check_hash("tx_sc(#{port})", s, st)
     end
@@ -362,7 +393,7 @@ def macsec_test(t)
     txsa_tab.each do |e|
         port = $ts.dut.p[fld_get(e, :idx)]
         port_id = fld_get(e, :secy_port_id, port_id_def)
-        mport = { port_no: port, port_id: port_id}
+        mport = {port_no: port, port_id: port_id}
         an = fld_get(e, :an)
         st = fld_get(e, :st, nil)
         if (st != nil)
@@ -384,6 +415,12 @@ def macsec_test(t)
         c = $ts.dut.call("mesa_npi_conf_get")
         c["enable"] = false
         $ts.dut.call("mesa_npi_conf_set", c)
+    end
+
+    # Restore VLAN port configuration
+    cfg_tab.each do |e|
+        port = $ts.dut.p[e[:idx]]
+        $ts.dut.call("mesa_vlan_port_conf_set", port, cfg_old)
     end
 
     # Delete SecY entries
@@ -421,8 +458,7 @@ test_table =
                 ct: {up: {in_octets: 60, in_mc_pkts: 1},
                      cp: {in_discards: 1},
                      sy: {in_pkts_no_tag: 1}}}],
-        frm: [{drop: true, dmac: "0180c2000003", et: "888e",
-               fwd: [{idx_tx: 0}, {idx_rx: 1, ifh_rx: 0}]}],
+        frm: [{drop: true, eapol: true, fwd: [{idx_tx: 0}, {idx_rx: 1, ifh_rx: 0}]}],
     },
     {
         txt: "rx-unsec",
@@ -537,8 +573,7 @@ test_table =
         txt: "tx-uncontrolled-port",
         npi: 1,
         secy: [{ct: {up: {out_octets: 60, out_mc_pkts: 1}}}],
-        frm: [{drop: true, dmac: "0180c2000003", et: "888e",
-               fwd: [{idx_tx: 1, ifh_tx: 0}, {idx_rx: 0}]}],
+        frm: [{drop: true, eapol: true, fwd: [{idx_tx: 1, ifh_tx: 0}, {idx_rx: 0}]}],
     },
     {
         txt: "tx-sci-def-sec-128",
@@ -554,28 +589,28 @@ test_table =
         secy: [{}],
         txsc: [{}],
         txsa: [{}],
-        frm: [{fwd: [{idx_tx: 1},{idx_rx: 0, sec: {}}]}],
+        frm: [{fwd: [{idx_tx: 1}, {idx_rx: 0, sec: {}}]}],
     },
     {
         txt: "tx-sci-scb-sec-128",
         secy: [{use_scb: true}],
         txsc: [{}],
         txsa: [{}],
-        frm: [{fwd: [{idx_tx: 1},{idx_rx: 0, sec: {sci: "scb"}}]}],
+        frm: [{fwd: [{idx_tx: 1}, {idx_rx: 0, sec: {sci: "scb"}}]}],
     },
     {
         txt: "tx-sci-exp-sec-128",
         secy: [{use_es: false}],
         txsc: [{}],
         txsa: [{}],
-        frm: [{fwd: [{idx_tx: 1},{idx_rx: 0, sec: {sci: "exp"}}]}],
+        frm: [{fwd: [{idx_tx: 1}, {idx_rx: 0, sec: {sci: "exp"}}]}],
     },
     {
         txt: "tx-sci-set-sec-128",
         secy: [{incl_sci: true, mac: [0x11, 0x22, 0x33, 0x44, 0x55, 0x66], port_id: 0x7788}],
         txsc: [{port_id: 0x7788}],
         txsa: [{port_id: 0x7788}],
-        frm: [{fwd: [{idx_tx: 1},{idx_rx: 0, sec: {sci: "1122334455667788"}}]}],
+        frm: [{fwd: [{idx_tx: 1}, {idx_rx: 0, sec: {sci: "1122334455667788"}}]}],
     },
     {
         txt: "tx-sci-def-sec-256",
@@ -583,7 +618,7 @@ test_table =
         secy: [{}],
         txsc: [{}],
         txsa: [{}],
-        frm: [{fwd: [{idx_tx: 1},{idx_rx: 0, sec: {}}]}],
+        frm: [{fwd: [{idx_tx: 1}, {idx_rx: 0, sec: {}}]}],
     },
     {
         txt: "tx-sci-def-xpn-128",
@@ -591,7 +626,7 @@ test_table =
         secy: [{}],
         txsc: [{}],
         txsa: [{}],
-        frm: [{fwd: [{idx_tx: 1},{idx_rx: 0, sec: {}}]}],
+        frm: [{fwd: [{idx_tx: 1}, {idx_rx: 0, sec: {}}]}],
     },
     {
         txt: "tx-sci-def-xpn-256",
@@ -599,7 +634,7 @@ test_table =
         secy: [{}],
         txsc: [{}],
         txsa: [{}],
-        frm: [{fwd: [{idx_tx: 1},{idx_rx: 0, sec: {}}]}],
+        frm: [{fwd: [{idx_tx: 1}, {idx_rx: 0, sec: {}}]}],
     },
     {
         txt: "tx-sci-def-xpn-256-offset-50",
@@ -607,7 +642,69 @@ test_table =
         secy: [{}],
         txsc: [{}],
         txsa: [{}],
-        frm: [{fwd: [{idx_tx: 1},{idx_rx: 0, sec: {}}]}],
+        frm: [{fwd: [{idx_tx: 1}, {idx_rx: 0, sec: {}}]}],
+    },
+
+    # Use cases
+    {
+        txt: "use-case-port-based",
+        npi: 2,
+        secy: [{}],
+        rxsc: [{}],
+        rxsa: [{}],
+        txsc: [{}],
+        txsa: [{}],
+        frm: [{drop: true, fwd: [{idx_tx: 0, sec: {}}, {idx_rx: 1}, {idx_rx: 3}]},
+              {drop: true, fwd: [{idx_tx: 1}, {idx_rx: 0, sec: {}}, {idx_rx: 3}]},
+              {drop: true, eapol: true, fwd: [{idx_tx: 0}, {idx_rx: 2, ifh_rx: 0}]},
+              {drop: true, eapol: true, fwd: [{idx_tx: 2, ifh_tx: 0}, {idx_rx: 0}]}],
+    },
+    {
+        txt: "use-case-one-vlan",
+        # Port index 0 is member of VLAN 2, sending untagged
+        # Port index 1 is NPI port (automatically excluded from all VLANs)
+        # Port index 2 is member of VLAN 2, sending untagged
+        # EAPOL frames are tagged
+        npi: 1,
+        cfg: [{idx: 0, pvid: 2, uvid: 2}, {idx: 2, pvid: 2, uvid: 2}],
+        vln: [{vid: 2, idx_list: [0, 2]}],
+        secy: [{vid: 2, eapol_tagged: true}],
+        rxsc: [{}],
+        rxsa: [{}],
+        txsc: [{}],
+        txsa: [{}],
+        frm: [{drop: true, fwd: [{idx_tx: 0, sec: {}}, {idx_rx: 2}]},
+              {drop: true, fwd: [{idx_tx: 2}, {idx_rx: 0, sec: {}}]},
+              {drop: true, vid: 2, eapol: true, fwd: [{idx_tx: 0}, {idx_rx: 1, ifh_rx: 0}]},
+              {drop: true, eapol: true, fwd: [{idx_tx: 1, ifh_tx: 0, ifh_vid: 2}, {idx_rx: 0}]}],
+    },
+    {
+        txt: "use-case-two-vlans",
+        # Port index 0 is member of VLAN 2 and 3, sending untagged
+        # Port index 1 is NPI port (automatically excluded from all VLANs)
+        # Port index 2 is member of VLAN 2, sending untagged
+        # Port index 3 is member of VLAN 3, sending untagged
+        # EAPOL frames are tagged
+        npi: 1,
+        cfg: [{idx: 0, pvid: 2, uvid: 4096},
+              {idx: 2, pvid: 2, uvid: 2},
+              {idx: 3, pvid: 3, uvid: 3}],
+        vln: [{vid: 2, idx_list: [0, 2]}, {vid: 3, idx_list: [0, 3]}],
+        secy: [{},
+               {port_id: 4, incl_sci: true, vid: 2, eapol_tagged: true},
+               {port_id: 5, incl_sci: true, vid: 3, eapol_tagged: true}],
+        rxsc: [{sci_port_id: 2}, {sci_port_id: 3}],
+        rxsa: [{sci_port_id: 2}, {sci_port_id: 3}],
+        txsc: [{port_id: 4}, {port_id: 5}],
+        txsa: [{port_id: 4}, {port_id: 5}],
+        frm: [{drop: true, fwd: [{idx_tx: 0, sec: {sci: "0000000000010002"}}, {idx_rx: 2}]},
+              {drop: true, fwd: [{idx_tx: 0, sec: {sci: "0000000000010003"}}, {idx_rx: 2}]},
+              {drop: true, fwd: [{idx_tx: 2}, {idx_rx: 0, sec: {sci: "0000000000010004"}}]},
+              {drop: true, fwd: [{idx_tx: 3}, {idx_rx: 0, sec: {sci: "0000000000010005"}}]},
+              {drop: true, vid: 2, eapol: true, fwd: [{idx_tx: 0}, {idx_rx: 1, ifh_rx: 0}]},
+              {drop: true, vid: 3, eapol: true, fwd: [{idx_tx: 0}, {idx_rx: 1, ifh_rx: 0}]},
+              {drop: true, eapol: true, fwd: [{idx_tx: 1, ifh_tx: 0, ifh_vid: 2}, {idx_rx: 0}]},
+              {drop: true, eapol: true, fwd: [{idx_tx: 1, ifh_tx: 0, ifh_vid: 3}, {idx_rx: 0}]}],
     },
 
     # Configuration and status

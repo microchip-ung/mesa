@@ -49,7 +49,7 @@ u32 vtss_u32_le_get(const u8 *p)
 
 static vtss_rc fa_macsec_tcam_set(vtss_state_t *vtss_state, u16 i, vtss_fa_macsec_tcam_t *e)
 {
-    u16 j = (i / 32U);
+    u16 etype, j = (i / 32U);
     u32 val = VTSS_BIT(i % 32);
     u8 *p = e->dmac.addr;
 
@@ -81,22 +81,25 @@ static vtss_rc fa_macsec_tcam_set(vtss_state_t *vtss_state, u16 i, vtss_fa_macse
     }
 
     // Set key
-    REG_WR(VTSS_MS_ICL_TCAM_KEY0_0(i),
-           VTSS_F_MS_ICL_TCAM_KEY0_0_TCAM_KEY0_0_NUM_TAGS(e->vid_ena ? 2U : 0U) |
-               VTSS_F_MS_ICL_TCAM_KEY0_0_TCAM_KEY0_0_CH_ID(e->lport));
-    REG_WR(VTSS_MS_ICL_TCAM_MASK0_0(i),
-           (e->vid_ena ? VTSS_M_MS_ICL_TCAM_MASK0_0_TCAM_MASK0_0_NUM_TAGS : 0U) |
-               VTSS_M_MS_ICL_TCAM_MASK0_0_TCAM_MASK0_0_CH_ID);
+    REG_WR(VTSS_MS_ICL_TCAM_KEY0_0(i), VTSS_F_MS_ICL_TCAM_KEY0_0_TCAM_KEY0_0_NUM_TAGS(0) |
+                                           VTSS_F_MS_ICL_TCAM_KEY0_0_TCAM_KEY0_0_CH_ID(e->lport));
+    REG_WR(VTSS_MS_ICL_TCAM_MASK0_0(i), VTSS_F_MS_ICL_TCAM_MASK0_0_TCAM_MASK0_0_NUM_TAGS(0) |
+                                            VTSS_M_MS_ICL_TCAM_MASK0_0_TCAM_MASK0_0_CH_ID);
 
     REG_WR(VTSS_MS_ICL_TCAM_KEY1_0(i), (p[3] << 24U) | (p[2] << 16U) | (p[1] << 8) | p[0]);
     REG_WR(VTSS_MS_ICL_TCAM_MASK1_0(i), e->dmac_ena ? 0xffffffffU : 0U);
     REG_WR(VTSS_MS_ICL_TCAM_KEY2_0(i), (p[5] << 8) | p[4]);
     REG_WR(VTSS_MS_ICL_TCAM_MASK2_0(i), e->dmac_ena ? 0xffffffffU : 0U);
 
+    etype = (e->vid_ena ? VTSS_ETYPE_TAG_C : e->etype_ena ? e->etype : 0);
     REG_WR(VTSS_MS_ICL_TCAM_KEY3_0(i),
-           (fa_u16le(e->vid_ena ? e->vid : 0U) << 16U) | (fa_u16le(e->etype_ena ? e->etype : 0U)));
+           (fa_u16le(e->vid_ena ? e->vid : 0U) << 16U) | (fa_u16le(etype)));
     REG_WR(VTSS_MS_ICL_TCAM_MASK3_0(i),
-           (fa_u16le(e->vid_ena ? 0xfffU : 0U) << 16U) | (e->etype_ena ? 0xffffU : 0U));
+           (fa_u16le(e->vid_ena ? 0xfffU : 0U) << 16U) | (etype > 0U ? 0xffffU : 0U));
+
+    etype = (e->vid_ena && e->etype_ena ? e->etype : 0);
+    REG_WR(VTSS_MS_ICL_TCAM_KEY4_0(i), fa_u16le(etype));
+    REG_WR(VTSS_MS_ICL_TCAM_MASK4_0(i), etype > 0U ? 0xffffU : 0U);
 
     // Set action
     REG_WR(VTSS_MS_ICL_TCAM_POLICY0(i),
@@ -113,7 +116,7 @@ vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac
     vtss_mac_sec_secy_conf_t *c = &e->conf;
     BOOL                      incl_sci = c->always_include_sci;
     vtss_fa_macsec_tcam_t     t = {};
-    vtss_es2_entry_t          es2 = {};
+    vtss_es2_macsec_t         ms = {};
 
     // LPORT ingress mapping
     REG_WRM_CTL(VTSS_MS_IBUF_MACSEC_ENA, e->enable, VTSS_BIT(port));
@@ -140,20 +143,38 @@ vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac
                VTSS_F_MS_EBUF_MOBS_CH_FIFO_CFG_CH_FIFO_LEN(5));
 
     // VPORT ingress mapping
-    t.enable = e->enable;
     t.lport = lport;
     t.vport = vport;
     t.drop = !e->ctrl_enable;
+
+    // VLAN entry, if enabled (at index 'vport + 2 x SECY_CNT', low precedence)
+    t.enable = (c->vid == VTSS_VID_NULL ? FALSE : e->enable);
+    VTSS_RC(fa_macsec_tcam_set(vtss_state, vport + 2 * VTSS_MAC_SEC_SECY_CNT, &t));
+
+    // Port entry, if enabled (at index 'vport + SECY_CNT', medium precedence)
+    t.enable = (c->vid == VTSS_VID_NULL ? e->enable : FALSE);
+    VTSS_RC(fa_macsec_tcam_set(vtss_state, vport + VTSS_MAC_SEC_SECY_CNT, &t));
+
+    // EAPOL-VLAN entry, if enabled (at index 'vport', high precedence)
+    t.enable = (c->eapol_tagged ? e->enable : FALSE);
+    t.vid_ena = TRUE;
+    t.vid = c->vid;
+    t.etype_ena = TRUE;
+    t.etype = VTSS_ETYPE_EAPOL;
+    t.control = TRUE;
     VTSS_RC(fa_macsec_tcam_set(vtss_state, vport, &t));
 
     // VPORT egress mapping
-    es2.action.vport_ena = e->enable;
-    es2.action.vport = vport;
+    ms.enable = e->enable;
+    ms.port_no = e->port.port_no;
+    ms.vport = vport;
+    ms.vid = c->vid;
+    ms.eapol_tagged = c->eapol_tagged;
     if (e->enable && c->protect_frames) {
         // Frame size change, 24 bytes (2) or 32 bytes (3)
-        es2.action.frm_size_chg = (incl_sci ? 3 : 2);
+        ms.frm_size_chg = (incl_sci ? 3 : 2);
     }
-    VTSS_RC(vtss_fa_vcap_macsec_es2_set(vtss_state, port, &es2));
+    VTSS_RC(vtss_fa_vcap_macsec_es2_set(vtss_state, &ms));
 
     // EAPOL control frame detection
     REG_WRM_SET(VTSS_MS_ICL_CP_MATCH_ENABLE_0(lport), VTSS_M_MS_ICL_CP_MATCH_ENABLE_0_E_TYPE_0);
@@ -948,6 +969,7 @@ static vtss_rc fa_debug_macsec_icl(vtss_state_t *vtss_state, lmu_ss_t *ss, vtss_
         FA_DEBUG_REGX_NAME(ss, MS_ICL, TCAM_KEY4_0, i, "KEY4");
         FA_DEBUG_REGX_NAME(ss, MS_ICL, TCAM_MASK4_0, i, "MASK4");
         FA_DEBUG_REGX_NAME(ss, MS_ICL, TCAM_POLICY0, i, "POLICY0");
+        FA_DEBUG_REGX_NAME(ss, MS_ICL, TCAM_0_TCAMHIT_LO, i, "HIT");
         pr("\n");
     }
 
@@ -1343,7 +1365,7 @@ static vtss_rc fa_macsec_port_map_set(vtss_state_t *vtss_state) { return VTSS_RC
 
 static vtss_rc fa_macsec_init(vtss_state_t *vtss_state)
 {
-    u16 et = fa_u16le(0x888e);
+    u16 et = fa_u16le(VTSS_ETYPE_EAPOL);
 
     // Register 0 is used for FA_ICL_IDX_EAPOL
     REG_WR(VTSS_MS_ICL_CP_MAC_DA_ET_MATCH_0,

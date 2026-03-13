@@ -814,9 +814,15 @@ vtss_rc vtss_fa_vcap_port_update(vtss_state_t *vtss_state, vtss_port_no_t port_n
 vtss_rc vtss_fa_es2_mirror_update(vtss_state_t *vtss_state);
 #endif
 #if defined(VTSS_FEATURE_MAC_SEC)
-vtss_rc vtss_fa_vcap_macsec_es2_set(vtss_state_t     *vtss_state,
-                                    vtss_port_no_t    port_no,
-                                    vtss_es2_entry_t *es2);
+typedef struct {
+    BOOL           enable;
+    vtss_port_no_t port_no;
+    u8             vport;
+    vtss_vid_t     vid;
+    BOOL           eapol_tagged;
+    u8             frm_size_chg;
+} vtss_es2_macsec_t;
+vtss_rc vtss_fa_vcap_macsec_es2_set(vtss_state_t *vtss_state, vtss_es2_macsec_t *ms);
 #endif
 vtss_rc vtss_fa_vcap_debug_print(vtss_state_t                  *vtss_state,
                                  lmu_ss_t                      *ss,

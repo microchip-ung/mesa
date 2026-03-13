@@ -1089,8 +1089,8 @@ void vtss_mac_sec_debug_print(struct vtss_state_s           *vtss_state,
         }
         if (hdr) {
             hdr = FALSE;
-            pr("%-58s%-23s%s\n", "SecY", "Verification", "Generation");
-            pr("SY  Port  ID      LP/VP  Cipher  Offs  MAC                ValFrm/RepProt/RepWin  Prot/InclSci/UseEs/UseScb\n");
+            pr("%-69s%-23s%s\n", "SecY", "Verification", "Generation");
+            pr("SY  Port  ID      LP/VP  Cipher  Offs  MAC                VID/EAPOL  ValFrm/RepProt/RepWin  Prot/InclSci/UseEs/UseScb\n");
         }
         p = &e->port;
         VTSS_FMT(buf, "%u/%u", e->lport, e->vport);
@@ -1106,6 +1106,8 @@ void vtss_mac_sec_debug_print(struct vtss_state_s           *vtss_state,
             txt = "XPN256";
         }
         pr("%-8s%-6u%-19s", txt, c->confidentiality_offset, vtss_mac_txt(&c->mac_addr));
+        VTSS_FMT(buf, "%u/%s", c->vid, vtss_yn_txt(c->eapol_tagged));
+        pr("%-11s", &buf);
         if (c->validate_frames == VTSS_MAC_SEC_VF_STRICT) {
             txt = "Strict";
         } else if (c->validate_frames == VTSS_MAC_SEC_VF_CHECK) {

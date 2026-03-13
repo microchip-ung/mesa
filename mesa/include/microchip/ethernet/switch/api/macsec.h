@@ -61,7 +61,9 @@ typedef struct {
     mesa_bool_t       use_es;             // 10.7.17 frame generation: useES
     mesa_bool_t       use_scb;            // 10.7.17 frame generation: useSCB
     mesa_mac_sec_cs_t cipher_suite;       // 10.7.27 cipher suite selection: currentCipherSuite
-    uint8_t confidentiality_offset;       // 10.7.27 cipher suite selection: confidentialityOffset
+    uint8_t     confidentiality_offset;   // 10.7.27 cipher suite selection: confidentialityOffset
+    mesa_vid_t  vid;                      // If non-zero, VID used for ingress/egress classification
+    mesa_bool_t eapol_tagged;             // Enable ingress/egress EAPOL frame VLAN tagging
 } mesa_mac_sec_secy_conf_t;
 
 // Add/update SecY entity configuration

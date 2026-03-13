@@ -2360,7 +2360,7 @@ static void vtss_vcap_debug_print(lmu_ss_t                      *ss,
     i = 0U;
     for (cur = obj->used_list; cur != NULL; cur = cur->next) {
         if (header) {
-            pr("\nIndex  Key Size  User  Name      ID\n");
+            pr("\nIndex  Key Size  User  Name           ID\n");
         }
         header = FALSE;
         id = cur->id;
@@ -2368,33 +2368,36 @@ static void vtss_vcap_debug_print(lmu_ss_t                      *ss,
         id >>= 32;
         high = (u32)id;
         user = cur->user;
-        name = (user == VTSS_IS1_USER_VCL       ? "VCL"
-                : user == VTSS_IS1_USER_VLAN    ? "VLAN"
-                : user == VTSS_IS1_USER_QOS     ? "QoS"
-                : user == VTSS_IS1_USER_ACL     ? "ACL"
-                : user == VTSS_IS1_USER_SSM     ? "SSM"
-                : user == VTSS_IS1_USER_RCL     ? "RCL"
-                : user == VTSS_IS2_USER_SSM     ? "SSM"
-                : user == VTSS_IS2_USER_ASM     ? "ASM"
-                : user == VTSS_IS2_USER_ACL_PTP ? "ACL_PTP"
-                : user == VTSS_IS2_USER_ACL_SIP ? "ACL_SIP"
-                : user == VTSS_IS2_USER_ACL     ? "ACL"
-                : user == VTSS_IS2_USER_IPACL   ? "I-PACL"
-                : user == VTSS_IS2_USER_IVACL   ? "I-VACL"
-                : user == VTSS_IS2_USER_IRACL   ? "I-RACL"
-                : user == VTSS_IS2_USER_ERACL   ? "E-RACL"
-                : user == VTSS_ES0_USER_TCL     ? "TCL"
-                : user == VTSS_ES0_USER_VLAN    ? "VLAN"
-                : user == VTSS_ES0_USER_TX_TAG  ? "TX_TAG"
-                : user == VTSS_LPM_USER_ACL     ? "ACL"
-                : user == VTSS_LPM_USER_L3      ? "L3_UC"
-                : user == VTSS_LPM_USER_L3_MC   ? "L3_MC"
-                : user == VTSS_ES2_USER_EVACL   ? "E-VACL"
-                : user == VTSS_ES2_USER_EPACL   ? "E-PACL"
-                : user == VTSS_ES2_USER_MACSEC  ? "MACSEC"
-                                                : "?");
+        name = (user == VTSS_IS1_USER_VCL             ? "VCL"
+                : user == VTSS_IS1_USER_VLAN          ? "VLAN"
+                : user == VTSS_IS1_USER_QOS           ? "QoS"
+                : user == VTSS_IS1_USER_ACL           ? "ACL"
+                : user == VTSS_IS1_USER_SSM           ? "SSM"
+                : user == VTSS_IS1_USER_RCL           ? "RCL"
+                : user == VTSS_IS2_USER_SSM           ? "SSM"
+                : user == VTSS_IS2_USER_ASM           ? "ASM"
+                : user == VTSS_IS2_USER_ACL_PTP       ? "ACL_PTP"
+                : user == VTSS_IS2_USER_ACL_SIP       ? "ACL_SIP"
+                : user == VTSS_IS2_USER_ACL           ? "ACL"
+                : user == VTSS_IS2_USER_IPACL         ? "I-PACL"
+                : user == VTSS_IS2_USER_IVACL         ? "I-VACL"
+                : user == VTSS_IS2_USER_IRACL         ? "I-RACL"
+                : user == VTSS_IS2_USER_ERACL         ? "E-RACL"
+                : user == VTSS_ES0_USER_TCL           ? "TCL"
+                : user == VTSS_ES0_USER_VLAN          ? "VLAN"
+                : user == VTSS_ES0_USER_TX_TAG        ? "TX_TAG"
+                : user == VTSS_LPM_USER_ACL           ? "ACL"
+                : user == VTSS_LPM_USER_L3            ? "L3_UC"
+                : user == VTSS_LPM_USER_L3_MC         ? "L3_MC"
+                : user == VTSS_ES2_USER_EVACL         ? "E-VACL"
+                : user == VTSS_ES2_USER_EPACL         ? "E-PACL"
+                : user == VTSS_ES2_USER_MS_EAPOL_VLAN ? "MS_EAPOL_VLAN"
+                : user == VTSS_ES2_USER_MS_EAPOL_PORT ? "MS_EAPOL_PORT"
+                : user == VTSS_ES2_USER_MS_DATA_VLAN  ? "MS_DATA_VLAN"
+                : user == VTSS_ES2_USER_MS_DATA_PORT  ? "MS_DATA_PORT"
+                                                      : "?");
         key_size = cur->data.key_size;
-        pr("%-7u%-10s%-6d%-10s0x%08x:0x%08x (%u:%u)\n", i, vtss_vcap_key_size2txt(key_size), user,
+        pr("%-7u%-10s%-6d%-15s0x%08x:0x%08x (%u:%u)\n", i, vtss_vcap_key_size2txt(key_size), user,
            name, high, low, high, low);
         i++;
     }
