@@ -13,7 +13,10 @@
 #endif
 #define VTSS_MAC_SEC_SECY_CNT  32U
 #define VTSS_MAC_SEC_RX_SC_CNT 64U
-#define VTSS_MAC_SEC_RX_SA_CNT 128U
+// The last Rx SA is reserved for deleted Rx SAs.
+// The NOTUSINGSA/UNUSEDSA counters may increment on this if Rx AN maps to an SA not created.
+#define VTSS_MAC_SEC_RX_SA_CNT 127U
+#define VTSS_MAC_SEC_RX_SA_RSV VTSS_MAC_SEC_RX_SA_CNT
 #define VTSS_MAC_SEC_TX_SC_CNT 32U
 #define VTSS_MAC_SEC_TX_SA_CNT 64U
 

@@ -114,9 +114,10 @@ vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac
     u32                       port = VTSS_CHIP_PORT(e->port.port_no), val_tag, val_untag;
     u8                        offs, offs6, lport = e->lport, vport = e->vport;
     vtss_mac_sec_secy_conf_t *c = &e->conf;
-    BOOL                      incl_sci = c->always_include_sci;
     vtss_fa_macsec_tcam_t     t = {};
     vtss_es2_macsec_t         ms = {};
+    BOOL                      vlan_tagged = (c->vid != VTSS_VID_NULL);
+    BOOL                      eapol_tagged = (vlan_tagged && c->eapol_tagged);
 
     // LPORT ingress mapping
     REG_WRM_CTL(VTSS_MS_IBUF_MACSEC_ENA, e->enable, VTSS_BIT(port));
@@ -147,21 +148,26 @@ vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac
     t.vport = vport;
     t.drop = !e->ctrl_enable;
 
-    // VLAN entry, if enabled (at index 'vport + 2 x SECY_CNT', low precedence)
-    t.enable = (c->vid == VTSS_VID_NULL ? FALSE : e->enable);
+    // VLAN entry, if enabled (at index 'vport + 3 x SECY_CNT', lowest precedence)
+    t.enable = (vlan_tagged ? e->enable : FALSE);
+    VTSS_RC(fa_macsec_tcam_set(vtss_state, vport + 3 * VTSS_MAC_SEC_SECY_CNT, &t));
+
+    // Port entry, if enabled (at index 'vport + 2 x SECY_CNT')
+    t.enable = (vlan_tagged ? FALSE : e->enable);
     VTSS_RC(fa_macsec_tcam_set(vtss_state, vport + 2 * VTSS_MAC_SEC_SECY_CNT, &t));
 
-    // Port entry, if enabled (at index 'vport + SECY_CNT', medium precedence)
-    t.enable = (c->vid == VTSS_VID_NULL ? e->enable : FALSE);
-    VTSS_RC(fa_macsec_tcam_set(vtss_state, vport + VTSS_MAC_SEC_SECY_CNT, &t));
-
-    // EAPOL-VLAN entry, if enabled (at index 'vport', high precedence)
-    t.enable = (c->eapol_tagged ? e->enable : FALSE);
-    t.vid_ena = TRUE;
-    t.vid = c->vid;
+    // EAPOL-port entry, if enabled (at index 'vport + SECY_CNT')
+    t.enable = (eapol_tagged ? FALSE : e->enable);
     t.etype_ena = TRUE;
     t.etype = VTSS_ETYPE_EAPOL;
+    t.drop = FALSE;
     t.control = TRUE;
+    VTSS_RC(fa_macsec_tcam_set(vtss_state, vport + VTSS_MAC_SEC_SECY_CNT, &t));
+
+    // EAPOL-VLAN entry, if enabled (at index 'vport', highest precedence)
+    t.enable = (eapol_tagged ? e->enable : FALSE);
+    t.vid_ena = TRUE;
+    t.vid = c->vid;
     VTSS_RC(fa_macsec_tcam_set(vtss_state, vport, &t));
 
     // VPORT egress mapping
@@ -169,10 +175,10 @@ vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac
     ms.port_no = e->port.port_no;
     ms.vport = vport;
     ms.vid = c->vid;
-    ms.eapol_tagged = c->eapol_tagged;
+    ms.eapol_tagged = eapol_tagged;
     if (e->enable && c->protect_frames) {
         // Frame size change, 24 bytes (2) or 32 bytes (3)
-        ms.frm_size_chg = (incl_sci ? 3 : 2);
+        ms.frm_size_chg = (c->use_sci ? 3 : 2);
     }
     VTSS_RC(vtss_fa_vcap_macsec_es2_set(vtss_state, &ms));
 
@@ -208,8 +214,8 @@ vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac
             VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_FLOW_TYPE(e->enable ? 3 : 0) |
                 VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_DROP_ACTION(2) |
                 VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_PROTECT_FRAMES(c->protect_frames) |
-                VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_INCLUDE_SCI(incl_sci) |
-                VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_USE_ES(incl_sci ? 0 : c->use_es) |
+                VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_INCLUDE_SCI(c->use_sci) |
+                VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_USE_ES(c->use_sci ? 0 : c->use_es) |
                 VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_USE_SCB(c->use_scb) |
                 VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_ALLOW_DATA_PKTS(e->ctrl_enable),
             VTSS_M_MS_ECPHR_SAM_FLOW_CTRL1_0_FLOW_TYPE |
@@ -421,7 +427,7 @@ static vtss_rc fa_macsec_tx_sc_state_get(vtss_state_t *vtss_state, u8 sy, u8 *an
 
 vtss_rc vtss_cil_mac_sec_rx_sc_set(struct vtss_state_s *vtss_state, vtss_mac_sec_rx_sc_t *e)
 {
-    u8  sc = e->sc;
+    u8  sc = e->sc, sa;
     u32 val, msk = VTSS_BIT(sc % 32);
     u8  vport = vtss_state->mac_sec.secy_table[e->sy].vport;
 
@@ -434,9 +440,18 @@ vtss_rc vtss_cil_mac_sec_rx_sc_set(struct vtss_state_s *vtss_state, vtss_mac_sec
         REG_WRM_CTL(VTSS_MS_ICPHR_RXSC_ENTRY_ENABLE2, e->enable, msk);
     }
 
-    // Save timestamps when creating channel
     if ((val & msk) == 0U && e->enable) {
+        // Save timestamps when creating channel
         fa_mac_sec_ts_init(&e->ts, TRUE);
+
+        // Map all ANs to reserved Rx SA by default
+        sa = VTSS_MAC_SEC_RX_SA_RSV;
+        REG_WR(VTSS_MS_ICPHR_SAM_SC_SA_MAP1_0(sc),
+               VTSS_F_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_INDEX0(sa) |
+                   VTSS_F_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_INDEX1(sa));
+        REG_WR(VTSS_MS_ICPHR_SAM_SC_SA_MAP2_0(sc),
+               VTSS_F_MS_ICPHR_SAM_SC_SA_MAP2_0_SA_INDEX2(sa) |
+                   VTSS_F_MS_ICPHR_SAM_SC_SA_MAP2_0_SA_INDEX3(sa));
     }
 
     REG_WR(VTSS_MS_ICPHR_RXSC_CAM_SCI_LO_0(sc), fa_sci_get(&e->sci, 0));
@@ -514,7 +529,9 @@ vtss_rc vtss_cil_mac_sec_rx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec
         }
     } else {
         // Delete by disabling SA
+        e->sa = VTSS_MAC_SEC_RX_SA_RSV;
         VTSS_RC(vtss_cil_mac_sec_rx_sa_ctrl_set(vtss_state, e, &ctrl));
+        e->sa = sa;
     }
 
     switch (c->cipher_suite) {
@@ -803,9 +820,9 @@ vtss_rc vtss_cil_mac_sec_tx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec
     REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W19(sa), vtss_u32_le_get(p + 8U));
 
     // SCI
-    if (c->always_include_sci || c->use_es) {
+    if (c->use_sci || c->use_es) {
         sci.mac_addr = c->mac_addr;
-        sci.port_id = (c->always_include_sci ? s->port.port_id : (c->use_scb ? 0 : 1));
+        sci.port_id = (c->use_sci ? s->port.port_id : (c->use_scb ? 0 : 1));
     } else {
         // Experimental SCI, IV zero used
     }
@@ -1162,7 +1179,7 @@ static vtss_rc fa_debug_macsec_icphr(vtss_state_t                  *vtss_state,
     }
 
     // Rx SA counters
-    for (i = 0U; i < VTSS_MAC_SEC_RX_SA_CNT; i++) {
+    for (i = 0U; i <= VTSS_MAC_SEC_RX_SA_CNT; i++) {
         if ((a & VTSS_MAC_SEC_DBG_RX_SA) == 0U) {
             break;
         }
@@ -1363,15 +1380,7 @@ vtss_rc vtss_fa_mac_sec_debug_print(vtss_state_t                  *vtss_state,
 
 static vtss_rc fa_macsec_port_map_set(vtss_state_t *vtss_state) { return VTSS_RC_OK; }
 
-static vtss_rc fa_macsec_init(vtss_state_t *vtss_state)
-{
-    u16 et = fa_u16le(VTSS_ETYPE_EAPOL);
-
-    // Register 0 is used for FA_ICL_IDX_EAPOL
-    REG_WR(VTSS_MS_ICL_CP_MAC_DA_ET_MATCH_0,
-           VTSS_F_MS_ICL_CP_MAC_DA_ET_MATCH_0_CP_MAC_DA_ET_MATCH_0_ETHER_TYPE_MATCH(et));
-    return VTSS_RC_OK;
-}
+static vtss_rc fa_macsec_init(vtss_state_t *vtss_state) { return VTSS_RC_OK; }
 
 vtss_rc vtss_fa_mac_sec_init(vtss_state_t *vtss_state, vtss_init_cmd_t cmd)
 {

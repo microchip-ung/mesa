@@ -18,6 +18,47 @@ extern "C" {
 
 #if defined(VTSS_FEATURE_MAC_SEC)
 
+// Media Access Control Security per IEEE802.1AE-2018
+// The following data types include references to sections in the standard, for example 10.7.8.
+
+// The following example use cases are supported:
+//
+// Use case A: Port-based MACSec
+// - One SecY instance for the port (VID is zero).
+// - One Rx SC for each peer with a number of Rx SAs.
+// - One Tx SC with a number of Tx SAs.
+// - Rx data frames from the port are mapped to the SecY.
+// - Tx data frames to the port are mapped to the SecY.
+// - Rx untagged EAPOL frames from the port are control frames for the SecY.
+// - Tx EAPOL frames to the port are control frames for the SecY.
+//
+// Use case B: VLAN-based MACSec, one VID.
+// - One SecY instance with non-zero VID and EAPOL-tagging disabled.
+// - One Rx SC for each peer with a number of Rx SAs.
+// - One Tx SC with a number of Tx SAs.
+// - Rx data frames from the port are mapped to the SecY.
+// - Tx data frames to the port and classified to VID are mapped to the SecY.
+// - Rx untagged EAPOL frames from the port are control frames for the SecY.
+// - Tx EAPOL frames to the port are control frames for the SecY.
+//
+// Use case C: VLAN-based MACSec, two VIDs.
+// - One SecY instance for the port (VID is zero), called SecY-P below.
+//   - One Rx SC for each peer with a number of Rx SAs.
+// - One SecY instance with VID-A and EAPOL-tagging enabled, called SecY-A below.
+//   - One Tx SC with a number of Tx SAs.
+// - One SecY instance with VID-B and EAPOL-tagging enabled, called SecY-B below.
+//   - One Tx SC with a number of Tx SAs.
+// - Rx data frames from the port are mapped to SecY-P.
+// - Tx data frames to the port and classified to VID-A are mapped to SecY-A.
+// - Tx data frames to the port and classified to VID-B are mapped to SecY-B.
+// - (Tx data frames to the port and classified to other VIDs are mapped to SecY-P).
+// - Rx VLAN-tagged EAPOL frames with VID-A are control frames for SecY-A.
+// - Rx VLAN-tagged EAPOL frames with VID-B are control frames for SecY-B.
+// - (Rx other EAPOL frames from the port are control frames for the port-SecY).
+// - Tx EAPOL frames to the port and classified to VID-A are control frames for SecY-A.
+// - Tx EAPOL frames to the port and classified to VID-B are control frames for SecY-B.
+// - (Tx EAPOL frames to the port and classified to other VIDs are control frames for SecY-P).
+
 /* - MAC Security Entity (SecY) management ---------------------------------- */
 
 // MACsec SecY port
@@ -43,18 +84,18 @@ typedef enum {
 
 // SecY configuration
 typedef struct {
-    vtss_mac_t        mac_addr;           // 8.2.1 SCI MAC address (used by Tx SC)
-    vtss_mac_sec_vf_t validate_frames;    // 10.7.8 frame verification: validateFrames
-    BOOL              replay_protect;     // 10.7.8 frame verification: replayProtect
-    uint32_t          replay_window;      // 10.7.8 frame verification: replayWindow
-    BOOL              protect_frames;     // 10.7.17 frame generation: protectFrames
-    BOOL              always_include_sci; // 10.7.17 frame generation: alwaysIncludeSCI
-    BOOL              use_es;             // 10.7.17 frame generation: useES
-    BOOL              use_scb;            // 10.7.17 frame generation: useSCB
-    vtss_mac_sec_cs_t cipher_suite;       // 10.7.27 cipher suite selection: currentCipherSuite
-    uint8_t    confidentiality_offset;    // 10.7.27 cipher suite selection: confidentialityOffset
-    vtss_vid_t vid;                       // If non-zero, VID used for ingress/egress classification
-    BOOL       eapol_tagged;              // Enable ingress/egress EAPOL frame VLAN tagging
+    vtss_mac_t        mac_addr;        // 8.2.1 SCI MAC address (used by Tx SC)
+    vtss_mac_sec_vf_t validate_frames; // 10.7.8 frame verification: validateFrames
+    BOOL              replay_protect;  // 10.7.8 frame verification: replayProtect
+    uint32_t          replay_window;   // 10.7.8 frame verification: replayWindow
+    BOOL              protect_frames;  // 10.7.17 frame generation: protectFrames
+    BOOL              use_sci;         // 10.7.17 frame generation: alwaysIncludeSCI
+    BOOL              use_es;          // 10.7.17 frame generation: useES
+    BOOL              use_scb;         // 10.7.17 frame generation: useSCB
+    vtss_mac_sec_cs_t cipher_suite;    // 10.7.27 cipher suite selection: currentCipherSuite
+    uint8_t    confidentiality_offset; // 10.7.27 cipher suite selection: confidentialityOffset
+    vtss_vid_t vid;                    // If non-zero, VID used for ingress/egress classification
+    BOOL       eapol_tagged;           // Enable ingress/egress EAPOL frame VLAN tagging
 } vtss_mac_sec_secy_conf_t;
 
 // Add/update SecY entity configuration

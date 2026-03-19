@@ -116,7 +116,7 @@ def macsec_test(t)
         c["replay_protect"] = fld_get(e, :rep_prot, true)
         c["replay_window"] = fld_get(e, :rep_win)
         c["protect_frames"] = fld_get(e, :prot_frm, true)
-        c["always_include_sci"] = fld_get(e, :incl_sci, false)
+        c["use_sci"] = fld_get(e, :use_sci, false)
         c["use_es"] = fld_get(e, :use_es, true)
         c["use_scb"] = fld_get(e, :use_scb, false)
         c["cipher_suite"] = ("MESA_MAC_SEC_CS_GCM_AES_" + (xpn_def ? "XPN_" : "") + cphr_def)
@@ -158,7 +158,7 @@ def macsec_test(t)
         $ts.dut.call("mesa_mac_sec_rx_sa_add", mport, sci, an, c)
 
         c = {}
-        c["enable"] = true
+        c["enable"] = fld_get(e, :ctrl, true)
         pn = fld_get(e, :next_pn)
         c["upd_next_pn"] = (pn > 0)
         c["next_pn"] = pn
@@ -186,7 +186,7 @@ def macsec_test(t)
         $ts.dut.call("mesa_mac_sec_tx_sa_add", mport, an, c)
 
         c = {}
-        c["enable"] = true
+        c["enable"] = fld_get(e, :ctrl, true)
         $ts.dut.call("mesa_mac_sec_tx_sa_ctrl_set", mport, an, c)
     end
 
@@ -607,7 +607,7 @@ test_table =
     },
     {
         txt: "tx-sci-set-sec-128",
-        secy: [{incl_sci: true, mac: [0x11, 0x22, 0x33, 0x44, 0x55, 0x66], port_id: 0x7788}],
+        secy: [{use_sci: true, mac: [0x11, 0x22, 0x33, 0x44, 0x55, 0x66], port_id: 0x7788}],
         txsc: [{port_id: 0x7788}],
         txsa: [{port_id: 0x7788}],
         frm: [{fwd: [{idx_tx: 1}, {idx_rx: 0, sec: {sci: "1122334455667788"}}]}],
@@ -691,8 +691,8 @@ test_table =
               {idx: 3, pvid: 3, uvid: 3}],
         vln: [{vid: 2, idx_list: [0, 2]}, {vid: 3, idx_list: [0, 3]}],
         secy: [{},
-               {port_id: 4, incl_sci: true, vid: 2, eapol_tagged: true},
-               {port_id: 5, incl_sci: true, vid: 3, eapol_tagged: true}],
+               {port_id: 4, use_sci: true, vid: 2, eapol_tagged: true},
+               {port_id: 5, use_sci: true, vid: 3, eapol_tagged: true}],
         rxsc: [{sci_port_id: 2}, {sci_port_id: 3}],
         rxsa: [{sci_port_id: 2}, {sci_port_id: 3}],
         txsc: [{port_id: 4}, {port_id: 5}],
@@ -737,7 +737,7 @@ test_table =
                      cp: {in_discards: 1, in_errors: 3},
                      sy: {in_pkts_no_tag: 1, in_pkts_bad_tag: 1, in_pkts_no_sci: 1, in_pkts_no_sa: 1}}}],
         rxsc: [{}],
-        rxsa: [{ct: {pkts_not_using_sa: 1}}],
+        rxsa: [{}, {an: 1, ctrl: false, ct: {pkts_not_using_sa: 1}}],
         frm: [
             # in_octets: 60+0, uc_pkts: 1+0, in_discards: 1, no_tag: 1
             {drop: true, dmac: "000000000010", fwd: [{idx_tx: 0}]},

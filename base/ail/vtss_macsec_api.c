@@ -1090,7 +1090,7 @@ void vtss_mac_sec_debug_print(struct vtss_state_s           *vtss_state,
         if (hdr) {
             hdr = FALSE;
             pr("%-69s%-23s%s\n", "SecY", "Verification", "Generation");
-            pr("SY  Port  ID      LP/VP  Cipher  Offs  MAC                VID/EAPOL  ValFrm/RepProt/RepWin  Prot/InclSci/UseEs/UseScb\n");
+            pr("SY  Port  ID      LP/VP  Cipher  Offs  MAC                VID/EAPOL  ValFrm/RepProt/RepWin  Prot/UseSci/UseEs/UseScb\n");
         }
         p = &e->port;
         VTSS_FMT(buf, "%u/%u", e->lport, e->vport);
@@ -1117,7 +1117,7 @@ void vtss_mac_sec_debug_print(struct vtss_state_s           *vtss_state,
         }
         VTSS_FMT(buf, "%s/%s/%u", txt, vtss_yn_txt(c->replay_protect), c->replay_window);
         pr("%-23s", &buf);
-        pr("%s/%s/%s/%s", vtss_yn_txt(c->protect_frames), vtss_yn_txt(c->always_include_sci),
+        pr("%s/%s/%s/%s", vtss_yn_txt(c->protect_frames), vtss_yn_txt(c->use_sci),
            vtss_yn_txt(c->use_es), vtss_yn_txt(c->use_scb));
         pr("\n");
     }
