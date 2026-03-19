@@ -31,3 +31,4 @@ run %w{./l2_vlan_tag.rb}
 run %w{./l2_vlan_translation.rb}
 run %w{./scale_less.rb}
 run %w{./scale_none.rb}
+run %w{./macsec.rb}
