@@ -32,7 +32,7 @@
 #ifndef VTSS_IO_OFFSET4
 #define VTSS_IO_OFFSET4(offset) (VTSS_IO_ORIGIN4_OFFSET + offset)
 #endif
-#define VTSS_IO_ORIGIN5_OFFSET 0x0e1e00000 /*! appss_r52periph_base region*/
+#define VTSS_IO_ORIGIN5_OFFSET 0x0e1e00000U /*! appss_r52periph_base region*/
 #ifndef VTSS_IO_ORIGIN5_SIZE
 #define VTSS_IO_ORIGIN5_SIZE 0x010000000
 #endif
