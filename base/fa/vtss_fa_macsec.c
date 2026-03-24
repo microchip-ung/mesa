@@ -257,12 +257,35 @@ static void fa_macsec_cnt(vtss_state_t *vtss_state, u32 addr, uint64_t *c)
     }
 }
 
+static vtss_rc fa_macsec_rx_secy_cnt_get(vtss_state_t *vtss_state, u8 i, vtss_mac_sec_secy_cnt_t *c)
+{
+    FA_MACSEC_CNT(ICPHR, SA_0_INOCTETSVALIDATED_LO(i), &c->in_octets_validated);
+    FA_MACSEC_CNT(ICPHR, SA_0_INOCTETSDECRYPTED_LO(i), &c->in_octets_decrypted);
+    return VTSS_RC_OK;
+}
+
+static vtss_rc fa_macsec_tx_secy_cnt_get(vtss_state_t            *vtss_state,
+                                         u8                       i,
+                                         vtss_mac_sec_secy_cnt_t *c,
+                                         BOOL                     encrypted)
+{
+    FA_MACSEC_CNT(ECPHR, SA_0_OUTPKTSTOOLONG_LO(i), &c->out_pkts_too_long);
+    if (encrypted) {
+        FA_MACSEC_CNT(ECPHR, SA_0_OUTOCTETSENCRYPTEDPROTECTED_LO(i), &c->out_octets_encrypted);
+    } else {
+        FA_MACSEC_CNT(ECPHR, SA_0_OUTOCTETSENCRYPTEDPROTECTED_LO(i), &c->out_octets_protected);
+    }
+    return VTSS_RC_OK;
+}
+
 vtss_rc vtss_cil_mac_sec_secy_port_counters_get(struct vtss_state_s               *vtss_state,
                                                 vtss_mac_sec_secy_t               *e,
                                                 vtss_mac_sec_secy_port_counters_t *c)
 {
     vtss_mac_sec_port_counters_t *p = NULL;
     vtss_mac_sec_secy_counters_t *s = NULL;
+    vtss_mac_sec_secy_cnt_t      *cnt = &e->cnt;
+    uint64_t                     *u;
     u8                            i = e->sy;
 
     // Uncontrolled port
@@ -303,11 +326,53 @@ vtss_rc vtss_cil_mac_sec_secy_port_counters_get(struct vtss_state_s             
     FA_MACSEC_CNT(ICPHR, SECY_0_INPKTSUNTAGGED_LO(i), &s->in_pkts_untagged);
     FA_MACSEC_CNT(ICPHR, SECY_0_INPKTSNOTAG_LO(i), &s->in_pkts_no_tag);
     FA_MACSEC_CNT(ICPHR, SECY_0_INPKTSBADTAG_LO(i), &s->in_pkts_bad_tag);
-    FA_MACSEC_CNT(ICPHR, SECY_0_INPKTSNOSCI_LO(i), &s->in_pkts_no_sci);
-    FA_MACSEC_CNT(ICPHR, SECY_0_INPKTSUNKNOWNSCI_LO(i), &s->in_pkts_unknown_sci);
-    FA_MACSEC_CNT(ICPHR, SECY_0_INPKTSSANOTINUSE_LO(i), &s->in_pkts_no_sa);
+    // IEEE802.1AE-2006 InPktsNoSCI -> IEEE802.1AE-2018 InPktsNoSAError
+    FA_MACSEC_CNT(ICPHR, SECY_0_INPKTSNOSCI_LO(i), &s->in_pkts_no_sa_error);
+    // IEEE802.1AE-2006 InPktsUnknownSCI -> IEEE802.1AE-2018 InPktsNoSA
+    FA_MACSEC_CNT(ICPHR, SECY_0_INPKTSUNKNOWNSCI_LO(i), &s->in_pkts_no_sa);
     FA_MACSEC_CNT(ECPHR, SECY_0_OUTPKTSUNTAGGED_LO(i), &s->out_pkts_untagged);
 
+    // The Rx SA for the SecY counts errors for ANs, which have not been created
+    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSNOTUSINGSA_LO(e->sa), &s->in_pkts_no_sa_error);
+    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSUNUSEDSA_LO(e->sa), &s->in_pkts_no_sa);
+
+    // SA counters mapping to SecY
+    if (s == NULL) {
+        cnt->in_octets_validated = 0;
+        cnt->in_octets_decrypted = 0;
+        cnt->out_pkts_too_long = 0;
+        cnt->out_octets_protected = 0;
+        cnt->out_octets_encrypted = 0;
+    } else {
+        s->in_octets_validated = cnt->in_octets_validated;
+        s->in_octets_decrypted = cnt->in_octets_decrypted;
+        s->out_pkts_too_long = cnt->out_pkts_too_long;
+        s->out_octets_protected = cnt->out_octets_protected;
+        s->out_octets_encrypted = cnt->out_octets_encrypted;
+    }
+    for (i = 0; i < VTSS_MAC_SEC_RX_SA_CNT; i++) {
+        vtss_mac_sec_rx_sa_t *r = &vtss_state->mac_sec.rx_sa_table[i];
+        if (r->enable && r->sy == e->sy) {
+            FA_MACSEC_CNT(ICPHR, SA_0_INPKTSNOTUSINGSA_LO(i), &s->in_pkts_no_sa_error);
+            FA_MACSEC_CNT(ICPHR, SA_0_INPKTSUNUSEDSA_LO(i), &s->in_pkts_no_sa);
+            FA_MACSEC_CNT(ICPHR, SA_0_INOCTETSVALIDATED_LO(i), &s->in_octets_validated);
+            FA_MACSEC_CNT(ICPHR, SA_0_INOCTETSDECRYPTED_LO(i), &s->in_octets_decrypted);
+        }
+    }
+    for (i = 0; i < VTSS_MAC_SEC_TX_SA_CNT; i++) {
+        vtss_mac_sec_tx_sa_t *t = &vtss_state->mac_sec.tx_sa_table[i];
+        if (t->enable && t->sy == e->sy) {
+            FA_MACSEC_CNT(ECPHR, SA_0_OUTPKTSTOOLONG_LO(i), &s->out_pkts_too_long);
+            if (s == NULL) {
+                u = NULL;
+            } else if (t->conf.confidentiality) {
+                u = &s->out_octets_encrypted;
+            } else {
+                u = &s->out_octets_protected;
+            }
+            FA_MACSEC_CNT(ECPHR, SA_0_OUTOCTETSENCRYPTEDPROTECTED_LO(i), u);
+        }
+    }
     return VTSS_RC_OK;
 }
 
@@ -427,9 +492,10 @@ static vtss_rc fa_macsec_tx_sc_state_get(vtss_state_t *vtss_state, u8 sy, u8 *an
 
 vtss_rc vtss_cil_mac_sec_rx_sc_set(struct vtss_state_s *vtss_state, vtss_mac_sec_rx_sc_t *e)
 {
-    u8  sc = e->sc, sa;
-    u32 val, msk = VTSS_BIT(sc % 32);
-    u8  vport = vtss_state->mac_sec.secy_table[e->sy].vport;
+    u8                   sc = e->sc, sa;
+    u32                  val, msk = VTSS_BIT(sc % 32);
+    vtss_mac_sec_secy_t *s = &vtss_state->mac_sec.secy_table[e->sy];
+    u8                   vport = s->vport;
 
     // Enable/disable channel mapping
     if (sc < 32) {
@@ -445,7 +511,7 @@ vtss_rc vtss_cil_mac_sec_rx_sc_set(struct vtss_state_s *vtss_state, vtss_mac_sec
         fa_mac_sec_ts_init(&e->ts, TRUE);
 
         // Map all ANs to reserved Rx SA by default
-        sa = VTSS_MAC_SEC_RX_SA_RSV;
+        sa = s->sa;
         REG_WR(VTSS_MS_ICPHR_SAM_SC_SA_MAP1_0(sc),
                VTSS_F_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_INDEX0(sa) |
                    VTSS_F_MS_ICPHR_SAM_SC_SA_MAP1_0_SA_INDEX1(sa));
@@ -471,6 +537,40 @@ vtss_rc vtss_cil_mac_sec_rx_sc_status_get(struct vtss_state_s         *vtss_stat
     s->created_time = e->ts.created;
     s->started_time = e->ts.started;
     s->stopped_time = e->ts.stopped;
+    return VTSS_RC_OK;
+}
+
+static vtss_rc fa_macsec_rx_sc_cnt_get(vtss_state_t                  *vtss_state,
+                                       u8                             i,
+                                       vtss_mac_sec_rx_sc_counters_t *c)
+{
+    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSOK_LO(i), &c->pkts_ok);
+    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSUNCHECKED_LO(i), &c->pkts_unchecked);
+    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSINVALID_LO(i), &c->pkts_invalid);
+    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSNOTVALID_LO(i), &c->pkts_not_valid);
+    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSDELAYED_LO(i), &c->pkts_delayed);
+    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSLATE_LO(i), &c->pkts_late);
+    return VTSS_RC_OK;
+}
+
+vtss_rc vtss_cil_mac_sec_rx_sc_counters_get(struct vtss_state_s           *vtss_state,
+                                            vtss_mac_sec_rx_sc_t          *e,
+                                            vtss_mac_sec_rx_sc_counters_t *c)
+{
+    u8                    i;
+    vtss_mac_sec_rx_sa_t *r;
+
+    if (c == NULL) {
+        memset(&e->cnt, 0, sizeof(*c));
+    } else {
+        *c = e->cnt;
+    }
+    for (i = 0; i < VTSS_MAC_SEC_RX_SA_CNT; i++) {
+        r = &vtss_state->mac_sec.rx_sa_table[i];
+        if (r->enable && r->sc == e->sc) {
+            VTSS_RC(fa_macsec_rx_sc_cnt_get(vtss_state, i, c));
+        }
+    }
     return VTSS_RC_OK;
 }
 
@@ -509,6 +609,40 @@ vtss_rc vtss_cil_mac_sec_tx_sc_status_get(struct vtss_state_s         *vtss_stat
     return VTSS_RC_OK;
 }
 
+static vtss_rc fa_macsec_tx_sa_cnt_get(struct vtss_state_s           *vtss_state,
+                                       u8                             i,
+                                       vtss_mac_sec_tx_sc_counters_t *c,
+                                       BOOL                           encrypted)
+{
+    if (encrypted) {
+        FA_MACSEC_CNT(ECPHR, SA_0_OUTPKTSENCRYPTEDPROTECTED_LO(i), &c->pkts_encrypted);
+    } else {
+        FA_MACSEC_CNT(ECPHR, SA_0_OUTPKTSENCRYPTEDPROTECTED_LO(i), &c->pkts_protected);
+    }
+    return VTSS_RC_OK;
+}
+
+vtss_rc vtss_cil_mac_sec_tx_sc_counters_get(struct vtss_state_s           *vtss_state,
+                                            vtss_mac_sec_tx_sc_t          *e,
+                                            vtss_mac_sec_tx_sc_counters_t *c)
+{
+    u8                    i;
+    vtss_mac_sec_tx_sa_t *t;
+
+    if (c == NULL) {
+        memset(&e->cnt, 0, sizeof(*c));
+    } else {
+        *c = e->cnt;
+    }
+    for (i = 0; i < VTSS_MAC_SEC_TX_SA_CNT; i++) {
+        t = &vtss_state->mac_sec.tx_sa_table[i];
+        if (t->enable && t->sc == e->sc) {
+            VTSS_RC(fa_macsec_tx_sa_cnt_get(vtss_state, i, c, t->conf.confidentiality));
+        }
+    }
+    return VTSS_RC_OK;
+}
+
 /* - Secure Association (SA) management ------------------------------------- */
 
 vtss_rc vtss_cil_mac_sec_rx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec_rx_sa_t *e)
@@ -517,7 +651,8 @@ vtss_rc vtss_cil_mac_sec_rx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec
     vtss_mac_sec_sak_t       *sak = &e->conf.sak;
     BOOL                      xpn, ext;
     u8                       *p, sc = e->sc;
-    vtss_mac_sec_secy_conf_t *c = &vtss_state->mac_sec.secy_table[e->sy].conf;
+    vtss_mac_sec_secy_t      *s = &vtss_state->mac_sec.secy_table[e->sy];
+    vtss_mac_sec_secy_conf_t *c = &s->conf;
     vtss_mac_sec_rx_sa_ctrl_t ctrl = {};
     fa_macsec_pn_t            pn;
 
@@ -529,9 +664,15 @@ vtss_rc vtss_cil_mac_sec_rx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec
         }
     } else {
         // Delete by disabling SA
-        e->sa = VTSS_MAC_SEC_RX_SA_RSV;
+        e->sa = s->sa;
         VTSS_RC(vtss_cil_mac_sec_rx_sa_ctrl_set(vtss_state, e, &ctrl));
         e->sa = sa;
+
+        // Accumulate counters when deleting
+        VTSS_RC(fa_macsec_rx_secy_cnt_get(vtss_state, sa, &s->cnt));
+        VTSS_RC(fa_macsec_rx_secy_cnt_get(vtss_state, sa, NULL));
+        VTSS_RC(fa_macsec_rx_sc_cnt_get(vtss_state, sa, &vtss_state->mac_sec.rx_sc_table[sc].cnt));
+        VTSS_RC(fa_macsec_rx_sc_cnt_get(vtss_state, sa, NULL));
     }
 
     switch (c->cipher_suite) {
@@ -712,29 +853,9 @@ vtss_rc vtss_cil_mac_sec_rx_sa_status_get(struct vtss_state_s         *vtss_stat
     return VTSS_RC_OK;
 }
 
-vtss_rc vtss_cil_mac_sec_rx_sa_counters_get(struct vtss_state_s           *vtss_state,
-                                            vtss_mac_sec_rx_sa_t          *e,
-                                            vtss_mac_sec_rx_sa_counters_t *c)
-{
-    u8 i = e->sa;
-
-    if (c != NULL) {
-        VTSS_MEMSET(c, 0, sizeof(*c));
-    }
-    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSOK_LO(i), &c->pkts_ok);
-    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSUNCHECKED_LO(i), &c->pkts_unchecked);
-    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSINVALID_LO(i), &c->pkts_invalid);
-    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSNOTVALID_LO(i), &c->pkts_not_valid);
-    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSDELAYED_LO(i), &c->pkts_delayed);
-    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSLATE_LO(i), &c->pkts_late);
-    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSNOTUSINGSA_LO(i), &c->pkts_not_using_sa);
-    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSUNUSEDSA_LO(i), &c->pkts_unused_sa);
-    FA_MACSEC_CNT(ICPHR, SA_0_INOCTETSVALIDATED_LO(i), &c->octets_validated);
-    FA_MACSEC_CNT(ICPHR, SA_0_INOCTETSDECRYPTED_LO(i), &c->octets_decrypted);
-    return VTSS_RC_OK;
-}
-
-vtss_rc vtss_cil_mac_sec_tx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec_tx_sa_t *e)
+vtss_rc vtss_cil_mac_sec_tx_sa_set(struct vtss_state_s  *vtss_state,
+                                   vtss_mac_sec_tx_sa_t *e,
+                                   BOOL                  changed)
 {
     u32                       val, iv[2];
     vtss_mac_sec_sak_t       *sak = &e->conf.sak;
@@ -742,8 +863,10 @@ vtss_rc vtss_cil_mac_sec_tx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec
     u8                       *p, sy = e->sy, sa = e->sa;
     vtss_mac_sec_secy_t      *s = &vtss_state->mac_sec.secy_table[sy];
     vtss_mac_sec_secy_conf_t *c = &s->conf;
+    vtss_mac_sec_tx_sc_t     *t = &vtss_state->mac_sec.tx_sc_table[e->sc];
     vtss_mac_sec_tx_sa_ctrl_t ctrl = {};
     vtss_mac_sec_sci_t        sci = {};
+    BOOL                      encrypted = e->conf.confidentiality;
     fa_macsec_pn_t            pn;
 
     if (e->enable) {
@@ -752,9 +875,19 @@ vtss_rc vtss_cil_mac_sec_tx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec
         if (VTSS_X_MS_ECPHR_XFORM_REC0_W0_TOP(val) == 0U) {
             fa_mac_sec_ts_init(&e->ts, FALSE);
         }
+        // Use previous confidentiality flag
+        encrypted = !encrypted;
     } else {
         // Delete by disabling SA
         VTSS_RC(vtss_cil_mac_sec_tx_sa_ctrl_set(vtss_state, e, &ctrl));
+    }
+
+    if (changed) {
+        // Accumulate counters
+        VTSS_RC(fa_macsec_tx_secy_cnt_get(vtss_state, sa, &s->cnt, encrypted));
+        VTSS_RC(fa_macsec_tx_secy_cnt_get(vtss_state, sa, NULL, encrypted));
+        VTSS_RC(fa_macsec_tx_sa_cnt_get(vtss_state, sa, &t->cnt, encrypted));
+        VTSS_RC(fa_macsec_tx_sa_cnt_get(vtss_state, sa, NULL, encrypted));
     }
 
     switch (c->cipher_suite) {
@@ -901,21 +1034,6 @@ vtss_rc vtss_cil_mac_sec_tx_sa_status_get(struct vtss_state_s         *vtss_stat
     s->created_time = e->ts.created;
     s->started_time = e->ts.started;
     s->stopped_time = e->ts.stopped;
-    return VTSS_RC_OK;
-}
-
-vtss_rc vtss_cil_mac_sec_tx_sa_counters_get(struct vtss_state_s           *vtss_state,
-                                            vtss_mac_sec_tx_sa_t          *e,
-                                            vtss_mac_sec_tx_sa_counters_t *c)
-{
-    u8 i = e->sa;
-
-    if (c != NULL) {
-        VTSS_MEMSET(c, 0, sizeof(*c));
-    }
-    FA_MACSEC_CNT(ECPHR, SA_0_OUTPKTSTOOLONG_LO(i), &c->pkts_too_long);
-    FA_MACSEC_CNT(ECPHR, SA_0_OUTPKTSENCRYPTEDPROTECTED_LO(i), &c->pkts_prot_encr);
-    FA_MACSEC_CNT(ECPHR, SA_0_OUTOCTETSENCRYPTEDPROTECTED_LO(i), &c->octets_prot_encr);
     return VTSS_RC_OK;
 }
 
@@ -1179,7 +1297,7 @@ static vtss_rc fa_debug_macsec_icphr(vtss_state_t                  *vtss_state,
     }
 
     // Rx SA counters
-    for (i = 0U; i <= VTSS_MAC_SEC_RX_SA_CNT; i++) {
+    for (i = 0U; i < VTSS_MAC_SEC_RX_SA_CNT; i++) {
         if ((a & VTSS_MAC_SEC_DBG_RX_SA) == 0U) {
             break;
         }

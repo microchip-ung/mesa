@@ -13,10 +13,7 @@
 #endif
 #define VTSS_MAC_SEC_SECY_CNT  32U
 #define VTSS_MAC_SEC_RX_SC_CNT 64U
-// The last Rx SA is reserved for deleted Rx SAs.
-// The NOTUSINGSA/UNUSEDSA counters may increment on this if Rx AN maps to an SA not created.
-#define VTSS_MAC_SEC_RX_SA_CNT 127U
-#define VTSS_MAC_SEC_RX_SA_RSV VTSS_MAC_SEC_RX_SA_CNT
+#define VTSS_MAC_SEC_RX_SA_CNT 128U
 #define VTSS_MAC_SEC_TX_SC_CNT 32U
 #define VTSS_MAC_SEC_TX_SA_CNT 64U
 
@@ -29,21 +26,32 @@ typedef struct {
 } vtss_mac_sec_ts_t;
 
 typedef struct {
+    uint64_t in_octets_validated;
+    uint64_t in_octets_decrypted;
+    uint64_t out_pkts_too_long;
+    uint64_t out_octets_protected;
+    uint64_t out_octets_encrypted;
+} vtss_mac_sec_secy_cnt_t;
+
+typedef struct {
     BOOL                     enable;
     BOOL                     ctrl_enable;
     u8                       sy;    // SecY index
     u8                       lport; // Allocated logical port (channel)
     u8                       vport; // Allocated virtual port
+    u8                       sa;    // Allocated SA index for Rx SA counters
     vtss_mac_sec_port_t      port;
     vtss_mac_sec_secy_conf_t conf;
+    vtss_mac_sec_secy_cnt_t  cnt;
 } vtss_mac_sec_secy_t;
 
 typedef struct {
-    BOOL               enable;
-    u8                 sy; // SecY index
-    u8                 sc; // SC index
-    vtss_mac_sec_sci_t sci;
-    vtss_mac_sec_ts_t  ts;
+    BOOL                          enable;
+    u8                            sy; // SecY index
+    u8                            sc; // SC index
+    vtss_mac_sec_sci_t            sci;
+    vtss_mac_sec_ts_t             ts;
+    vtss_mac_sec_rx_sc_counters_t cnt;
 } vtss_mac_sec_rx_sc_t;
 
 typedef struct {
@@ -57,10 +65,11 @@ typedef struct {
 } vtss_mac_sec_rx_sa_t;
 
 typedef struct {
-    BOOL              enable;
-    u8                sy; // SecY index
-    u8                sc; // SC index
-    vtss_mac_sec_ts_t ts;
+    BOOL                          enable;
+    u8                            sy; // SecY index
+    u8                            sc; // SC index
+    vtss_mac_sec_ts_t             ts;
+    vtss_mac_sec_tx_sc_counters_t cnt;
 } vtss_mac_sec_tx_sc_t;
 
 typedef struct {
@@ -91,6 +100,9 @@ vtss_rc vtss_cil_mac_sec_rx_sc_set(struct vtss_state_s *vtss_state, vtss_mac_sec
 vtss_rc vtss_cil_mac_sec_rx_sc_status_get(struct vtss_state_s         *vtss_state,
                                           vtss_mac_sec_rx_sc_t        *e,
                                           vtss_mac_sec_rx_sc_status_t *s);
+vtss_rc vtss_cil_mac_sec_rx_sc_counters_get(struct vtss_state_s           *vtss_state,
+                                            vtss_mac_sec_rx_sc_t          *e,
+                                            vtss_mac_sec_rx_sc_counters_t *c);
 vtss_rc vtss_cil_mac_sec_rx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec_rx_sa_t *e);
 vtss_rc vtss_cil_mac_sec_rx_sa_ctrl_set(struct vtss_state_s             *vtss_state,
                                         vtss_mac_sec_rx_sa_t            *e,
@@ -98,23 +110,22 @@ vtss_rc vtss_cil_mac_sec_rx_sa_ctrl_set(struct vtss_state_s             *vtss_st
 vtss_rc vtss_cil_mac_sec_rx_sa_status_get(struct vtss_state_s         *vtss_state,
                                           vtss_mac_sec_rx_sa_t        *e,
                                           vtss_mac_sec_rx_sa_status_t *s);
-vtss_rc vtss_cil_mac_sec_rx_sa_counters_get(struct vtss_state_s           *vtss_state,
-                                            vtss_mac_sec_rx_sa_t          *e,
-                                            vtss_mac_sec_rx_sa_counters_t *c);
 vtss_rc vtss_cil_mac_sec_tx_sc_set(struct vtss_state_s *vtss_state, vtss_mac_sec_tx_sc_t *e);
 vtss_rc vtss_cil_mac_sec_tx_sc_status_get(struct vtss_state_s         *vtss_state,
                                           vtss_mac_sec_tx_sc_t        *e,
                                           vtss_mac_sec_tx_sc_status_t *s);
-vtss_rc vtss_cil_mac_sec_tx_sa_set(struct vtss_state_s *vtss_state, vtss_mac_sec_tx_sa_t *e);
+vtss_rc vtss_cil_mac_sec_tx_sc_counters_get(struct vtss_state_s           *vtss_state,
+                                            vtss_mac_sec_tx_sc_t          *e,
+                                            vtss_mac_sec_tx_sc_counters_t *c);
+vtss_rc vtss_cil_mac_sec_tx_sa_set(struct vtss_state_s  *vtss_state,
+                                   vtss_mac_sec_tx_sa_t *e,
+                                   BOOL                  changed);
 vtss_rc vtss_cil_mac_sec_tx_sa_ctrl_set(struct vtss_state_s             *vtss_state,
                                         vtss_mac_sec_tx_sa_t            *e,
                                         const vtss_mac_sec_tx_sa_ctrl_t *c);
 vtss_rc vtss_cil_mac_sec_tx_sa_status_get(struct vtss_state_s         *vtss_state,
                                           vtss_mac_sec_tx_sa_t        *e,
                                           vtss_mac_sec_tx_sa_status_t *s);
-vtss_rc vtss_cil_mac_sec_tx_sa_counters_get(struct vtss_state_s           *vtss_state,
-                                            vtss_mac_sec_tx_sa_t          *e,
-                                            vtss_mac_sec_tx_sa_counters_t *c);
 
 // Debug action flags
 #define VTSS_MAC_SEC_DBG_ALL     0xffU
