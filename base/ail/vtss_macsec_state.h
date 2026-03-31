@@ -11,12 +11,6 @@
 #else
 #define VTSS_MAC_SEC_LPORT_CNT 15U
 #endif
-#define VTSS_MAC_SEC_SECY_CNT  32U
-#define VTSS_MAC_SEC_RX_SC_CNT 64U
-#define VTSS_MAC_SEC_RX_SA_CNT 128U
-#define VTSS_MAC_SEC_TX_SC_CNT 32U
-#define VTSS_MAC_SEC_TX_SA_CNT 64U
-
 #define VTSS_MAC_SEC_SA_AN_CNT 4U
 
 typedef struct {

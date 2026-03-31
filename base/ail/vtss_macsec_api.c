@@ -57,7 +57,11 @@ vtss_rc vtss_mac_sec_secy_conf_add(const vtss_inst_t               inst,
             }
         }
         e = f;
-        if (e != NULL && !e->enable) {
+        if (e == NULL) {
+            VTSS_E("no free secy");
+        } else if (e->enable) {
+            // Changing existing SecY
+        } else {
             // New SecY, allocate lport
             e->ctrl_enable = FALSE;
             if (lport_old < VTSS_MAC_SEC_LPORT_CNT) {
@@ -72,6 +76,9 @@ vtss_rc vtss_mac_sec_secy_conf_add(const vtss_inst_t               inst,
                         break;
                     }
                 }
+                if (e == NULL) {
+                    VTSS_E("no free lport");
+                }
             }
             if (e != NULL) {
                 // Allocate vport
@@ -84,6 +91,9 @@ vtss_rc vtss_mac_sec_secy_conf_add(const vtss_inst_t               inst,
                         break;
                     }
                 }
+                if (e == NULL) {
+                    VTSS_E("no free vport");
+                }
             }
             if (e != NULL) {
                 // Allocate SA
@@ -95,6 +105,9 @@ vtss_rc vtss_mac_sec_secy_conf_add(const vtss_inst_t               inst,
                         e->sa = i;
                         break;
                     }
+                }
+                if (e == NULL) {
+                    VTSS_E("no free rx sa");
                 }
             }
         }
@@ -463,6 +476,7 @@ vtss_rc vtss_mac_sec_rx_sc_add(const vtss_inst_t         inst,
     if ((rc = vtss_inst_port_no_check(inst, &vtss_state, port.port_no)) == VTSS_RC_OK) {
         e = vtss_mac_sec_rx_sc_lookup(vtss_state, port, sci, TRUE);
         if (e == NULL) {
+            VTSS_E("no free rx sc");
             rc = LM_RC_ERROR;
         } else {
             rc = vtss_cil_mac_sec_rx_sc_set(vtss_state, e);
@@ -614,6 +628,7 @@ vtss_rc vtss_mac_sec_tx_sc_add(const vtss_inst_t inst, vtss_mac_sec_port_t port)
     if ((rc = vtss_inst_port_no_check(inst, &vtss_state, port.port_no)) == VTSS_RC_OK) {
         e = vtss_mac_sec_tx_sc_lookup(vtss_state, port, TRUE);
         if (e == NULL) {
+            VTSS_E("no free tx sc");
             rc = LM_RC_ERROR;
         } else {
             rc = vtss_cil_mac_sec_tx_sc_set(vtss_state, e);
@@ -797,6 +812,7 @@ vtss_rc vtss_mac_sec_rx_sa_add(const vtss_inst_t                inst,
     if ((rc = vtss_inst_port_no_check(inst, &vtss_state, port.port_no)) == VTSS_RC_OK) {
         e = vtss_mac_sec_rx_sa_lookup(vtss_state, port, sci, an, TRUE);
         if (e == NULL) {
+            VTSS_E("no free rx sa");
             rc = LM_RC_ERROR;
         } else {
             e->conf = *conf;
@@ -964,6 +980,7 @@ vtss_rc vtss_mac_sec_tx_sa_add(const vtss_inst_t                inst,
     if ((rc = vtss_inst_port_no_check(inst, &vtss_state, port.port_no)) == VTSS_RC_OK) {
         e = vtss_mac_sec_tx_sa_lookup(vtss_state, port, an, TRUE);
         if (e == NULL) {
+            VTSS_E("no free tx sa");
             rc = LM_RC_ERROR;
         } else {
             changed = (e->conf.confidentiality != conf->confidentiality);

@@ -2161,6 +2161,36 @@ uint32_t mesa_capability(mesa_inst_t inst, mesa_cap_t cap)
 #endif
         break;
 
+    case MESA_CAP_MAC_SEC_SECY_CNT:
+#if defined(VTSS_MAC_SEC_SECY_CNT)
+        c = VTSS_MAC_SEC_SECY_CNT;
+#endif
+        break;
+
+    case MESA_CAP_MAC_SEC_RX_SC_CNT:
+#if defined(VTSS_MAC_SEC_RX_SC_CNT)
+        c = VTSS_MAC_SEC_RX_SC_CNT;
+#endif
+        break;
+
+    case MESA_CAP_MAC_SEC_RX_SA_CNT:
+#if defined(VTSS_MAC_SEC_RX_SA_CNT)
+        c = VTSS_MAC_SEC_RX_SA_CNT;
+#endif
+        break;
+
+    case MESA_CAP_MAC_SEC_TX_SC_CNT:
+#if defined(VTSS_MAC_SEC_TX_SC_CNT)
+        c = VTSS_MAC_SEC_TX_SC_CNT;
+#endif
+        break;
+
+    case MESA_CAP_MAC_SEC_TX_SA_CNT:
+#if defined(VTSS_MAC_SEC_TX_SA_CNT)
+        c = VTSS_MAC_SEC_TX_SA_CNT;
+#endif
+        break;
+
     default: {
         mesa_cap_callback_data_t *hook = NULL;
         if (vtss_misc_appdata_get((vtss_inst_t)inst, (void **)&hook) == VTSS_RC_OK &&

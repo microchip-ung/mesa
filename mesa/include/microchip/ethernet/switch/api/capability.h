@@ -518,8 +518,12 @@ typedef enum {
     MESA_CAP_MRP_V1,     /**< OAM generation 1 (Laguna) */
 
     // MACsec
-    MESA_CAP_MAC_SEC = 2300,
-
+    MESA_CAP_MAC_SEC = 2300,    // MACSec support
+    MESA_CAP_MAC_SEC_SECY_CNT,  // Number of SecYs
+    MESA_CAP_MAC_SEC_RX_SC_CNT, // Number of Rx SCs
+    MESA_CAP_MAC_SEC_RX_SA_CNT, // Number of Rx SAs
+    MESA_CAP_MAC_SEC_TX_SC_CNT, // Number of Tx SCs
+    MESA_CAP_MAC_SEC_TX_SA_CNT, // Number of Tx SAs
 } mesa_cap_t;
 
 typedef struct mesa_state_s *mesa_inst_t; /**< Opaque instance */

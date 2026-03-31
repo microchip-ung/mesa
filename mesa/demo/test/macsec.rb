@@ -52,6 +52,11 @@ def sa_conf_get(key, salt, ssci)
     return c
 end
 
+def macsec_cnt(e)
+    s = fld_get(e, :cnt, "")
+    return (s == "" ? 1 : cap_get("MAC_SEC_" + s + "_CNT"))
+end
+
 def macsec_test(t)
     # General defaults
     gen = fld_get(t, :gen, {})
@@ -104,90 +109,111 @@ def macsec_test(t)
     end
 
     # Add SecY entries
+    secy_cnt = 0
     secy_tab = fld_get(t, :secy, [])
     secy_tab.each do |e|
-        port = $ts.dut.p[fld_get(e, :idx)]
-        port_id = fld_get(e, :port_id, port_id_def)
-        mport = {port_no: port, port_id: port_id}
-        c = {}
-        mac = fld_get(e, :mac, mac_def)
-        c["mac_addr"] = { "addr": mac }
-        c["validate_frames"] = ("MESA_MAC_SEC_VF_" + fld_get(e, :val_frm, "STRICT"))
-        c["replay_protect"] = fld_get(e, :rep_prot, true)
-        c["replay_window"] = fld_get(e, :rep_win)
-        c["protect_frames"] = fld_get(e, :prot_frm, true)
-        c["use_sci"] = fld_get(e, :use_sci, false)
-        c["use_es"] = fld_get(e, :use_es, true)
-        c["use_scb"] = fld_get(e, :use_scb, false)
-        c["cipher_suite"] = ("MESA_MAC_SEC_CS_GCM_AES_" + (xpn_def ? "XPN_" : "") + cphr_def)
-        c["confidentiality_offset"] = offs_def
-        c["vid"] = fld_get(e, :vid)
-        c["eapol_tagged"] = fld_get(e, :eapol_tagged, false)
-        $ts.dut.call("mesa_mac_sec_secy_conf_add", mport, c)
-        ctrl = fld_get(e, :ctrl, true)
-        if (ctrl != nil)
-            $ts.dut.call("mesa_mac_sec_secy_ctrl_set", mport, {enable: ctrl})
+        cnt = macsec_cnt(e)
+        secy_cnt += cnt
+        cnt.times do |i|
+            port = $ts.dut.p[fld_get(e, :idx)]
+            port_id = (fld_get(e, :port_id, port_id_def) + i)
+            mport = {port_no: port, port_id: port_id}
+            c = {}
+            mac = fld_get(e, :mac, mac_def)
+            c["mac_addr"] = { "addr": mac }
+            c["validate_frames"] = ("MESA_MAC_SEC_VF_" + fld_get(e, :val_frm, "STRICT"))
+            c["replay_protect"] = fld_get(e, :rep_prot, true)
+            c["replay_window"] = fld_get(e, :rep_win)
+            c["protect_frames"] = fld_get(e, :prot_frm, true)
+            c["use_sci"] = fld_get(e, :use_sci, false)
+            c["use_es"] = fld_get(e, :use_es, true)
+            c["use_scb"] = fld_get(e, :use_scb, false)
+            c["cipher_suite"] = ("MESA_MAC_SEC_CS_GCM_AES_" + (xpn_def ? "XPN_" : "") + cphr_def)
+            c["confidentiality_offset"] = offs_def
+            c["vid"] = fld_get(e, :vid)
+            c["eapol_tagged"] = fld_get(e, :eapol_tagged, false)
+            $ts.dut.call("mesa_mac_sec_secy_conf_add", mport, c)
+            ctrl = fld_get(e, :ctrl, true)
+            if (ctrl != nil)
+                $ts.dut.call("mesa_mac_sec_secy_ctrl_set", mport, {enable: ctrl})
+            end
         end
     end
 
     # Add Rx SC entries
     rxsc_tab = fld_get(t, :rxsc, [])
     rxsc_tab.each do |e|
-        port = $ts.dut.p[fld_get(e, :idx)]
-        port_id = fld_get(e, :port_id, port_id_def)
-        mport = {port_no: port, port_id: port_id}
-        sci = {}
-        mac = fld_get(e, :mac, mac_def)
-        sci["mac_addr"] = { "addr": mac }
-        sci["port_id"] = fld_get(e, :sci_port_id, port_id_def)
-        $ts.dut.call("mesa_mac_sec_rx_sc_add", mport, sci)
+        cnt = macsec_cnt(e)
+        cnt.times do |i|
+            port = $ts.dut.p[fld_get(e, :idx)]
+            port_id = fld_get(e, :port_id, port_id_def)
+            mport = {port_no: port, port_id: port_id}
+            sci = {}
+            mac = fld_get(e, :mac, mac_def)
+            sci["mac_addr"] = { "addr": mac }
+            sci["port_id"] = (fld_get(e, :sci_port_id, port_id_def) + i)
+            $ts.dut.call("mesa_mac_sec_rx_sc_add", mport, sci)
+        end
     end
 
     # Add Rx SA entries
     rxsa_tab = fld_get(t, :rxsa, [])
     rxsa_tab.each do |e|
-        port = $ts.dut.p[fld_get(e, :idx)]
-        port_id = fld_get(e, :port_id, port_id_def)
-        mport = {port_no: port, port_id: port_id}
-        sci = {}
-        mac = fld_get(e, :mac, mac_def)
-        sci["mac_addr"] = { "addr": mac }
-        sci["port_id"] = fld_get(e, :sci_port_id, port_id_def)
-        an = fld_get(e, :an)
-        c = sa_conf_get(key_def, salt_def, ssci_def)
-        $ts.dut.call("mesa_mac_sec_rx_sa_add", mport, sci, an, c)
+        cnt = macsec_cnt(e)
+        if (cnt > secy_cnt)
+            # Each SecY consumes one Rx SA
+            cnt -= secy_cnt
+        end
+        cnt.times do |i|
+            port = $ts.dut.p[fld_get(e, :idx)]
+            port_id = fld_get(e, :port_id, port_id_def)
+            mport = {port_no: port, port_id: port_id}
+            sci = {}
+            mac = fld_get(e, :mac, mac_def)
+            sci["mac_addr"] = { "addr": mac }
+            sci["port_id"] = (fld_get(e, :sci_port_id, port_id_def) + i / 2)
+            an = fld_get(e, :an, i & 1)
+            c = sa_conf_get(key_def, salt_def, ssci_def)
+            $ts.dut.call("mesa_mac_sec_rx_sa_add", mport, sci, an, c)
 
-        c = {}
-        c["enable"] = fld_get(e, :ctrl, true)
-        pn = fld_get(e, :next_pn)
-        c["upd_next_pn"] = (pn > 0)
-        c["next_pn"] = pn
-        $ts.dut.call("mesa_mac_sec_rx_sa_ctrl_set", mport, sci, an, c)
+            c = {}
+            c["enable"] = fld_get(e, :ctrl, true)
+            pn = fld_get(e, :next_pn)
+            c["upd_next_pn"] = (pn > 0)
+            c["next_pn"] = pn
+            $ts.dut.call("mesa_mac_sec_rx_sa_ctrl_set", mport, sci, an, c)
+        end
     end
 
     # Add Tx SC entries
     txsc_tab = fld_get(t, :txsc, [])
     txsc_tab.each do |e|
-        port = $ts.dut.p[fld_get(e, :idx)]
-        port_id = fld_get(e, :port_id, port_id_def)
-        mport = {port_no: port, port_id: port_id}
-        $ts.dut.call("mesa_mac_sec_tx_sc_add", mport)
+        cnt = macsec_cnt(e)
+        cnt.times do |i|
+            port = $ts.dut.p[fld_get(e, :idx)]
+            port_id = (fld_get(e, :port_id, port_id_def) + i)
+            mport = {port_no: port, port_id: port_id}
+            $ts.dut.call("mesa_mac_sec_tx_sc_add", mport)
+        end
     end
 
     # Add Tx SA entries
     txsa_tab = fld_get(t, :txsa, [])
     txsa_tab.each do |e|
-        port = $ts.dut.p[fld_get(e, :idx)]
-        port_id = fld_get(e, :port_id, port_id_def)
-        mport = {port_no: port, port_id: port_id}
-        an = fld_get(e, :an)
-        c = sa_conf_get(key_def, salt_def, ssci_def)
-        c["confidentiality"] = fld_get(e, :confid, true)
-        $ts.dut.call("mesa_mac_sec_tx_sa_add", mport, an, c)
+        cnt = macsec_cnt(e)
+        cnt.times do |i|
+            port = $ts.dut.p[fld_get(e, :idx)]
+            port_id = (fld_get(e, :port_id, port_id_def) + i / 4)
+            mport = {port_no: port, port_id: port_id}
+            an = fld_get(e, :an, i % 4)
+            c = sa_conf_get(key_def, salt_def, ssci_def)
+            c["confidentiality"] = fld_get(e, :confid, true)
+            $ts.dut.call("mesa_mac_sec_tx_sa_add", mport, an, c)
 
-        c = {}
-        c["enable"] = fld_get(e, :ctrl, true)
-        $ts.dut.call("mesa_mac_sec_tx_sa_ctrl_set", mport, an, c)
+            c = {}
+            c["enable"] = fld_get(e, :ctrl, true)
+            $ts.dut.call("mesa_mac_sec_tx_sa_ctrl_set", mport, an, c)
+        end
     end
 
     # Send frames
@@ -425,9 +451,12 @@ def macsec_test(t)
 
     # Delete SecY entries
     secy_tab.each do |e|
-        port = $ts.dut.p[fld_get(e, :idx)]
-        port_id = fld_get(e, :port_id, port_id_def)
-        $ts.dut.call("mesa_mac_sec_secy_conf_del", { port_no: port, port_id: port_id})
+        cnt = macsec_cnt(e)
+        cnt.times do |i|
+            port = $ts.dut.p[fld_get(e, :idx)]
+            port_id = (fld_get(e, :port_id, port_id_def) + i)
+            $ts.dut.call("mesa_mac_sec_secy_conf_del", { port_no: port, port_id: port_id})
+        end
     end
 end
 
@@ -711,7 +740,6 @@ test_table =
     # Configuration and status
     {
         # 2xSecY, 4xRxSC, 8xRxSA, 2xTxSC, 4xTxSA
-
         txt: "rx-tx-conf-status",
         secy: [{idx: 0, st: {mac_enabled: true, mac_operational: true}},
                {idx: 1, st: {mac_enabled: true, mac_operational: true}}],
@@ -731,6 +759,14 @@ test_table =
                {idx: 1, st: {transmitting: true, encoding_sa: 1}}],
         txsa: [{idx: 0, st: {in_use: false}}, {idx: 0, an: 1, st: {in_use: true}},
                {idx: 1, st: {in_use: false}}, {idx: 1, an: 1, st: {in_use: true}}],
+    },
+    {
+        txt: "rx-tx-conf-max",
+        secy: [{cnt: "SECY"}],
+        rxsc: [{cnt: "RX_SC"}],
+        rxsa: [{cnt: "RX_SA"}],
+        txsc: [{cnt: "TX_SC"}],
+        txsa: [{cnt: "TX_SA"}],
     },
     {
         txt: "rx-strict-counters",
@@ -781,7 +817,7 @@ test_summary
 
 test "dump" do
     break
-    $ts.dut.run("mesa-cmd deb api macsec action 0xff")
+    $ts.dut.run("mesa-cmd deb api ai macsec action 0xff")
     port_list = ""
     $ts.dut.p.each do |port|
         if (port_list != "")

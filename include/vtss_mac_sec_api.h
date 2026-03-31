@@ -61,6 +61,22 @@ extern "C" {
 
 /* - MAC Security Entity (SecY) management ---------------------------------- */
 
+// Scalability constants
+#if defined(VTSS_OPT_FPGA)
+#define VTSS_MAC_SEC_SECY_CNT 4U
+#else
+#define VTSS_MAC_SEC_SECY_CNT 32U
+#endif
+#define VTSS_MAC_SEC_RX_SC_CNT 64U
+#define VTSS_MAC_SEC_RX_SA_CNT 128U // Notice that each SecY consumes one internal Rx SA
+#define VTSS_MAC_SEC_TX_SC_CNT VTSS_MAC_SEC_SECY_CNT
+#if defined(VTSS_OPT_FPGA)
+// The FPGA also has 64 Tx SAs, but we are limited to 4 ANs per Tx SC
+#define VTSS_MAC_SEC_TX_SA_CNT (VTSS_MAC_SEC_TX_SC_CNT * 4U)
+#else
+#define VTSS_MAC_SEC_TX_SA_CNT 64U
+#endif
+
 // MACsec SecY port
 typedef struct {
     vtss_port_no_t port_no; // Physical port

@@ -4828,7 +4828,7 @@ vtss_rc vtss_fa_vcap_macsec_es2_set(vtss_state_t *vtss_state, vtss_es2_macsec_t 
     vtss_vcap_obj_t     *obj = &vtss_state->vcap.es2.obj;
     vtss_vcap_user_t     user;
     vtss_vcap_user_t     user_begin = VTSS_ES2_USER_MS_EAPOL_VLAN;
-    vtss_vcap_user_t     user_end = (VTSS_ES2_USER_MS_DATA_PORT + 1U);
+    vtss_vcap_user_t     user_end = VTSS_ES2_USER_MS_DATA_PORT;
     u32                  i;
     vtss_vcap_id_t       id = (ms->vport + 1U);
     vtss_vcap_data_t     data;
@@ -4845,11 +4845,11 @@ vtss_rc vtss_fa_vcap_macsec_es2_set(vtss_state_t *vtss_state, vtss_es2_macsec_t 
     vtss_port_mask_t     pmask;
 
     // Lookup existing rules and counters
-    for (user = user_begin; user < user_end; user++) {
+    for (user = user_begin; user <= user_end; user++) {
         cnt_id = 0;
         if (vtss_vcap_lookup(vtss_state, obj, user, id, &data, NULL) == VTSS_RC_OK) {
             cnt_id = is2->cnt_id;
-            chg.del_key[data.key_size] = 1;
+            chg.del_key[data.key_size]++;
         }
         cnt_list[user - user_begin] = cnt_id;
     }
@@ -4862,7 +4862,7 @@ vtss_rc vtss_fa_vcap_macsec_es2_set(vtss_state_t *vtss_state, vtss_es2_macsec_t 
     }
 
     // Delete resources
-    for (user = user_begin; user < user_end; user++) {
+    for (user = user_begin; user <= user_end; user++) {
         cnt_id = cnt_list[user - user_begin];
         if (cnt_id > 0U) {
             VTSS_RC(fa_ace_cnt_id_free(vtss_state, obj->type, cnt_id));
