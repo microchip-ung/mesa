@@ -4158,7 +4158,7 @@ vtss_rc vtss_cil_port_status_get(struct vtss_state_s      *vtss_state,
     case VTSS_PORT_INTERFACE_SFI:
         (void)sd_tgt;
         VTSS_RC(vtss_fa_port2sd(vtss_state, port_no, &sd_indx, &sd_type));
-#if !defined(VTSS_ARCH_LAIKA) !defined(VTSS_ARCH_LAN932X)
+#if !defined(VTSS_ARCH_LAIKA) && !defined(VTSS_ARCH_LAN932X)
         if (sd_type == FA_SERDES_TYPE_25G) {
 #if defined(VTSS_FEATURE_SD_25G)
             sd_tgt = VTSS_TO_SD25G_LANE(sd_indx);
