@@ -90,6 +90,13 @@ def macsec_test(t)
         $ts.dut.call("mesa_npi_conf_set", c)
     end
 
+    # Loop port
+    idx_loop = fld_get(t, :loop, nil)
+    if (idx_loop != nil)
+        $ts.dut.run("mesa-cmd port loopback #{$ts.dut.p[idx_loop] + 1} near-end")
+        test_sleep(10)
+    end
+
     # Port configuration
     cfg_tab = fld_get(t, :cfg, [])
     cfg_old = {}
@@ -221,6 +228,7 @@ def macsec_test(t)
     frm_tab.each do |f|
         cmd = "ef"
         cmd_add = ""
+        rep = fld_get(f, :rep)
         eapol = fld_get(f, :eapol, false)
         dmac = fld_get(f, :dmac, eapol ? "0180c2000003" : "ffffffffffff")
         smac = fld_get(f, :smac, "000000000001")
@@ -333,11 +341,15 @@ def macsec_test(t)
                 cmd += (" " + cmd_tx_ifh_push(info))
             end
             cmd += (" data hex " + dmac + smac + pl)
-            cmd_add += " #{dir} #{$ts.pc.p[idx]} name f#{idx}"
+            cmd_add += " #{dir} #{$ts.pc.p[idx]}"
+            if (rep > 0)
+                cmd_add += " rep #{rep}"
+            end
+            cmd_add += " name f#{idx}"
         end
         drop = fld_get(f, :drop, false)
         $ts.pc.p.each_with_index do |name, idx|
-            if (!idx_list.include?(idx))
+            if (!idx_list.include?(idx) && rep == 0)
                 cmd_add += " rx #{name}"
                 if (!drop)
                     cmd += (" name f#{idx} data hex " + dmac + smac + pl_def)
@@ -441,6 +453,12 @@ def macsec_test(t)
         c = $ts.dut.call("mesa_npi_conf_get")
         c["enable"] = false
         $ts.dut.call("mesa_npi_conf_set", c)
+    end
+
+    # Restore loop port
+    if (idx_loop != nil)
+        $ts.dut.run("mesa-cmd port loopback #{$ts.dut.p[idx_loop] + 1} disable")
+        test_sleep(10)
     end
 
     # Restore VLAN port configuration
@@ -736,6 +754,21 @@ test_table =
               {drop: true, eapol: true, fwd: [{idx_tx: 1, ifh_tx: 0, ifh_vid: 2}, {idx_rx: 0}]},
               {drop: true, eapol: true, fwd: [{idx_tx: 1, ifh_tx: 0, ifh_vid: 3}, {idx_rx: 0}]}],
     },
+    {
+        txt: "tx-loop-rx",
+        cfg: [{idx: 0, pvid: 2, uvid: 2}, {idx: 1, pvid: 2, uvid: 2}],
+        vln: [{vid: 2, idx_list: [0, 1]}],
+        loop: 0,
+        secy: [{ct: {up: {in_octets: 84000000, in_bc_pkts: 1000000},
+                     cp: {in_octets: 60000000, in_bc_pkts: 1000000, out_octets: 60000000, out_bc_pkts: 1000000},
+                     sy: {in_octets_decrypted: 48000000, out_octets_encrypted: 48000000}}}],
+        rxsc: [{}],
+        rxsa: [{}],
+        txsc: [{}],
+        txsa: [{}],
+        frm: [{drop: true, fwd: [{idx_tx: 1}, {idx_rx: 1}]},
+              {rep: 999999, fwd: [{idx_tx: 1}]}],
+    },
 
     # Configuration and status
     {
@@ -817,7 +850,7 @@ test_summary
 
 test "dump" do
     break
-    $ts.dut.run("mesa-cmd deb api ai macsec action 0xff")
+    $ts.dut.run("mesa-cmd deb api macsec action 0xff")
     port_list = ""
     $ts.dut.p.each do |port|
         if (port_list != "")
