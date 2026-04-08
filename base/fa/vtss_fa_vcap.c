@@ -4902,8 +4902,8 @@ vtss_rc vtss_fa_vcap_macsec_es2_set(vtss_state_t *vtss_state, vtss_es2_macsec_t 
                 } else {
                     user = VTSS_ES2_USER_MS_EAPOL_PORT;
                 }
-                vtss_u16_put(etype->value, VTSS_ETYPE_EAPOL);
-                vtss_u16_put(etype->mask, 0xffffU);
+                lmu_data_u16_put(etype->value, VTSS_ETYPE_EAPOL);
+                lmu_data_u16_put(etype->mask, 0xffffU);
                 a->ctrl_pkt = TRUE;
             } else if (i == 1U) {
                 // DATA rule
@@ -4919,8 +4919,8 @@ vtss_rc vtss_fa_vcap_macsec_es2_set(vtss_state_t *vtss_state, vtss_es2_macsec_t 
             } else {
                 // PTP rule
                 user = VTSS_ES2_USER_MS_PTP;
-                vtss_u16_put(etype->value, VTSS_ETYPE_PTP);
-                vtss_u16_put(etype->mask, 0xffffU);
+                lmu_data_u16_put(etype->value, VTSS_ETYPE_PTP);
+                lmu_data_u16_put(etype->mask, 0xffffU);
                 a->ctrl_pkt = TRUE;
             }
             VTSS_RC(vtss_vcap_add(vtss_state, obj, user, id, VTSS_VCAP_ID_LAST, &data, FALSE));

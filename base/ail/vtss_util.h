@@ -44,6 +44,5 @@ void vtss_u8_to_bool8(u8 value, BOOL *array);
 u32  vtss_u16_get(const u8 *p);
 u32  vtss_u24_get(const u8 *p);
 u32  vtss_u32_get(const u8 *p);
-void vtss_u16_put(u8 *p, u16 val);
 
 #endif /* VTSS_UTIL_H */
