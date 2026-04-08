@@ -112,6 +112,7 @@ typedef struct {
     uint8_t    confidentiality_offset; // 10.7.27 cipher suite selection: confidentialityOffset
     vtss_vid_t vid;                    // If non-zero, VID used for ingress/egress classification
     BOOL       eapol_tagged;           // Enable ingress/egress EAPOL frame VLAN tagging
+    BOOL       ptp_ctrl;               // Enable PTP as control frames
 } vtss_mac_sec_secy_conf_t;
 
 // Add/update SecY entity configuration

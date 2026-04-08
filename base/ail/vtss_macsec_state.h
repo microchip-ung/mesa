@@ -77,6 +77,12 @@ typedef struct {
 } vtss_mac_sec_tx_sa_t;
 
 typedef struct {
+    u8 secy_cnt; // Number of SecYs enabled
+    u8 ptp_cnt;  // Number of SecYs with PTP control enabled
+} vtss_mac_sec_lport_t;
+
+typedef struct {
+    vtss_mac_sec_lport_t lport_table[VTSS_MAC_SEC_LPORT_CNT];
     vtss_mac_sec_secy_t  secy_table[VTSS_MAC_SEC_SECY_CNT];
     vtss_mac_sec_rx_sc_t rx_sc_table[VTSS_MAC_SEC_RX_SC_CNT];
     vtss_mac_sec_rx_sa_t rx_sa_table[VTSS_MAC_SEC_RX_SA_CNT];

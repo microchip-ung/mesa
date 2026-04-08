@@ -16,13 +16,14 @@ vtss_rc vtss_mac_sec_secy_conf_add(const vtss_inst_t               inst,
                                    vtss_mac_sec_port_t             port,
                                    const vtss_mac_sec_secy_conf_t *conf)
 {
-    vtss_state_t        *vtss_state;
-    vtss_rc              rc;
-    u8                   i, lport_old = VTSS_MAC_SEC_LPORT_CNT;
-    BOOL                 lport_free[VTSS_MAC_SEC_LPORT_CNT];
-    BOOL                 vport_free[VTSS_MAC_SEC_SECY_CNT];
-    BOOL                 sa_free[VTSS_MAC_SEC_RX_SA_CNT];
-    vtss_mac_sec_secy_t *e, *f = NULL;
+    vtss_state_t         *vtss_state;
+    vtss_rc               rc;
+    u8                    i, lport_old = VTSS_MAC_SEC_LPORT_CNT;
+    BOOL                  lport_free[VTSS_MAC_SEC_LPORT_CNT];
+    BOOL                  vport_free[VTSS_MAC_SEC_SECY_CNT];
+    BOOL                  sa_free[VTSS_MAC_SEC_RX_SA_CNT];
+    vtss_mac_sec_lport_t *l;
+    vtss_mac_sec_secy_t  *e, *f = NULL;
 
     VTSS_ENTER();
     if ((rc = vtss_inst_port_no_check(inst, &vtss_state, port.port_no)) == VTSS_RC_OK) {
@@ -61,6 +62,14 @@ vtss_rc vtss_mac_sec_secy_conf_add(const vtss_inst_t               inst,
             VTSS_E("no free secy");
         } else if (e->enable) {
             // Changing existing SecY
+            if (conf->ptp_ctrl != e->conf.ptp_ctrl) {
+                l = &vtss_state->mac_sec.lport_table[e->lport];
+                if (conf->ptp_ctrl) {
+                    l->ptp_cnt++;
+                } else {
+                    l->ptp_cnt--;
+                }
+            }
         } else {
             // New SecY, allocate lport
             e->ctrl_enable = FALSE;
@@ -108,6 +117,14 @@ vtss_rc vtss_mac_sec_secy_conf_add(const vtss_inst_t               inst,
                 }
                 if (e == NULL) {
                     VTSS_E("no free rx sa");
+                }
+            }
+            if (e != NULL) {
+                // Allocations ok, update lport table
+                l = &vtss_state->mac_sec.lport_table[e->lport];
+                l->secy_cnt++;
+                if (conf->ptp_ctrl) {
+                    l->ptp_cnt++;
                 }
             }
         }
@@ -202,10 +219,11 @@ static vtss_rc vtss_mac_sec_tx_sc_clr(vtss_state_t *vtss_state, vtss_mac_sec_tx_
 // Delete SecY entity configuration
 vtss_rc vtss_mac_sec_secy_conf_del(const vtss_inst_t inst, vtss_mac_sec_port_t port)
 {
-    vtss_state_t        *vtss_state;
-    vtss_rc              rc, rc2;
-    vtss_mac_sec_secy_t *e;
-    u8                   i;
+    vtss_state_t         *vtss_state;
+    vtss_rc               rc, rc2;
+    vtss_mac_sec_secy_t  *e;
+    vtss_mac_sec_lport_t *l;
+    u8                    i;
 
     VTSS_ENTER();
     if ((rc = vtss_inst_port_no_check(inst, &vtss_state, port.port_no)) == VTSS_RC_OK) {
@@ -264,6 +282,11 @@ vtss_rc vtss_mac_sec_secy_conf_del(const vtss_inst_t inst, vtss_mac_sec_port_t p
             }
 
             // Delete SecY
+            l = &vtss_state->mac_sec.lport_table[e->lport];
+            l->secy_cnt--;
+            if (e->conf.ptp_ctrl) {
+                l->ptp_cnt--;
+            }
             e->enable = FALSE;
             rc2 = vtss_cil_mac_sec_secy_conf_set(vtss_state, e);
             if (rc2 != VTSS_RC_OK) {
@@ -1102,7 +1125,7 @@ void vtss_mac_sec_debug_print(struct vtss_state_s           *vtss_state,
                               const vtss_debug_info_t *const info)
 {
     u32                       i, a = info->action;
-    BOOL                      hdr = TRUE;
+    BOOL                      hdr;
     vtss_mac_sec_port_t      *p;
     vtss_mac_sec_secy_conf_t *c;
     vtss_mac_sec_sci_t       *sci;
@@ -1127,7 +1150,28 @@ void vtss_mac_sec_debug_print(struct vtss_state_s           *vtss_state,
         a = VTSS_MAC_SEC_DBG_ALL;
     }
 
+    // Lports
+    hdr = TRUE;
+    for (i = 0; i < VTSS_MAC_SEC_LPORT_CNT; i++) {
+        vtss_mac_sec_lport_t *e = &vtss_state->mac_sec.lport_table[i];
+        if ((a & (VTSS_MAC_SEC_DBG_RX_SECY | VTSS_MAC_SEC_DBG_TX_SECY)) == 0U) {
+            break;
+        }
+        if (e->secy_cnt == 0) {
+            continue;
+        }
+        if (hdr) {
+            hdr = FALSE;
+            pr("LP  SECY_CNT  PTP_CNT\n");
+        }
+        pr("%-4u%-10u%u\n", i, e->secy_cnt, e->ptp_cnt);
+    }
+    if (!hdr) {
+        pr("\n");
+    }
+
     // SecYs
+    hdr = TRUE;
     for (i = 0; i < VTSS_MAC_SEC_SECY_CNT; i++) {
         vtss_mac_sec_secy_t *e = &vtss_state->mac_sec.secy_table[i];
         if ((a & (VTSS_MAC_SEC_DBG_RX_SECY | VTSS_MAC_SEC_DBG_TX_SECY)) == 0U) {

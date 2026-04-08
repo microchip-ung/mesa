@@ -114,13 +114,16 @@ vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac
     u32                       port = VTSS_CHIP_PORT(e->port.port_no), val_tag, val_untag;
     u8                        offs, offs6, lport = e->lport, vport = e->vport;
     vtss_mac_sec_secy_conf_t *c = &e->conf;
+    vtss_mac_sec_lport_t     *l = &vtss_state->mac_sec.lport_table[lport];
     vtss_fa_macsec_tcam_t     t = {};
     vtss_es2_macsec_t         ms = {};
-    BOOL                      vlan_tagged = (c->vid != VTSS_VID_NULL);
-    BOOL                      eapol_tagged = (vlan_tagged && c->eapol_tagged);
+    BOOL                      ena = (l->secy_cnt > 0U);
+    BOOL                      ptp = (l->ptp_cnt > 0U);
+    BOOL                      vlan = (c->vid != VTSS_VID_NULL);
+    BOOL                      eapol_tagged = (vlan && c->eapol_tagged);
 
     // LPORT ingress mapping
-    REG_WRM_CTL(VTSS_MS_IBUF_MACSEC_ENA, e->enable, VTSS_BIT(port));
+    REG_WRM_CTL(VTSS_MS_IBUF_MACSEC_ENA, ena, VTSS_BIT(port));
     REG_WR(VTSS_MS_IBUF_PORT_NUM_TO_CHIDS(port), VTSS_F_MS_IBUF_PORT_NUM_TO_CHIDS_ECHID(lport) |
                                                      VTSS_F_MS_IBUF_PORT_NUM_TO_CHIDS_PCHID(lport));
     REG_WR(VTSS_MS_IBUF_MOBS_CH_MISC(lport), VTSS_F_MS_IBUF_MOBS_CH_MISC_OTHER_CHID(lport));
@@ -132,7 +135,7 @@ vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac
                VTSS_F_MS_IBUF_MOBS_CH_FIFO_CFG_CH_FIFO_LEN(3));
 
     // LPORT egress mapping
-    REG_WRM_CTL(VTSS_MS_EBUF_MACSEC_ENA, e->enable, VTSS_BIT(port));
+    REG_WRM_CTL(VTSS_MS_EBUF_MACSEC_ENA, ena, VTSS_BIT(port));
     REG_WR(VTSS_MS_EBUF_PORT_NUM_TO_CHIDS(port), VTSS_F_MS_EBUF_PORT_NUM_TO_CHIDS_ECHID(lport) |
                                                      VTSS_F_MS_EBUF_PORT_NUM_TO_CHIDS_PCHID(lport));
     REG_WR(VTSS_MS_EBUF_MOBS_CH_MISC(lport), VTSS_F_MS_EBUF_MOBS_CH_MISC_OTHER_CHID(lport));
@@ -149,11 +152,11 @@ vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac
     t.drop = !e->ctrl_enable;
 
     // VLAN entry, if enabled (at index 'vport + 3 x SECY_CNT', lowest precedence)
-    t.enable = (vlan_tagged ? e->enable : FALSE);
+    t.enable = (vlan ? e->enable : FALSE);
     VTSS_RC(fa_macsec_tcam_set(vtss_state, vport + 3 * VTSS_MAC_SEC_SECY_CNT, &t));
 
     // Port entry, if enabled (at index 'vport + 2 x SECY_CNT')
-    t.enable = (vlan_tagged ? FALSE : e->enable);
+    t.enable = (vlan ? FALSE : e->enable);
     VTSS_RC(fa_macsec_tcam_set(vtss_state, vport + 2 * VTSS_MAC_SEC_SECY_CNT, &t));
 
     // EAPOL-port entry, if enabled (at index 'vport + SECY_CNT')
@@ -168,6 +171,7 @@ vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac
     t.enable = (eapol_tagged ? e->enable : FALSE);
     t.vid_ena = TRUE;
     t.vid = c->vid;
+    t.etype = VTSS_ETYPE_EAPOL;
     VTSS_RC(fa_macsec_tcam_set(vtss_state, vport, &t));
 
     // VPORT egress mapping
@@ -176,14 +180,16 @@ vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac
     ms.vport = vport;
     ms.vid = c->vid;
     ms.eapol_tagged = eapol_tagged;
+    ms.ptp_ctrl = c->ptp_ctrl;
     if (e->enable && c->protect_frames) {
         // Frame size change, 24 bytes (2) or 32 bytes (3)
         ms.frm_size_chg = (c->use_sci ? 3 : 2);
     }
     VTSS_RC(vtss_fa_vcap_macsec_es2_set(vtss_state, &ms));
 
-    // EAPOL control frame detection
-    REG_WRM_SET(VTSS_MS_ICL_CP_MATCH_ENABLE_0(lport), VTSS_M_MS_ICL_CP_MATCH_ENABLE_0_E_TYPE_0);
+    // PTP control frame detection
+    REG_WRM_CTL(VTSS_MS_ICL_CP_MATCH_ENABLE_0(lport), ptp,
+                VTSS_M_MS_ICL_CP_MATCH_ENABLE_0_E_TYPE_0);
 
     // ICPHR
     val_untag = 0U;
@@ -1498,7 +1504,14 @@ vtss_rc vtss_fa_mac_sec_debug_print(vtss_state_t                  *vtss_state,
 
 static vtss_rc fa_macsec_port_map_set(vtss_state_t *vtss_state) { return VTSS_RC_OK; }
 
-static vtss_rc fa_macsec_init(vtss_state_t *vtss_state) { return VTSS_RC_OK; }
+static vtss_rc fa_macsec_init(vtss_state_t *vtss_state)
+{
+    u16 et = fa_u16le(VTSS_ETYPE_PTP);
+
+    REG_WR(VTSS_MS_ICL_CP_MAC_DA_ET_MATCH_0,
+           VTSS_F_MS_ICL_CP_MAC_DA_ET_MATCH_0_CP_MAC_DA_ET_MATCH_0_ETHER_TYPE_MATCH(et));
+    return VTSS_RC_OK;
+}
 
 vtss_rc vtss_fa_mac_sec_init(vtss_state_t *vtss_state, vtss_init_cmd_t cmd)
 {

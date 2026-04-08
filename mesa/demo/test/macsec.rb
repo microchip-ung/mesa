@@ -139,6 +139,7 @@ def macsec_test(t)
             c["confidentiality_offset"] = offs_def
             c["vid"] = fld_get(e, :vid)
             c["eapol_tagged"] = fld_get(e, :eapol_tagged, false)
+            c["ptp_ctrl"] = fld_get(e, :ptp_ctrl, false)
             $ts.dut.call("mesa_mac_sec_secy_conf_add", mport, c)
             ctrl = fld_get(e, :ctrl, true)
             if (ctrl != nil)
@@ -230,6 +231,7 @@ def macsec_test(t)
         cmd_add = ""
         rep = fld_get(f, :rep)
         eapol = fld_get(f, :eapol, false)
+        ptp = fld_get(f, :ptp, false)
         dmac = fld_get(f, :dmac, eapol ? "0180c2000003" : "ffffffffffff")
         smac = fld_get(f, :smac, "000000000001")
         len = len_def
@@ -238,7 +240,7 @@ def macsec_test(t)
         if (vid > 0)
             pl_def += ("8100" + ("%04x" % vid))
         end
-        pl_def += fld_get(f, :et, eapol ? "888e" : "aaaa")
+        pl_def += fld_get(f, :et, eapol ? "888e" : ptp ? "88f7" : "aaaa")
         len.times do |i|
             pl_def += ("%02x" % i)
         end
@@ -508,6 +510,11 @@ test_table =
         frm: [{drop: true, eapol: true, fwd: [{idx_tx: 0}, {idx_rx: 1, ifh_rx: 0}]}],
     },
     {
+        txt: "rx-ptp",
+        secy: [{ptp_ctrl: true}],
+        frm: [{ptp: true, fwd: [{idx_tx: 0}]}],
+    },
+    {
         txt: "rx-unsec",
         secy: [{val_frm: "DISABLED"}],
         frm: [{fwd: [{idx_tx: 0, sec: {enc: 0}}]}],
@@ -623,6 +630,11 @@ test_table =
         frm: [{drop: true, eapol: true, fwd: [{idx_tx: 1, ifh_tx: 0}, {idx_rx: 0}]}],
     },
     {
+        txt: "tx-ptp",
+        secy: [{ptp_ctrl: true}],
+        frm: [{ptp: true, fwd: [{idx_tx: 1}]}],
+    },
+    {
         txt: "tx-sci-def-sec-128",
         secy: [{ct: {cp: {out_octets: 60, out_bc_pkts: 1},
                      sy: {out_octets_encrypted: 48}}}],
@@ -713,10 +725,11 @@ test_table =
         # Port index 1 is NPI port (automatically excluded from all VLANs)
         # Port index 2 is member of VLAN 2, sending untagged
         # EAPOL frames are tagged
+        # PTP frames are in the clear
         npi: 1,
         cfg: [{idx: 0, pvid: 2, uvid: 2}, {idx: 2, pvid: 2, uvid: 2}],
         vln: [{vid: 2, idx_list: [0, 2]}],
-        secy: [{vid: 2, eapol_tagged: true}],
+        secy: [{vid: 2, eapol_tagged: true, ptp_ctrl: true}],
         rxsc: [{}],
         rxsa: [{}],
         txsc: [{}],
@@ -724,7 +737,9 @@ test_table =
         frm: [{drop: true, fwd: [{idx_tx: 0, sec: {}}, {idx_rx: 2}]},
               {drop: true, fwd: [{idx_tx: 2}, {idx_rx: 0, sec: {}}]},
               {drop: true, vid: 2, eapol: true, fwd: [{idx_tx: 0}, {idx_rx: 1, ifh_rx: 0}]},
-              {drop: true, eapol: true, fwd: [{idx_tx: 1, ifh_tx: 0, ifh_vid: 2}, {idx_rx: 0}]}],
+              {drop: true, eapol: true, fwd: [{idx_tx: 1, ifh_tx: 0, ifh_vid: 2}, {idx_rx: 0}]},
+              {drop: true, ptp: true, fwd: [{idx_tx: 0}, {idx_rx: 2}]},
+              {drop: true, ptp: true, fwd: [{idx_tx: 2}, {idx_rx: 0}]}],
     },
     {
         txt: "use-case-two-vlans",

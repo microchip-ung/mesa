@@ -142,6 +142,13 @@ u32 vtss_u32_get(const u8 *p)
     return x;
 }
 
+void vtss_u16_put(u8 *p, u16 val)
+{
+    p[1] = (val & 0xffU);
+    val >>= 8;
+    p[0] = (val & 0xffU);
+}
+
 #if defined(VTSS_OPSYS_LINUX)
 
 __attribute__((weak)) void *vtss_os_malloc(size_t size, vtss_mem_flags_t flags)

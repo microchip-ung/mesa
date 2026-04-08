@@ -88,6 +88,7 @@ typedef struct {
     uint8_t     confidentiality_offset; // 10.7.27 cipher suite selection: confidentialityOffset
     mesa_vid_t  vid;                    // If non-zero, VID used for ingress/egress classification
     mesa_bool_t eapol_tagged;           // Enable ingress/egress EAPOL frame VLAN tagging
+    mesa_bool_t ptp_ctrl;               // Enable PTP as control frames
 } mesa_mac_sec_secy_conf_t;
 
 // Add/update SecY entity configuration

@@ -4829,7 +4829,7 @@ vtss_rc vtss_fa_vcap_macsec_es2_set(vtss_state_t *vtss_state, vtss_es2_macsec_t 
     vtss_vcap_user_t     user;
     vtss_vcap_user_t     user_begin = VTSS_ES2_USER_MS_EAPOL_VLAN;
     vtss_vcap_user_t     user_end = VTSS_ES2_USER_MS_DATA_PORT;
-    u32                  i;
+    u32                  i, cnt;
     vtss_vcap_id_t       id = (ms->vport + 1U);
     vtss_vcap_data_t     data;
     vtss_is2_data_t     *is2 = &data.u.is2;
@@ -4838,7 +4838,7 @@ vtss_rc vtss_fa_vcap_macsec_es2_set(vtss_state_t *vtss_state, vtss_es2_macsec_t 
     vtss_es2_action_t   *a = &es2.action;
     vtss_res_chg_t       chg = {};
     vtss_vcap_key_size_t key_size = VTSS_VCAP_KEY_SIZE_HALF;
-    u16                  cnt_id, cnt_list[4];
+    u16                  cnt_id, cnt_list[5];
     vtss_hace_t         *hace = &e->ace;
     vtss_hace_key_t     *key = &hace->key;
     vtss_ace_u16_t      *etype = &key->etype.etype;
@@ -4854,10 +4854,11 @@ vtss_rc vtss_fa_vcap_macsec_es2_set(vtss_state_t *vtss_state, vtss_es2_macsec_t 
         cnt_list[user - user_begin] = cnt_id;
     }
 
-    // Check that we have resources for rules in 2 of the lists.
+    // Check that we have resources for rules in 2 of the lists and one optional PTP rule
     // There are more counters than rules, so there are enough counters
+    cnt = (2U + (ms->ptp_ctrl ? 1U : 0U));
     if (ms->enable) {
-        chg.add_key[key_size] = 2;
+        chg.add_key[key_size] = cnt;
         VTSS_RC(vtss_cmn_vcap_res_check(obj, &chg));
     }
 
@@ -4874,7 +4875,9 @@ vtss_rc vtss_fa_vcap_macsec_es2_set(vtss_state_t *vtss_state, vtss_es2_macsec_t 
     if (ms->enable) {
         a->vport_ena = TRUE;
         a->vport = ms->vport;
-        for (i = 0; i < 2U; i++) {
+        a->frm_size_chg = ms->frm_size_chg;
+        a->sectag_offs = 12;
+        for (i = 0; i < cnt; i++) {
             cnt_id = fa_ace_cnt_id_alloc(vtss_state, obj->type);
             if (cnt_id == 0U) {
                 VTSS_E("no ES2 counter free");
@@ -4884,7 +4887,7 @@ vtss_rc vtss_fa_vcap_macsec_es2_set(vtss_state_t *vtss_state, vtss_es2_macsec_t 
             data.key_size = key_size;
             is2->cnt_id = cnt_id;
             is2->es2 = &es2;
-            VTSS_RC(vtss_hace_init(NULL, i == 0U ? VTSS_ACE_TYPE_ETYPE : VTSS_ACE_TYPE_ANY, hace));
+            VTSS_RC(vtss_hace_init(NULL, i == 1U ? VTSS_ACE_TYPE_ANY : VTSS_ACE_TYPE_ETYPE, hace));
             hace->id = id;
             key->port_list[ms->port_no] = TRUE;
             vtss_port_mask_get(vtss_state, key->port_list, &pmask);
@@ -4899,12 +4902,10 @@ vtss_rc vtss_fa_vcap_macsec_es2_set(vtss_state_t *vtss_state, vtss_es2_macsec_t 
                 } else {
                     user = VTSS_ES2_USER_MS_EAPOL_PORT;
                 }
-                etype->value[0] = 0x88;
-                etype->value[1] = 0x8e;
-                etype->mask[0] = 0xff;
-                etype->mask[1] = 0xff;
+                vtss_u16_put(etype->value, VTSS_ETYPE_EAPOL);
+                vtss_u16_put(etype->mask, 0xffffU);
                 a->ctrl_pkt = TRUE;
-            } else {
+            } else if (i == 1U) {
                 // DATA rule
                 if (ms->vid > 0U) {
                     // VLAN rule
@@ -4915,8 +4916,12 @@ vtss_rc vtss_fa_vcap_macsec_es2_set(vtss_state_t *vtss_state, vtss_es2_macsec_t 
                     user = VTSS_ES2_USER_MS_DATA_PORT;
                 }
                 a->ctrl_pkt = FALSE;
-                a->frm_size_chg = ms->frm_size_chg;
-                a->sectag_offs = 12;
+            } else {
+                // PTP rule
+                user = VTSS_ES2_USER_MS_PTP;
+                vtss_u16_put(etype->value, VTSS_ETYPE_PTP);
+                vtss_u16_put(etype->mask, 0xffffU);
+                a->ctrl_pkt = TRUE;
             }
             VTSS_RC(vtss_vcap_add(vtss_state, obj, user, id, VTSS_VCAP_ID_LAST, &data, FALSE));
         }

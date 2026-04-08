@@ -820,6 +820,7 @@ typedef struct {
     u8             vport;
     vtss_vid_t     vid;
     BOOL           eapol_tagged;
+    BOOL           ptp_ctrl;
     u8             frm_size_chg;
 } vtss_es2_macsec_t;
 vtss_rc vtss_fa_vcap_macsec_es2_set(vtss_state_t *vtss_state, vtss_es2_macsec_t *ms);
