@@ -1568,7 +1568,7 @@ static const vtss_symreg_reg_t regs_within_DEVCPU_GCB_PAD_CFG[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"PAD_QSPI_NCS_CFG"                     , 0x00000000, 0x00000001, 0x00000001},
     {"PAD_QSPI_SCK_CFG"                     , 0x00000001, 0x00000001, 0x00000001},
-    {"PAD_QSPI_DATA_CLK_CFG"                , 0x00000002, 0x00000001, 0x00000001},
+    {"PAD_QSPI_DATA_CFG"                    , 0x00000002, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
 static const vtss_symreg_reg_t regs_within_DEVCPU_GCB_TARGET_INTERRUPT_CTRL[] = {
@@ -4511,7 +4511,7 @@ static const vtss_symreg_reggrp_t reggrps_within_HIRZERSBISTC[] = {
     {"SBISTC_BLOCK"                         , 0x00000000, 0x00000001, 0x00000400, regs_within_HIRZERSBISTC_SBISTC_BLOCK},
     {NULL, 0, 0, 0, NULL}
 };
-static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_IEEE_PMA_PMD[] = {
+static const vtss_symreg_reg_t regs_within_ETNA_PHY_IEEE_PMA_PMD[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"CONTROL_1"                            , 0x00000000, 0x00000001, 0x00000001},
     {"STATUS_1"                             , 0x00000001, 0x00000001, 0x00000001},
@@ -4537,7 +4537,7 @@ static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_IEEE_PMA_PM
     {"E1000BASE_T1_TEST_CONTROL"            , 0x00000244, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_ECMT1_PMD[] = {
+static const vtss_symreg_reg_t regs_within_ETNA_PHY_ECMT1_PMD[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"LDRV_ENFORCE"                         , 0x00000000, 0x00000001, 0x00000001},
     {"LDRV_MAN_0"                           , 0x00000001, 0x00000001, 0x00000001},
@@ -4557,7 +4557,7 @@ static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_ECMT1_PMD[]
     {"CABLE_DIAG_CONFIG"                    , 0x00000010, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_E100T1_PMD[] = {
+static const vtss_symreg_reg_t regs_within_ETNA_PHY_E100T1_PMD[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"E100M_ADPLL_CFG_0"                    , 0x00000000, 0x00000001, 0x00000001},
     {"E100M_ADPLL_CFG_1"                    , 0x00000001, 0x00000001, 0x00000001},
@@ -4565,7 +4565,6 @@ static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_E100T1_PMD[
     {"E100M_ADPLL_STATUS_CAPTURE"           , 0x00000003, 0x00000001, 0x00000001},
     {"E100M_ADPLL_STARTUP"                  , 0x00000004, 0x00000001, 0x00000001},
     {"E100M_ADPLL_BIST_STATUS"              , 0x00000005, 0x00000001, 0x00000001},
-    {"E100M_PI_CONTROL"                     , 0x00000006, 0x00000001, 0x00000001},
     {"E100M_FBIST_CONTROL"                  , 0x00000007, 0x00000001, 0x00000001},
     {"E100M_FBIST_STATUS"                   , 0x00000008, 0x00000001, 0x00000001},
     {"E100M_ADC_CONTROL"                    , 0x00000009, 0x00000001, 0x00000001},
@@ -4589,7 +4588,7 @@ static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_E100T1_PMD[
     {"E100M_LDRV_CODE_SELECT_2"             , 0x0000001f, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_E1000T1_PMD[] = {
+static const vtss_symreg_reg_t regs_within_ETNA_PHY_E1000T1_PMD[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"E1000M_LCPLL_CFG_0"                   , 0x00000000, 0x00000001, 0x00000001},
     {"E1000M_LCPLL_CFG_1"                   , 0x00000001, 0x00000001, 0x00000001},
@@ -4607,7 +4606,6 @@ static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_E1000T1_PMD
     {"E1000M_ADC_OC_RESULT_4"               , 0x0000000d, 0x00000001, 0x00000001},
     {"E1000M_ADC_STATUS"                    , 0x0000000e, 0x00000001, 0x00000001},
     {"E1000M_ADC_OUTPUT"                    , 0x0000000f, 0x00000001, 0x00000001},
-    {"E1000M_PI_CONTROL"                    , 0x00000010, 0x00000001, 0x00000001},
     {"E1000M_TCLK125_CONTROL"               , 0x00000011, 0x00000001, 0x00000001},
     {"E1000M_PMD_CTRL_STATUS"               , 0x00000012, 0x00000001, 0x00000001},
     {"E1000M_PMD_FAIL_STATUS"               , 0x00000013, 0x00000001, 0x00000001},
@@ -4620,7 +4618,7 @@ static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_E1000T1_PMD
     {"E1000M_LDRV_CODE_SELECT_2"            , 0x0000001a, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_E100T1_PMA[] = {
+static const vtss_symreg_reg_t regs_within_ETNA_PHY_E100T1_PMA[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"E100M_STATUS"                         , 0x00000000, 0x00000001, 0x00000001},
     {"E100M_CTRL"                           , 0x00000001, 0x00000001, 0x00000001},
@@ -4667,7 +4665,7 @@ static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_E100T1_PMA[
     {"E100M_PMA_WATCHDOG"                   , 0x0000002d, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_RI_ABB[] = {
+static const vtss_symreg_reg_t regs_within_ETNA_PHY_RI_ABB[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"ABB_CTRL_0"                           , 0x00000000, 0x00000001, 0x00000001},
     {"RI_ABB_CONFIG_0"                      , 0x00000001, 0x00000001, 0x00000001},
@@ -4682,7 +4680,7 @@ static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_RI_ABB[] = 
     {"ABB_TMUX"                             , 0x0000000a, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_RF_CRC[] = {
+static const vtss_symreg_reg_t regs_within_ETNA_PHY_RF_CRC[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"CRC_STATUS"                           , 0x00000000, 0x00000001, 0x00000001},
     {"CRC_EXPECTED_CHECKSUM"                , 0x00000001, 0x00000001, 0x00000001},
@@ -4690,7 +4688,7 @@ static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_RF_CRC[] = 
     {"CRC_AUTO_CTRL"                        , 0x00000003, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_IRQ[] = {
+static const vtss_symreg_reg_t regs_within_ETNA_PHY_IRQ[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"IRQ_FUNC_STATUS"                      , 0x00000000, 0x00000001, 0x00000001},
     {"IRQ_FUNC_MASK"                        , 0x00000001, 0x00000001, 0x00000001},
@@ -4704,7 +4702,7 @@ static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_IRQ[] = {
     {"IRQ_SAFE_FUND_TEST"                   , 0x0000000b, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_E1000T1_PMA[] = {
+static const vtss_symreg_reg_t regs_within_ETNA_PHY_E1000T1_PMA[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"E1000T1_PMA_E1000M_STATUS"            , 0x00000000, 0x00000001, 0x00000001},
     {"E1000M_PMA_CTRL"                      , 0x00000001, 0x00000001, 0x00000001},
@@ -4753,11 +4751,11 @@ static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_E1000T1_PMA
     {"E1000M_PMA_CTRL_OVERRIDE"             , 0x0000002d, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_TOP_CTRL[] = {
+static const vtss_symreg_reg_t regs_within_ETNA_PHY_TOP_CTRL[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"TOP_CTRL_TESTMODE"                    , 0x00000000, 0x00000001, 0x00000001},
     {"CONFIG"                               , 0x00000001, 0x00000001, 0x00000001},
-    {"ABB_LOCK_TIMER"                       , 0x00000002, 0x00000001, 0x00000001},
+    {"ABB_CTRL"                             , 0x00000002, 0x00000001, 0x00000001},
     {"OA_SLEEP_WAKEUP"                      , 0x00000003, 0x00000001, 0x00000001},
     {"FAILURE_DEBUG"                        , 0x00000004, 0x00000001, 0x00000001},
     {"FSM_READ_STATE_REQ"                   , 0x00000005, 0x00000001, 0x00000001},
@@ -4773,10 +4771,9 @@ static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_TOP_CTRL[] 
     {"POWER_SWITCH_TEST_CTRL"               , 0x00000016, 0x00000001, 0x00000001},
     {"POWER_SWITCH_TEST_STATUS"             , 0x00000017, 0x00000001, 0x00000001},
     {"TC12_HDD_TDR"                         , 0x00000018, 0x00000001, 0x00000001},
-    {"PHY_VERSION"                          , 0x00000019, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_IEEE_PCS[] = {
+static const vtss_symreg_reg_t regs_within_ETNA_PHY_IEEE_PCS[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"PCS_CONTROL_1"                        , 0x00000000, 0x00000001, 0x00000001},
     {"PCS_STATUS_1"                         , 0x00000001, 0x00000001, 0x00000001},
@@ -4802,7 +4799,7 @@ static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_IEEE_PCS[] 
     {"LINK_PARTNER_1000BASE_T1_OAM_MESSAGE_4", 0x0000024d, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_E100T1_PCS[] = {
+static const vtss_symreg_reg_t regs_within_ETNA_PHY_E100T1_PCS[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"E100M_REMOTE_LOOPBACK"                , 0x00000000, 0x00000001, 0x00000001},
     {"E100M_TXPCS_TESTMODE"                 , 0x00000001, 0x00000001, 0x00000001},
@@ -4817,7 +4814,7 @@ static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_E100T1_PCS[
     {"E100M_FRAME_INDICATOR_CFG"            , 0x0000000c, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_E1000T1_PCS[] = {
+static const vtss_symreg_reg_t regs_within_ETNA_PHY_E1000T1_PCS[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"E1000M_PCS_ENABLE"                    , 0x00000000, 0x00000001, 0x00000001},
     {"E1000M_TX_DISABLE"                    , 0x00000001, 0x00000001, 0x00000001},
@@ -4841,9 +4838,10 @@ static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_E1000T1_PCS
     {"E1000M_TC12_COMM"                     , 0x00000013, 0x00000001, 0x00000001},
     {"E1000M_TC12_FEC"                      , 0x00000014, 0x00000001, 0x00000001},
     {"E1000M_FRAME_INDICATOR_CFG"           , 0x00000015, 0x00000001, 0x00000001},
+    {"E1000M_RXPCS_DEFRAMER_CTRL"           , 0x00000016, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_WOL[] = {
+static const vtss_symreg_reg_t regs_within_ETNA_PHY_WOL[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"WOL_CONTROL"                          , 0x00000000, 0x00000001, 0x00000001},
     {"WOL_CONFIG"                           , 0x00000001, 0x00000001, 0x00000001},
@@ -4854,7 +4852,7 @@ static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_WOL[] = {
     {"WOL_SEC_PW1"                          , 0x00000006, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_PRBS[] = {
+static const vtss_symreg_reg_t regs_within_ETNA_PHY_PRBS[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"PRBS_CONTROL"                         , 0x00000000, 0x00000001, 0x00000001},
     {"PRBS_CONFIG0"                         , 0x00000001, 0x00000001, 0x00000001},
@@ -4865,17 +4863,15 @@ static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_PRBS[] = {
     {"PRBS_STATUS3"                         , 0x00000006, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_MAC_VALIDATE[] = {
+static const vtss_symreg_reg_t regs_within_ETNA_PHY_MAC_VALIDATE[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"MAC_PACKET_VALIDATE"                  , 0x00000000, 0x00000001, 0x00000001},
     {"MAC_PACKET_VALIDATE_CONFIG"           , 0x00000001, 0x00000001, 0x00000001},
-    {"RX_MII_DECODE_CONFIG"                 , 0x00000002, 0x00000001, 0x00000001},
     {"RX_MAC_PACKET_ERROR"                  , 0x00000003, 0x00000001, 0x00000001},
-    {"TX_MII_DECODE_CONFIG"                 , 0x00000004, 0x00000001, 0x00000001},
     {"TX_MAC_PACKET_ERROR"                  , 0x00000005, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_IEEE_AUTONEG[] = {
+static const vtss_symreg_reg_t regs_within_ETNA_PHY_IEEE_AUTONEG[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"AN_DEVICE_IDENTIFIER_1"               , 0x00000002, 0x00000001, 0x00000001},
     {"AN_DEVICE_IDENTIFIER_2"               , 0x00000003, 0x00000001, 0x00000001},
@@ -4899,35 +4895,35 @@ static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_IEEE_AUTONE
     {"BASE_T1_AN_LP_NEXT_PAGE_ABILITY_3"    , 0x0000008d, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E1000C100T1_GF22FDX_WB_VENDOR_AUTONEG[] = {
+static const vtss_symreg_reg_t regs_within_ETNA_PHY_VENDOR_AUTONEG[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"AUTONEG_STATUS"                       , 0x00000001, 0x00000001, 0x00000001},
     {"AUTONEG_RX"                           , 0x00000005, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reggrp_t reggrps_within_SI_E1000C100T1_GF22FDX_WB[] = {
+static const vtss_symreg_reggrp_t reggrps_within_ETNA_PHY[] = {
     //reggrp name                           , base_addr , repl_cnt  , repl_width, reg list
-    {"IEEE_PMA_PMD"                         , 0x00000000, 0x00000001, 0x00000245, regs_within_SI_E1000C100T1_GF22FDX_WB_IEEE_PMA_PMD},
-    {"ECMT1_PMD"                            , 0x00000400, 0x00000001, 0x00000011, regs_within_SI_E1000C100T1_GF22FDX_WB_ECMT1_PMD},
-    {"E100T1_PMD"                           , 0x00000420, 0x00000001, 0x00000020, regs_within_SI_E1000C100T1_GF22FDX_WB_E100T1_PMD},
-    {"E1000T1_PMD"                          , 0x00000440, 0x00000001, 0x0000001b, regs_within_SI_E1000C100T1_GF22FDX_WB_E1000T1_PMD},
-    {"E100T1_PMA"                           , 0x00000480, 0x00000001, 0x0000002e, regs_within_SI_E1000C100T1_GF22FDX_WB_E100T1_PMA},
-    {"RI_ABB"                               , 0x000004c0, 0x00000001, 0x0000000b, regs_within_SI_E1000C100T1_GF22FDX_WB_RI_ABB},
-    {"RF_CRC"                               , 0x00000500, 0x00000001, 0x00000004, regs_within_SI_E1000C100T1_GF22FDX_WB_RF_CRC},
-    {"IRQ"                                  , 0x00000540, 0x00000001, 0x0000000c, regs_within_SI_E1000C100T1_GF22FDX_WB_IRQ},
-    {"E1000T1_PMA"                          , 0x00000600, 0x00000001, 0x0000002e, regs_within_SI_E1000C100T1_GF22FDX_WB_E1000T1_PMA},
-    {"TOP_CTRL"                             , 0x00000640, 0x00000001, 0x0000001a, regs_within_SI_E1000C100T1_GF22FDX_WB_TOP_CTRL},
-    {"IEEE_PCS"                             , 0x00000800, 0x00000001, 0x0000024e, regs_within_SI_E1000C100T1_GF22FDX_WB_IEEE_PCS},
-    {"E100T1_PCS"                           , 0x00000c00, 0x00000001, 0x0000000d, regs_within_SI_E1000C100T1_GF22FDX_WB_E100T1_PCS},
-    {"E1000T1_PCS"                          , 0x00000cc0, 0x00000001, 0x00000016, regs_within_SI_E1000C100T1_GF22FDX_WB_E1000T1_PCS},
-    {"WOL"                                  , 0x00000e00, 0x00000001, 0x00000007, regs_within_SI_E1000C100T1_GF22FDX_WB_WOL},
-    {"PRBS"                                 , 0x00000e80, 0x00000001, 0x00000007, regs_within_SI_E1000C100T1_GF22FDX_WB_PRBS},
-    {"MAC_VALIDATE"                         , 0x00000ec0, 0x00000001, 0x00000006, regs_within_SI_E1000C100T1_GF22FDX_WB_MAC_VALIDATE},
-    {"IEEE_AUTONEG"                         , 0x00001800, 0x00000001, 0x0000008e, regs_within_SI_E1000C100T1_GF22FDX_WB_IEEE_AUTONEG},
-    {"VENDOR_AUTONEG"                       , 0x00001c00, 0x00000001, 0x00000006, regs_within_SI_E1000C100T1_GF22FDX_WB_VENDOR_AUTONEG},
+    {"IEEE_PMA_PMD"                         , 0x00000000, 0x00000001, 0x00000245, regs_within_ETNA_PHY_IEEE_PMA_PMD},
+    {"ECMT1_PMD"                            , 0x00000400, 0x00000001, 0x00000011, regs_within_ETNA_PHY_ECMT1_PMD},
+    {"E100T1_PMD"                           , 0x00000420, 0x00000001, 0x00000020, regs_within_ETNA_PHY_E100T1_PMD},
+    {"E1000T1_PMD"                          , 0x00000440, 0x00000001, 0x0000001b, regs_within_ETNA_PHY_E1000T1_PMD},
+    {"E100T1_PMA"                           , 0x00000480, 0x00000001, 0x0000002e, regs_within_ETNA_PHY_E100T1_PMA},
+    {"RI_ABB"                               , 0x000004c0, 0x00000001, 0x0000000b, regs_within_ETNA_PHY_RI_ABB},
+    {"RF_CRC"                               , 0x00000500, 0x00000001, 0x00000004, regs_within_ETNA_PHY_RF_CRC},
+    {"IRQ"                                  , 0x00000540, 0x00000001, 0x0000000c, regs_within_ETNA_PHY_IRQ},
+    {"E1000T1_PMA"                          , 0x00000600, 0x00000001, 0x0000002e, regs_within_ETNA_PHY_E1000T1_PMA},
+    {"TOP_CTRL"                             , 0x00000640, 0x00000001, 0x00000019, regs_within_ETNA_PHY_TOP_CTRL},
+    {"IEEE_PCS"                             , 0x00000800, 0x00000001, 0x0000024e, regs_within_ETNA_PHY_IEEE_PCS},
+    {"E100T1_PCS"                           , 0x00000c00, 0x00000001, 0x0000000d, regs_within_ETNA_PHY_E100T1_PCS},
+    {"E1000T1_PCS"                          , 0x00000cc0, 0x00000001, 0x00000017, regs_within_ETNA_PHY_E1000T1_PCS},
+    {"WOL"                                  , 0x00000e00, 0x00000001, 0x00000007, regs_within_ETNA_PHY_WOL},
+    {"PRBS"                                 , 0x00000e80, 0x00000001, 0x00000007, regs_within_ETNA_PHY_PRBS},
+    {"MAC_VALIDATE"                         , 0x00000ec0, 0x00000001, 0x00000006, regs_within_ETNA_PHY_MAC_VALIDATE},
+    {"IEEE_AUTONEG"                         , 0x00001800, 0x00000001, 0x0000008e, regs_within_ETNA_PHY_IEEE_AUTONEG},
+    {"VENDOR_AUTONEG"                       , 0x00001c00, 0x00000001, 0x00000006, regs_within_ETNA_PHY_VENDOR_AUTONEG},
     {NULL, 0, 0, 0, NULL}
 };
-static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_IEEE_PMA_PMD[] = {
+static const vtss_symreg_reg_t regs_within_GRAMOS_PHY_IEEE_PMA_PMD[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"CONTROL_1"                            , 0x00000000, 0x00000001, 0x00000001},
     {"STATUS_1"                             , 0x00000001, 0x00000001, 0x00000001},
@@ -4947,7 +4943,7 @@ static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_IEEE_PMA_PMD[] =
     {"E100BASE_T1_PMA_PMD_TEST_CONTROL"     , 0x00000236, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_ECMT1_PMD[] = {
+static const vtss_symreg_reg_t regs_within_GRAMOS_PHY_ECMT1_PMD[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"LDRV_ENFORCE"                         , 0x00000000, 0x00000001, 0x00000001},
     {"LDRV_MAN_0"                           , 0x00000001, 0x00000001, 0x00000001},
@@ -4967,7 +4963,7 @@ static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_ECMT1_PMD[] = {
     {"CABLE_DIAG_CONFIG"                    , 0x00000010, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_E100T1_PMD[] = {
+static const vtss_symreg_reg_t regs_within_GRAMOS_PHY_E100T1_PMD[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"E100M_ADPLL_CFG_0"                    , 0x00000000, 0x00000001, 0x00000001},
     {"E100M_ADPLL_CFG_1"                    , 0x00000001, 0x00000001, 0x00000001},
@@ -4975,7 +4971,6 @@ static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_E100T1_PMD[] = {
     {"E100M_ADPLL_STATUS_CAPTURE"           , 0x00000003, 0x00000001, 0x00000001},
     {"E100M_ADPLL_STARTUP"                  , 0x00000004, 0x00000001, 0x00000001},
     {"E100M_ADPLL_BIST_STATUS"              , 0x00000005, 0x00000001, 0x00000001},
-    {"E100M_PI_CONTROL"                     , 0x00000006, 0x00000001, 0x00000001},
     {"E100M_FBIST_CONTROL"                  , 0x00000007, 0x00000001, 0x00000001},
     {"E100M_FBIST_STATUS"                   , 0x00000008, 0x00000001, 0x00000001},
     {"E100M_ADC_CONTROL"                    , 0x00000009, 0x00000001, 0x00000001},
@@ -4999,7 +4994,7 @@ static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_E100T1_PMD[] = {
     {"E100M_LDRV_CODE_SELECT_2"             , 0x0000001f, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_E100T1_PMA[] = {
+static const vtss_symreg_reg_t regs_within_GRAMOS_PHY_E100T1_PMA[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"E100M_STATUS"                         , 0x00000000, 0x00000001, 0x00000001},
     {"E100M_CTRL"                           , 0x00000001, 0x00000001, 0x00000001},
@@ -5046,7 +5041,7 @@ static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_E100T1_PMA[] = {
     {"E100M_PMA_WATCHDOG"                   , 0x0000002d, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_RI_ABB[] = {
+static const vtss_symreg_reg_t regs_within_GRAMOS_PHY_RI_ABB[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"ABB_CTRL_0"                           , 0x00000000, 0x00000001, 0x00000001},
     {"RI_ABB_CONFIG_0"                      , 0x00000001, 0x00000001, 0x00000001},
@@ -5061,7 +5056,7 @@ static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_RI_ABB[] = {
     {"ABB_TMUX"                             , 0x0000000a, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_RF_CRC[] = {
+static const vtss_symreg_reg_t regs_within_GRAMOS_PHY_RF_CRC[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"CRC_STATUS"                           , 0x00000000, 0x00000001, 0x00000001},
     {"CRC_EXPECTED_CHECKSUM"                , 0x00000001, 0x00000001, 0x00000001},
@@ -5069,7 +5064,7 @@ static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_RF_CRC[] = {
     {"CRC_AUTO_CTRL"                        , 0x00000003, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_IRQ[] = {
+static const vtss_symreg_reg_t regs_within_GRAMOS_PHY_IRQ[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"IRQ_FUNC_STATUS"                      , 0x00000000, 0x00000001, 0x00000001},
     {"IRQ_FUNC_MASK"                        , 0x00000001, 0x00000001, 0x00000001},
@@ -5083,11 +5078,11 @@ static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_IRQ[] = {
     {"IRQ_SAFE_FUND_TEST"                   , 0x0000000b, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_TOP_CTRL[] = {
+static const vtss_symreg_reg_t regs_within_GRAMOS_PHY_TOP_CTRL[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"TOP_CTRL_TESTMODE"                    , 0x00000000, 0x00000001, 0x00000001},
     {"CONFIG"                               , 0x00000001, 0x00000001, 0x00000001},
-    {"ABB_LOCK_TIMER"                       , 0x00000002, 0x00000001, 0x00000001},
+    {"ABB_CTRL"                             , 0x00000002, 0x00000001, 0x00000001},
     {"OA_SLEEP_WAKEUP"                      , 0x00000003, 0x00000001, 0x00000001},
     {"FAILURE_DEBUG"                        , 0x00000004, 0x00000001, 0x00000001},
     {"FSM_READ_STATE_REQ"                   , 0x00000005, 0x00000001, 0x00000001},
@@ -5102,10 +5097,9 @@ static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_TOP_CTRL[] = {
     {"POWER_SWITCH_TEST_CTRL"               , 0x00000016, 0x00000001, 0x00000001},
     {"POWER_SWITCH_TEST_STATUS"             , 0x00000017, 0x00000001, 0x00000001},
     {"CABLE_DIAG_STATUS"                    , 0x00000018, 0x00000001, 0x00000001},
-    {"PHY_VERSION"                          , 0x00000019, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_IEEE_PCS[] = {
+static const vtss_symreg_reg_t regs_within_GRAMOS_PHY_IEEE_PCS[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"PCS_CONTROL_1"                        , 0x00000000, 0x00000001, 0x00000001},
     {"PCS_STATUS_1"                         , 0x00000001, 0x00000001, 0x00000001},
@@ -5118,7 +5112,7 @@ static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_IEEE_PCS[] = {
     {"PCS_PACKAGE_IDENTIFIER_2"             , 0x0000000f, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_E100T1_PCS[] = {
+static const vtss_symreg_reg_t regs_within_GRAMOS_PHY_E100T1_PCS[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"E100M_REMOTE_LOOPBACK"                , 0x00000000, 0x00000001, 0x00000001},
     {"E100M_TXPCS_TESTMODE"                 , 0x00000001, 0x00000001, 0x00000001},
@@ -5133,7 +5127,7 @@ static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_E100T1_PCS[] = {
     {"E100M_FRAME_INDICATOR_CFG"            , 0x0000000c, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_WOL[] = {
+static const vtss_symreg_reg_t regs_within_GRAMOS_PHY_WOL[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"WOL_CONTROL"                          , 0x00000000, 0x00000001, 0x00000001},
     {"WOL_CONFIG"                           , 0x00000001, 0x00000001, 0x00000001},
@@ -5144,7 +5138,7 @@ static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_WOL[] = {
     {"WOL_SEC_PW1"                          , 0x00000006, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_PRBS[] = {
+static const vtss_symreg_reg_t regs_within_GRAMOS_PHY_PRBS[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"PRBS_CONTROL"                         , 0x00000000, 0x00000001, 0x00000001},
     {"PRBS_CONFIG0"                         , 0x00000001, 0x00000001, 0x00000001},
@@ -5155,17 +5149,15 @@ static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_PRBS[] = {
     {"PRBS_STATUS3"                         , 0x00000006, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_MAC_VALIDATE[] = {
+static const vtss_symreg_reg_t regs_within_GRAMOS_PHY_MAC_VALIDATE[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"MAC_PACKET_VALIDATE"                  , 0x00000000, 0x00000001, 0x00000001},
     {"MAC_PACKET_VALIDATE_CONFIG"           , 0x00000001, 0x00000001, 0x00000001},
-    {"RX_MII_DECODE_CONFIG"                 , 0x00000002, 0x00000001, 0x00000001},
     {"RX_MAC_PACKET_ERROR"                  , 0x00000003, 0x00000001, 0x00000001},
-    {"TX_MII_DECODE_CONFIG"                 , 0x00000004, 0x00000001, 0x00000001},
     {"TX_MAC_PACKET_ERROR"                  , 0x00000005, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_IEEE_AUTONEG[] = {
+static const vtss_symreg_reg_t regs_within_GRAMOS_PHY_IEEE_AUTONEG[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"AN_DEVICE_IDENTIFIER_1"               , 0x00000002, 0x00000001, 0x00000001},
     {"AN_DEVICE_IDENTIFIER_2"               , 0x00000003, 0x00000001, 0x00000001},
@@ -5189,35 +5181,29 @@ static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_IEEE_AUTONEG[] =
     {"BASE_T1_AN_LP_NEXT_PAGE_ABILITY_3"    , 0x0000008d, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_SI_E100T1_GF22FDX_WB_VENDOR_AUTONEG[] = {
+static const vtss_symreg_reg_t regs_within_GRAMOS_PHY_VENDOR_AUTONEG[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
-    {"AUTONEG_CONFIG"                       , 0x00000000, 0x00000001, 0x00000001},
     {"AUTONEG_STATUS"                       , 0x00000001, 0x00000001, 0x00000001},
-    {"AUTONEG_PMA_STATUS"                   , 0x00000002, 0x00000001, 0x00000001},
-    {"AUTONEG_MODE"                         , 0x00000003, 0x00000001, 0x00000001},
-    {"AUTONEG_PAUSE"                        , 0x00000004, 0x00000001, 0x00000001},
-    {"AUTONEG_RX_TRANSLATION_THRESHOLD_ENABLE", 0x00000005, 0x00000001, 0x00000001},
-    {"AUTONEG_RX_TRANSLATION_THRESHOLD_CONFIG", 0x00000006, 0x00000001, 0x00000001},
-    {"AUTONEG_MR_NEXT_PAGE_LOADED"          , 0x00000007, 0x00000001, 0x00000001},
+    {"AUTONEG_RX"                           , 0x00000005, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reggrp_t reggrps_within_SI_E100T1_GF22FDX_WB[] = {
+static const vtss_symreg_reggrp_t reggrps_within_GRAMOS_PHY[] = {
     //reggrp name                           , base_addr , repl_cnt  , repl_width, reg list
-    {"IEEE_PMA_PMD"                         , 0x00000000, 0x00000001, 0x00000237, regs_within_SI_E100T1_GF22FDX_WB_IEEE_PMA_PMD},
-    {"ECMT1_PMD"                            , 0x00000400, 0x00000001, 0x00000011, regs_within_SI_E100T1_GF22FDX_WB_ECMT1_PMD},
-    {"E100T1_PMD"                           , 0x00000420, 0x00000001, 0x00000020, regs_within_SI_E100T1_GF22FDX_WB_E100T1_PMD},
-    {"E100T1_PMA"                           , 0x00000480, 0x00000001, 0x0000002e, regs_within_SI_E100T1_GF22FDX_WB_E100T1_PMA},
-    {"RI_ABB"                               , 0x000004c0, 0x00000001, 0x0000000b, regs_within_SI_E100T1_GF22FDX_WB_RI_ABB},
-    {"RF_CRC"                               , 0x00000500, 0x00000001, 0x00000004, regs_within_SI_E100T1_GF22FDX_WB_RF_CRC},
-    {"IRQ"                                  , 0x00000540, 0x00000001, 0x0000000c, regs_within_SI_E100T1_GF22FDX_WB_IRQ},
-    {"TOP_CTRL"                             , 0x00000640, 0x00000001, 0x0000001a, regs_within_SI_E100T1_GF22FDX_WB_TOP_CTRL},
-    {"IEEE_PCS"                             , 0x00000800, 0x00000001, 0x00000010, regs_within_SI_E100T1_GF22FDX_WB_IEEE_PCS},
-    {"E100T1_PCS"                           , 0x00000c00, 0x00000001, 0x0000000d, regs_within_SI_E100T1_GF22FDX_WB_E100T1_PCS},
-    {"WOL"                                  , 0x00000e00, 0x00000001, 0x00000007, regs_within_SI_E100T1_GF22FDX_WB_WOL},
-    {"PRBS"                                 , 0x00000e80, 0x00000001, 0x00000007, regs_within_SI_E100T1_GF22FDX_WB_PRBS},
-    {"MAC_VALIDATE"                         , 0x00000ec0, 0x00000001, 0x00000006, regs_within_SI_E100T1_GF22FDX_WB_MAC_VALIDATE},
-    {"IEEE_AUTONEG"                         , 0x00001800, 0x00000001, 0x0000008e, regs_within_SI_E100T1_GF22FDX_WB_IEEE_AUTONEG},
-    {"VENDOR_AUTONEG"                       , 0x00001c00, 0x00000001, 0x00000008, regs_within_SI_E100T1_GF22FDX_WB_VENDOR_AUTONEG},
+    {"IEEE_PMA_PMD"                         , 0x00000000, 0x00000001, 0x00000237, regs_within_GRAMOS_PHY_IEEE_PMA_PMD},
+    {"ECMT1_PMD"                            , 0x00000400, 0x00000001, 0x00000011, regs_within_GRAMOS_PHY_ECMT1_PMD},
+    {"E100T1_PMD"                           , 0x00000420, 0x00000001, 0x00000020, regs_within_GRAMOS_PHY_E100T1_PMD},
+    {"E100T1_PMA"                           , 0x00000480, 0x00000001, 0x0000002e, regs_within_GRAMOS_PHY_E100T1_PMA},
+    {"RI_ABB"                               , 0x000004c0, 0x00000001, 0x0000000b, regs_within_GRAMOS_PHY_RI_ABB},
+    {"RF_CRC"                               , 0x00000500, 0x00000001, 0x00000004, regs_within_GRAMOS_PHY_RF_CRC},
+    {"IRQ"                                  , 0x00000540, 0x00000001, 0x0000000c, regs_within_GRAMOS_PHY_IRQ},
+    {"TOP_CTRL"                             , 0x00000640, 0x00000001, 0x00000019, regs_within_GRAMOS_PHY_TOP_CTRL},
+    {"IEEE_PCS"                             , 0x00000800, 0x00000001, 0x00000010, regs_within_GRAMOS_PHY_IEEE_PCS},
+    {"E100T1_PCS"                           , 0x00000c00, 0x00000001, 0x0000000d, regs_within_GRAMOS_PHY_E100T1_PCS},
+    {"WOL"                                  , 0x00000e00, 0x00000001, 0x00000007, regs_within_GRAMOS_PHY_WOL},
+    {"PRBS"                                 , 0x00000e80, 0x00000001, 0x00000007, regs_within_GRAMOS_PHY_PRBS},
+    {"MAC_VALIDATE"                         , 0x00000ec0, 0x00000001, 0x00000006, regs_within_GRAMOS_PHY_MAC_VALIDATE},
+    {"IEEE_AUTONEG"                         , 0x00001800, 0x00000001, 0x0000008e, regs_within_GRAMOS_PHY_IEEE_AUTONEG},
+    {"VENDOR_AUTONEG"                       , 0x00001c00, 0x00000001, 0x00000006, regs_within_GRAMOS_PHY_VENDOR_AUTONEG},
     {NULL, 0, 0, 0, NULL}
 };
 static const vtss_symreg_reg_t regs_within_SUNRISE_TOP_SERDES_DRP[] = {
@@ -7422,12 +7408,12 @@ static const vtss_symreg_target_t vtss_symreg_targets[] = {
     {"QSYS"               ,   -1, 0x00000416, VTSS_IO_OFFSET1(0x01058000), reggrps_within_QSYS},
     {"REW"                ,   -1, 0x000004a0, VTSS_IO_OFFSET1(0x01280000), reggrps_within_REW},
     {"HIRZERSBISTC"       ,   -1, 0x00000029, VTSS_IO_OFFSET4(0x000a4000), reggrps_within_HIRZERSBISTC},
-    {"SI_1000T1_PHY"      ,    0, 0x00000008, VTSS_IO_OFFSET1(0x00020000), reggrps_within_SI_E1000C100T1_GF22FDX_WB},
-    {"SI_1000T1_PHY"      ,    1, 0x0000000c, VTSS_IO_OFFSET1(0x00030000), reggrps_within_SI_E1000C100T1_GF22FDX_WB},
-    {"SI_1000T1_PHY"      ,    2, 0x00000010, VTSS_IO_OFFSET1(0x00040000), reggrps_within_SI_E1000C100T1_GF22FDX_WB},
-    {"SI_1000T1_PHY"      ,    3, 0x00000014, VTSS_IO_OFFSET1(0x00050000), reggrps_within_SI_E1000C100T1_GF22FDX_WB},
-    {"SI_100T1_PHY"       ,    0, 0x00000018, VTSS_IO_OFFSET1(0x00060000), reggrps_within_SI_E100T1_GF22FDX_WB},
-    {"SI_100T1_PHY"       ,    1, 0x0000001c, VTSS_IO_OFFSET1(0x00070000), reggrps_within_SI_E100T1_GF22FDX_WB},
+    {"SI_1000T1_PHY"      ,    0, 0x00000008, VTSS_IO_OFFSET1(0x00020000), reggrps_within_ETNA_PHY},
+    {"SI_1000T1_PHY"      ,    1, 0x0000000c, VTSS_IO_OFFSET1(0x00030000), reggrps_within_ETNA_PHY},
+    {"SI_1000T1_PHY"      ,    2, 0x00000010, VTSS_IO_OFFSET1(0x00040000), reggrps_within_ETNA_PHY},
+    {"SI_1000T1_PHY"      ,    3, 0x00000014, VTSS_IO_OFFSET1(0x00050000), reggrps_within_ETNA_PHY},
+    {"SI_100T1_PHY"       ,    0, 0x00000018, VTSS_IO_OFFSET1(0x00060000), reggrps_within_GRAMOS_PHY},
+    {"SI_100T1_PHY"       ,    1, 0x0000001c, VTSS_IO_OFFSET1(0x00070000), reggrps_within_GRAMOS_PHY},
     {"SUNRISE_TOP"        ,   -1, 0x00000028, VTSS_IO_OFFSET1(0x000a0000), reggrps_within_SUNRISE_TOP},
     {"TAS"                ,   -1, 0x00000426, VTSS_IO_OFFSET1(0x01098000), reggrps_within_TAS},
     {"TC10"               ,   -1, 0x00000038, VTSS_IO_OFFSET1(0x000e0000), reggrps_within_TC10},
