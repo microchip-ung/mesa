@@ -2573,11 +2573,11 @@ static const u32 hb_oa3p_eio_mask[4] = {
 static const u32 hb_xmii_eio_mask[4][3] = {
     /* port 12 (xMII-0) */ {0x0000FFFFU, 0x00000FFFU, 0x000000FFU},
     /* port 13 (xMII-1) */
-     {0xFFFF0000U, 0x00FFF000U, 0x0000FF00U},
+    {0xFFFF0000U, 0x00FFF000U, 0x0000FF00U},
     /* port 14 (xMII-2) */
-     {0U,          0xFF000000U, 0x00FF0000U},
+    {0U,          0xFF000000U, 0x00FF0000U},
     /* port 15 (xMII-3) */
-     {0U,          0U,          0xFF000000U},
+    {0U,          0U,          0xFF000000U},
 };
 
 /* HSIO_ALT1 masks for OA3P-4/5 (ports 14-15) and port-14 RGMII (EIO32-35).
@@ -2649,7 +2649,9 @@ static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
             eio1_mode = HB_OA3P_EIO_ALT;
             eio1_mask = (p == 14U) ? HB_HSIO_ALT1_OA3P4 : HB_HSIO_ALT1_OA3P5;
             break;
-        default: break;
+        default:
+            // Empty on purpose
+            break;
         }
 
         /* Program HSIO_ALT for EIO0-31 */
@@ -3839,6 +3841,8 @@ static vtss_rc fa_port_conf_2g5_set(vtss_state_t *vtss_state, const vtss_port_no
         } else {
             // Empty on purpose
         }
+    } else {
+        // Empty on purpose
     }
 
     /* Update vtss_state database accordingly */
