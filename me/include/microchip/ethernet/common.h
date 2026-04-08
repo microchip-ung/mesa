@@ -198,6 +198,7 @@ typedef enum {
     MESA_PORT_INTERFACE_CPU,           // Exposed CPU port. */
     MESA_PORT_INTERFACE_MASQUERADING,  // Physical port used for masquerading by a CPU port
     MESA_PORT_INTERFACE_RMII,          // RMII
+    MESA_PORT_INTERFACE_OA3P,          // Open Alliance 3-PIN (10BASE-T1S)
 } mesa_port_interface_t;
 
 /** \brief PHY reset structure */

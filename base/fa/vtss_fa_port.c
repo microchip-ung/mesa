@@ -2252,10 +2252,65 @@ static BOOL fa_vrfy_spd_iface(vtss_state_t         *vtss_state,
         }
         break;
     case VTSS_PORT_INTERFACE_RMII:
+#if defined(VTSS_ARCH_LAN932X)
+        if (port < 12U || port > 15U) {
+            VTSS_E("RMII only supported on ports 12-15 (chip port %u)", port);
+            rc = FALSE;
+        }
+#endif
         if (speed != VTSS_SPEED_100M && speed != VTSS_SPEED_10M) {
             VTSS_E("RMII port interface only supports 10/100 speeds (port:%u)", port);
             return FALSE;
         }
+        break;
+    case VTSS_PORT_INTERFACE_OA3P:
+#if defined(VTSS_ARCH_LAN932X)
+        if (!((port >= 4U && port <= 7U) || port == 14U || port == 15U || port == 16U ||
+              port == 17U)) {
+            VTSS_E("OA3P only supported on ports 4-7, 14-17 (chip port %u)", port);
+            rc = FALSE;
+        } else if (speed != VTSS_SPEED_10M) {
+            VTSS_E("OA3P only supports 10M speed (port %u)", port);
+            rc = FALSE;
+        }
+#else
+        VTSS_E("OA3P not supported on this platform (port %u)", port);
+        rc = FALSE;
+#endif
+        break;
+    case VTSS_PORT_INTERFACE_MII:
+#if defined(VTSS_ARCH_LAN932X)
+        if (port < 12U || port > 13U) {
+            VTSS_E("MII only supported on ports 12-13 (chip port %u)", port);
+            rc = FALSE;
+        } else if (speed != VTSS_SPEED_100M && speed != VTSS_SPEED_10M) {
+            VTSS_E("MII only supports 10/100M speeds (port %u)", port);
+            rc = FALSE;
+        }
+#else
+        VTSS_E("MII not supported on this platform (port %u)", port);
+        rc = FALSE;
+#endif
+        break;
+    case VTSS_PORT_INTERFACE_GMII:
+#if defined(VTSS_ARCH_LAN932X)
+        if (!((port >= 8U && port <= 11U) || port == 16U || port == 17U)) {
+            VTSS_E("GMII only supported on ports 8-11, 16-17 (chip port %u)", port);
+            rc = FALSE;
+        } else if (port >= 16U) {
+            /* Ports 16-17: 100BASE-T1 PHY, 100M max */
+            if (speed != VTSS_SPEED_100M && speed != VTSS_SPEED_10M) {
+                VTSS_E("GMII on ports 16-17 only supports 10/100M speeds (port %u)", port);
+                rc = FALSE;
+            }
+        } else if (speed != VTSS_SPEED_1G && speed != VTSS_SPEED_100M && speed != VTSS_SPEED_10M) {
+            VTSS_E("GMII only supports 10/100/1000M speeds (port %u)", port);
+            rc = FALSE;
+        }
+#else
+        VTSS_E("GMII not supported on this platform (port %u)", port);
+        rc = FALSE;
+#endif
         break;
     case VTSS_PORT_INTERFACE_SGMII:
     case VTSS_PORT_INTERFACE_RGMII:
@@ -2264,6 +2319,25 @@ static BOOL fa_vrfy_spd_iface(vtss_state_t         *vtss_state,
     case VTSS_PORT_INTERFACE_RGMII_TXID:
     case VTSS_PORT_INTERFACE_SGMII_CISCO:
     case VTSS_PORT_INTERFACE_SGMII_2G5:
+#if defined(VTSS_ARCH_LAN932X)
+        if (if_type == VTSS_PORT_INTERFACE_RGMII || if_type == VTSS_PORT_INTERFACE_RGMII_ID ||
+            if_type == VTSS_PORT_INTERFACE_RGMII_RXID ||
+            if_type == VTSS_PORT_INTERFACE_RGMII_TXID) {
+            if (port < 12U || port > 14U) {
+                VTSS_E("RGMII only supported on ports 12-14 (chip port %u)", port);
+                rc = FALSE;
+            }
+        }
+#elif defined(VTSS_ARCH_LAN969X)
+        if (if_type == VTSS_PORT_INTERFACE_RGMII || if_type == VTSS_PORT_INTERFACE_RGMII_ID ||
+            if_type == VTSS_PORT_INTERFACE_RGMII_RXID ||
+            if_type == VTSS_PORT_INTERFACE_RGMII_TXID) {
+            if (port != 28U && port != 29U) {
+                VTSS_E("RGMII only supported on ports 28-29 (chip port %u)", port);
+                rc = FALSE;
+            }
+        }
+#endif
         if (speed != VTSS_SPEED_1G && speed != VTSS_SPEED_100M && speed != VTSS_SPEED_10M &&
             speed != VTSS_SPEED_2500M) {
             VTSS_E("SGMII port interface only supports 10/100/1000M/2.5G speeds (port:%u)", port);
@@ -2470,22 +2544,199 @@ static vtss_rc fa_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
     return VTSS_RC_OK;
 }
 #elif defined(VTSS_ARCH_LAN932X)
-static vtss_rc la_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t port_no)
+
+#if !defined(VTSS_OPT_FPGA)
+/* Useful macroes to address the 42 pin EIO mux: */
+
+/* EIO alternate mode numbers for HSIO_ALT.
+ * Based on column order in DOS-06274 A.2 Table 8-10:
+ *   0=MII, 1=RGMII, 2=RMII, 3=RMII-ALT, 4=RMII-ALT2, 5=OA3P
+ * TODO: Confirm against datasheet */
+#define HB_MII_EIO_ALT       0U
+#define HB_RGMII_EIO_ALT     1U
+#define HB_RMII_EIO_ALT      2U
+#define HB_OA3P_EIO_ALT      5U
+
+/* EIO pin masks for OA3P-0..3 (chip ports 4..7) via HSIO_ALT (EIO0-31).
+ * TX and ED pins only; RX uses fixed VBAT18 pads T1S_RX0..3.
+ * Source: Hallberg DOS-06274 A.2, Table 8-3. */
+static const u32 hb_oa3p_eio_mask[4] = {
+    VTSS_BIT(28U) | VTSS_BIT(29U), /* OA3P-0 (port 4): EIO28=TX0, EIO29=ED0 */
+    VTSS_BIT(30U) | VTSS_BIT(31U), /* OA3P-1 (port 5): EIO30=TX1, EIO31=ED1 */
+    VTSS_BIT(20U) | VTSS_BIT(21U), /* OA3P-2 (port 6): EIO20=TX2, EIO21=ED2 */
+    VTSS_BIT(22U) | VTSS_BIT(23U), /* OA3P-3 (port 7): EIO22=TX3, EIO23=ED3 */
+};
+
+/* EIO pin masks for xMII ports 12-15 via HSIO_ALT (EIO0-31).
+ * Each row: [MII mask, RGMII mask, RMII mask].
+ * Source: Hallberg DOS-06274 A.2, Table 8-3. */
+static const u32 hb_xmii_eio_mask[4][3] = {
+    /* port 12 (xMII-0) */ {0x0000FFFFU, 0x00000FFFU, 0x000000FFU},
+    /* port 13 (xMII-1) */
+     {0xFFFF0000U, 0x00FFF000U, 0x0000FF00U},
+    /* port 14 (xMII-2) */
+     {0U,          0xFF000000U, 0x00FF0000U},
+    /* port 15 (xMII-3) */
+     {0U,          0U,          0xFF000000U},
+};
+
+/* HSIO_ALT1 masks for OA3P-4/5 (ports 14-15) and port-14 RGMII (EIO32-35).
+ * Bit n = EIO(32+n).  Source: Hallberg DOS-06274 A.2, Table 8-3. */
+#define HB_HSIO_ALT1_OA3P4   (VTSS_BIT(0U) | VTSS_BIT(1U)) /* EIO32=TX4, EIO33=ED4 */
+#define HB_HSIO_ALT1_OA3P5   (VTSS_BIT(2U) | VTSS_BIT(3U)) /* EIO34=TX5, EIO35=ED5 */
+#define HB_HSIO_ALT1_RGMII14 0xFU                          /* EIO32-35 (xMII-2 RGMII) */
+
+/* EIO masks for OA3P-6/7 (ports 16-17) via HSIO_ALT (EIO0-31).
+ * Unlike OA3P-0..5, all three pins (TX, ED, RX) are muxed EIO pads.
+ * Source: Hallberg DOS-06274 A.2, Table 8-3. */
+#define HB_OA3P6_EIO_MASK                                                                          \
+    (VTSS_BIT(24U) | VTSS_BIT(25U) | VTSS_BIT(26U)) /* EIO24=TX6, EIO25=ED6, EIO26=RX6 */
+#define HB_OA3P7_EIO_MASK                                                                          \
+    (VTSS_BIT(16U) | VTSS_BIT(17U) | VTSS_BIT(18U)) /* EIO16=TX7, EIO17=ED7, EIO18=RX7 */
+#endif                                              /* !VTSS_OPT_FPGA */
+
+/* Configure the port interface mux for LAN932X (Hallberg).
+ * Port  0- 3: SGMII / QSGMII / SERDES / 100FX / SFI      (PORT_CONF)
+ * Port  4- 7: SGMII / QSGMII / SERDES / OA3P-0..3        (PORT_CONF + HSIO_ALT)
+ * Port  8-11: GMII only                  (internal 100/1000BASE-T1 PHY, no mux)
+ * Port 12-13: MII  / RMII / RGMII                        (HSIO_ALT)
+ * Port    14: RMII / RGMII / OA3P-4                      (HSIO_ALT + HSIO_ALT1)
+ * Port    15: RMII / OA3P-5                              (HSIO_ALT1)
+ * Port 16-17: GMII (internal 100BASE-T1 PHY) / OA3P-6..7 (HSIO_ALT) */
+static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t port_no)
 {
-    u32 i, tgt, p = VTSS_CHIP_PORT(port_no);
+    u32 tgt, p = VTSS_CHIP_PORT(port_no);
 
     if (vtss_state->port.current_if_type[port_no] == vtss_state->port.conf[port_no].if_type) {
         return VTSS_RC_OK; // Nothing to do
     }
 
+    if ((p >= 8U && p <= 11U) || p > 17U) {
+        return VTSS_RC_OK; // Ports 8-11 are internal PHY with no mux config
+    }
+
+    if (p >= 12U && p <= 15U) {
+#if !defined(VTSS_OPT_FPGA)
+        /* xMII/OA3P ports: configure EIO mux via HSIO_ALT/HSIO_ALT1 only */
+        vtss_port_interface_t if_type = vtss_state->port.conf[port_no].if_type;
+        u32                   pi = p - 12U; /* index 0-3 within xMII port group */
+        u32                   eio_mask = 0U, eio1_mask = 0U;
+        u32                   eio_mode = 0U, eio1_mode = 0U;
+
+        switch (if_type) {
+        case VTSS_PORT_INTERFACE_MII:
+            eio_mode = HB_MII_EIO_ALT;
+            eio_mask = hb_xmii_eio_mask[pi][0];
+            break;
+        case VTSS_PORT_INTERFACE_RGMII:
+        case VTSS_PORT_INTERFACE_RGMII_ID:
+        case VTSS_PORT_INTERFACE_RGMII_RXID:
+        case VTSS_PORT_INTERFACE_RGMII_TXID:
+            eio_mode = HB_RGMII_EIO_ALT;
+            eio_mask = hb_xmii_eio_mask[pi][1];
+            if (p == 14U) {
+                /* Port 14 RGMII also uses EIO32-35 */
+                eio1_mask = HB_HSIO_ALT1_RGMII14;
+                eio1_mode = HB_RGMII_EIO_ALT;
+            }
+            break;
+        case VTSS_PORT_INTERFACE_RMII:
+            eio_mode = HB_RMII_EIO_ALT;
+            eio_mask = hb_xmii_eio_mask[pi][2];
+            break;
+        case VTSS_PORT_INTERFACE_OA3P:
+            /* OA3P-4 (port 14): EIO32-33; OA3P-5 (port 15): EIO34-35 */
+            eio1_mode = HB_OA3P_EIO_ALT;
+            eio1_mask = (p == 14U) ? HB_HSIO_ALT1_OA3P4 : HB_HSIO_ALT1_OA3P5;
+            break;
+        default: break;
+        }
+
+        /* Program HSIO_ALT for EIO0-31 */
+        if (eio_mask != 0U) {
+            for (u32 ri = 0U; ri < 3U; ri++) {
+                REG_WRM(VTSS_HSIOWRAP_HSIO_ALT(ri), ((eio_mode >> ri) & 1U) ? eio_mask : 0U,
+                        eio_mask);
+            }
+        }
+        /* Program HSIO_ALT1 for EIO32-35 */
+        if (eio1_mask != 0U) {
+            for (u32 ri = 0U; ri < 3U; ri++) {
+                REG_WRM(VTSS_HSIOWRAP_HSIO_ALT1(ri), ((eio1_mode >> ri) & 1U) ? eio1_mask : 0U,
+                        eio1_mask);
+            }
+        }
+#endif /* !VTSS_OPT_FPGA */
+        return VTSS_RC_OK;
+    }
+
+    if (p == 16U || p == 17U) {
+        /* Ports 16-17 support internal PHY (no mux) and OA3P-6/7 (EIO mux) */
+        if (vtss_state->port.conf[port_no].if_type == VTSS_PORT_INTERFACE_OA3P) {
+#if !defined(VTSS_OPT_FPGA)
+            u32 eio_mask = (p == 16U) ? HB_OA3P6_EIO_MASK : HB_OA3P7_EIO_MASK;
+            for (u32 ri = 0U; ri < 3U; ri++) {
+                REG_WRM(VTSS_HSIOWRAP_HSIO_ALT(ri), ((HB_OA3P_EIO_ALT >> ri) & 1U) ? eio_mask : 0U,
+                        eio_mask);
+            }
+#endif /* !VTSS_OPT_FPGA */
+        }
+        return VTSS_RC_OK;
+    }
+
+    // Ports 0-7
+    tgt = (p < 4U ? VTSS_TO_PORT_CONF_0 : VTSS_TO_PORT_CONF_1);
+
     switch (vtss_state->port.conf[port_no].if_type) {
+    case VTSS_PORT_INTERFACE_SGMII:
+    case VTSS_PORT_INTERFACE_SGMII_2G5:
+    case VTSS_PORT_INTERFACE_SGMII_CISCO:
+    case VTSS_PORT_INTERFACE_SERDES:
+    case VTSS_PORT_INTERFACE_VAUI:
+    case VTSS_PORT_INTERFACE_100FX:
+    case VTSS_PORT_INTERFACE_SFI:
+        /* Single-lane SERDES mode 8b10b */
+        REG_WR(VTSS_PORT_CONF_SD_MODES(tgt), VTSS_F_PORT_CONF_SD_MODES_SD_MODE(0));
+        REG_WR(VTSS_PORT_CONF_QSGMII_CFG(tgt), 0);
+        REG_WR(VTSS_PORT_CONF_USXGMII_CFG(tgt), 0);
+        break;
+    case VTSS_PORT_INTERFACE_USXGMII:
+        /* USXGMII: single-port mode 64b66b */
+        REG_WR(VTSS_PORT_CONF_SD_MODES(tgt), VTSS_F_PORT_CONF_SD_MODES_SD_MODE(1));
+        REG_WR(VTSS_PORT_CONF_QSGMII_CFG(tgt), 0);
+        REG_WR(VTSS_PORT_CONF_USXGMII_CFG(tgt), VTSS_F_PORT_CONF_USXGMII_CFG_TX_ENA(1) |
+                                                    VTSS_F_PORT_CONF_USXGMII_CFG_RX_ENA(1) |
+                                                    VTSS_F_PORT_CONF_USXGMII_CFG_NUM_PORTS(0));
+        break;
+    case VTSS_PORT_INTERFACE_QXGMII:
+        /* QXGMII: 4x2G5 multichannel 64b66b */
+        REG_WR(VTSS_PORT_CONF_SD_MODES(tgt), VTSS_F_PORT_CONF_SD_MODES_SD_MODE(3));
+        REG_WR(VTSS_PORT_CONF_QSGMII_CFG(tgt), 0);
+        REG_WR(VTSS_PORT_CONF_USXGMII_CFG(tgt), VTSS_F_PORT_CONF_USXGMII_CFG_TX_ENA(1) |
+                                                    VTSS_F_PORT_CONF_USXGMII_CFG_RX_ENA(1) |
+                                                    VTSS_F_PORT_CONF_USXGMII_CFG_NUM_PORTS(2));
+        break;
     case VTSS_PORT_INTERFACE_QSGMII:
-        i = (p / 4U);
-        tgt = (i == 0U ? VTSS_TO_PORT_CONF_0 : VTSS_TO_PORT_CONF_1);
+        /* QSGMII: 4x1G multichannel 8b10b */
         REG_WR(VTSS_PORT_CONF_SD_MODES(tgt), VTSS_F_PORT_CONF_SD_MODES_SD_MODE(2));
+        REG_WR(VTSS_PORT_CONF_USXGMII_CFG(tgt), 0);
         REG_WR(VTSS_PORT_CONF_QSGMII_CFG(tgt),
                VTSS_F_PORT_CONF_QSGMII_CFG_ENA(1) | VTSS_F_PORT_CONF_QSGMII_CFG_E_DET_ENA(1));
         break;
+    case VTSS_PORT_INTERFACE_OA3P: {
+#if !defined(VTSS_OPT_FPGA)
+        {
+            u32 eio_mask = hb_oa3p_eio_mask[p - 4U];
+            /* Configure EIO mux: route TX and ED pins to OA3P alternate function.
+             * Mode is encoded as 3 bits across HSIO_ALT[0..2], one bit per reg. */
+            for (u32 ri = 0U; ri < 3U; ri++) {
+                REG_WRM(VTSS_HSIOWRAP_HSIO_ALT(ri), ((HB_OA3P_EIO_ALT >> ri) & 1U) ? eio_mask : 0U,
+                        eio_mask);
+            }
+        }
+#endif /* !VTSS_OPT_FPGA */
+        break;
+    }
     default:
         // Empty on purpose
         break;
@@ -2552,6 +2803,8 @@ static vtss_rc port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t port_
 {
 #if defined(VTSS_ARCH_SPARX5)
     return fa_port_mux_set(vtss_state, port_no);
+#elif defined(VTSS_ARCH_LAN932X)
+    return hb_port_mux_set(vtss_state, port_no);
 #else
     return la_port_mux_set(vtss_state, port_no);
 #endif
@@ -3291,6 +3544,59 @@ static vtss_rc fa_rgmii_setup(vtss_state_t         *vtss_state,
 
     return VTSS_RC_OK;
 }
+#elif defined(VTSS_ARCH_LAN932X)
+static vtss_rc hb_rgmii_setup(vtss_state_t         *vtss_state,
+                              vtss_port_no_t        port_no,
+                              vtss_port_interface_t mode,
+                              vtss_port_speed_t     speed,
+                              BOOL                  fdx)
+{
+    u32 port = VTSS_CHIP_PORT(port_no);
+
+    (void)vtss_state;
+    (void)fdx;
+
+    if (port < 12U || port > 15U) {
+        VTSS_E("illegal xmii port %d", port);
+        return VTSS_RC_ERROR;
+    }
+
+#if !defined(VTSS_OPT_FPGA)
+    {
+        u32  gmiimode, spd;
+        bool tx_delay = FALSE, rx_delay = FALSE;
+
+        switch (mode) {
+        case VTSS_PORT_INTERFACE_MII:  gmiimode = 2U; break;
+        case VTSS_PORT_INTERFACE_RMII: gmiimode = 4U; break;
+        default:                       gmiimode = 3U; break; /* RGMII variants */
+        }
+
+        spd = (speed == VTSS_SPEED_10M ? 0U : speed == VTSS_SPEED_100M ? 1U : 2U);
+
+        if (mode == VTSS_PORT_INTERFACE_RGMII || mode == VTSS_PORT_INTERFACE_RGMII_ID ||
+            mode == VTSS_PORT_INTERFACE_RGMII_TXID) {
+            tx_delay = TRUE;
+        }
+
+        if (mode == VTSS_PORT_INTERFACE_RGMII_ID || mode == VTSS_PORT_INTERFACE_RGMII_RXID) {
+            rx_delay = TRUE;
+        }
+
+        REG_WRM(VTSS_HSIOWRAP_GMII_CFG(port),
+                VTSS_F_HSIOWRAP_GMII_CFG_GMIIMODE(gmiimode) |
+                    VTSS_F_HSIOWRAP_GMII_CFG_GMII_GTX_DELAY(tx_delay ? 1U : 0U) |
+                    VTSS_F_HSIOWRAP_GMII_CFG_PAD_RX_DELAY(rx_delay ? 1U : 0U) |
+                    VTSS_F_HSIOWRAP_GMII_CFG_TX_CLK_SEL(gmiimode == 2U ? 1U : 0U) |
+                    VTSS_F_HSIOWRAP_GMII_CFG_GMII_LINK_SPEED(spd),
+                VTSS_M_HSIOWRAP_GMII_CFG_GMIIMODE | VTSS_M_HSIOWRAP_GMII_CFG_GMII_GTX_DELAY |
+                    VTSS_M_HSIOWRAP_GMII_CFG_PAD_RX_DELAY | VTSS_M_HSIOWRAP_GMII_CFG_TX_CLK_SEL |
+                    VTSS_M_HSIOWRAP_GMII_CFG_GMII_LINK_SPEED);
+    }
+#endif /* !VTSS_OPT_FPGA */
+
+    return VTSS_RC_OK;
+}
 #endif
 
 /* Configuration of the 2G5 device (dev1G architecture) */
@@ -3317,15 +3623,15 @@ static vtss_rc fa_port_conf_2g5_set(vtss_state_t *vtss_state, const vtss_port_no
         serdes_mode = (speed == VTSS_SPEED_2500M ? VTSS_SERDES_MODE_2G5 : VTSS_SERDES_MODE_SGMII);
         sgmii = TRUE;
         break;
+    case VTSS_PORT_INTERFACE_GMII:
+    case VTSS_PORT_INTERFACE_MII:
     case VTSS_PORT_INTERFACE_RMII:
     case VTSS_PORT_INTERFACE_RGMII:
     case VTSS_PORT_INTERFACE_RGMII_RXID:
     case VTSS_PORT_INTERFACE_RGMII_TXID:
     case VTSS_PORT_INTERFACE_RGMII_ID:
-        if (port != 28U && port != 29U) {
-            VTSS_E("Port %u does not support RGMII", port);
-            return VTSS_RC_ERROR;
-        }
+    case VTSS_PORT_INTERFACE_OA3P:
+        /* MAC only, no SERDES or PCS1G config */
         rgmii = TRUE;
         break;
     case VTSS_PORT_INTERFACE_SGMII_CISCO:
@@ -3400,14 +3706,15 @@ static vtss_rc fa_port_conf_2g5_set(vtss_state_t *vtss_state, const vtss_port_no
     REG_WRM_CTL(VTSS_HSCH_PORT_MODE(port), !fdx, VTSS_M_HSCH_PORT_MODE_AGE_DIS);
 
     /* GIG/FDX mode */
-    if (rgmii) {
 #if defined(VTSS_ARCH_LAN969X)
+    if (rgmii) {
         REG_WRM(VTSS_DEVRGMII_MAC_MODE_CFG(tgt),
                 VTSS_F_DEVRGMII_MAC_MODE_CFG_GIGA_MODE_ENA(1) |
                     VTSS_F_DEVRGMII_MAC_MODE_CFG_FDX_ENA(fdx),
                 VTSS_M_DEVRGMII_MAC_MODE_CFG_GIGA_MODE_ENA | VTSS_M_DEVRGMII_MAC_MODE_CFG_FDX_ENA);
+    } else
 #endif
-    } else {
+    {
         REG_WRM(VTSS_DEV1G_MAC_MODE_CFG(tgt),
                 VTSS_F_DEV1G_MAC_MODE_CFG_GIGA_MODE_ENA(1) | VTSS_F_DEV1G_MAC_MODE_CFG_FDX_ENA(fdx),
                 VTSS_M_DEV1G_MAC_MODE_CFG_GIGA_MODE_ENA | VTSS_M_DEV1G_MAC_MODE_CFG_FDX_ENA);
@@ -3446,8 +3753,8 @@ static vtss_rc fa_port_conf_2g5_set(vtss_state_t *vtss_state, const vtss_port_no
     conf->exc_col_cont = TRUE;
 #endif
 
-    if (rgmii) {
 #if defined(VTSS_ARCH_LAN969X)
+    if (rgmii) {
         /* Set MAC IFG Gaps */
         REG_WR(VTSS_DEVRGMII_MAC_IFG_CFG(tgt), VTSS_F_DEVRGMII_MAC_IFG_CFG_TX_IFG(tx_gap) |
                                                    VTSS_F_DEVRGMII_MAC_IFG_CFG_RX_IFG1(hdx_gap_1) |
@@ -3459,8 +3766,9 @@ static vtss_rc fa_port_conf_2g5_set(vtss_state_t *vtss_state, const vtss_port_no
                     VTSS_F_DEVRGMII_MAC_HDX_CFG_RETRY_AFTER_EXC_COL_ENA(conf->exc_col_cont),
                 VTSS_M_DEVRGMII_MAC_HDX_CFG_LATE_COL_POS |
                     VTSS_M_DEVRGMII_MAC_HDX_CFG_RETRY_AFTER_EXC_COL_ENA);
+    } else
 #endif
-    } else {
+    {
         /* Set MAC IFG Gaps */
         REG_WR(VTSS_DEV1G_MAC_IFG_CFG(tgt), VTSS_F_DEV1G_MAC_IFG_CFG_TX_IFG(tx_gap) |
                                                 VTSS_F_DEV1G_MAC_IFG_CFG_RX_IFG1(hdx_gap_1) |
@@ -3487,11 +3795,7 @@ static vtss_rc fa_port_conf_2g5_set(vtss_state_t *vtss_state, const vtss_port_no
                     VTSS_M_DEV1G_PCS_FX100_CFG_SD_POL | VTSS_M_DEV1G_PCS_FX100_CFG_SD_ENA |
                     VTSS_M_DEV1G_PCS_FX100_CFG_RXBITSEL);
 
-    } else if (pcs_usx) {
-        /* USX PCS enable comes later */
-    } else if (rgmii) {
-        /* do nothing */
-    } else {
+    } else if (!pcs_usx && !rgmii) {
         /* 1000BaseX PCS in SGMII or Serdes mode */
 
         /* Disable 100FX */
@@ -3552,8 +3856,8 @@ static vtss_rc fa_port_conf_2g5_set(vtss_state_t *vtss_state, const vtss_port_no
     }
 #endif
 
-    if (rgmii) {
 #if defined(VTSS_ARCH_LAN969X)
+    if (rgmii) {
         /* Set Max Length */
         REG_WRM(VTSS_DEVRGMII_MAC_MAXLEN_CFG(tgt),
                 VTSS_F_DEVRGMII_MAC_MAXLEN_CFG_MAX_LEN(conf->max_frame_length),
@@ -3566,9 +3870,9 @@ static vtss_rc fa_port_conf_2g5_set(vtss_state_t *vtss_state, const vtss_port_no
 
         REG_WRM(VTSS_DEVRGMII_DEV_DBG_CFG(tgt), VTSS_F_DEVRGMII_DEV_DBG_CFG_FCS_UPDATE_CFG(value),
                 VTSS_M_DEVRGMII_DEV_DBG_CFG_FCS_UPDATE_CFG);
-
+    } else
 #endif
-    } else {
+    {
         /* Set Max Length */
         REG_WRM(VTSS_DEV1G_MAC_MAXLEN_CFG(tgt),
                 VTSS_F_DEV1G_MAC_MAXLEN_CFG_MAX_LEN(conf->max_frame_length),
@@ -3597,28 +3901,36 @@ static vtss_rc fa_port_conf_2g5_set(vtss_state_t *vtss_state, const vtss_port_no
     /* Update policer flow control configuration */
     VTSS_RC(vtss_fa_port_policer_fc_set(vtss_state, port_no));
 
-    if (rgmii) {
 #if defined(VTSS_ARCH_LAN969X)
+    if (rgmii) {
         /* Enable RGMII mode */
         VTSS_RC(fa_rgmii_setup(vtss_state, port_no, conf->if_type, speed, fdx));
         /* Enable MAC module */
         REG_WR(VTSS_DEVRGMII_MAC_ENA_CFG(tgt),
                VTSS_M_DEVRGMII_MAC_ENA_CFG_RX_ENA | VTSS_M_DEVRGMII_MAC_ENA_CFG_TX_ENA);
 
-        /* Take MAC and  PCS (SGMII/Serdes or USX) clock out of reset */
+        /* Take MAC and PCS (SGMII/Serdes or USX) clock out of reset */
         REG_WRM(VTSS_DEVRGMII_DEV_RST_CTRL(tgt),
                 VTSS_F_DEVRGMII_DEV_RST_CTRL_SPEED_SEL(clk_spd) |
                     VTSS_F_DEVRGMII_DEV_RST_CTRL_MAC_TX_RST(0) |
                     VTSS_F_DEVRGMII_DEV_RST_CTRL_MAC_RX_RST(0),
                 VTSS_M_DEVRGMII_DEV_RST_CTRL_SPEED_SEL | VTSS_M_DEVRGMII_DEV_RST_CTRL_MAC_TX_RST |
                     VTSS_M_DEVRGMII_DEV_RST_CTRL_MAC_RX_RST);
+    } else
 #endif
-    } else {
+    {
+#if defined(VTSS_ARCH_LAN932X)
+        /* Configure HSIOWRAP GMII converter (xMII external ports only) */
+        if (rgmii && conf->if_type != VTSS_PORT_INTERFACE_GMII &&
+            conf->if_type != VTSS_PORT_INTERFACE_OA3P) {
+            VTSS_RC(hb_rgmii_setup(vtss_state, port_no, conf->if_type, speed, fdx));
+        }
+#endif
         /* Enable MAC module */
         REG_WR(VTSS_DEV1G_MAC_ENA_CFG(tgt),
                VTSS_M_DEV1G_MAC_ENA_CFG_RX_ENA | VTSS_M_DEV1G_MAC_ENA_CFG_TX_ENA);
 
-        /* Take MAC and  PCS (SGMII/Serdes or USX) clock out of reset */
+        /* Take MAC and PCS (SGMII/Serdes or USX) clock out of reset */
         (void)fa_dev1g_rst_ctrl(vtss_state, tgt, clk_spd, !pcs_usx, pcs_usx, FALSE);
     }
 

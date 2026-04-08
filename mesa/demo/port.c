@@ -75,6 +75,7 @@ const char *mesa_port_if2txt(mesa_port_interface_t if_type)
     case MESA_PORT_INTERFACE_CPU:           return "CPU";
     case MESA_PORT_INTERFACE_MASQUERADING:  return "MASQUERADING";
     case MESA_PORT_INTERFACE_RMII:          return "RMII";
+    case MESA_PORT_INTERFACE_OA3P:          return "OA3P";
     }
     return "?   ";
 }

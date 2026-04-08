@@ -421,6 +421,7 @@ typedef enum {
     VTSS_PORT_INTERFACE_CPU,           /**< Exposed CPU port. Not connected to switch */
     VTSS_PORT_INTERFACE_MASQUERADING,  /**< Physical port used for masquerading by a CPU port */
     VTSS_PORT_INTERFACE_RMII,          /**< RMII */
+    VTSS_PORT_INTERFACE_OA3P,          /**< Open Alliance 3-PIN (10BASE-T1S) */
 } vtss_port_interface_t;
 
 /** \brief Auto negotiation struct */
