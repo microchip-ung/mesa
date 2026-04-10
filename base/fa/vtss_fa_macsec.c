@@ -193,7 +193,9 @@ vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac
 
     // ICPHR
     val_untag = 0U;
-    if (c->validate_frames == VTSS_MAC_SEC_VF_STRICT) {
+    if (c->validate_frames == VTSS_MAC_SEC_VF_NULL) {
+        val_tag = 3U;
+    } else if (c->validate_frames == VTSS_MAC_SEC_VF_STRICT) {
         val_tag = 2U;
         val_untag = 1U;
     } else if (c->validate_frames == VTSS_MAC_SEC_VF_CHECK) {
@@ -378,6 +380,9 @@ vtss_rc vtss_cil_mac_sec_secy_port_counters_get(struct vtss_state_s             
             }
             FA_MACSEC_CNT(ECPHR, SA_0_OUTOCTETSENCRYPTEDPROTECTED_LO(i), u);
         }
+    }
+    if (s != NULL) {
+        p->out_errors = s->out_pkts_too_long;
     }
     return VTSS_RC_OK;
 }
@@ -859,6 +864,31 @@ vtss_rc vtss_cil_mac_sec_rx_sa_status_get(struct vtss_state_s         *vtss_stat
     return VTSS_RC_OK;
 }
 
+static vtss_rc fa_macsec_port_mtu_update(vtss_state_t *vtss_state, u8 sa, vtss_port_no_t port_no)
+{
+    // MTU in MS_ECPHR excludes FCS
+    u32 mtu = (vtss_state->port.conf[port_no].max_frame_length - 4U);
+
+    REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W16(sa), VTSS_F_MS_ECPHR_XFORM_REC0_W16_MTU(mtu) |
+                                                 VTSS_M_MS_ECPHR_XFORM_REC0_W16_ENABLE |
+                                                 VTSS_M_MS_ECPHR_XFORM_REC0_W16_DROP);
+    return VTSS_RC_OK;
+}
+
+vtss_rc vtss_fa_mac_sec_port_update(vtss_state_t *vtss_state, vtss_port_no_t port_no)
+{
+    u16                   i;
+    vtss_mac_sec_tx_sa_t *e;
+
+    for (i = 0; i < VTSS_MAC_SEC_TX_SA_CNT; i++) {
+        e = &vtss_state->mac_sec.tx_sa_table[i];
+        if (e->enable && vtss_state->mac_sec.secy_table[e->sy].port.port_no == port_no) {
+            VTSS_RC(fa_macsec_port_mtu_update(vtss_state, i, port_no));
+        }
+    }
+    return VTSS_RC_OK;
+}
+
 vtss_rc vtss_cil_mac_sec_tx_sa_set(struct vtss_state_s  *vtss_state,
                                    vtss_mac_sec_tx_sa_t *e,
                                    BOOL                  changed)
@@ -949,7 +979,7 @@ vtss_rc vtss_cil_mac_sec_tx_sa_set(struct vtss_state_s  *vtss_state,
     REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W15(sa), pn.msb);
 
     // MTU
-    REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W16(sa), 2000);
+    VTSS_RC(fa_macsec_port_mtu_update(vtss_state, sa, s->port.port_no));
 
     // Initialization Vector (IV)
     p = sak->salt;

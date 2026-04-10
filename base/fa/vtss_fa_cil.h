@@ -866,6 +866,7 @@ vtss_rc vtss_fa_mac_sec_init(vtss_state_t *vtss_state, vtss_init_cmd_t cmd);
 vtss_rc vtss_fa_mac_sec_debug_print(vtss_state_t                  *vtss_state,
                                     lmu_ss_t                      *ss,
                                     const vtss_debug_info_t *const info);
+vtss_rc vtss_fa_mac_sec_port_update(vtss_state_t *vtss_state, vtss_port_no_t port_no);
 #endif
 
 #endif /* VTSS_ARCH_FA */

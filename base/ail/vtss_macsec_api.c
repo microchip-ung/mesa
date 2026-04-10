@@ -962,7 +962,7 @@ static vtss_mac_sec_tx_sa_t *vtss_mac_sec_tx_sa_lookup(vtss_state_t       *vtss_
         return NULL;
     }
 
-    // Add/lookup Rx SA
+    // Add/lookup Tx SA
     for (i = 0; i < VTSS_MAC_SEC_TX_SA_CNT; i++) {
         e = &vtss_state->mac_sec.tx_sa_table[i];
         if (e->enable) {
@@ -988,7 +988,7 @@ static vtss_mac_sec_tx_sa_t *vtss_mac_sec_tx_sa_lookup(vtss_state_t       *vtss_
     return f;
 }
 
-// Add Tx SA to Rx SC
+// Add Tx SA to Tx SC
 vtss_rc vtss_mac_sec_tx_sa_add(const vtss_inst_t                inst,
                                vtss_mac_sec_port_t              port,
                                vtss_mac_sec_an_t                an,
@@ -1015,7 +1015,7 @@ vtss_rc vtss_mac_sec_tx_sa_add(const vtss_inst_t                inst,
     return rc;
 }
 
-// Get Tx SA from Rx SC
+// Get Tx SA from Tx SC
 vtss_rc vtss_mac_sec_tx_sa_get(const vtss_inst_t          inst,
                                vtss_mac_sec_port_t        port,
                                vtss_mac_sec_an_t          an,
@@ -1038,7 +1038,7 @@ vtss_rc vtss_mac_sec_tx_sa_get(const vtss_inst_t          inst,
     return rc;
 }
 
-// Delete Tx SA from Rx SC
+// Delete Tx SA from Tx SC
 vtss_rc vtss_mac_sec_tx_sa_del(const vtss_inst_t   inst,
                                vtss_mac_sec_port_t port,
                                vtss_mac_sec_an_t   an)
@@ -1206,6 +1206,8 @@ void vtss_mac_sec_debug_print(struct vtss_state_s           *vtss_state,
             txt = "Strict";
         } else if (c->validate_frames == VTSS_MAC_SEC_VF_CHECK) {
             txt = "Check";
+        } else if (c->validate_frames == VTSS_MAC_SEC_VF_NULL) {
+            txt = "Null";
         } else {
             txt = "None";
         }

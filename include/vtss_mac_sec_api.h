@@ -93,6 +93,7 @@ typedef enum {
 
 // Validate frames
 typedef enum {
+    VTSS_MAC_SEC_VF_NULL,     // No processing
     VTSS_MAC_SEC_VF_DISABLED, // Integrity check disabled
     VTSS_MAC_SEC_VF_CHECK,    // Check enabled, do not drop failed frames
     VTSS_MAC_SEC_VF_STRICT    // Check enabled, drop failed frames
@@ -378,19 +379,19 @@ typedef struct {
     vtss_mac_sec_ssci_t    ssci;            // 10.7.22 transmit SA creation: ssci (XPN)
 } vtss_mac_sec_tx_sa_conf_t;
 
-// Add Tx SA to Rx SC
+// Add Tx SA to Tx SC
 vtss_rc vtss_mac_sec_tx_sa_add(const vtss_inst_t                inst,
                                vtss_mac_sec_port_t              port,
                                vtss_mac_sec_an_t                an,
                                const vtss_mac_sec_tx_sa_conf_t *conf);
 
-// Get Tx SA from Rx SC
+// Get Tx SA from Tx SC
 vtss_rc vtss_mac_sec_tx_sa_get(const vtss_inst_t          inst,
                                vtss_mac_sec_port_t        port,
                                vtss_mac_sec_an_t          an,
                                vtss_mac_sec_tx_sa_conf_t *conf);
 
-// Delete Tx SA from Rx SC
+// Delete Tx SA from Tx SC
 vtss_rc vtss_mac_sec_tx_sa_del(const vtss_inst_t   inst,
                                vtss_mac_sec_port_t port,
                                vtss_mac_sec_an_t   an);

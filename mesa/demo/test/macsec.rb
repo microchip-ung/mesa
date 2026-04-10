@@ -135,7 +135,7 @@ def macsec_test(t)
             c["use_sci"] = fld_get(e, :use_sci, false)
             c["use_es"] = fld_get(e, :use_es, true)
             c["use_scb"] = fld_get(e, :use_scb, false)
-            c["cipher_suite"] = ("MESA_MAC_SEC_CS_GCM_AES_" + (xpn_def ? "XPN_" : "") + cphr_def)
+            c["cipher_suite"] = ("MESA_MAC_SEC_CS_GCM_AES_" + (xpn_def ? "XPN_" : "") + fld_get(e, :cphr, cphr_def))
             c["confidentiality_offset"] = offs_def
             c["vid"] = fld_get(e, :vid)
             c["eapol_tagged"] = fld_get(e, :eapol_tagged, false)
@@ -234,7 +234,7 @@ def macsec_test(t)
         ptp = fld_get(f, :ptp, false)
         dmac = fld_get(f, :dmac, eapol ? "0180c2000003" : "ffffffffffff")
         smac = fld_get(f, :smac, "000000000001")
-        len = len_def
+        len = fld_get(f, :len, len_def)
         pl_def = ""
         vid = fld_get(f, :vid)
         if (vid > 0)
@@ -242,7 +242,7 @@ def macsec_test(t)
         end
         pl_def += fld_get(f, :et, eapol ? "888e" : ptp ? "88f7" : "aaaa")
         len.times do |i|
-            pl_def += ("%02x" % i)
+            pl_def += ("%02x" % (i & 0xff))
         end
         idx_list = []
         f[:fwd].each do |e|
@@ -515,19 +515,34 @@ test_table =
         frm: [{ptp: true, fwd: [{idx_tx: 0}]}],
     },
     {
-        txt: "rx-unsec",
+        txt: "rx-val-null",
+        secy: [{val_frm: "NULL"}],
+        frm: [{fwd: [{idx_tx: 0, sec: {}}, {idx_rx: 1, sec: {}}, {idx_rx: 2, sec: {}}, {idx_rx: 3, sec: {}}]}],
+    },
+    {
+        txt: "rx-val-disabled",
         secy: [{val_frm: "DISABLED"}],
+        rxsc: [{ct: {pkts_unchecked: 1}}],
+        rxsa: [{}],
+        frm: [{fwd: [{idx_tx: 0, sec: {enc: 0}}]}],
+    },
+    {
+        txt: "rx-val-check",
+        secy: [{cphr: "256", val_frm: "CHECK"}],
+        rxsc: [{ct: {pkts_invalid: 1}}],
+        rxsa: [{}],
         frm: [{fwd: [{idx_tx: 0, sec: {enc: 0}}]}],
     },
     {
         txt: "rx-sci-def-sec-128",
-        secy: [{ct: {up: {in_octets: 84, in_bc_pkts: 1},
-                     cp: {in_octets: 60, in_bc_pkts: 1},
-                     sy: {in_octets_decrypted: 48}}}],
+        secy: [{ct: {up: {in_octets: 168, in_bc_pkts: 2},
+                     cp: {in_octets: 120, in_bc_pkts: 2},
+                     sy: {in_octets_decrypted: 48, in_octets_validated: 48}}}],
         rxsc: [{st: {receiving: true},
-                ct: {pkts_ok: 1}}],
+                ct: {pkts_ok: 2}}],
         rxsa: [{}],
-        frm: [{fwd: [{idx_tx: 0, sec: {}}]}],
+        frm: [{fwd: [{idx_tx: 0, sec: {}}]},
+              {fwd: [{idx_tx: 0, sec: {enc: 0, pn: 2}}]}],
     },
     {
         txt: "rx-sci-def-sec-128-offset-30",
@@ -603,7 +618,7 @@ test_table =
     {
         txt: "rx-replay-protect-disable",
         secy: [{rep_prot: false, rep_win: 3}],
-        rxsc: [{}],
+        rxsc: [{ct: {pkts_ok: 2, pkts_delayed: 1}}],
         rxsa: [{}],
         frm: [{fwd: [{idx_tx: 0, sec: {pn: 10}}]},
               {fwd: [{idx_tx: 0, sec: {pn: 8}}]},
@@ -619,9 +634,9 @@ test_table =
     {
         txt: "tx-controlled-port-enabled",
         secy: [{prot_frm: false,
-                ct: {cp: {out_octets: 60, out_bc_pkts: 1},
+                ct: {cp: {out_octets: 60, out_uc_pkts: 1},
                      sy: {out_pkts_untagged: 1}}}],
-        frm: [{fwd: [{idx_tx: 1}]}],
+        frm: [{dmac: "000000000002", fwd: [{idx_tx: 1}]}],
     },
     {
         txt: "tx-uncontrolled-port",
@@ -633,6 +648,20 @@ test_table =
         txt: "tx-ptp",
         secy: [{ptp_ctrl: true}],
         frm: [{ptp: true, fwd: [{idx_tx: 1}]}],
+    },
+    {
+        txt: "tx-mtu-too-long",
+        # Port MTU is 1518 bytes (incl. FCS) by default
+        # Use VLAN to avoid forwarding to other ports, limiting test output
+        cfg: [{idx: 0, pvid: 2, uvid: 2}, {idx: 1, pvid: 2, uvid: 2}],
+        vln: [{vid: 2, idx_list: [0, 1]}],
+        secy: [{ct: {cp: {out_octets: 2984, out_bc_pkts: 2, out_errors: 1},
+                     sy: {out_octets_encrypted: 2960, out_pkts_too_long: 1}}}],
+        txsc: [{}],
+        txsa: [{}],
+        # MACSec adds 24 bytes, so maximum payload is (1500 - 24) = 1476
+        frm: [{len: 1476, drop: true, fwd: [{idx_tx: 1}, {idx_rx: 0, sec: {}}]},
+              {len: 1480, drop: true, fwd: [{idx_tx: 1}]}],
     },
     {
         txt: "tx-sci-def-sec-128",

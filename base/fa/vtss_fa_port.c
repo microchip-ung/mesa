@@ -4388,7 +4388,9 @@ vtss_rc vtss_cil_port_conf_set(struct vtss_state_s *vtss_state, const vtss_port_
 #if defined(VTSS_FEATURE_PORT_DYNAMIC)
     VTSS_RC(fa_calendar_check(vtss_state, port_no, old_sd));
 #endif
-
+#if defined(VTSS_FEATURE_MAC_SEC)
+    VTSS_RC(vtss_fa_mac_sec_port_update(vtss_state, port_no));
+#endif
     return VTSS_RC_OK;
 }
 

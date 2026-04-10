@@ -69,6 +69,7 @@ typedef enum {
 
 // Validate frames
 typedef enum {
+    MESA_MAC_SEC_VF_NULL,     // No processing
     MESA_MAC_SEC_VF_DISABLED, // Integrity check disabled
     MESA_MAC_SEC_VF_CHECK,    // Check enabled, do not drop failed frames
     MESA_MAC_SEC_VF_STRICT    // Check enabled, drop failed frames
@@ -354,19 +355,19 @@ typedef struct {
     mesa_mac_sec_ssci_t    ssci;            // 10.7.22 transmit SA creation: ssci (XPN)
 } mesa_mac_sec_tx_sa_conf_t;
 
-// Add Tx SA to Rx SC
+// Add Tx SA to Tx SC
 mesa_rc mesa_mac_sec_tx_sa_add(const mesa_inst_t                inst,
                                mesa_mac_sec_port_t              port,
                                mesa_mac_sec_an_t                an,
                                const mesa_mac_sec_tx_sa_conf_t *conf);
 
-// Get Tx SA from Rx SC
+// Get Tx SA from Tx SC
 mesa_rc mesa_mac_sec_tx_sa_get(const mesa_inst_t          inst,
                                mesa_mac_sec_port_t        port,
                                mesa_mac_sec_an_t          an,
                                mesa_mac_sec_tx_sa_conf_t *conf);
 
-// Delete Tx SA from Rx SC
+// Delete Tx SA from Tx SC
 mesa_rc mesa_mac_sec_tx_sa_del(const mesa_inst_t   inst,
                                mesa_mac_sec_port_t port,
                                mesa_mac_sec_an_t   an);
