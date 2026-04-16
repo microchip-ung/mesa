@@ -2555,22 +2555,30 @@ static vtss_rc fa_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
 /* Useful macroes to address the 42 pin EIO mux: */
 
 /* EIO alternate mode numbers for HSIO_ALT.
- * Based on column order in DOS-06274 A.2 Table 8-10:
- *   0=MII, 1=RGMII, 2=RMII, 3=RMII-ALT, 4=RMII-ALT2, 5=OA3P
- * TODO: Confirm against datasheet */
-#define HB_MII_EIO_ALT       0U
-#define HB_RGMII_EIO_ALT     1U
-#define HB_RMII_EIO_ALT      2U
-#define HB_OA3P_EIO_ALT      5U
+ * Source: gpio_map.tcl (authoritative).
+ *   0=GPIO, 1=T1S-A, 2=MII, 3=RMII-A, 4=RMII-B, 5=T1S-B, 6=RGMII */
+#define HB_MII_EIO_ALT       2U                            /* MII (mode 2) */
+#define HB_RGMII_EIO_ALT     6U                            /* RGMII (mode 6) */
+#define HB_RMII_EIO_ALT      3U                            /* RMII primary A-pinout (mode 3) */
+#define HB_T1S_A_EIO_ALT     1U                            /* T1S primary A-pinout (mode 1) */
+#define HB_T1S_B_EIO_ALT     5U                            /* T1S alternate B-pinout (mode 5) */
 
 /* EIO pin masks for OA3P-0..3 (chip ports 4..7) via HSIO_ALT (EIO0-31).
  * TX and ED pins only; RX uses fixed VBAT18 pads T1S_RX0..3.
- * Source: Hallberg DOS-06274 A.2, Table 8-3. */
+ * OA3P-0/1 use T1S primary A-pinout (mode 1); OA3P-2/3 use T1S alternate
+ * B-pinout (mode 5) because T1S_2:A/T1S_3:A reside in HSIO_ALT1 (EIO32-35).
+ * Source: gpio_map.tcl. */
 static const u32 hb_oa3p_eio_mask[4] = {
-    VTSS_BIT(28U) | VTSS_BIT(29U), /* OA3P-0 (port 4): EIO28=TX0, EIO29=ED0 */
-    VTSS_BIT(30U) | VTSS_BIT(31U), /* OA3P-1 (port 5): EIO30=TX1, EIO31=ED1 */
-    VTSS_BIT(20U) | VTSS_BIT(21U), /* OA3P-2 (port 6): EIO20=TX2, EIO21=ED2 */
-    VTSS_BIT(22U) | VTSS_BIT(23U), /* OA3P-3 (port 7): EIO22=TX3, EIO23=ED3 */
+    VTSS_BIT(28U) | VTSS_BIT(29U), /* OA3P-0 (port 4): T1S_0:A  EIO28=TX0, EIO29=ED0 */
+    VTSS_BIT(30U) | VTSS_BIT(31U), /* OA3P-1 (port 5): T1S_1:A  EIO30=TX1, EIO31=ED1 */
+    VTSS_BIT(20U) | VTSS_BIT(21U), /* OA3P-2 (port 6): T1S_2:B  EIO20=TX2, EIO21=ED2 */
+    VTSS_BIT(22U) | VTSS_BIT(23U), /* OA3P-3 (port 7): T1S_3:B  EIO22=TX3, EIO23=ED3 */
+};
+static const u32 hb_oa3p_eio_mode[4] = {
+    HB_T1S_A_EIO_ALT, /* OA3P-0: T1S_0 primary A */
+    HB_T1S_A_EIO_ALT, /* OA3P-1: T1S_1 primary A */
+    HB_T1S_B_EIO_ALT, /* OA3P-2: T1S_2 alternate B */
+    HB_T1S_B_EIO_ALT, /* OA3P-3: T1S_3 alternate B */
 };
 
 /* EIO pin masks for xMII ports 12-15 via HSIO_ALT (EIO0-31).
@@ -2594,9 +2602,9 @@ static const u32 hb_xmii_eio_mask[4][3] = {
 
 /* EIO masks for OA3P-6/7 (ports 16-17) via HSIO_ALT (EIO0-31).
  * Unlike OA3P-0..5, all three pins (TX, ED, RX) are muxed EIO pads.
- * Source: Hallberg DOS-06274 A.2, Table 8-3. */
+ * Source: gpio_map.tcl (T1S_6:A, T1S_7:A). */
 #define HB_OA3P6_EIO_MASK                                                                          \
-    (VTSS_BIT(24U) | VTSS_BIT(25U) | VTSS_BIT(26U)) /* EIO24=TX6, EIO25=ED6, EIO26=RX6 */
+    (VTSS_BIT(20U) | VTSS_BIT(21U) | VTSS_BIT(22U)) /* EIO20=TX6, EIO21=ED6, EIO22=RX6 */
 #define HB_OA3P7_EIO_MASK                                                                          \
     (VTSS_BIT(16U) | VTSS_BIT(17U) | VTSS_BIT(18U)) /* EIO16=TX7, EIO17=ED7, EIO18=RX7 */
 #endif                                              /* !VTSS_OPT_FPGA */
@@ -2651,8 +2659,8 @@ static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
             eio_mask = hb_xmii_eio_mask[pi][2];
             break;
         case VTSS_PORT_INTERFACE_OA3P:
-            /* OA3P-4 (port 14): EIO32-33; OA3P-5 (port 15): EIO34-35 */
-            eio1_mode = HB_OA3P_EIO_ALT;
+            /* OA3P-4 (port 14): T1S_2:A EIO32-33; OA3P-5 (port 15): T1S_3:A EIO34-35 */
+            eio1_mode = HB_T1S_A_EIO_ALT;
             eio1_mask = (p == 14U) ? HB_HSIO_ALT1_OA3P4 : HB_HSIO_ALT1_OA3P5;
             break;
         default:
@@ -2684,7 +2692,7 @@ static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
 #if !defined(VTSS_OPT_FPGA)
             u32 eio_mask = (p == 16U) ? HB_OA3P6_EIO_MASK : HB_OA3P7_EIO_MASK;
             for (u32 ri = 0U; ri < 3U; ri++) {
-                REG_WRM(VTSS_HSIOWRAP_HSIO_ALT(ri), ((HB_OA3P_EIO_ALT >> ri) & 1U) ? eio_mask : 0U,
+                REG_WRM(VTSS_HSIOWRAP_HSIO_ALT(ri), ((HB_T1S_A_EIO_ALT >> ri) & 1U) ? eio_mask : 0U,
                         eio_mask);
             }
 #endif /* !VTSS_OPT_FPGA */
@@ -2734,11 +2742,13 @@ static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
     case VTSS_PORT_INTERFACE_OA3P: {
 #if !defined(VTSS_OPT_FPGA)
         {
-            u32 eio_mask = hb_oa3p_eio_mask[p - 4U];
-            /* Configure EIO mux: route TX and ED pins to OA3P alternate function.
+            u32 pi = p - 4U;
+            u32 eio_mask = hb_oa3p_eio_mask[pi];
+            u32 eio_mode = hb_oa3p_eio_mode[pi];
+            /* Configure EIO mux: route TX and ED pins to T1S alternate function.
              * Mode is encoded as 3 bits across HSIO_ALT[0..2], one bit per reg. */
             for (u32 ri = 0U; ri < 3U; ri++) {
-                REG_WRM(VTSS_HSIOWRAP_HSIO_ALT(ri), ((HB_OA3P_EIO_ALT >> ri) & 1U) ? eio_mask : 0U,
+                REG_WRM(VTSS_HSIOWRAP_HSIO_ALT(ri), ((eio_mode >> ri) & 1U) ? eio_mask : 0U,
                         eio_mask);
             }
         }
