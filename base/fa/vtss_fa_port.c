@@ -2293,22 +2293,28 @@ static BOOL fa_vrfy_spd_iface(vtss_state_t         *vtss_state,
 #endif
         break;
     case VTSS_PORT_INTERFACE_GMII:
+        VTSS_E("GMII not supported on this platform (port %u)", port);
+        rc = FALSE;
+        break;
+    case VTSS_PORT_INTERFACE_INTERNAL_T1:
 #if defined(VTSS_ARCH_LAN932X)
         if (!((port >= 8U && port <= 11U) || port == 16U || port == 17U)) {
-            VTSS_E("GMII only supported on ports 8-11, 16-17 (chip port %u)", port);
+            VTSS_E("INTERNAL_T1 only supported on ports 8-11, 16-17 (chip port %u)", port);
             rc = FALSE;
         } else if (port >= 16U) {
             /* Ports 16-17: 100BASE-T1 PHY, 100M max */
             if (speed != VTSS_SPEED_100M && speed != VTSS_SPEED_10M) {
-                VTSS_E("GMII on ports 16-17 only supports 10/100M speeds (port %u)", port);
+                VTSS_E("INTERNAL_T1 on ports 16-17 only supports 10/100M speeds (port %u)", port);
                 rc = FALSE;
             }
         } else if (speed != VTSS_SPEED_1G && speed != VTSS_SPEED_100M && speed != VTSS_SPEED_10M) {
-            VTSS_E("GMII only supports 10/100/1000M speeds (port %u)", port);
+            VTSS_E("INTERNAL_T1 only supports 10/100/1000M speeds (port %u)", port);
             rc = FALSE;
+        } else {
+            (void)rc;
         }
 #else
-        VTSS_E("GMII not supported on this platform (port %u)", port);
+        VTSS_E("INTERNAL_T1 not supported on this platform (port %u)", port);
         rc = FALSE;
 #endif
         break;
@@ -2598,11 +2604,11 @@ static const u32 hb_xmii_eio_mask[4][3] = {
 /* Configure the port interface mux for LAN932X (Hallberg).
  * Port  0- 3: SGMII / QSGMII / SERDES / 100FX / SFI      (PORT_CONF)
  * Port  4- 7: SGMII / QSGMII / SERDES / OA3P-0..3        (PORT_CONF + HSIO_ALT)
- * Port  8-11: GMII only                  (internal 100/1000BASE-T1 PHY, no mux)
+ * Port  8-11: INTERNAL_T1 only           (internal 100/1000BASE-T1 PHY, no mux)
  * Port 12-13: MII  / RMII / RGMII                        (HSIO_ALT)
  * Port    14: RMII / RGMII / OA3P-4                      (HSIO_ALT + HSIO_ALT1)
  * Port    15: RMII / OA3P-5                              (HSIO_ALT1)
- * Port 16-17: GMII (internal 100BASE-T1 PHY) / OA3P-6..7 (HSIO_ALT) */
+ * Port 16-17: INTERNAL_T1 (internal 100BASE-T1 PHY) / OA3P-6..7 (HSIO_ALT) */
 static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t port_no)
 {
     u32 tgt, p = VTSS_CHIP_PORT(port_no);
@@ -3633,6 +3639,7 @@ static vtss_rc fa_port_conf_2g5_set(vtss_state_t *vtss_state, const vtss_port_no
     case VTSS_PORT_INTERFACE_RGMII_TXID:
     case VTSS_PORT_INTERFACE_RGMII_ID:
     case VTSS_PORT_INTERFACE_OA3P:
+    case VTSS_PORT_INTERFACE_INTERNAL_T1:
         /* MAC only, no SERDES or PCS1G config */
         rgmii = TRUE;
         break;
@@ -3925,8 +3932,8 @@ static vtss_rc fa_port_conf_2g5_set(vtss_state_t *vtss_state, const vtss_port_no
     {
 #if defined(VTSS_ARCH_LAN932X)
         /* Configure HSIOWRAP GMII converter (xMII external ports only) */
-        if (rgmii && conf->if_type != VTSS_PORT_INTERFACE_GMII &&
-            conf->if_type != VTSS_PORT_INTERFACE_OA3P) {
+        if (rgmii && conf->if_type != VTSS_PORT_INTERFACE_OA3P &&
+            conf->if_type != VTSS_PORT_INTERFACE_INTERNAL_T1) {
             VTSS_RC(hb_rgmii_setup(vtss_state, port_no, conf->if_type, speed, fdx));
         }
 #endif

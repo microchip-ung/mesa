@@ -924,6 +924,7 @@ const char *vtss_port_if_txt(vtss_port_interface_t if_type)
     case VTSS_PORT_INTERFACE_MASQUERADING:  txt = "MASQUERADING"; break;
     case VTSS_PORT_INTERFACE_RMII:          txt = "RMII"; break;
     case VTSS_PORT_INTERFACE_OA3P:          txt = "OA3P"; break;
+    case VTSS_PORT_INTERFACE_INTERNAL_T1:   txt = "INTERNAL_T1"; break;
     default:                                txt = "?   "; break;
     }
     return txt;
