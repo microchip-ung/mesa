@@ -179,6 +179,8 @@
 #define RT_ALT_LDST_PIN              5U
 #define RT_ALT_PPS_PIN               4U
 #define RT_TOD_ACC_PIN               7U // The last PTP pin is used for TOD access
+#define RT_XQS_QMAP_VPORT_VAL        9U
+#define RT_ANA_L2_QGRP_IDX_VAL       10U
 #endif
 
 // Buffer cell size
@@ -216,6 +218,15 @@
 #define RT_HSCH_MAX_RATE_QSHP_GROUP_1 2621420U
 #define RT_HSCH_MAX_RATE_QSHP_GROUP_2 6553550U
 #define RT_HSCH_MAX_RATE_QSHP_GROUP_3 10485680U
+#endif
+#define RT_HSCH_QMAP_VPORT_WIDTH (RT_XQS_QMAP_VPORT_VAL)
+#define RT_HSCH_QGRP_CNT_WIDTH   (RT_ANA_L2_QGRP_IDX_VAL)
+#if defined(VTSS_ARCH_SPARX5)
+#define SE_PERIOD 8U
+#endif
+#if defined(VTSS_ARCH_LAN932X)
+#define SE_PERIOD         4U
+#define SE_INVALID_OFFSET 3U
 #endif
 // HSCH scheduler elements
 #define FA_HSCH_L0_SE(port, queue)                                                                 \

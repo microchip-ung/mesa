@@ -248,6 +248,12 @@ static vtss_rc l0_unused_find(u32 *se)
 
     // Find unused L0 SE among unused chip ports
     for (*se = 0; *se < HQOS_CHIP_L0_SE_CNT; (*se)++) {
+#if defined(VTSS_ARCH_LAN932X)
+        // Skip GHOSTED L0 SE positions (4n+3) - they don't physically exist in hardware
+        if ((*se % SE_PERIOD) == SE_INVALID_OFFSET) {
+            continue;
+        }
+#endif
         if (L0_USED_BF_GET(l0_used, *se) == 0) {
             return VTSS_RC_OK;
         }
@@ -271,6 +277,17 @@ static vtss_rc l0_used_set(vtss_state_t *vtss_state, u32 chip_port)
     for (i = 0; i < 8; i++) {
         se = 4480 + (chip_port * 8) + i;
         L0_USED_BF_SET(l0_used, se, 1);
+    }
+#else // More generic solution for future families starting from Hallberg.
+    u32 valid_ses_before = chip_port * HQOS_L0_INPUT_CNT;
+    se = (valid_ses_before * SE_PERIOD) / (SE_PERIOD - 1);
+    for (i = 0; i < HQOS_L0_INPUT_CNT; i++) {
+        // Skip invalid SEs where formula is: SE = SE_PERIOD * n + SE_INVALID_OFFSET
+        if ((se % SE_PERIOD) == SE_INVALID_OFFSET) {
+            se++;
+        }
+        L0_USED_BF_SET(l0_used, se, 1);
+        se++;
     }
 #endif
     return VTSS_RC_OK;
@@ -329,6 +346,28 @@ static vtss_rc find_free_l0_se(vtss_state_t *vtss_state, vtss_port_no_t port_no,
             return VTSS_RC_OK;
         }
     }
+#else // More generic solution for future families starting from Hallberg.
+    u32 valid_ses_before = chip_port * HQOS_L0_INPUT_CNT;
+    u32 se_start = (valid_ses_before * SE_PERIOD) / (SE_PERIOD - 1);
+
+    // Adjust if we landed on an invalid SE
+    if ((se_start % SE_PERIOD) == SE_INVALID_OFFSET) {
+        se_start++;
+    }
+
+    // Search for free SE in this port's range
+    *se = se_start;
+    for (i = 0; i < HQOS_L0_INPUT_CNT; i++) {
+        // Skip invalid SEs where SE = SE_PERIOD * n + SE_INVALID_OFFSET
+        if ((*se % SE_PERIOD) == SE_INVALID_OFFSET) {
+            (*se)++;
+        }
+        // Check if this SE is in use
+        if (!l0_ce_used(hier, *se)) {
+            return VTSS_RC_OK;
+        }
+        (*se)++;
+    }
 #endif
     // Find unused SE among unused Chip Port's
     return l0_unused_find(se);
@@ -352,6 +391,27 @@ static vtss_rc free_l0_se(vtss_state_t *vtss_state, u32 chip_port, u32 se)
     // In the range 4480 - 5039.
     se_start = 4480 + (chip_port * 8);
     if ((se >= se_start) && (se <= (se_start + 8))) {
+        return VTSS_RC_OK;
+    }
+#else // More generic solution for future families starting from Hallberg.
+    u32 valid_ses_before = chip_port * HQOS_L0_INPUT_CNT;
+    se_start = (valid_ses_before * SE_PERIOD) / (SE_PERIOD - 1);
+
+    // Calculate the end of this port's SE range
+    u32 valid_ses_end = (chip_port + 1) * HQOS_L0_INPUT_CNT;
+    u32 se_end = (valid_ses_end * SE_PERIOD) / SE_INVALID_OFFSET;
+
+    // Check if the SE falls within this port's range
+    if ((se >= se_start) && (se < se_end)) {
+        // Disconnect L0 SE from hierarchical L1 SE - restore normal mode L1 SE connection.
+        // The L1 input is derived from the SE position within the port's range,
+        // matching the boot-time HW default for all SEs (both valid and invalid).
+        REG_WR(VTSS_HSCH_HSCH_L0_CFG(se),
+               VTSS_F_HSCH_HSCH_L0_CFG_NEXT_LAYER(0) | VTSS_F_HSCH_HSCH_L0_CFG_NEXT_IDX(chip_port) |
+                   VTSS_F_HSCH_HSCH_L0_CFG_NEXT_INP((se - se_start) / SE_PERIOD));
+        REG_WR(VTSS_HSCH_SE_CFG(se), 0);
+        REG_WR(VTSS_HSCH_CIR_CFG(se), 0);
+        REG_WR(VTSS_HSCH_EIR_CFG(se), 0);
         return VTSS_RC_OK;
     }
 #endif
@@ -412,6 +472,29 @@ static vtss_rc find_free_l1_se(vtss_state_t *vtss_state, u32 *l1_se)
             l1_used[hier->priority_l1_se] = TRUE;
         }
     }
+#if defined(VTSS_ARCH_LAN932X)
+    // On HB, normal-mode ports use L1 SE = chip_port for DWRR.
+    // Protect those L1 SEs from being allocated for HQOS use.
+    // Hierarchical ports reconfigure their own L1 SEs.
+    {
+        u32 cp = 0U;
+        for (port = VTSS_PORT_NO_START; port < vtss_state->port_count; port++) {
+            if (hqos->port_conf[port].sch_mode == VTSS_HQOS_SCH_MODE_HIERARCHICAL) {
+                continue;
+            }
+            cp = VTSS_CHIP_PORT(port);
+            if (cp < HQOS_L1_SE_CNT) {
+                l1_used[cp] = TRUE;
+            }
+        }
+
+        for (cp = FRONT_PORT_CNT; cp < FRONT_CPU_PORT_CNT; cp++) {
+            if (cp < HQOS_L1_SE_CNT) {
+                l1_used[cp] = TRUE;
+            }
+        }
+    }
+#endif
     for (*l1_se = 0; *l1_se < HQOS_L1_SE_CNT; (*l1_se)++) {
         if (l1_used[*l1_se] == FALSE) {
             /* This L1 is not used */
@@ -438,6 +521,11 @@ static vtss_rc free_l1_se(vtss_state_t *vtss_state, vtss_hqos_hier_port_t *hier,
         // The L1 SE is not used any more
         l1_index = find_l1_index(hier, se);
         hier->l1_ses[l1_index].se = VTSS_HQOS_SE_NONE;
+
+#if defined(VTSS_ARCH_LAN932X)
+        // Reset L1 SE hardware register so it no longer points to this chip port
+        REG_WR(VTSS_HSCH_HSCH_L1_CFG(se), 0);
+#endif
     }
     return VTSS_RC_OK;
 }
@@ -696,6 +784,10 @@ static vtss_rc sch_port_mode_normal(vtss_state_t *vtss_state, const vtss_port_no
     /* Set the SERVICE frame port mode to normal */
     REG_WRM(VTSS_XQS_QMAP_PORT_MODE(chip_port), VTSS_F_XQS_QMAP_PORT_MODE_QMAP_MODE_SERVICE(0),
             VTSS_M_XQS_QMAP_PORT_MODE_QMAP_MODE_SERVICE);
+#if defined(VTSS_ARCH_LAN932X)
+    REG_WRM(VTSS_XQS_QMAP_PORT_MODE(chip_port), VTSS_F_XQS_QMAP_PORT_MODE_QMAP_MODE_NONSERVICE(0),
+            VTSS_M_XQS_QMAP_PORT_MODE_QMAP_MODE_NONSERVICE);
+#endif
 
     // Configure Normal hierarchy
     // --------------------------
@@ -709,17 +801,38 @@ static vtss_rc sch_port_mode_normal(vtss_state_t *vtss_state, const vtss_port_no
     for (i = 0; i < (8 * SE_PERIOD); ++i) {
         l0_se = l0_se_start + i;
 
+#if defined(VTSS_ARCH_LAN932X)
+        // GHOSTED L0 SE positions (4n+3) don't physically exist in hardware.
+        // Restore to HW boot default (L0_CFG = 0) and skip normal mode configuration.
+        if ((l0_se % SE_PERIOD) == SE_INVALID_OFFSET) {
+            continue;
+        }
+#endif
+
         // Link L0 SE to next layer SE
+#if defined(VTSS_ARCH_LAN932X)
+        // HB normal mode uses L0 -> L1 -> L2 hierarchy. DWRR is on L1.
+        REG_WR(VTSS_HSCH_HSCH_L0_CFG(l0_se), VTSS_F_HSCH_HSCH_L0_CFG_NEXT_LAYER(0) |
+                                                 VTSS_F_HSCH_HSCH_L0_CFG_NEXT_IDX(chip_port) |
+                                                 VTSS_F_HSCH_HSCH_L0_CFG_NEXT_INP(i / SE_PERIOD));
+#else
         // FA normal mode uses L0 -> L2 hierarchy (skip L1). DWRR is on L2.
         REG_WR(VTSS_HSCH_HSCH_L0_CFG(l0_se), VTSS_F_HSCH_HSCH_L0_CFG_NEXT_LAYER(1) |
                                                  VTSS_F_HSCH_HSCH_L0_CFG_NEXT_IDX(chip_port) |
                                                  VTSS_F_HSCH_HSCH_L0_CFG_NEXT_INP(i / SE_PERIOD));
+#endif
 
         // L0 SE Default configuration
         REG_WR(VTSS_HSCH_SE_CFG(l0_se), 0);
         REG_WR(VTSS_HSCH_CIR_CFG(l0_se), 0);
         REG_WR(VTSS_HSCH_EIR_CFG(l0_se), 0);
     }
+
+#if defined(VTSS_ARCH_LAN932X)
+    // Restore L1 SE chip_port -> L2 SE chip_port connection for normal mode DWRR
+    REG_WR(VTSS_HSCH_HSCH_L1_CFG(chip_port),
+           VTSS_F_HSCH_HSCH_L1_CFG_NEXT_IDX(chip_port) | VTSS_F_HSCH_HSCH_L1_CFG_NEXT_INP(0));
+#endif
 
 #if defined(VTSS_ARCH_SPARX5)
     // This has no practical relevance as in normal mode (Large SE) the
@@ -758,6 +871,23 @@ static vtss_rc sch_port_mode_normal(vtss_state_t *vtss_state, const vtss_port_no
     (void)free_l0_se(vtss_state, chip_port, hier->unknown_l0_se);
     free_vport(chip_port, hier->unknown_vport);
 
+#if defined(VTSS_ARCH_LAN932X)
+    // Reset any L1 SEs that were used during hierarchical mode.
+    // Their hardware HSCH_L1_CFG still points to this chip port and must be cleaned up
+    // so they don't cause phantom connections in the SE hierarchy.
+    if (hier->priority_l1_se != VTSS_HQOS_SE_NONE && hier->priority_l1_se != chip_port) {
+        REG_WR(VTSS_HSCH_HSCH_L1_CFG(hier->priority_l1_se), 0);
+    }
+    if (hier->unknown_l1_se != VTSS_HQOS_SE_NONE && hier->unknown_l1_se != chip_port) {
+        REG_WR(VTSS_HSCH_HSCH_L1_CFG(hier->unknown_l1_se), 0);
+    }
+    for (i = 0; i < VTSS_HQOS_PORT_L1_MAX; ++i) {
+        if (hier->l1_ses[i].se != VTSS_HQOS_SE_NONE && hier->l1_ses[i].se != chip_port) {
+            REG_WR(VTSS_HSCH_HSCH_L1_CFG(hier->l1_ses[i].se), 0);
+        }
+    }
+#endif
+
     // Clear the state
     for (i = 0; i < VTSS_HQOS_PORT_L0_MAX; ++i) {
         hier->l0_ses[i].se = VTSS_HQOS_SE_NONE;
@@ -766,6 +896,7 @@ static vtss_rc sch_port_mode_normal(vtss_state_t *vtss_state, const vtss_port_no
         hier->l1_ses[i].se = VTSS_HQOS_SE_NONE;
     }
     hier->unknown_l0_se = VTSS_HQOS_SE_NONE;
+    hier->unknown_l1_se = VTSS_HQOS_SE_NONE;
     hier->priority_l1_se = VTSS_HQOS_SE_NONE;
     hier->unknown_vport = VTSS_HQOS_VPORT_NONE;
     hier->entry_count = 0;
@@ -825,6 +956,21 @@ static vtss_rc sch_port_mode_hier(vtss_state_t *vtss_state, const vtss_port_no_t
     small_to_large_se(vtss_state, chip_port, VTSS_HSCH_SE_MASK, VTSS_HSCH_SE_PORT_CFG_BITS,
                       VTSS_HSCH_LARGE_CFG_RATIO, TRUE);
 
+#if defined(VTSS_ARCH_LAN932X)
+    // Disconnect GHOSTED L0 SE positions (4n+3) in this port's range.
+    {
+        u32 l0_se;
+        u32 range_start = chip_port * (8 * SE_PERIOD);
+        u32 range_end = range_start + (8 * SE_PERIOD);
+        for (l0_se = range_start + SE_INVALID_OFFSET; l0_se < range_end; l0_se += SE_PERIOD) {
+            REG_WR(VTSS_HSCH_HSCH_L0_CFG(l0_se),
+                   VTSS_F_HSCH_HSCH_L0_CFG_NEXT_LAYER(1) |
+                       VTSS_F_HSCH_HSCH_L0_CFG_NEXT_IDX(ALL_PORT_CNT) |
+                       VTSS_F_HSCH_HSCH_L0_CFG_NEXT_INP(0));
+        }
+    }
+#endif
+
     // Configure all QGRP on this port to point at the Unknown SE
     // All QGRP on this port generate Unknown VPORT
     for (qgrp = 0; qgrp < HQOS_QGRP_CNT; ++qgrp) {
@@ -835,6 +981,11 @@ static vtss_rc sch_port_mode_hier(vtss_state_t *vtss_state, const vtss_port_no_t
 
     // The Unknown VPORT points to Unknown SE
     REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(unknown_vport));
+#if defined(VTSS_ARCH_LAN932X)
+    // Explicitly set QOS_SIZE=0 so all priorities route to the same unknown SE
+    REG_WR(VTSS_XQS_QMAP_QOS_TBL(0), VTSS_F_XQS_QMAP_QOS_TBL_QMAP_QOS_SEL(0));
+    REG_WR(VTSS_XQS_QMAP_QOS_SIZE(0), VTSS_F_XQS_QMAP_QOS_SIZE_QMAP_QOS_SIZE(0));
+#endif
     REG_WR(VTSS_XQS_QMAP_SE_TBL(0), VTSS_F_XQS_QMAP_SE_TBL_QMAP_SE_VAL(unknown_l0_se));
 
     // Configure the Unknown SE output shapers to a "low" rate
@@ -1057,6 +1208,10 @@ vtss_rc vtss_cil_hqos_add(vtss_state_t                 *vtss_state,
         // Configure the SE Table to point to the added L0 SE
         REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(vport));
         REG_WR(VTSS_XQS_QMAP_QOS_TBL(0), VTSS_F_XQS_QMAP_QOS_TBL_QMAP_QOS_SEL(0));
+#if defined(VTSS_ARCH_LAN932X)
+        // Explicitly set QOS_SIZE=0 so all priorities route to the same L0 SE
+        REG_WR(VTSS_XQS_QMAP_QOS_SIZE(0), VTSS_F_XQS_QMAP_QOS_SIZE_QMAP_QOS_SIZE(0));
+#endif
         REG_WR(VTSS_XQS_QMAP_SE_TBL(0), VTSS_F_XQS_QMAP_SE_TBL_QMAP_SE_VAL(l0_se));
 
         // Now the new HQOS element is created
@@ -1105,6 +1260,13 @@ vtss_rc vtss_cil_hqos_add(vtss_state_t                 *vtss_state,
     {
         u32               l0_dwrr_cnt = conf->dwrr_cnt;
         const vtss_pct_t *l0_pct = conf->input_pct;
+#if defined(VTSS_ARCH_LAN932X)
+        vtss_pct_t hb_pct[8] = {16, 16, 17, 17, 17, 17, 0, 0};
+        if (conf->dwrr_cnt == 0) {
+            l0_dwrr_cnt = 6;
+            l0_pct = hb_pct;
+        }
+#endif
         if (VTSS_RC_OK != fa_qos_dwrr_conf_set(vtss_state, hier_se->se, 0, (l0_dwrr_cnt != 0),
                                                VTSS_DWWR_MODE_LINE, l0_dwrr_cnt, l0_pct)) {
             VTSS_E("L0 DWRR configuration failed");
@@ -1158,6 +1320,11 @@ vtss_rc vtss_cil_hqos_del(vtss_state_t        *vtss_state,
     REG_WR(VTSS_XQS_QMAP_VPORT_TBL(0, chip_port),
            VTSS_F_XQS_QMAP_VPORT_TBL_QMAP_VPORT_VAL(hier->unknown_vport));
     REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(hier->unknown_vport));
+#if defined(VTSS_ARCH_LAN932X)
+    // Explicitly set QOS_SIZE=0 so deleted QGRP routes all priorities to unknown SE
+    REG_WR(VTSS_XQS_QMAP_QOS_TBL(0), VTSS_F_XQS_QMAP_QOS_TBL_QMAP_QOS_SEL(0));
+    REG_WR(VTSS_XQS_QMAP_QOS_SIZE(0), VTSS_F_XQS_QMAP_QOS_SIZE_QMAP_QOS_SIZE(0));
+#endif
     REG_WR(VTSS_XQS_QMAP_SE_TBL(0), VTSS_F_XQS_QMAP_SE_TBL_QMAP_SE_VAL(hier->unknown_l0_se));
 
     // Free L0 SE and VPORT
@@ -1180,6 +1347,63 @@ vtss_rc vtss_cil_hqos_del(vtss_state_t        *vtss_state,
 
     // Configure the L1 and L2 SE DWRR
     return fa_l1_l2_dwrr_configure(vtss_state, chip_port, hier, l1_se);
+}
+
+vtss_rc vtss_cil_hqos_qmap_refresh(vtss_state_t *vtss_state, vtss_hqos_id_t hqos_id)
+{
+    vtss_hqos_state_t     *hqos = &vtss_state->hqos;
+    vtss_hqos_hier_port_t *hier;
+    vtss_port_no_t         port_no;
+    u32                    chip_port, i, vport, l0_se;
+
+    VTSS_D("hqos_id: %u", hqos_id);
+
+    if (hqos_id == VTSS_HQOS_ID_NONE) {
+        return VTSS_RC_OK;
+    }
+
+    for (port_no = 0; port_no < vtss_state->port_count; port_no++) {
+        if (hqos->port_conf[port_no].sch_mode != VTSS_HQOS_SCH_MODE_HIERARCHICAL) {
+            continue;
+        }
+        hier = &hqos->hier_conf[port_no];
+        chip_port = VTSS_CHIP_PORT(port_no);
+
+        for (i = 0; i < VTSS_HQOS_PORT_L0_MAX; i++) {
+            if (hier->l0_ses[i].hqos_id == hqos_id && hier->l0_ses[i].se != VTSS_HQOS_SE_NONE) {
+                vport = hier->l0_ses[i].vport;
+                l0_se = hier->l0_ses[i].se;
+
+                // Re-write QMAP for this hqos_id
+                REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(hqos_id + 1));
+                REG_WR(VTSS_XQS_QMAP_VPORT_TBL(0, chip_port),
+                       VTSS_F_XQS_QMAP_VPORT_TBL_QMAP_VPORT_VAL(vport));
+                REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(vport));
+                REG_WR(VTSS_XQS_QMAP_QOS_TBL(0), VTSS_F_XQS_QMAP_QOS_TBL_QMAP_QOS_SEL(0));
+#if defined(VTSS_ARCH_LAN932X)
+                REG_WR(VTSS_XQS_QMAP_QOS_SIZE(0), VTSS_F_XQS_QMAP_QOS_SIZE_QMAP_QOS_SIZE(0));
+#endif
+                REG_WR(VTSS_XQS_QMAP_SE_TBL(0), VTSS_F_XQS_QMAP_SE_TBL_QMAP_SE_VAL(l0_se));
+
+                // Also refresh unknown QMAP (may have been overwritten by hqos_add)
+                REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(0));
+                REG_WR(VTSS_XQS_QMAP_VPORT_TBL(0, chip_port),
+                       VTSS_F_XQS_QMAP_VPORT_TBL_QMAP_VPORT_VAL(hier->unknown_vport));
+                REG_WR(VTSS_XQS_MAP_CFG_CFG,
+                       VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(hier->unknown_vport));
+#if defined(VTSS_ARCH_LAN932X)
+                REG_WR(VTSS_XQS_QMAP_QOS_TBL(0), VTSS_F_XQS_QMAP_QOS_TBL_QMAP_QOS_SEL(0));
+                REG_WR(VTSS_XQS_QMAP_QOS_SIZE(0), VTSS_F_XQS_QMAP_QOS_SIZE_QMAP_QOS_SIZE(0));
+#endif
+                REG_WR(VTSS_XQS_QMAP_SE_TBL(0),
+                       VTSS_F_XQS_QMAP_SE_TBL_QMAP_SE_VAL(hier->unknown_l0_se));
+
+                break; // Found the entry on this port
+            }
+        }
+    }
+
+    return VTSS_RC_OK;
 }
 
 static vtss_rc min_rate_calc(vtss_state_t *vtss_state, u32 layer, u32 se, u32 input, u32 out_rate)
@@ -1637,11 +1861,16 @@ static vtss_rc fa_debug_hqos(vtss_state_t                  *vtss_state,
         REG_RD(VTSS_HSCH_SE_STATE(l0_se), &value);
         rep_closed = VTSS_X_HSCH_SE_STATE_REP_CLOSED(value);
 
+#if defined(VTSS_ARCH_LAN932X)
+        REG_RD(VTSS_HSCH_INP_STATE, inp_state);
+        pr("SE: %u  REP_CLOSED: %u  INP-STATE: %X\n", l0_se, rep_closed, inp_state[0]);
+#else // FIREANT OR DEFAULT CASE
         REG_RD(VTSS_HSCH_INP_STATE(0), &inp_state[0]);
         REG_RD(VTSS_HSCH_INP_STATE(1), &inp_state[1]);
         REG_RD(VTSS_HSCH_INP_STATE(2), &inp_state[2]);
         pr("SE: %u  REP_CLOSED: %u  INP-STATE: %X-%X-%X\n", l0_se, rep_closed, inp_state[0],
            inp_state[1], inp_state[2]);
+#endif
     }
 
     if (!info->has_action || hq_act) { /* HQOS information must be printed */
@@ -1725,6 +1954,7 @@ static vtss_rc fa_hqos_init(vtss_state_t *vtss_state)
             hier->l1_ses[i].se = VTSS_HQOS_SE_NONE;
         }
         hier->unknown_l0_se = VTSS_HQOS_SE_NONE;
+        hier->unknown_l1_se = VTSS_HQOS_SE_NONE;
         hier->priority_l1_se = VTSS_HQOS_SE_NONE;
         hier->unknown_vport = VTSS_HQOS_VPORT_NONE;
     }
@@ -1760,6 +1990,17 @@ vtss_rc vtss_fa_hqos_init(vtss_state_t *vtss_state, vtss_init_cmd_t cmd)
             (void)l0_used_set(vtss_state, chip_port);
             vport_used_set(chip_port);
         }
+
+#if defined(VTSS_ARCH_LAN932X)
+        // Mark GHOSTED L0 SE positions (4n+3) as used. These SEs don't physically exist
+        // in the HB hardware and must never be allocated for hierarchical mode.
+        {
+            u32 se;
+            for (se = SE_INVALID_OFFSET; se < HQOS_CHIP_L0_SE_CNT; se += SE_PERIOD) {
+                L0_USED_BF_SET(l0_used, se, 1);
+            }
+        }
+#endif
 
         // All unused chip port SE is configured as NOT large
         for (chip_port = 0; chip_port < ALL_PORT_CNT; chip_port++) {

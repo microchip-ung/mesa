@@ -661,6 +661,10 @@ vtss_rc vtss_fa_vlan_update(vtss_state_t *vtss_state, vtss_vid_t vid)
            VTSS_F_ANA_L3_QGRP_CFG_QGRP_IDX((e->hqos_id == VTSS_HQOS_ID_NONE) ? 0
                                                                              : (e->hqos_id + 1)) |
                VTSS_F_ANA_L3_QGRP_CFG_QGRP_OAM_TYPE(0));
+#if defined(VTSS_ARCH_LAN932X)
+    // Re-write QMAP entries for VID hqos_id to fix indirect table aliasing on HB
+    VTSS_RC(vtss_cil_hqos_qmap_refresh(vtss_state, e->hqos_id));
+#endif
 #endif
 
     return VTSS_RC_OK;
@@ -941,6 +945,10 @@ vtss_rc vtss_cil_l2_iflow_conf_set(struct vtss_state_s *vtss_state, const vtss_i
                                                    ? 0
                                                    : (conf->hqos_id + 1)) |
                VTSS_F_ANA_L2_QGRP_CFG_QGRP_OAM_TYPE(0));
+#if defined(VTSS_ARCH_LAN932X)
+    // Re-write QMAP entries for IFLOW hqos_id to fix indirect table aliasing on HB
+    VTSS_RC(vtss_cil_hqos_qmap_refresh(vtss_state, conf->hqos_id));
+#endif
 #endif
 
     /* DLB/ISDX mappings */

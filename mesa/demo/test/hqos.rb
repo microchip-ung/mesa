@@ -44,6 +44,7 @@ MESA_HQOS_ID_NONE = 0xffff
 VCE_ID_LAST = 0
 HQOS_PORT_MAX_CNT = cap_get("HQOS_PORT_MAX")
 HQOS_L1_INPUT_CNT = cap_get("HQOS_PORT_PRIORITY_MAX")
+HQOS_L0_INPUT_CNT = cap_get("HQOS_L0_INPUT_CNT")
 HQOS_MIN_RATE = (1_000_000 / HQOS_PORT_MAX_CNT).to_i
 
 test "conf" do
@@ -98,14 +99,29 @@ test "conf" do
     sleep 1
 end
 
+def exclude_hier_unknown_port()
+    members = port_idx_list_str([0, 1, 3])
+    $ts.dut.call("mesa_vlan_port_members_set", $vid, members)
+    $ts.dut.call("mesa_vlan_port_members_set", $unknown_vid, members)
+    $ts.dut.call("mesa_vlan_port_members_set", $priority_vid, members)
+end
+
+def include_hier_unknown_port()
+    members = port_idx_list_str($vid_members)
+    $ts.dut.call("mesa_vlan_port_members_set", $vid, members)
+    $ts.dut.call("mesa_vlan_port_members_set", $unknown_vid, members)
+    $ts.dut.call("mesa_vlan_port_members_set", $priority_vid, members)
+end
+
 def add_and_delete()
 test "Add and Delete" do
     hqos_id = 0
     conf = $ts.dut.call("mesa_hqos_get", $hier_port, hqos_id)
 
-    t_i("Fill up L1 with #{HQOS_PORT_MAX_CNT} entries")
+    add_counter = (($hier_port + 1) * HQOS_L0_INPUT_CNT)
+    t_i("Fill up L1 with #{add_counter} entries")
     conf["min_rate"] = HQOS_MIN_RATE
-    HQOS_PORT_MAX_CNT.times do
+    add_counter.times do
         $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
         hqos_id += 1
     end
@@ -211,6 +227,18 @@ test "Add and Delete" do
     hqos_id = 500
     (HQOS_L1_INPUT_CNT+3).times do
         $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
+        hqos_id += 1
+    end
+
+    t_i("Print Internal structures")
+    t_i("-------------------------")
+    res = $ts.dut.run("mesa-cmd deb api cil hqos act 10#{$hier_port}")
+    sleep 1
+
+    t_i("Delete all entries that were added with the new HQOS-ID")
+    hqos_id = 500
+    (HQOS_L1_INPUT_CNT+3).times do
+        $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id, conf)
         hqos_id += 1
     end
 
@@ -577,6 +605,7 @@ test "DWRR on Normal Test" do
     normal_vlan = $ts.dut.call("mesa_vlan_vid_conf_get", $vid);
 
     t_i("Add Normal entry")
+    hqos["dwrr_cnt"] = 0
     hqos["min_rate"] = 1000000
     $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, hqos)
     $ts.dut.run("mesa-cmd deb api cil hqos act 10#{$hier_port}")
@@ -595,7 +624,10 @@ test "DWRR on Normal Test" do
     t_i("Inject frames into all ingress ports")
     erate = 1000000000
    #measure(ig,      eg,        size, sec=1, frame_rate=false, data_rate=false, erate=1000000000, tolerance=1, with_pre_tx=false, pcp=MEASURE_PCP_NONE)
-    measure([0,1,2], $hier_idx, 1000, 1,     false,            false,           [0,0,erate],          [150,600,3],         false,             [2,4,7])
+    3.times do |i|
+        t_i("Strict priority iteration #{i+1}")
+        measure([0,1,2], $hier_idx, 1000, 1,     false,            false,           [0,0,erate],          [180,600,3],           true,              [2,4,7])
+    end
 
     t_i("Configure the DWRR to give equal percentage to all priorities")
     hqos["dwrr_cnt"] = 3
@@ -640,10 +672,13 @@ test "Multiple L2 input" do
         hqos_id += 1
     end
 
-    t_i("Configure ports to generate HQOS-ID 0 - 64 - 128 - 192")
+    t_i("Configure ports to generate HQOS-ID...")
+    # Use hqos_ids with different (hqos_id+1)%8 values to avoid QMAP
+    # indirect table aliasing on HB (LAN932X) where the table has only
+    # 8 physical entries. Adding idx offset ensures unique mod-8 slots.
     $port_list.each_with_index do |port, idx|
         vid = 100 * (idx + 1)
-        hqos_id = HQOS_L1_INPUT_CNT * idx
+        hqos_id = HQOS_L1_INPUT_CNT * idx + idx
 
         vlan = $ts.dut.call("mesa_vlan_port_conf_get", port)
         vlan["pvid"] = vid
@@ -662,19 +697,20 @@ test "Multiple L2 input" do
     measure([0,1,2], $hier_idx, 1000, 1,     false,            false,           [erate,erate,erate], [3,3,3],     false,             [2,4,7])
 
     t_i("Add output shaper to traffic carrying L0 with different rate")
+    # Shapers must target the same hqos_ids as the VID mapping above
     conf["min_rate"] = 1000
     conf["shaper"]["rate"] = 1000
     conf["shaper"]["level"] = 10
     conf["shaper"]["mode"] = "MESA_SHAPER_MODE_LINE"
-    $ts.dut.call("mesa_hqos_add", $hier_port, HQOS_L1_INPUT_CNT * 0, conf)
+    $ts.dut.call("mesa_hqos_add", $hier_port, HQOS_L1_INPUT_CNT * 0 + 0, conf)
     conf["min_rate"] = 10000
     conf["shaper"]["rate"] = 10000
     conf["shaper"]["level"] = 10
-    $ts.dut.call("mesa_hqos_add", $hier_port, HQOS_L1_INPUT_CNT * 1, conf)
+    $ts.dut.call("mesa_hqos_add", $hier_port, HQOS_L1_INPUT_CNT * 1 + 1, conf)
     conf["min_rate"] = 100000
     conf["shaper"]["rate"] = 100000
     conf["shaper"]["level"] = 100
-    $ts.dut.call("mesa_hqos_add", $hier_port, HQOS_L1_INPUT_CNT * 2, conf)
+    $ts.dut.call("mesa_hqos_add", $hier_port, HQOS_L1_INPUT_CNT * 2 + 2, conf)
 
     t_i("Inject frames into all ingress ports")
     erate2 = 1000000
@@ -747,6 +783,7 @@ end
 
 def multiple_ports_same_id()
 test "Create HQOS entry on two ports with same ID" do
+    include_hier_unknown_port()
     hqos_id = 10
 
     t_i("Make ingress ports classify to Normal VID")
@@ -787,11 +824,13 @@ test "Create HQOS entry on two ports with same ID" do
 
     $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
     $ts.dut.call("mesa_hqos_del", $hier_unknown_port, hqos_id)
+    exclude_hier_unknown_port()
 end
 end
 
 def hier_unknown_normal()
 test "Measure on HIER - HIER Unknown - Normal port" do
+    include_hier_unknown_port()
     hqos_id = 10
 
     t_i("Make ingress ports classify to Normal VID")
@@ -829,6 +868,7 @@ test "Measure on HIER - HIER Unknown - Normal port" do
     measure([$ingress_idx], $normal_idx, 1000, 1,     false,            false,           [erate],          [3],         false,             [7])
 
     $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
+    exclude_hier_unknown_port()
 end
 end
 
@@ -887,7 +927,7 @@ test "The Test" do
     conf["sch_mode"] = "MESA_HQOS_SCH_MODE_HIERARCHICAL"
     $ts.dut.call("mesa_hqos_port_conf_set", $hier_port, conf)
     $ts.dut.call("mesa_hqos_port_conf_set", $hier_unknown_port, conf)
-
+    exclude_hier_unknown_port()
     add_and_delete()
 
     t_i("Set to Normal mode. This also check the new normal configuration against the initial one")

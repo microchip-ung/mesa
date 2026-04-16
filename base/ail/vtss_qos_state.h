@@ -7,7 +7,7 @@
 #if defined(VTSS_FEATURE_QOS)
 
 #if defined(VTSS_ARCH_OCELOT) || defined(VTSS_ARCH_JAGUAR_2) || defined(VTSS_ARCH_FA) ||           \
-    defined(VTSS_ARCH_LAN966X)
+    defined(VTSS_ARCH_LAN966X) || defined(VTSS_ARCH_LAN932X)
 
 #define VTSS_QOS_DWRR_COST_BIT_WIDTH 5
 
@@ -364,26 +364,37 @@ vtss_rc vtss_cmn_qos_map_del(struct vtss_state_s *vtss_state,
 #else
 #endif
 
-// Number of queue shapers in layer 3 is two times the number of L0 elements
-#define VTSS_HSCH_L3_QSHPS (VTSS_HSCH_L0_SES * 2U)
-
 // Number of inputs in layers
 #define VTSS_LEGACY_L0_INPUT_CNT 72
 #define VTSS_LEGACY_L1_INPUT_CNT 64
 #define VTSS_LEGACY_L2_INPUT_CNT 16
 #define VTSS_LEGACY_QSHP_CNT     6800
 
+#if defined(VTSS_ARCH_LAN932X)
+#define VTSS_HSCH_L0_INPUT_CNT 24
+#define VTSS_HSCH_L1_INPUT_CNT 16
+#define VTSS_HSCH_L2_INPUT_CNT 16
+#define VTSS_HSCH_QSHP_CNT     (VTSS_HSCH_L0_SES * 2)
+#else
 #define VTSS_HSCH_L0_INPUT_CNT (VTSS_LEGACY_L0_INPUT_CNT)
 #define VTSS_HSCH_L1_INPUT_CNT (VTSS_LEGACY_L1_INPUT_CNT)
 #define VTSS_HSCH_L2_INPUT_CNT (VTSS_LEGACY_L2_INPUT_CNT)
 #define VTSS_HSCH_QSHP_CNT     (VTSS_LEGACY_QSHP_CNT)
+#endif
 
 // Configuration of scheduler elements
 #if defined(VTSS_ARCH_SPARX5)
 #define VTSS_HSCH_LARGE_CFG_RATIO  8U
 #define VTSS_HSCH_SE_PORT_CFG_BITS 4U
 #define VTSS_HSCH_SE_MASK          0x0FF
+#elif defined(VTSS_ARCH_LAN932X)
+#define VTSS_HSCH_LARGE_CFG_RATIO  3U
+#define VTSS_HSCH_SE_PORT_CFG_BITS 10U
+#define VTSS_HSCH_SE_MASK          0x007
 #endif
+
+// Number of queue shapers in layer 3 is two times the number of L0 elements
+#define VTSS_HSCH_L3_QSHPS (VTSS_HSCH_L0_SES * 2U)
 
 #define VTSS_HSCH_LEAK_LISTS 4U /**< Number of leak list groups per layer */
 

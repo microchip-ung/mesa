@@ -1629,14 +1629,11 @@ vtss_rc vtss_cmn_qos_weight2cost(const vtss_pct_t *weight, u8 *cost, u32 num, u8
     // register is representing the cost of '1'
     c_max = (u32)1U << bit_width;
 
-    // Calculate the factor that all weights can divide in to
     factor = 1U;
     for (i = 0U; i < num; ++i) {
         factor = factor * weight[i];
     }
 
-    // Calculate cost that are the reciprocal of weight.
-    // The cost for each priority are all multiplyed with the same 'factor'
     for (i = 0U; i < num; ++i) {
         c[i] = factor / weight[i];
     }

@@ -398,6 +398,11 @@
 #endif                               // !VTSS_OPT_LIGHT
 #endif
 
+// VTSS_ARCH_LAN932X specific features
+#if defined(VTSS_ARCH_LAN932X)
+#define VTSS_FEATURE_HQOS /**< Hierarchical Quality of Service */
+#endif
+
 // VTSS_ARCH_LAIKA specific features
 #if defined(VTSS_ARCH_LAIKA)
 #define VTSS_FEATURE_PORT_CPU_MASQUERADING  /**< Masquerade a front port into a CPU port to enable \

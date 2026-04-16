@@ -2043,8 +2043,17 @@ vtss_rc vtss_cil_qos_port_conf_update(struct vtss_state_s *vtss_state, const vts
     if (!hqos_hier_mode)
 #endif
     {
+#if defined(VTSS_ARCH_LAN932X)
+        // HB Normal mode L1 inputs use equal DWRR
+        {
+            vtss_pct_t hb_equal_pct[8] = {1, 1, 1, 1, 1, 1, 1, 1};
+            VTSS_RC(fa_qos_dwrr_conf_set(vtss_state, chip_port, layer, TRUE, conf->dwrr_mode, 8,
+                                         hb_equal_pct));
+        }
+#else
         VTSS_RC(fa_qos_dwrr_conf_set(vtss_state, chip_port, layer, conf->dwrr_enable,
                                      conf->dwrr_mode, conf->dwrr_cnt, conf->queue_pct));
+#endif
     }
 
     // Port shaper configuration. Use SE in layer 2 indexed by

@@ -79,52 +79,38 @@ test "conf" do
     conf["sch_mode"] = "MESA_HQOS_SCH_MODE_HIERARCHICAL"
     $ts.dut.call("mesa_hqos_port_conf_set", $hier_port, conf)
 
-    # the following is creating HQOS entries in 6 groups with 26 and 4 groups with 25
-    # in total 256 entries. The rate in each group is calculated to add up to 1G
+    # Create HQOS entries with rates that scale dynamically based on HQOS_PORT_MAX_CNT
+    # Total min_rate across all entries adds up to ~1,000,000 (1 Gbps)
+    # Rate weights preserve a slow-to-fast ratio across 10 tiers
+    tier_rate_weights = [1, 2, 4, 10, 16, 28, 100, 140, 200, 300]
+    target_total = 1_000_000
+
+    # Calculate group sizes: divide entries among 10 tiers
+    base_size = HQOS_PORT_MAX_CNT / 10
+    remainder = HQOS_PORT_MAX_CNT % 10
+    group_sizes = Array.new(10) { |i| i < remainder ? base_size + 1 : base_size }
+
+    # Calculate scaling factor to hit target_total
+    weighted_sum = group_sizes.each_with_index.sum { |size, i| size * tier_rate_weights[i] }
+    scale = target_total.to_f / weighted_sum
+
+    # Calculate actual rates for each tier
+    rates = tier_rate_weights.map { |w| (w * scale).round }
+
+    # Build cumulative boundaries for tier lookup
+    boundaries = group_sizes.each_with_object([]) { |size, arr| arr << (arr.last || 0) + size }
+
     hqos_id = 0
     conf = $ts.dut.call("mesa_hqos_get", $hier_port, hqos_id)
-    total = 0;
-    256.times do
-        if (hqos_id < 26)
-            conf["min_rate"] = 50
-            total += 50
-        else if (hqos_id < (26 * 2))
-            conf["min_rate"] = 100
-            total += 100
-        else if (hqos_id < (26 * 3))
-            conf["min_rate"] = 200
-            total += 200
-        else if (hqos_id < (26 * 4))
-            conf["min_rate"] = 500
-            total += 500
-        else if (hqos_id < (26 * 5))
-            conf["min_rate"] = 800
-            total += 800
-        else if (hqos_id < (26 * 6))
-            conf["min_rate"] = 1230
-            total += 1400
-        else if (hqos_id < ((26 * 6) + (25 * 1)))
-            conf["min_rate"] = 5000
-            total += 5000
-        else if (hqos_id < ((26 * 6) + (25 * 2)))
-            conf["min_rate"] = 7000
-            total += 7000
-        else if (hqos_id < ((26 * 6) + (25 * 3)))
-            conf["min_rate"] = 10000
-            total += 10000
-        else if (hqos_id < ((26 * 6) + (25 * 4)))
-            conf["min_rate"] = 15000
-            total += 15000
-        end
-        end
-        end
-        end
-        end
-        end
-        end
-        end
-        end
-        end
+    total = 0
+
+    HQOS_PORT_MAX_CNT.times do
+        tier = boundaries.index { |b| hqos_id < b }
+        rate = rates[tier]
+
+        conf["min_rate"] = rate
+        total += rate
+
         $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
         hqos_id += 1
     end

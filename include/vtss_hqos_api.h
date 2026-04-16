@@ -95,12 +95,19 @@ typedef struct {
     vtss_bitrate_t min_rate;
 } vtss_hqos_conf_t;
 
-/**< The maximum number of HQoS entries on a port (non-priority + priority)*/
+/**< The maximum number of HQoS entries on a port (non-priority + priority) */
+#if defined(VTSS_ARCH_LAN932X)
+#define VTSS_HQOS_PORT_ENTRY_MAX 192
+#else // Default
 #define VTSS_HQOS_PORT_ENTRY_MAX 256
-/**< The maximum number of priority HQoS entries on a port */
+#endif /* VTSS_ARCH_LAN932X */
+
+#if defined(VTSS_ARCH_SPARX5)
 #define VTSS_HQOS_PORT_PRIORITY_ENTRY_MAX 64
-/**< The maximum number of HQoS profile ID */
-#define VTSS_HQOS_ID_MAX 1023
+#else
+#define VTSS_HQOS_PORT_PRIORITY_ENTRY_MAX (VTSS_HSCH_L1_INPUT_CNT)
+#endif
+#define VTSS_HQOS_ID_MAX 1023 // The maximum number of HQoS profile ID
 
 /**
  * \brief Add or set HQoS entry.
