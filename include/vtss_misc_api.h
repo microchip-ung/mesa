@@ -1361,6 +1361,29 @@ vtss_rc vtss_vscope_scan_status_get(const vtss_inst_t                inst,
                                     const vtss_port_no_t             port_no,
                                     vtss_vscope_scan_status_t *const conf);
 #endif /* VTSS_FEATURE_VSCOPE) */
+
+/* - TC10 ------------------------------------------------------------------- */
+
+#if defined(VTSS_FEATURE_TC10)
+// INH mode
+typedef enum {
+    VTSS_TC10_INH_MODE_NORMAL, // INH controlled by internal PHYs
+    VTSS_TC10_INH_MODE_HIGH,   // INH high
+    VTSS_TC10_INH_MODE_LOW,    // INH low
+} vtss_tc10_inh_mode_t;
+
+// Global TC10 configuration
+typedef struct {
+    vtss_tc10_inh_mode_t inh_mode;
+} vtss_tc10_conf_t;
+
+// Get TC10 configuration
+vtss_rc vtss_tc10_conf_get(const vtss_inst_t inst, vtss_tc10_conf_t *const conf);
+
+// Set TC10 configuration
+vtss_rc vtss_tc10_conf_set(const vtss_inst_t inst, const vtss_tc10_conf_t *const conf);
+#endif
+
 #ifdef __cplusplus
 }
 #endif

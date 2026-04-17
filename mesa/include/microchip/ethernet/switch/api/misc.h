@@ -924,5 +924,25 @@ mesa_rc mesa_vscope_scan_status_get(const mesa_inst_t                inst,
                                     const mesa_port_no_t             port_no,
                                     mesa_vscope_scan_status_t *const conf) CAP(VSCOPE);
 
+/* - TC10 ------------------------------------------------------------------- */
+
+// INH mode
+typedef enum {
+    MESA_TC10_INH_MODE_NORMAL, // INH controlled by internal PHYs
+    MESA_TC10_INH_MODE_HIGH,   // INH high
+    MESA_TC10_INH_MODE_LOW,    // INH low
+} mesa_tc10_inh_mode_t;
+
+// Global TC10 configuration
+typedef struct {
+    mesa_tc10_inh_mode_t inh_mode;
+} mesa_tc10_conf_t;
+
+// Get TC10 configuration
+mesa_rc mesa_tc10_conf_get(const mesa_inst_t inst, mesa_tc10_conf_t *const conf);
+
+// Set TC10 configuration
+mesa_rc mesa_tc10_conf_set(const mesa_inst_t inst, const mesa_tc10_conf_t *const conf);
+
 #include <microchip/ethernet/hdr_end.h>
 #endif // MICROCHIP_ETHERNET_SWITCH_API_MISC

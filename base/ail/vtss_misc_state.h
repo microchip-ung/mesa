@@ -112,6 +112,10 @@ vtss_rc vtss_cil_misc_vscope_scan_status_get(struct vtss_state_s             *vt
                                              vtss_vscope_scan_status_t *const conf);
 #endif /* VTSS_FEATURE_VSCOPE */
 
+#if defined(VTSS_FEATURE_TC10)
+vtss_rc vtss_cil_misc_tc10_conf_set(struct vtss_state_s *vtss_state);
+#endif
+
 typedef struct {
     /* Configuration/state */
     vtss_chip_id_t chip_id;
@@ -130,6 +134,9 @@ typedef struct {
 #if defined(VTSS_FEATURE_VSCOPE)
     vtss_vscope_conf_t vscope_conf[20];
 #endif /* VTSS_FEATURE_VSCOPE */
+#if defined(VTSS_FEATURE_TC10)
+    vtss_tc10_conf_t tc10_conf;
+#endif
 } vtss_misc_state_t;
 
 vtss_rc vtss_misc_inst_create(struct vtss_state_s *vtss_state);

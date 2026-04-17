@@ -725,3 +725,11 @@ test "MESA-1179-x2-pag-action-slots" do
         $ts.dut.call("mesa_ingress_cnt_free", cnt[k])
     end
 end
+
+test "tc10" do
+    break
+    c = $ts.dut.call("mesa_tc10_conf_get")
+    c["inh_mode"] = "MESA_TC10_INH_MODE_HIGH"
+    $ts.dut.call("mesa_tc10_conf_set", c)
+    $ts.dut.run("mesa-cmd debug api cil misc")
+end

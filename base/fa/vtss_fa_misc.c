@@ -1259,6 +1259,26 @@ vtss_rc vtss_cil_misc_sgpio_read(struct vtss_state_s     *vtss_state,
     return VTSS_RC_OK;
 }
 
+#if defined(VTSS_FEATURE_TC10)
+vtss_rc vtss_cil_misc_tc10_conf_set(struct vtss_state_s *vtss_state)
+{
+    vtss_tc10_inh_mode_t m = vtss_state->misc.tc10_conf.inh_mode;
+    u32                  val;
+
+    if (m == VTSS_TC10_INH_MODE_NORMAL) {
+        val = 1;
+    } else if (m == VTSS_TC10_INH_MODE_HIGH) {
+        val = 2;
+    } else {
+        val = 0;
+    }
+    REG_WRM(VTSS_TC10_WKP_COM_CTL0, VTSS_F_TC10_WKP_COM_CTL0_INH_EN(val),
+            VTSS_M_TC10_WKP_COM_CTL0_INH_EN);
+
+    return VTSS_RC_OK;
+}
+#endif
+
 /* - Debug print --------------------------------------------------- */
 
 #define FA_DEBUG_GPIO(ss, addr, name) FA_DEBUG_REG_NAME(ss, DEVCPU_GCB, GPIO_##addr, "GPIO_" name)
@@ -1349,6 +1369,12 @@ static vtss_rc fa_debug_misc(vtss_state_t                  *vtss_state,
     FA_DEBUG_REG_NAME(ss, CPU, EXT_DST_INTR_POL, "EXT_DST_INTR_POL");
     FA_DEBUG_REG_NAME(ss, CPU, EXT_DST_INTR_DRV, "EXT_DST_INTR_DRV");
 #endif
+
+#if defined(VTSS_FEATURE_TC10)
+    vtss_fa_debug_reg_header(ss, "TC10");
+    FA_DEBUG_REG_NAME(ss, TC10, WKP_COM_CTL0, "COM_CTRL0");
+#endif
+
     return VTSS_RC_OK;
 }
 

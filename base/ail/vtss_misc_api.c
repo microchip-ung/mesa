@@ -833,4 +833,35 @@ vtss_rc vtss_vscope_scan_status_get(const vtss_inst_t                inst,
     return rc;
 }
 #endif /* VTSS_FEATURE_VSCOPE */
+
+/* - TC10 ------------------------------------------------------------------- */
+
+#if defined(VTSS_FEATURE_TC10)
+vtss_rc vtss_tc10_conf_get(const vtss_inst_t inst, vtss_tc10_conf_t *const conf)
+{
+    vtss_state_t *vtss_state;
+    vtss_rc       rc;
+
+    VTSS_ENTER();
+    if ((rc = vtss_inst_check(inst, &vtss_state)) == VTSS_RC_OK) {
+        *conf = vtss_state->misc.tc10_conf;
+    }
+    VTSS_EXIT();
+    return rc;
+}
+
+vtss_rc vtss_tc10_conf_set(const vtss_inst_t inst, const vtss_tc10_conf_t *const conf)
+{
+    vtss_state_t *vtss_state;
+    vtss_rc       rc;
+    VTSS_ENTER();
+    if ((rc = vtss_inst_check(inst, &vtss_state)) == VTSS_RC_OK) {
+        vtss_state->misc.tc10_conf = *conf;
+        rc = vtss_cil_misc_tc10_conf_set(vtss_state);
+    }
+    VTSS_EXIT();
+    return rc;
+}
+#endif
+
 #endif /* VTSS_FEATURE_MISC */
