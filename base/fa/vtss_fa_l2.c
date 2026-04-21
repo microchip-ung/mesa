@@ -4128,10 +4128,8 @@ static vtss_rc fa_l2_port_map_set(vtss_state_t *vtss_state)
     REG_WR(VTSS_QSYS_FRM_AGING, VTSS_F_QSYS_FRM_AGING_MAX_AGE(value));
     for (port = 0U; port < RT_CHIP_PORTS; port++) {
         /* Enable aging in disassembler for each port */
-#if !defined(VTSS_OPT_FPGA)
         REG_WRM(VTSS_DSM_BUF_CFG(port), VTSS_F_DSM_BUF_CFG_AGING_ENA(1),
                 VTSS_M_DSM_BUF_CFG_AGING_ENA);
-#endif
     }
 
     /* Disable advanced (VStaX) learning, that is, use basic learning */
