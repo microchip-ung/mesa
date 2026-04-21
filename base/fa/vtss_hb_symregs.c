@@ -32,7 +32,7 @@
 #ifndef VTSS_IO_OFFSET4
 #define VTSS_IO_OFFSET4(offset) (VTSS_IO_ORIGIN4_OFFSET + offset)
 #endif
-#define VTSS_IO_ORIGIN5_OFFSET 0x0e1e00000U /*! appss_r52periph_base region*/
+#define VTSS_IO_ORIGIN5_OFFSET 0x0e1e00000 /*! appss_r52periph_base region*/
 #ifndef VTSS_IO_ORIGIN5_SIZE
 #define VTSS_IO_ORIGIN5_SIZE 0x010000000
 #endif
@@ -2226,6 +2226,7 @@ static const vtss_symreg_reg_t regs_within_HSCH_SYSTEM[] = {
     {"OUTB_SHARE_ENA"                       , 0x00000048, 0x00000005, 0x00000001},
     {"OUTB_CPU_SHARE_ENA"                   , 0x0000004d, 0x00000001, 0x00000001},
     {"CB_SHAPER"                            , 0x0000004e, 0x00000017, 0x00000001},
+    {"FRD_ADVANCED_MODE"                    , 0x00000094, 0x00000017, 0x00000001},
     {NULL, 0, 0, 0}
 };
 static const vtss_symreg_reg_t regs_within_HSCH_MMGT[] = {
@@ -2261,9 +2262,9 @@ static const vtss_symreg_reggrp_t reggrps_within_HSCH[] = {
     {"HSCH_DWRR"                            , 0x00001560, 0x00000018, 0x00000001, regs_within_HSCH_HSCH_DWRR},
     {"HSCH_MISC"                            , 0x00001597, 0x00000001, 0x000000a2, regs_within_HSCH_HSCH_MISC},
     {"HSCH_LEAK_LISTS"                      , 0x00001639, 0x00000004, 0x00000008, regs_within_HSCH_HSCH_LEAK_LISTS},
-    {"SYSTEM"                               , 0x00001659, 0x00000001, 0x00000094, regs_within_HSCH_SYSTEM},
+    {"SYSTEM"                               , 0x00001659, 0x00000001, 0x000000da, regs_within_HSCH_SYSTEM},
     {"MMGT"                                 , 0x00001531, 0x00000001, 0x00000004, regs_within_HSCH_MMGT},
-    {"FRD_COMMON"                           , 0x000016ed, 0x00000001, 0x00000053, regs_within_HSCH_FRD_COMMON},
+    {"FRD_COMMON"                           , 0x00001733, 0x00000001, 0x00000053, regs_within_HSCH_FRD_COMMON},
     {"BUSPARITY"                            , 0x00001535, 0x00000001, 0x00000001, regs_within_HSCH_BUSPARITY},
     {NULL, 0, 0, 0, NULL}
 };
@@ -2323,6 +2324,7 @@ static const vtss_symreg_reg_t regs_within_HSIO_WRAP_PHY_DEVID[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"E1000_DEV_ID"                         , 0x00000000, 0x00000001, 0x00000001},
     {"E100_DEV_ID"                          , 0x00000001, 0x00000001, 0x00000001},
+    {"HALL_DEV_ID"                          , 0x00000002, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
 static const vtss_symreg_reggrp_t reggrps_within_HSIO_WRAP[] = {
@@ -2334,7 +2336,7 @@ static const vtss_symreg_reggrp_t reggrps_within_HSIO_WRAP[] = {
     {"CLK_MON"                              , 0x00000060, 0x00000001, 0x00000001, regs_within_HSIO_WRAP_CLK_MON},
     {"HALL_IP_CFG"                          , 0x00000061, 0x00000008, 0x00000002, regs_within_HSIO_WRAP_HALL_IP_CFG},
     {"PHY_CFG"                              , 0x00000071, 0x00000006, 0x00000004, regs_within_HSIO_WRAP_PHY_CFG},
-    {"PHY_DEVID"                            , 0x00000089, 0x00000001, 0x00000002, regs_within_HSIO_WRAP_PHY_DEVID},
+    {"PHY_DEVID"                            , 0x00000089, 0x00000001, 0x00000003, regs_within_HSIO_WRAP_PHY_DEVID},
     {NULL, 0, 0, 0, NULL}
 };
 static const vtss_symreg_reg_t regs_within_LRN_COMMON[] = {
