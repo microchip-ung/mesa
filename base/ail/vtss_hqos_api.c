@@ -145,7 +145,7 @@ vtss_rc vtss_hqos_get(const vtss_inst_t       inst,
 
     VTSS_D("hqos_id: %u", hqos_id);
     VTSS_ENTER();
-    memset(conf, 0, sizeof(*conf));
+    VTSS_MEMSET(conf, 0, sizeof(*conf));
     conf->shaper.rate = VTSS_BITRATE_DISABLED;
 // For now queue shaper is not implemented due to chip restrictions
 #if 0
@@ -174,7 +174,7 @@ vtss_rc vtss_hqos_status_get(const vtss_inst_t         inst,
 
     VTSS_D("hqos_id: %u", hqos_id);
     VTSS_ENTER();
-    memset(status, 0, sizeof(*status));
+    VTSS_MEMSET(status, 0, sizeof(*status));
 
     if (((rc = vtss_inst_check(inst, &vtss_state)) == VTSS_RC_OK) && (hqos_id < VTSS_HQOS_ID_MAX) &&
         (TRUE == find_hqos_id(&vtss_state->hqos.hier_conf[port_no], hqos_id, &l0_index))) {

@@ -572,7 +572,7 @@ vtss_rc vtss_cil_mac_sec_rx_sc_counters_get(struct vtss_state_s           *vtss_
     vtss_mac_sec_rx_sa_t *r;
 
     if (c == NULL) {
-        memset(&e->cnt, 0, sizeof(*c));
+        VTSS_MEMSET(&e->cnt, 0, sizeof(*c));
     } else {
         *c = e->cnt;
     }
@@ -641,7 +641,7 @@ vtss_rc vtss_cil_mac_sec_tx_sc_counters_get(struct vtss_state_s           *vtss_
     vtss_mac_sec_tx_sa_t *t;
 
     if (c == NULL) {
-        memset(&e->cnt, 0, sizeof(*c));
+        VTSS_MEMSET(&e->cnt, 0, sizeof(*c));
     } else {
         *c = e->cnt;
     }

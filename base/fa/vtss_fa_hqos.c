@@ -618,7 +618,7 @@ static BOOL find_free_l1_input(vtss_hqos_hier_port_t *hier, u32 *l1_se, u32 *l1_
         if (hier->l1_ses[l1].se == VTSS_HQOS_SE_NONE) {
             continue;
         }
-        memset(used_input, 0, sizeof(used_input));
+        VTSS_MEMSET(used_input, 0, sizeof(used_input));
         for (l0 = 0; l0 < VTSS_HQOS_PORT_L0_MAX; ++l0) {
             if (hier->l0_ses[l0].l1_se == hier->l1_ses[l1].se) {
                 // This L0 SE is connected to this L1 SE
@@ -1082,7 +1082,7 @@ static vtss_rc qshp_alloc(vtss_state_t *vtss_state, vtss_hqos_l0_se_t *hier_se)
 static void hqos_to_qos_shaper(const vtss_hqos_queue_shaper_t *hqos_shapers, vtss_shaper_t *shapers)
 {
     u32 i;
-    memset(shapers, 0, (sizeof(*shapers) * VTSS_QUEUE_ARRAY_SIZE));
+    VTSS_MEMSET(shapers, 0, (sizeof(*shapers) * VTSS_QUEUE_ARRAY_SIZE));
     for (i = 0; i < VTSS_QUEUE_ARRAY_SIZE; ++i) {
         shapers[i].level = hqos_shapers[i].level;
         shapers[i].rate = hqos_shapers[i].rate;

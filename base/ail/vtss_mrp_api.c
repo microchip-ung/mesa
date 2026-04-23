@@ -53,7 +53,7 @@ vtss_rc vtss_mrp_voe_index_get(const vtss_inst_t         inst,
 
     VTSS_D("Enter");
 
-    memset(voe_idx, 0, sizeof(*voe_idx));
+    VTSS_MEMSET(voe_idx, 0, sizeof(*voe_idx));
 
     if (mrp_idx >= VTSS_MRP_CNT) {
         return VTSS_RC_ERROR;

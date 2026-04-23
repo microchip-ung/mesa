@@ -1496,7 +1496,7 @@ static vtss_rc jr2_vscope_xy_scan_eye_sw(struct vtss_state_s             *vtss_s
     hit_cnt = conf->scan_conf.ber;
     symDisable = 0;
     err_thres = vtss_state->misc.vscope_conf[port_no].error_thres;
-    memset(&store, 0, sizeof(vtss_vscope_ib_storage_t));
+    VTSS_MEMSET(&store, 0, sizeof(vtss_vscope_ib_storage_t));
 
     // checking bounds of the scan parameters
     if (conf->scan_conf.x_start + conf->scan_conf.x_count > 127) {
@@ -1613,7 +1613,7 @@ static vtss_rc jr2_vscope_fast_scan_status_get(struct vtss_state_s             *
     u32 tgt_ana = VTSS_TO_10G_SRD_TGT(chip_port);
     u32 tgt_dig = VTSS_TO_10G_APC_TGT(chip_port);
 
-    memset(&store, 0, sizeof(vtss_vscope_ib_storage_t));
+    VTSS_MEMSET(&store, 0, sizeof(vtss_vscope_ib_storage_t));
     err_thres = vtss_state->misc.vscope_conf[port_no].error_thres;
 
     // storing IB, DES and APC settings
