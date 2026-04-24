@@ -286,6 +286,19 @@ static vtss_rc fa_macsec_tx_secy_cnt_get(vtss_state_t            *vtss_state,
     return VTSS_RC_OK;
 }
 
+static vtss_rc fa_macsec_rx_sc_cnt_get(vtss_state_t                  *vtss_state,
+                                       u8                             i,
+                                       vtss_mac_sec_rx_sc_counters_t *c)
+{
+    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSOK_LO(i), &c->pkts_ok);
+    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSUNCHECKED_LO(i), &c->pkts_unchecked);
+    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSINVALID_LO(i), &c->pkts_invalid);
+    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSNOTVALID_LO(i), &c->pkts_not_valid);
+    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSDELAYED_LO(i), &c->pkts_delayed);
+    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSLATE_LO(i), &c->pkts_late);
+    return VTSS_RC_OK;
+}
+
 vtss_rc vtss_cil_mac_sec_secy_port_counters_get(struct vtss_state_s               *vtss_state,
                                                 vtss_mac_sec_secy_t               *e,
                                                 vtss_mac_sec_secy_port_counters_t *c)
@@ -293,6 +306,7 @@ vtss_rc vtss_cil_mac_sec_secy_port_counters_get(struct vtss_state_s             
     vtss_mac_sec_port_counters_t *p = NULL;
     vtss_mac_sec_secy_counters_t *s = NULL;
     vtss_mac_sec_secy_cnt_t      *cnt = &e->cnt;
+    vtss_mac_sec_rx_sc_counters_t rx_sc_cnt = {}, *r = NULL;
     uint64_t                     *u;
     u8                            i = e->sy;
 
@@ -301,6 +315,7 @@ vtss_rc vtss_cil_mac_sec_secy_port_counters_get(struct vtss_state_s             
         VTSS_MEMSET(c, 0, sizeof(*c));
         p = &c->uncontrolled;
         s = &c->secy;
+        r = &rx_sc_cnt;
     }
     FA_MACSEC_CNT(ICPHR, IFC0_0_IFINOCTETSUNCONTROLLED_LO(i), &p->in_octets);
     FA_MACSEC_CNT(ICPHR, IFC0_0_IFINUCASTPKTSUNCONTROLLED_LO(i), &p->in_uc_pkts);
@@ -319,12 +334,6 @@ vtss_rc vtss_cil_mac_sec_secy_port_counters_get(struct vtss_state_s             
     FA_MACSEC_CNT(ICPHR, IFC1_0_IFINUCASTPKTSCONTROLLED_LO(i), &p->in_uc_pkts);
     FA_MACSEC_CNT(ICPHR, IFC1_0_IFINMULTICASTPKTSCONTROLLED_LO(i), &p->in_mc_pkts);
     FA_MACSEC_CNT(ICPHR, IFC1_0_IFINBROADCASTPKTSCONTROLLED_LO(i), &p->in_bc_pkts);
-    FA_MACSEC_CNT(ICPHR, SECY_0_INPKTSNOTAG_LO(i), &p->in_discards);
-    FA_MACSEC_CNT(ICPHR, SECY_0_INPKTSBADTAG_LO(i), &p->in_errors);
-    FA_MACSEC_CNT(ICPHR, SECY_0_INPKTSNOSCI_LO(i), &p->in_errors);
-    // UknownSCI not an error
-    // FA_MACSEC_CNT(ICPHR, SECY_0_INPKTSUNKNOWNSCI_LO(i), &p->in_errors);
-    FA_MACSEC_CNT(ICPHR, SECY_0_INPKTSSANOTINUSE_LO(i), &p->in_errors);
     FA_MACSEC_CNT(ECPHR, IFC0_0_IFOUTOCTETSCONTROLLED_LO(i), &p->out_octets);
     FA_MACSEC_CNT(ECPHR, IFC1_0_IFOUTUCASTPKTSCONTROLLED_LO(i), &p->out_uc_pkts);
     FA_MACSEC_CNT(ECPHR, IFC1_0_IFOUTMULTICASTPKTSCONTROLLED_LO(i), &p->out_mc_pkts);
@@ -344,7 +353,7 @@ vtss_rc vtss_cil_mac_sec_secy_port_counters_get(struct vtss_state_s             
     FA_MACSEC_CNT(ICPHR, SA_0_INPKTSNOTUSINGSA_LO(e->sa), &s->in_pkts_no_sa_error);
     FA_MACSEC_CNT(ICPHR, SA_0_INPKTSUNUSEDSA_LO(e->sa), &s->in_pkts_no_sa);
 
-    // SA counters mapping to SecY
+    // Clear/update accumulated counters stored per SecY
     if (s == NULL) {
         cnt->in_octets_validated = 0;
         cnt->in_octets_decrypted = 0;
@@ -358,22 +367,27 @@ vtss_rc vtss_cil_mac_sec_secy_port_counters_get(struct vtss_state_s             
         s->out_octets_protected = cnt->out_octets_protected;
         s->out_octets_encrypted = cnt->out_octets_encrypted;
     }
+
+    // Clear/update counters per Rx SA
     for (i = 0; i < VTSS_MAC_SEC_RX_SA_CNT; i++) {
-        vtss_mac_sec_rx_sa_t *r = &vtss_state->mac_sec.rx_sa_table[i];
-        if (r->enable && r->sy == e->sy) {
+        vtss_mac_sec_rx_sa_t *rx_sa = &vtss_state->mac_sec.rx_sa_table[i];
+        if (rx_sa->enable && rx_sa->sy == e->sy) {
             FA_MACSEC_CNT(ICPHR, SA_0_INPKTSNOTUSINGSA_LO(i), &s->in_pkts_no_sa_error);
             FA_MACSEC_CNT(ICPHR, SA_0_INPKTSUNUSEDSA_LO(i), &s->in_pkts_no_sa);
             FA_MACSEC_CNT(ICPHR, SA_0_INOCTETSVALIDATED_LO(i), &s->in_octets_validated);
             FA_MACSEC_CNT(ICPHR, SA_0_INOCTETSDECRYPTED_LO(i), &s->in_octets_decrypted);
+            VTSS_RC(fa_macsec_rx_sc_cnt_get(vtss_state, i, r));
         }
     }
+
+    // Clear/update counters per Rx SA
     for (i = 0; i < VTSS_MAC_SEC_TX_SA_CNT; i++) {
-        vtss_mac_sec_tx_sa_t *t = &vtss_state->mac_sec.tx_sa_table[i];
-        if (t->enable && t->sy == e->sy) {
+        vtss_mac_sec_tx_sa_t *tx_sa = &vtss_state->mac_sec.tx_sa_table[i];
+        if (tx_sa->enable && tx_sa->sy == e->sy) {
             FA_MACSEC_CNT(ECPHR, SA_0_OUTPKTSTOOLONG_LO(i), &s->out_pkts_too_long);
             if (s == NULL) {
                 u = NULL;
-            } else if (t->conf.confidentiality) {
+            } else if (tx_sa->conf.confidentiality) {
                 u = &s->out_octets_encrypted;
             } else {
                 u = &s->out_octets_protected;
@@ -381,9 +395,29 @@ vtss_rc vtss_cil_mac_sec_secy_port_counters_get(struct vtss_state_s             
             FA_MACSEC_CNT(ECPHR, SA_0_OUTOCTETSENCRYPTEDPROTECTED_LO(i), u);
         }
     }
+
+    // Clear/update error/discard counters for controlled port
     if (s != NULL) {
+        p->in_discards += s->in_pkts_no_tag;
+        p->in_discards += r->pkts_late;
+        p->in_errors += s->in_pkts_bad_tag;
+        p->in_errors += s->in_pkts_no_sa_error;
+        p->in_errors += r->pkts_not_valid;
         p->out_errors = s->out_pkts_too_long;
     }
+    for (i = 0; i < VTSS_MAC_SEC_RX_SC_CNT; i++) {
+        vtss_mac_sec_rx_sc_t *rx_sc = &vtss_state->mac_sec.rx_sc_table[i];
+        if (rx_sc->enable && rx_sc->sy == e->sy) {
+            r = &rx_sc->cnt;
+            if (c == NULL) {
+                VTSS_MEMSET(r, 0, sizeof(*r));
+            } else {
+                p->in_discards += r->pkts_late;
+                p->in_errors += r->pkts_not_valid;
+            }
+        }
+    }
+
     return VTSS_RC_OK;
 }
 
@@ -548,19 +582,6 @@ vtss_rc vtss_cil_mac_sec_rx_sc_status_get(struct vtss_state_s         *vtss_stat
     s->created_time = e->ts.created;
     s->started_time = e->ts.started;
     s->stopped_time = e->ts.stopped;
-    return VTSS_RC_OK;
-}
-
-static vtss_rc fa_macsec_rx_sc_cnt_get(vtss_state_t                  *vtss_state,
-                                       u8                             i,
-                                       vtss_mac_sec_rx_sc_counters_t *c)
-{
-    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSOK_LO(i), &c->pkts_ok);
-    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSUNCHECKED_LO(i), &c->pkts_unchecked);
-    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSINVALID_LO(i), &c->pkts_invalid);
-    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSNOTVALID_LO(i), &c->pkts_not_valid);
-    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSDELAYED_LO(i), &c->pkts_delayed);
-    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSLATE_LO(i), &c->pkts_late);
     return VTSS_RC_OK;
 }
 
