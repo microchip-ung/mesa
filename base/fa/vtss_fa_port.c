@@ -2551,7 +2551,6 @@ static vtss_rc fa_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
 }
 #elif defined(VTSS_ARCH_LAN932X)
 
-#if !defined(VTSS_OPT_FPGA)
 /* Useful macroes to address the 42 pin EIO mux: */
 
 /* EIO alternate mode numbers for HSIO_ALT.
@@ -2607,7 +2606,6 @@ static const u32 hb_xmii_eio_mask[4][3] = {
     (VTSS_BIT(20U) | VTSS_BIT(21U) | VTSS_BIT(22U)) /* EIO20=TX6, EIO21=ED6, EIO22=RX6 */
 #define HB_OA3P7_EIO_MASK                                                                          \
     (VTSS_BIT(16U) | VTSS_BIT(17U) | VTSS_BIT(18U)) /* EIO16=TX7, EIO17=ED7, EIO18=RX7 */
-#endif                                              /* !VTSS_OPT_FPGA */
 
 /* Configure the port interface mux for LAN932X (Hallberg).
  * Port  0- 3: SGMII / QSGMII / SERDES / 100FX / SFI      (PORT_CONF)
@@ -2630,7 +2628,6 @@ static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
     }
 
     if (p >= 12U && p <= 15U) {
-#if !defined(VTSS_OPT_FPGA)
         /* xMII/OA3P ports: configure EIO mux via HSIO_ALT/HSIO_ALT1 only */
         vtss_port_interface_t if_type = vtss_state->port.conf[port_no].if_type;
         u32                   pi = p - 12U; /* index 0-3 within xMII port group */
@@ -2671,31 +2668,28 @@ static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
         /* Program HSIO_ALT for EIO0-31 */
         if (eio_mask != 0U) {
             for (u32 ri = 0U; ri < 3U; ri++) {
-                REG_WRM(VTSS_HSIOWRAP_HSIO_ALT(ri), ((eio_mode >> ri) & 1U) ? eio_mask : 0U,
+                REG_WRM(VTSS_HSIO_WRAP_HSIO_ALT(ri), ((eio_mode >> ri) & 1U) ? eio_mask : 0U,
                         eio_mask);
             }
         }
         /* Program HSIO_ALT1 for EIO32-35 */
         if (eio1_mask != 0U) {
             for (u32 ri = 0U; ri < 3U; ri++) {
-                REG_WRM(VTSS_HSIOWRAP_HSIO_ALT1(ri), ((eio1_mode >> ri) & 1U) ? eio1_mask : 0U,
+                REG_WRM(VTSS_HSIO_WRAP_HSIO_ALT1(ri), ((eio1_mode >> ri) & 1U) ? eio1_mask : 0U,
                         eio1_mask);
             }
         }
-#endif /* !VTSS_OPT_FPGA */
         return VTSS_RC_OK;
     }
 
     if (p == 16U || p == 17U) {
         /* Ports 16-17 support internal PHY (no mux) and OA3P-6/7 (EIO mux) */
         if (vtss_state->port.conf[port_no].if_type == VTSS_PORT_INTERFACE_OA3P) {
-#if !defined(VTSS_OPT_FPGA)
             u32 eio_mask = (p == 16U) ? HB_OA3P6_EIO_MASK : HB_OA3P7_EIO_MASK;
             for (u32 ri = 0U; ri < 3U; ri++) {
-                REG_WRM(VTSS_HSIOWRAP_HSIO_ALT(ri), ((HB_T1S_A_EIO_ALT >> ri) & 1U) ? eio_mask : 0U,
-                        eio_mask);
+                REG_WRM(VTSS_HSIO_WRAP_HSIO_ALT(ri),
+                        ((HB_T1S_A_EIO_ALT >> ri) & 1U) ? eio_mask : 0U, eio_mask);
             }
-#endif /* !VTSS_OPT_FPGA */
         }
         return VTSS_RC_OK;
     }
@@ -2740,19 +2734,14 @@ static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
                VTSS_F_PORT_CONF_QSGMII_CFG_ENA(1) | VTSS_F_PORT_CONF_QSGMII_CFG_E_DET_ENA(1));
         break;
     case VTSS_PORT_INTERFACE_OA3P: {
-#if !defined(VTSS_OPT_FPGA)
-        {
-            u32 pi = p - 4U;
-            u32 eio_mask = hb_oa3p_eio_mask[pi];
-            u32 eio_mode = hb_oa3p_eio_mode[pi];
-            /* Configure EIO mux: route TX and ED pins to T1S alternate function.
-             * Mode is encoded as 3 bits across HSIO_ALT[0..2], one bit per reg. */
-            for (u32 ri = 0U; ri < 3U; ri++) {
-                REG_WRM(VTSS_HSIOWRAP_HSIO_ALT(ri), ((eio_mode >> ri) & 1U) ? eio_mask : 0U,
-                        eio_mask);
-            }
+        u32 pi = p - 4U;
+        u32 eio_mask = hb_oa3p_eio_mask[pi];
+        u32 eio_mode = hb_oa3p_eio_mode[pi];
+        /* Configure EIO mux: route TX and ED pins to T1S alternate function.
+         * Mode is encoded as 3 bits across HSIO_ALT[0..2], one bit per reg. */
+        for (u32 ri = 0U; ri < 3U; ri++) {
+            REG_WRM(VTSS_HSIO_WRAP_HSIO_ALT(ri), ((eio_mode >> ri) & 1U) ? eio_mask : 0U, eio_mask);
         }
-#endif /* !VTSS_OPT_FPGA */
         break;
     }
     default:
