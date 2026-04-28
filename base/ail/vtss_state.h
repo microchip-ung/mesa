@@ -63,6 +63,10 @@ void *vtss_scale_mem_get(vtss_scale_mem_t *mem, u32 cnt, size_t size);
 #include "vtss_hqos_state.h"
 #endif
 
+#if defined(VTSS_FEATURE_ATS)
+#include "vtss_ats_state.h"
+#endif
+
 #if defined(VTSS_FEATURE_PACKET)
 #include "vtss_packet_state.h"
 #endif
@@ -353,6 +357,10 @@ typedef struct vtss_state_s {
 #if defined(VTSS_FEATURE_HQOS)
     vtss_hqos_state_t hqos;
 #endif /* VTSS_FEATURE_HQOS */
+
+#if defined(VTSS_FEATURE_ATS)
+    vtss_ats_state_t ats;
+#endif /* VTSS_FEATURE_ATS */
 
 #if defined(VTSS_FEATURE_PACKET)
     vtss_packet_state_t packet;

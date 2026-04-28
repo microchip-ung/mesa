@@ -524,6 +524,9 @@ typedef enum {
     MESA_CAP_MAC_SEC_RX_SA_CNT, // Number of Rx SAs
     MESA_CAP_MAC_SEC_TX_SC_CNT, // Number of Tx SCs
     MESA_CAP_MAC_SEC_TX_SA_CNT, // Number of Tx SAs
+
+    // ATS
+    MESA_CAP_ATS = 2400, // Asynchronous Traffic Shaping
 } mesa_cap_t;
 
 typedef struct mesa_state_s *mesa_inst_t; /**< Opaque instance */

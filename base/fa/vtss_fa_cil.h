@@ -762,6 +762,13 @@ vtss_rc vtss_fa_hqos_debug_print(vtss_state_t                  *vtss_state,
 #define VTSS_HQOS_QGRP_CNT 1024
 #endif /* VTSS_FEATURE_HQOS */
 
+#if defined(VTSS_FEATURE_ATS)
+vtss_rc vtss_fa_ats_init(vtss_state_t *vtss_state, vtss_init_cmd_t cmd);
+vtss_rc vtss_fa_ats_debug_print(vtss_state_t                  *vtss_state,
+                                lmu_ss_t                      *ss,
+                                const vtss_debug_info_t *const info);
+#endif /* VTSS_FEATURE_ATS */
+
 /* L2 functions */
 vtss_rc vtss_fa_l2_init(vtss_state_t *vtss_state, vtss_init_cmd_t cmd);
 u32     vtss_fa_vtss_pgid(const vtss_state_t *const vtss_state, u32 pgid);

@@ -2191,6 +2191,12 @@ uint32_t mesa_capability(mesa_inst_t inst, mesa_cap_t cap)
 #endif
         break;
 
+    case MESA_CAP_ATS:
+#if defined(VTSS_FEATURE_ATS)
+        c = 1;
+#endif
+        break;
+
     default: {
         mesa_cap_callback_data_t *hook = NULL;
         if (vtss_misc_appdata_get((vtss_inst_t)inst, (void **)&hook) == VTSS_RC_OK &&

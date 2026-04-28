@@ -211,7 +211,8 @@ typedef uint32_t mesa_packet_tx_grp_t;
 
 // COSID number
 typedef uint8_t mesa_cosid_t;
-#define MESA_COSID_CNT 8 // Number of COSIDs
+#define MESA_COSID_CNT  8    // Number of COSIDs
+#define MESA_COSID_NONE 0xFF // No COSID classified by VCE action
 
 // Packet registration type
 typedef enum {
@@ -581,6 +582,15 @@ typedef enum {
                                   (default) */
     MESA_HQOS_SCH_MODE_HIERARCHICAL /**< Basic QoS configuration available per HQoS entry (HQoS) */
 } mesa_hqos_sch_mode_t;
+
+/****************************************************************************
+ * ATS types
+ ****************************************************************************/
+
+/** \brief ATS scheduler identifier (ATS ID) */
+typedef uint8_t mesa_ats_id_t;
+
+#define MESA_ATS_ID_NONE 0xFF /**< Special ATS ID value meaning "no ATS classification" */
 
 /****************************************************************************
  * 1588 types

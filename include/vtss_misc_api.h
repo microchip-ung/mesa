@@ -205,6 +205,7 @@ typedef enum {
     VTSS_DEBUG_GROUP_SERDES,    /**< Serdes Macroes */
     VTSS_DEBUG_GROUP_KR,        /**< 5G/10G/25Base-KR */
     VTSS_DEBUG_GROUP_MUX,       /**< Mux mode */
+    VTSS_DEBUG_GROUP_ATS,       /**< Asynchronous Traffic Shaping */
 
     /* New groups are added above this line */
     VTSS_DEBUG_GROUP_COUNT /**< Number of groups */

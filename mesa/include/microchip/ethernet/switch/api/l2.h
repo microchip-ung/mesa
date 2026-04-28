@@ -820,6 +820,7 @@ typedef struct {
     mesa_bool_t cut_through_disable CAP(QOS_EGRESS_QUEUE_CUT_THROUGH); // Force store-and-forward
     mesa_bool_t ot                  CAP(QOS_OT); // Operational Traffic classification
     mesa_hqos_id_t hqos_id          CAP(HQOS); // HQOS classification MESA_HQOS_ID_NONE to disable.
+    mesa_ats_id_t ats_id            CAP(ATS);  // ATS classification MESA_ATS_ID_NONE to disable.
 } mesa_iflow_conf_t;
 
 // Get ingress flow configuration.

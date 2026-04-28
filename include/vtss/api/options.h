@@ -406,6 +406,7 @@
 // VTSS_ARCH_LAN932X specific features
 #if defined(VTSS_ARCH_LAN932X)
 #define VTSS_FEATURE_HQOS /**< Hierarchical Quality of Service */
+#define VTSS_FEATURE_ATS  /**< Asynchronous Traffic Shaping */
 #endif
 
 // VTSS_ARCH_LAIKA specific features
@@ -949,6 +950,9 @@
 #endif
 #ifndef VTSS_OPT_DEBUG_PRINT_HQOS
 #define VTSS_OPT_DEBUG_PRINT_HQOS VTSS_OPT_DEBUG_PRINT_DEF
+#endif
+#ifndef VTSS_OPT_DEBUG_PRINT_ATS
+#define VTSS_OPT_DEBUG_PRINT_ATS VTSS_OPT_DEBUG_PRINT_DEF
 #endif
 #ifndef VTSS_OPT_DEBUG_PRINT_PACKET
 #define VTSS_OPT_DEBUG_PRINT_PACKET VTSS_OPT_DEBUG_PRINT_DEF

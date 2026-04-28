@@ -950,6 +950,26 @@ vtss_rc vtss_cil_l2_iflow_conf_set(struct vtss_state_s *vtss_state, const vtss_i
     VTSS_RC(vtss_cil_hqos_qmap_refresh(vtss_state, conf->hqos_id));
 #endif
 #endif
+#if defined(VTSS_FEATURE_ATS)
+    {
+        vtss_ats_id_t ats_id = conf->ats_id;
+#if defined(VTSS_FEATURE_HQOS)
+        // HQOS wins: ATS set only when no HQOS classification on this iflow
+        if (conf->hqos_id != VTSS_HQOS_ID_NONE) {
+            ats_id = VTSS_ATS_ID_NONE;
+        }
+#endif
+        REG_WR(VTSS_ANA_L2_TSN_ATS_CFG(isdx),
+               VTSS_F_ANA_L2_TSN_ATS_CFG_TSN_ATSID(ats_id == VTSS_ATS_ID_NONE ? 0 : ats_id));
+
+        if (ats_id != VTSS_ATS_ID_NONE) {
+            // QGRP selects which ATS scheduler group this ISDX feeds
+            REG_WR(VTSS_ANA_L2_QGRP_CFG(isdx), VTSS_F_ANA_L2_QGRP_CFG_QGRP_ENA(1) |
+                                                   VTSS_F_ANA_L2_QGRP_CFG_QGRP_IDX(ats_id / 8) |
+                                                   VTSS_F_ANA_L2_QGRP_CFG_QGRP_OAM_TYPE(0));
+        }
+    }
+#endif
 
     /* DLB/ISDX mappings */
     VTSS_RC(vtss_cil_l2_isdx_update(vtss_state, sdx));

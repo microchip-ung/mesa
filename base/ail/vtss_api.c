@@ -194,6 +194,10 @@ static vtss_rc vtss_ail_create(vtss_state_t *vtss_state, BOOL create_pre)
     VTSS_RC(vtss_hqos_inst_create(vtss_state));
 #endif /* VTSS_FEATURE_HQOS */
 
+#if defined(VTSS_FEATURE_ATS)
+    VTSS_RC(vtss_ats_inst_create(vtss_state));
+#endif /* VTSS_FEATURE_ATS */
+
 #if defined(VTSS_FEATURE_LAYER2)
     VTSS_RC(vtss_l2_inst_create(vtss_state));
 #endif /* VTSS_FEATURE_LAYER2 */

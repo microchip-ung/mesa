@@ -2261,6 +2261,7 @@ static vtss_rc fa_clm_entry_add(vtss_state_t     *vtss_state,
     FA_ACT_ENA_SET(CLM, X1_DP, action->dp_enable, action->dp);
     FA_ACT_ENA_SET(CLM, X1_DEI, action->dei_enable, action->dei);
     FA_ACT_ENA_SET(CLM, X1_PCP, action->pcp_enable, action->pcp);
+    FA_ACT_ENA_SET(CLM, X1_COSID, action->cosid_enable, action->cosid);
     FA_ACT_SET(CLM, X1_GVID_ADD_REPLACE_SEL, gvid_sel);
     FA_ACT_SET(CLM, X1_XVID_ADD_REPLACE_SEL, vid_sel);
     FA_ACT_SET(CLM, X1_VID_VAL, vid_val);

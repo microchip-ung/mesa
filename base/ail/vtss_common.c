@@ -370,6 +370,9 @@ static const char *const vtss_debug_group_name[VTSS_DEBUG_GROUP_COUNT] = {
     [VTSS_DEBUG_GROUP_SERDES] = "Serdes",
     [VTSS_DEBUG_GROUP_KR] = "KR",
     [VTSS_DEBUG_GROUP_MUX] = "MUX",
+#if defined(VTSS_FEATURE_ATS)
+    [VTSS_DEBUG_GROUP_ATS] = "ATS",
+#endif
 };
 
 BOOL vtss_debug_group_enabled(lmu_ss_t                      *ss,

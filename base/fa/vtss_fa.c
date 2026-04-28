@@ -434,6 +434,11 @@ vtss_rc vtss_cil_debug_info_print(struct vtss_state_s           *vtss_state,
     VTSS_RC(vtss_fa_hqos_debug_print(vtss_state, ss, info));
 #endif /* VTSS_FEATURE_HQOS */
 #endif
+#if VTSS_OPT_DEBUG_PRINT_ATS
+#if defined(VTSS_FEATURE_ATS)
+    VTSS_RC(vtss_fa_ats_debug_print(vtss_state, ss, info));
+#endif /* VTSS_FEATURE_ATS */
+#endif
 #if VTSS_OPT_DEBUG_PRINT_PACKET
     VTSS_RC(vtss_fa_packet_debug_print(vtss_state, ss, info));
 #endif
@@ -498,6 +503,10 @@ vtss_rc vtss_fa_init_groups(vtss_state_t *vtss_state, vtss_init_cmd_t cmd)
 #if defined(VTSS_FEATURE_HQOS)
     VTSS_RC(vtss_fa_hqos_init(vtss_state, cmd));
 #endif /* VTSS_FEATURE_HQOS */
+
+#if defined(VTSS_FEATURE_ATS)
+    VTSS_RC(vtss_fa_ats_init(vtss_state, cmd));
+#endif /* VTSS_FEATURE_ATS */
 
 #if defined(VTSS_FEATURE_TIMESTAMP)
     VTSS_RC(vtss_fa_ts_init(vtss_state, cmd));

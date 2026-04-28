@@ -159,6 +159,7 @@ typedef enum {
     MESA_DEBUG_GROUP_SERDES,    // Serdes Macroes
     MESA_DEBUG_GROUP_KR,        // 5G/10G/25G-KR
     MESA_DEBUG_GROUP_MUX,       // mux mode
+    MESA_DEBUG_GROUP_ATS,       // Asynchronous Traffic Shaping
 
     // New groups are added above this line
     MESA_DEBUG_GROUP_COUNT // Number of groups

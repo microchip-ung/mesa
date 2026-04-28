@@ -1002,6 +1002,7 @@ typedef struct {
     vtss_pcp_t      pcp;         // PCP value
     BOOL            dei_enable;  // Enable DEI classification
     vtss_dei_t      dei;         // DEI value
+    vtss_cosid_t    cosid;       // COSID classification
 #if defined(VTSS_FEATURE_MATCH_ID)
     u16 match_id;   // Match ID value for CPU frame Rx information
     u16 match_mask; // Match ID mask
@@ -1369,6 +1370,9 @@ typedef struct {
 #endif
 #if defined(VTSS_FEATURE_HQOS)
     vtss_hqos_id_t hqos_id; /**< HQOS classification. VTSS_HQOS_ID_NONE means no classification */
+#endif
+#if defined(VTSS_FEATURE_ATS)
+    vtss_ats_id_t ats_id; /**< ATS classification. VTSS_ATS_ID_NONE means no classification */
 #endif
 } vtss_iflow_conf_t;
 

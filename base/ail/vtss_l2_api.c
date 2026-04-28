@@ -3016,6 +3016,7 @@ vtss_rc vtss_vce_init(const vtss_inst_t inst, const vtss_vce_type_t type, vtss_v
     }
 
     vce->action.policy_no = VTSS_ACL_POLICY_NO_NONE;
+    vce->action.cosid = VTSS_COSID_NONE;
     return rc;
 }
 
@@ -4501,6 +4502,9 @@ vtss_rc vtss_iflow_alloc(const vtss_inst_t inst, vtss_iflow_id_t *const id)
             VTSS_MEMSET(conf, 0, sizeof(*conf));
 #if defined(VTSS_FEATURE_HQOS)
             conf->hqos_id = VTSS_HQOS_ID_NONE;
+#endif
+#if defined(VTSS_FEATURE_ATS)
+            conf->ats_id = VTSS_ATS_ID_NONE;
 #endif
 #if defined(VTSS_FEATURE_VOP)
             conf->voe_idx = VTSS_VOE_IDX_NONE;
@@ -6817,6 +6821,10 @@ vtss_rc vtss_cmn_vce_add(struct vtss_state_s    *vtss_state,
     action->dei_enable = vce->action.dei_enable;
     action->pcp = vce->action.pcp;
     action->dei = vce->action.dei;
+    if (vce->action.cosid != VTSS_COSID_NONE) {
+        action->cosid_enable = TRUE;
+        action->cosid = vce->action.cosid;
+    }
 #if defined(VTSS_FEATURE_MATCH_ID)
     action->match_id = vce->action.match_id;
     action->match_mask = vce->action.match_mask;
