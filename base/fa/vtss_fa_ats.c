@@ -11,7 +11,16 @@
 #define MIN_CIR_BPS 250000 // To ensure it can fit inside LRDC register 23 bits (~244 kbit/s)
 #define MAX_E2FD_NS ((1 << 29) - 1) // E2FD register is 29 bits (~536 ms)
 
-static vtss_rc fa_ats_stream_add(vtss_state_t *vtss_state, const vtss_ats_id_t ats_id)
+static vtss_rc fa_ats_stream_del(vtss_state_t *vtss_state, const vtss_ats_id_t ats_id)
+{
+    REG_WR(VTSS_ANA_AC_ATS_ATS_CFG(ats_id), VTSS_F_ANA_AC_ATS_ATS_CFG_RESET(1));
+    REG_WR(VTSS_ANA_AC_ATS_ATS_LRDC_CFG(ats_id), 0);
+    REG_WR(VTSS_ANA_AC_ATS_ATS_E2FD_CFG(ats_id), 0);
+    REG_WR(VTSS_ANA_AC_ATS_ATS_MAX_RES_CFG(ats_id), 0);
+    return VTSS_RC_OK;
+}
+
+static vtss_rc fa_ats_stream_set(vtss_state_t *vtss_state, const vtss_ats_id_t ats_id)
 {
     vtss_ats_conf_t *conf = &vtss_state->ats.conf[ats_id];
     uint64_t         lengthRecoveryDuration = 0ULL;
@@ -31,10 +40,15 @@ static vtss_rc fa_ats_stream_add(vtss_state_t *vtss_state, const vtss_ats_id_t a
         return VTSS_RC_ERROR;
     }
 
-    REG_WRM(VTSS_ANA_AC_ATS_ATS_CFG(ats_id),
-            VTSS_F_ANA_AC_ATS_ATS_CFG_ENABLE(conf->enable ? 1 : 0) |
-                VTSS_F_ANA_AC_ATS_ATS_CFG_GAP_VAL(conf->gap_val),
-            VTSS_M_ANA_AC_ATS_ATS_CFG_ENABLE | VTSS_M_ANA_AC_ATS_ATS_CFG_GAP_VAL);
+    if (conf->enable) {
+        REG_WRM(VTSS_ANA_AC_ATS_ATS_CFG(ats_id),
+                VTSS_F_ANA_AC_ATS_ATS_CFG_ENABLE(1) |
+                    VTSS_F_ANA_AC_ATS_ATS_CFG_GAP_VAL(conf->gap_val),
+                VTSS_M_ANA_AC_ATS_ATS_CFG_ENABLE | VTSS_M_ANA_AC_ATS_ATS_CFG_GAP_VAL);
+    } else {
+        fa_ats_stream_del(vtss_state, ats_id);
+        return VTSS_RC_OK;
+    }
 
     REG_WRM(VTSS_ANA_AC_ATS_ATS_LRDC_CFG(ats_id),
             VTSS_F_ANA_AC_ATS_ATS_LRDC_CFG_LRDC(lengthRecoveryDuration),
@@ -65,9 +79,9 @@ static vtss_rc fa_ats_stream_add(vtss_state_t *vtss_state, const vtss_ats_id_t a
     return VTSS_RC_OK;
 }
 
-vtss_rc vtss_cil_ats_stream_add(vtss_state_t *vtss_state, const vtss_ats_id_t ats_id)
+vtss_rc vtss_cil_ats_stream_set(vtss_state_t *vtss_state, const vtss_ats_id_t ats_id)
 {
-    return fa_ats_stream_add(vtss_state, ats_id);
+    return fa_ats_stream_set(vtss_state, ats_id);
 }
 
 static vtss_rc fa_ats_stream_get(vtss_state_t *vtss_state, const vtss_ats_id_t ats_id)
@@ -99,20 +113,6 @@ static vtss_rc fa_ats_stream_get(vtss_state_t *vtss_state, const vtss_ats_id_t a
 vtss_rc vtss_cil_ats_stream_get(vtss_state_t *vtss_state, const vtss_ats_id_t ats_id)
 {
     return fa_ats_stream_get(vtss_state, ats_id);
-}
-
-static vtss_rc fa_ats_stream_del(vtss_state_t *vtss_state, const vtss_ats_id_t ats_id)
-{
-    REG_WR(VTSS_ANA_AC_ATS_ATS_CFG(ats_id), VTSS_F_ANA_AC_ATS_ATS_CFG_RESET(1));
-    REG_WR(VTSS_ANA_AC_ATS_ATS_LRDC_CFG(ats_id), 0);
-    REG_WR(VTSS_ANA_AC_ATS_ATS_E2FD_CFG(ats_id), 0);
-    REG_WR(VTSS_ANA_AC_ATS_ATS_MAX_RES_CFG(ats_id), 0);
-    return VTSS_RC_OK;
-}
-
-vtss_rc vtss_cil_ats_stream_del(vtss_state_t *vtss_state, const vtss_ats_id_t ats_id)
-{
-    return fa_ats_stream_del(vtss_state, ats_id);
 }
 
 vtss_rc vtss_fa_ats_init(vtss_state_t *vtss_state, vtss_init_cmd_t cmd)

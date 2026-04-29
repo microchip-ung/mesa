@@ -33,15 +33,9 @@ mesa_rc mesa_ats_stream_get(const mesa_inst_t      inst,
 // inst [IN]     Target instance reference.
 // ats_id [IN]   ATS stream ID.
 // conf [IN]     ATS stream configuration structure.
-mesa_rc mesa_ats_stream_add(const mesa_inst_t            inst,
+mesa_rc mesa_ats_stream_set(const mesa_inst_t            inst,
                             const mesa_ats_id_t          ats_id,
                             const mesa_ats_conf_t *const conf) CAP(ATS);
-
-// Delete ATS stream configuration.
-//
-// inst [IN]     Target instance reference.
-// ats_id [IN]   ATS stream ID.
-mesa_rc mesa_ats_stream_del(const mesa_inst_t inst, const mesa_ats_id_t ats_id) CAP(ATS);
 
 #include <microchip/ethernet/hdr_end.h>
 #endif // MSCC_ETHERNET_SWITCH_API_ATS

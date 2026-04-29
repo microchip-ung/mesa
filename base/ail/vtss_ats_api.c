@@ -35,7 +35,7 @@ vtss_rc vtss_ats_stream_get(const vtss_inst_t      inst,
     return rc;
 }
 
-vtss_rc vtss_ats_stream_add(const vtss_inst_t            inst,
+vtss_rc vtss_ats_stream_set(const vtss_inst_t            inst,
                             const vtss_ats_id_t          ats_id,
                             const vtss_ats_conf_t *const conf)
 {
@@ -52,24 +52,8 @@ vtss_rc vtss_ats_stream_add(const vtss_inst_t            inst,
             rc = VTSS_RC_ERROR;
         } else {
             vtss_state->ats.conf[ats_id] = *conf;
-            rc = vtss_cil_ats_stream_add(vtss_state, ats_id);
+            rc = vtss_cil_ats_stream_set(vtss_state, ats_id);
         }
-    }
-    VTSS_EXIT();
-    return rc;
-}
-
-vtss_rc vtss_ats_stream_del(const vtss_inst_t inst, const vtss_ats_id_t ats_id)
-{
-    vtss_rc       rc = VTSS_RC_OK;
-    vtss_state_t *vtss_state;
-
-    VTSS_ENTER();
-    if ((rc = vtss_inst_check(inst, &vtss_state)) == VTSS_RC_OK &&
-        (rc = vtss_ats_id_check(ats_id)) == VTSS_RC_OK) {
-        vtss_ats_conf_t empty = {0};
-        vtss_state->ats.conf[ats_id] = empty;
-        rc = vtss_cil_ats_stream_del(vtss_state, ats_id);
     }
     VTSS_EXIT();
     return rc;

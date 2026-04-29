@@ -34,7 +34,7 @@ end
 def with_iflow_title(entry)
     cfg = entry[:cfg]
     parts = ["ats_id = #{cfg[:ats_id]}"]
-    parts << "hqos_id = #{cfg[:hqos_id]}" if cfg.key?(:hqos_id)
+    parts << "hqos_id = #{cfg[:hqos_id]}" if (cfg.key?(:hqos_id))
     entry.merge(txt: "IFLOW #{parts.join(', ')}")
 end
 
@@ -116,9 +116,9 @@ def stream_test_runner(t)
     cfg = fld_get(t, :cfg)
     chk = fld_get(t, :chk)
 
-    ats_stream_add(cfg)
+    ats_stream_set(cfg)
     ats_stream_get(cfg, chk)
-    ats_stream_traffic(cfg, chk) if chk.key?(:traffic)
+    ats_stream_traffic(cfg, chk) if (chk.key?(:traffic))
     ats_stream_del(cfg)
 end
 
@@ -137,7 +137,7 @@ def iflow_test_runner(t)
     iflow_id = $ts.dut.call("mesa_iflow_alloc")
 
     iflow = $ts.dut.call("mesa_iflow_conf_get", iflow_id)
-    t_e("Default ats_id should be 0xFF, got #{iflow["ats_id"]}") if iflow["ats_id"] != 0xFF
+    t_e("Default ats_id should be 0xFF, got #{iflow["ats_id"]}") if (iflow["ats_id"] != 0xFF)
 
     cfg.each { |k, v| iflow[k.to_s] = v }
     $ts.dut.call("mesa_iflow_conf_set", iflow_id, iflow)
@@ -147,7 +147,7 @@ def iflow_test_runner(t)
 
     iflow = $ts.dut.call("mesa_iflow_conf_get", iflow_id)
     cfg.each do |k, v|
-        t_e("Round-trip #{k}: expected #{v}, got #{iflow[k.to_s]}") if iflow[k.to_s] != v
+        t_e("Round-trip #{k}: expected #{v}, got #{iflow[k.to_s]}") if (iflow[k.to_s] != v)
     end
 end
 
@@ -221,7 +221,7 @@ def ats_verify_hsch_se(port)
     # Column order from vtss_fa_ats.c fa_debug_ats:
     #   PORT  SE  NEXT_LAYER  NEXT_IDX  NEXT_INP
     line = out.lines.find { |l| l =~ /^\s*#{port}\s+\d+\s+\d+\s+\d+\s+\d+\s*$/ }
-    if line.nil?
+    if (line.nil?)
         t_i("Port #{port}: no matching line in 'deb api ats act 5' output") # TODO: t_i or t_e
         return
     end
@@ -237,7 +237,7 @@ def ats_verify_hsch_se(port)
 end
 
 # ATS stream create
-def ats_stream_add(cfg)
+def ats_stream_set(cfg)
     ats_id = fld_get(cfg, :ats_id)
     conf = $ts.dut.call("mesa_ats_stream_get", ats_id)
 
@@ -247,7 +247,7 @@ def ats_stream_add(cfg)
     conf["cbs"] = fld_get(cfg, :cbs)
     conf["max_residence_time"] = fld_get(cfg, :mrt, 2_000_000)
     conf["gap_val"] = fld_get(cfg, :gap_val, 20)
-    $ts.dut.call("mesa_ats_stream_add", ats_id, conf)
+    $ts.dut.call("mesa_ats_stream_set", ats_id, conf)
 end
 
 # ATS stream read and verify
@@ -255,19 +255,19 @@ def ats_stream_get(cfg, chk)
     ats_id = fld_get(cfg, :ats_id)
     conf = $ts.dut.call("mesa_ats_stream_get", ats_id)
 
-    if chk.key?(:lrdc)
+    if (chk.key?(:lrdc))
         lrdc_expected = fld_get(chk, :lrdc)
         cir = conf["cir"]
         lrdc = cir > 0 ? (256 * 8 * 1_000_000_000 / cir) : 0
-        t_e("LRDC: expected #{lrdc_expected}, got #{lrdc}") if lrdc != lrdc_expected
+        t_e("LRDC: expected #{lrdc_expected}, got #{lrdc}") if (lrdc != lrdc_expected)
     end
 
-    if chk.key?(:e2fd)
+    if (chk.key?(:e2fd))
         e2fd_expected = fld_get(chk, :e2fd)
         cir = conf["cir"]
         cbs = conf["cbs"]
         e2fd = cir > 0 ? (1_000_000_000 * cbs / cir) : 0
-        t_e("E2FD: expected #{e2fd_expected}, got #{e2fd}") if e2fd != e2fd_expected
+        t_e("E2FD: expected #{e2fd_expected}, got #{e2fd}") if (e2fd != e2fd_expected)
     end
 end
 
@@ -277,12 +277,14 @@ def ats_stream_del(cfg)
 
     if (delete == true)
         ats_id = fld_get(cfg, :ats_id)
-        $ts.dut.call("mesa_ats_stream_del", ats_id)
+        conf = $ts.dut.call("mesa_ats_stream_get", ats_id)
+        conf["enable"] = false
+        $ts.dut.call("mesa_ats_stream_set", ats_id, conf)
 
         conf = $ts.dut.call("mesa_ats_stream_get", ats_id)
-        t_e("After del: enable should be false, got #{conf["enable"]}") if conf["enable"]
-        t_e("After del: cir should be 0, got #{conf["cir"]}")           if conf["cir"] != 0
-        t_e("After del: cbs should be 0, got #{conf["cbs"]}")           if conf["cbs"] != 0
+        t_e("After del: enable should be false, got #{conf["enable"]}") if (conf["enable"])
+        t_e("After del: cir should be 0, got #{conf["cir"]}")           if (conf["cir"] != 0)
+        t_e("After del: cbs should be 0, got #{conf["cbs"]}")           if (conf["cbs"] != 0)
     end
 end
 
@@ -302,7 +304,7 @@ test "ATS config check" do
     t_i("Enable ATS stream #{ats_id} on port #{port_no}")
     conf["enable"] = true
     conf["port_no"] = port_no
-    $ts.dut.call("mesa_ats_stream_add", ats_id, conf)
+    $ts.dut.call("mesa_ats_stream_set", ats_id, conf)
 
     t_i("Read back and verify enable is true")
     conf = $ts.dut.call("mesa_ats_stream_get", ats_id)
@@ -310,7 +312,7 @@ test "ATS config check" do
 
     t_i("Disable ATS stream #{ats_id}")
     conf["enable"] = false
-    $ts.dut.call("mesa_ats_stream_add", ats_id, conf)
+    $ts.dut.call("mesa_ats_stream_set", ats_id, conf)
 
     t_i("Read back and verify enable is false")
     conf = $ts.dut.call("mesa_ats_stream_get", ats_id)
@@ -330,7 +332,7 @@ test "ATS rejected on HQoS port" do
         conf = $ts.dut.call("mesa_ats_stream_get", ats_id)
         conf["enable"] = true
         conf["port_no"] = port_no
-        $ts.dut.call_err("mesa_ats_stream_add", ats_id, conf)
+        $ts.dut.call_err("mesa_ats_stream_set", ats_id, conf)
     ensure
         t_i("Restore port #{port_no} to Normal mode")
         $ts.dut.call("mesa_hqos_port_conf_set", port_no,

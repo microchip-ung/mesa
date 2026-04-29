@@ -12,9 +12,8 @@ typedef struct {
 
 vtss_rc vtss_ats_inst_create(struct vtss_state_s *vtss_state);
 
-vtss_rc vtss_cil_ats_stream_add(struct vtss_state_s *vtss_state, const vtss_ats_id_t ats_id);
+vtss_rc vtss_cil_ats_stream_set(struct vtss_state_s *vtss_state, const vtss_ats_id_t ats_id);
 vtss_rc vtss_cil_ats_stream_get(struct vtss_state_s *vtss_state, const vtss_ats_id_t ats_id);
-vtss_rc vtss_cil_ats_stream_del(struct vtss_state_s *vtss_state, const vtss_ats_id_t ats_id);
 
 #endif /* VTSS_FEATURE_ATS */
 

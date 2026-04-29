@@ -64,19 +64,9 @@ vtss_rc vtss_ats_stream_get(const vtss_inst_t      inst,
  *
  * \return Return code.
  **/
-vtss_rc vtss_ats_stream_add(const vtss_inst_t            inst,
+vtss_rc vtss_ats_stream_set(const vtss_inst_t            inst,
                             const vtss_ats_id_t          ats_id,
                             const vtss_ats_conf_t *const conf);
-
-/**
- * \brief Delete ATS stream configuration.
- *
- * \param inst [IN]     Target instance reference.
- * \param ats_id [IN]   ATS stream ID.
- *
- * \return Return code.
- **/
-vtss_rc vtss_ats_stream_del(const vtss_inst_t inst, const vtss_ats_id_t ats_id);
 
 #endif /* VTSS_FEATURE_ATS */
 
