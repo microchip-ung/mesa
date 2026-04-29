@@ -295,11 +295,11 @@ test "ATS config check" do
     ats_id = 0
     port_no = $ts.dut.port_list[0]
 
-    t_i("Get default ATS conf for scheduler #{ats_id}")
+    t_i("Get default ATS conf for stream #{ats_id}")
     conf = $ts.dut.call("mesa_ats_stream_get", ats_id)
     assert(conf["enable"] == false, "Default enable should be false")
 
-    t_i("Enable ATS scheduler #{ats_id} on port #{port_no}")
+    t_i("Enable ATS stream #{ats_id} on port #{port_no}")
     conf["enable"] = true
     conf["port_no"] = port_no
     $ts.dut.call("mesa_ats_stream_add", ats_id, conf)
@@ -308,7 +308,7 @@ test "ATS config check" do
     conf = $ts.dut.call("mesa_ats_stream_get", ats_id)
     assert(conf["enable"] == true, "Enable should be true after set")
 
-    t_i("Disable ATS scheduler #{ats_id}")
+    t_i("Disable ATS stream #{ats_id}")
     conf["enable"] = false
     $ts.dut.call("mesa_ats_stream_add", ats_id, conf)
 

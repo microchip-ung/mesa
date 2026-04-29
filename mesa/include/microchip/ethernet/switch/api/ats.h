@@ -7,11 +7,11 @@
 #include <microchip/ethernet/switch/api/types.h>
 #include <microchip/ethernet/hdr_start.h> // ALL INCLUDE ABOVE THIS LINE
 
-#define MESA_ATS_CNT 8 // Number of ATS schedulers per port
+#define MESA_ATS_CNT 8 // Number of ATS streams per port
 
-// ATS per-scheduler configuration
+// ATS per-stream configuration
 typedef struct {
-    mesa_bool_t    enable;             // Enable this ATS scheduler
+    mesa_bool_t    enable;             // Enable this ATS stream
     mesa_port_no_t port_no;            // Egress port bound to this ATS stream (must be Normal mode)
     uint64_t       cir;                // Committed Information Rate (bps)
     uint32_t       cbs;                // Committed Burst Size (bits)
@@ -19,28 +19,28 @@ typedef struct {
     uint32_t       gap_val;            // Inter-frame adjustment bytes (preamble+IFG, 6-bit)
 } mesa_ats_conf_t CAP(ATS);
 
-// Get ATS scheduler configuration.
+// Get ATS stream configuration.
 //
 // inst [IN]     Target instance reference.
-// ats_id [IN]   ATS scheduler ID.
-// conf [OUT]    ATS scheduler configuration structure.
+// ats_id [IN]   ATS stream ID.
+// conf [OUT]    ATS stream configuration structure.
 mesa_rc mesa_ats_stream_get(const mesa_inst_t      inst,
                             const mesa_ats_id_t    ats_id,
                             mesa_ats_conf_t *const conf) CAP(ATS);
 
-// Set ATS scheduler configuration.
+// Set ATS stream configuration.
 //
 // inst [IN]     Target instance reference.
-// ats_id [IN]   ATS scheduler ID.
-// conf [IN]     ATS scheduler configuration structure.
+// ats_id [IN]   ATS stream ID.
+// conf [IN]     ATS stream configuration structure.
 mesa_rc mesa_ats_stream_add(const mesa_inst_t            inst,
                             const mesa_ats_id_t          ats_id,
                             const mesa_ats_conf_t *const conf) CAP(ATS);
 
-// Delete ATS scheduler configuration.
+// Delete ATS stream configuration.
 //
 // inst [IN]     Target instance reference.
-// ats_id [IN]   ATS scheduler ID.
+// ats_id [IN]   ATS stream ID.
 mesa_rc mesa_ats_stream_del(const mesa_inst_t inst, const mesa_ats_id_t ats_id) CAP(ATS);
 
 #include <microchip/ethernet/hdr_end.h>

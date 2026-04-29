@@ -20,16 +20,16 @@ extern "C" {
 
 /* - Asynchronous Traffic Shaping ------------------------------------ */
 
-/** \brief ATS scheduler ID type */
+/** \brief ATS stream ID type */
 typedef uint8_t vtss_ats_id_t;
 
-/** \brief Number of ATS schedulers */
-#define VTSS_ATS_CNT 8 // Number of ATS schedulers per port
+/** \brief Number of ATS streams */
+#define VTSS_ATS_CNT 8 // Number of ATS streams per port
 
 /** \brief Special ATS ID value meaning "no ATS classification" */
 #define VTSS_ATS_ID_NONE 0xFF
 
-/** \brief ATS per-scheduler configuration */
+/** \brief ATS per-stream configuration */
 typedef struct {
     BOOL           enable;  /**< Enable this ATS stream */
     vtss_port_no_t port_no; /**< Egress port bound to this ATS stream. Must be in Normal mode. */
@@ -43,11 +43,11 @@ typedef struct {
 } vtss_ats_conf_t;
 
 /**
- * \brief Get ATS scheduler configuration.
+ * \brief Get ATS stream configuration.
  *
  * \param inst [IN]     Target instance reference.
- * \param ats_id [IN]   ATS scheduler ID.
- * \param conf [OUT]    ATS scheduler configuration structure.
+ * \param ats_id [IN]   ATS stream ID.
+ * \param conf [OUT]    ATS stream configuration structure.
  *
  * \return Return code.
  **/
@@ -56,11 +56,11 @@ vtss_rc vtss_ats_stream_get(const vtss_inst_t      inst,
                             vtss_ats_conf_t *const conf);
 
 /**
- * \brief Set ATS scheduler configuration.
+ * \brief Set ATS stream configuration.
  *
  * \param inst [IN]     Target instance reference.
- * \param ats_id [IN]   ATS scheduler ID.
- * \param conf [IN]     ATS scheduler configuration structure.
+ * \param ats_id [IN]   ATS stream ID.
+ * \param conf [IN]     ATS stream configuration structure.
  *
  * \return Return code.
  **/
@@ -69,10 +69,10 @@ vtss_rc vtss_ats_stream_add(const vtss_inst_t            inst,
                             const vtss_ats_conf_t *const conf);
 
 /**
- * \brief Delete ATS scheduler configuration.
+ * \brief Delete ATS stream configuration.
  *
  * \param inst [IN]     Target instance reference.
- * \param ats_id [IN]   ATS scheduler ID.
+ * \param ats_id [IN]   ATS stream ID.
  *
  * \return Return code.
  **/
