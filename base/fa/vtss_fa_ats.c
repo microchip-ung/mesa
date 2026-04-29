@@ -26,6 +26,16 @@ static vtss_rc fa_ats_stream_set(vtss_state_t *vtss_state, const vtss_ats_id_t a
     uint64_t         lengthRecoveryDuration = 0ULL;
     uint64_t         emptyToFullDuration = 0ULL;
 
+    if (conf->enable) {
+        REG_WRM(VTSS_ANA_AC_ATS_ATS_CFG(ats_id),
+                VTSS_F_ANA_AC_ATS_ATS_CFG_ENABLE(1) |
+                    VTSS_F_ANA_AC_ATS_ATS_CFG_GAP_VAL(conf->gap_val),
+                VTSS_M_ANA_AC_ATS_ATS_CFG_ENABLE | VTSS_M_ANA_AC_ATS_ATS_CFG_GAP_VAL);
+    } else {
+        fa_ats_stream_del(vtss_state, ats_id);
+        return VTSS_RC_OK;
+    }
+
     if (conf->cir && conf->cir < MIN_CIR_BPS) {
         VTSS_E("CIR %u bps is below minimum 250 kbps", conf->cir);
         return VTSS_RC_ERROR;
@@ -38,16 +48,6 @@ static vtss_rc fa_ats_stream_set(vtss_state_t *vtss_state, const vtss_ats_id_t a
         VTSS_E("E2FD %llu ns exceeds register max %llu ns (CBS too large for CIR)",
                emptyToFullDuration, MAX_E2FD_NS);
         return VTSS_RC_ERROR;
-    }
-
-    if (conf->enable) {
-        REG_WRM(VTSS_ANA_AC_ATS_ATS_CFG(ats_id),
-                VTSS_F_ANA_AC_ATS_ATS_CFG_ENABLE(1) |
-                    VTSS_F_ANA_AC_ATS_ATS_CFG_GAP_VAL(conf->gap_val),
-                VTSS_M_ANA_AC_ATS_ATS_CFG_ENABLE | VTSS_M_ANA_AC_ATS_ATS_CFG_GAP_VAL);
-    } else {
-        fa_ats_stream_del(vtss_state, ats_id);
-        return VTSS_RC_OK;
     }
 
     REG_WRM(VTSS_ANA_AC_ATS_ATS_LRDC_CFG(ats_id),
