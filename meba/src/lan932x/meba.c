@@ -240,6 +240,7 @@ static mesa_rc lan932x_reset(meba_inst_t inst, meba_reset_point_t reset)
         inst->phy_device_cnt = board->port_cnt;
         meba_phy_driver_init(inst);
         break;
+    case MEBA_ENTRY_PHY_SET: break;
     }
     return rc;
 }

@@ -2556,11 +2556,20 @@ static vtss_rc fa_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
 /* EIO alternate mode numbers for HSIO_ALT.
  * Source: gpio_map.tcl (authoritative).
  *   0=GPIO, 1=T1S-A, 2=MII, 3=RMII-A, 4=RMII-B, 5=T1S-B, 6=RGMII */
-#define HB_MII_EIO_ALT       2U                            /* MII (mode 2) */
-#define HB_RGMII_EIO_ALT     6U                            /* RGMII (mode 6) */
-#define HB_RMII_EIO_ALT      3U                            /* RMII primary A-pinout (mode 3) */
-#define HB_T1S_A_EIO_ALT     1U                            /* T1S primary A-pinout (mode 1) */
-#define HB_T1S_B_EIO_ALT     5U                            /* T1S alternate B-pinout (mode 5) */
+#define HB_MII_EIO_ALT   2U /* MII (mode 2) */
+#define HB_RGMII_EIO_ALT 6U /* RGMII (mode 6) */
+#define HB_RMII_EIO_ALT  3U /* RMII primary A-pinout (mode 3) */
+#define HB_T1S_A_EIO_ALT 1U /* T1S primary A-pinout (mode 1) */
+#define HB_T1S_B_EIO_ALT 5U /* T1S alternate B-pinout (mode 5) */
+
+/* HSIO_ALT/HSIO_ALT1 register names differ between FPGA and silicon reg files. */
+#if defined(VTSS_OPT_FPGA)
+#define HB_HSIO_ALT(ri)  VTSS_HSIO_WRAP_HSIO_ALT(ri)
+#define HB_HSIO_ALT1(ri) VTSS_HSIO_WRAP_HSIO_ALT1(ri)
+#else
+#define HB_HSIO_ALT(ri)  VTSS_HSIOWRAP_HSIO_ALT(ri)
+#define HB_HSIO_ALT1(ri) VTSS_HSIOWRAP_HSIO_ALT1(ri)
+#endif
 
 /* EIO pin masks for OA3P-0..3 (chip ports 4..7) via HSIO_ALT (EIO0-31).
  * TX and ED pins only; RX uses fixed VBAT18 pads T1S_RX0..3.
@@ -2668,15 +2677,13 @@ static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
         /* Program HSIO_ALT for EIO0-31 */
         if (eio_mask != 0U) {
             for (u32 ri = 0U; ri < 3U; ri++) {
-                REG_WRM(VTSS_HSIO_WRAP_HSIO_ALT(ri), ((eio_mode >> ri) & 1U) ? eio_mask : 0U,
-                        eio_mask);
+                REG_WRM(HB_HSIO_ALT(ri), ((eio_mode >> ri) & 1U) ? eio_mask : 0U, eio_mask);
             }
         }
         /* Program HSIO_ALT1 for EIO32-35 */
         if (eio1_mask != 0U) {
             for (u32 ri = 0U; ri < 3U; ri++) {
-                REG_WRM(VTSS_HSIO_WRAP_HSIO_ALT1(ri), ((eio1_mode >> ri) & 1U) ? eio1_mask : 0U,
-                        eio1_mask);
+                REG_WRM(HB_HSIO_ALT1(ri), ((eio1_mode >> ri) & 1U) ? eio1_mask : 0U, eio1_mask);
             }
         }
         return VTSS_RC_OK;
@@ -2687,8 +2694,7 @@ static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
         if (vtss_state->port.conf[port_no].if_type == VTSS_PORT_INTERFACE_OA3P) {
             u32 eio_mask = (p == 16U) ? HB_OA3P6_EIO_MASK : HB_OA3P7_EIO_MASK;
             for (u32 ri = 0U; ri < 3U; ri++) {
-                REG_WRM(VTSS_HSIO_WRAP_HSIO_ALT(ri),
-                        ((HB_T1S_A_EIO_ALT >> ri) & 1U) ? eio_mask : 0U, eio_mask);
+                REG_WRM(HB_HSIO_ALT(ri), ((HB_T1S_A_EIO_ALT >> ri) & 1U) ? eio_mask : 0U, eio_mask);
             }
         }
         return VTSS_RC_OK;
@@ -2740,7 +2746,7 @@ static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
         /* Configure EIO mux: route TX and ED pins to T1S alternate function.
          * Mode is encoded as 3 bits across HSIO_ALT[0..2], one bit per reg. */
         for (u32 ri = 0U; ri < 3U; ri++) {
-            REG_WRM(VTSS_HSIO_WRAP_HSIO_ALT(ri), ((eio_mode >> ri) & 1U) ? eio_mask : 0U, eio_mask);
+            REG_WRM(HB_HSIO_ALT(ri), ((eio_mode >> ri) & 1U) ? eio_mask : 0U, eio_mask);
         }
         break;
     }
