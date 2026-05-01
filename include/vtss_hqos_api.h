@@ -98,16 +98,21 @@ typedef struct {
 /**< The maximum number of HQoS entries on a port (non-priority + priority) */
 #if defined(VTSS_ARCH_LAN932X)
 #define VTSS_HQOS_PORT_ENTRY_MAX 192
-#else // Default
+#if defined(VTSS_OPT_FPGA)
+#define VTSS_HQOS_ID_MAX 8 // The maximum number of HQoS profile ID
+#else
+#define VTSS_HQOS_ID_MAX 64 // The maximum number of HQoS profile ID
+#endif                      /* VTSS_OPT_FPGA */
+#else                       // Default
 #define VTSS_HQOS_PORT_ENTRY_MAX 256
-#endif /* VTSS_ARCH_LAN932X */
+#define VTSS_HQOS_ID_MAX         1023 // The maximum number of HQoS profile ID
+#endif                                /* VTSS_ARCH_LAN932X */
 
 #if defined(VTSS_ARCH_SPARX5)
 #define VTSS_HQOS_PORT_PRIORITY_ENTRY_MAX 64
 #else
 #define VTSS_HQOS_PORT_PRIORITY_ENTRY_MAX (VTSS_HSCH_L1_INPUT_CNT)
-#endif
-#define VTSS_HQOS_ID_MAX 1023 // The maximum number of HQoS profile ID
+#endif /* VTSS_ARCH_SPARX5 */
 
 /**
  * \brief Add or set HQoS entry.

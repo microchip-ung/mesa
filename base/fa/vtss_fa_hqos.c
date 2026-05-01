@@ -151,7 +151,7 @@
 #define ALL_PORT_CNT       (RT_CHIP_PORTS_ALL)
 #define FRONT_PORT_CNT     (RT_CHIP_PORT_CPU)
 #define FRONT_CPU_PORT_CNT (FRONT_PORT_CNT + 2)
-#define HQOS_QGRP_CNT      (1U << RT_HSCH_QGRP_CNT_WIDTH)
+#define HQOS_QGRP_CNT      (FA_QGRP_CNT)
 
 #define HQOS_L0_INPUT_CNT (VTSS_HSCH_L0_INPUT_CNT)
 #define HQOS_L1_INPUT_CNT (VTSS_HSCH_L1_INPUT_CNT)
@@ -1201,7 +1201,18 @@ vtss_rc vtss_cil_hqos_add(vtss_state_t                 *vtss_state,
         L0_USED_BF_SET(vport_used, vport, 1);
 
         // Configure QGRP on this port to generate VPORT
+#if defined(VTSS_ARCH_LAN932X)
+        {
+            uint16_t qgrp = vtss_cil_l2_qgrp_ref(vtss_state, FA_QGRP_OWNER_HQOS, hqos_id);
+            if (qgrp == 0U) {
+                VTSS_E("QGRP pool drained, failed to assign HQOS id = %u", hqos_id);
+                return VTSS_RC_ERROR;
+            }
+            REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(qgrp));
+        }
+#else
         REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(hqos_id + 1));
+#endif
         REG_WR(VTSS_XQS_QMAP_VPORT_TBL(0, chip_port),
                VTSS_F_XQS_QMAP_VPORT_TBL_QMAP_VPORT_VAL(vport));
 
@@ -1316,7 +1327,13 @@ vtss_rc vtss_cil_hqos_del(vtss_state_t        *vtss_state,
     }
 
     // Configure QGRP to point to Unknown VPORT and SE
+#if defined(VTSS_ARCH_LAN932X)
+    REG_WR(VTSS_XQS_MAP_CFG_CFG,
+           VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(vtss_cil_l2_qgrp_find(vtss_state, FA_QGRP_OWNER_HQOS,
+                                                                    hqos_id)));
+#else
     REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(hqos_id + 1));
+#endif
     REG_WR(VTSS_XQS_QMAP_VPORT_TBL(0, chip_port),
            VTSS_F_XQS_QMAP_VPORT_TBL_QMAP_VPORT_VAL(hier->unknown_vport));
     REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(hier->unknown_vport));
@@ -1326,6 +1343,9 @@ vtss_rc vtss_cil_hqos_del(vtss_state_t        *vtss_state,
     REG_WR(VTSS_XQS_QMAP_QOS_SIZE(0), VTSS_F_XQS_QMAP_QOS_SIZE_QMAP_QOS_SIZE(0));
 #endif
     REG_WR(VTSS_XQS_QMAP_SE_TBL(0), VTSS_F_XQS_QMAP_SE_TBL_QMAP_SE_VAL(hier->unknown_l0_se));
+#if defined(VTSS_ARCH_LAN932X)
+    vtss_cil_l2_qgrp_unref(vtss_state, FA_QGRP_OWNER_HQOS, hqos_id);
+#endif
 
     // Free L0 SE and VPORT
     (void)free_l0_se(vtss_state, chip_port, hier_se->se);
@@ -1375,7 +1395,14 @@ vtss_rc vtss_cil_hqos_qmap_refresh(vtss_state_t *vtss_state, vtss_hqos_id_t hqos
                 l0_se = hier->l0_ses[i].se;
 
                 // Re-write QMAP for this hqos_id
+#if defined(VTSS_ARCH_LAN932X)
+                REG_WR(VTSS_XQS_MAP_CFG_CFG,
+                       VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(vtss_cil_l2_qgrp_find(vtss_state,
+                                                                                FA_QGRP_OWNER_HQOS,
+                                                                                hqos_id)));
+#else
                 REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(hqos_id + 1));
+#endif
                 REG_WR(VTSS_XQS_QMAP_VPORT_TBL(0, chip_port),
                        VTSS_F_XQS_QMAP_VPORT_TBL_QMAP_VPORT_VAL(vport));
                 REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(vport));

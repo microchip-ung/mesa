@@ -151,6 +151,7 @@
 #define RT_ALT_LDST_PIN              5U
 #define RT_ALT_PPS_PIN               4U
 #define RT_TOD_ACC_PIN               7U // The last PTP pin is used for TOD access
+#define RT_ANA_L2_QGRP_IDX_VAL       7U
 #endif
 
 #if defined(VTSS_ARCH_LAN932X)
@@ -180,7 +181,11 @@
 #define RT_ALT_PPS_PIN               4U
 #define RT_TOD_ACC_PIN               7U // The last PTP pin is used for TOD access
 #define RT_XQS_QMAP_VPORT_VAL        9U
-#define RT_ANA_L2_QGRP_IDX_VAL       10U
+#if defined(VTSS_OPT_FPGA)
+#define RT_ANA_L2_QGRP_IDX_VAL 3U
+#else
+#define RT_ANA_L2_QGRP_IDX_VAL 6U
+#endif
 #endif
 
 // Buffer cell size
@@ -769,14 +774,42 @@ vtss_rc vtss_fa_ats_debug_print(vtss_state_t                  *vtss_state,
                                 const vtss_debug_info_t *const info);
 #endif /* VTSS_FEATURE_ATS */
 
+/* L2 variables */
+#define FA_QGRP_CNT (1U << RT_HSCH_QGRP_CNT_WIDTH)
+
+typedef enum {
+    FA_QGRP_OWNER_NONE = 0,
+
+    FA_QGRP_OWNER_OT = 1,
+    FA_QGRP_OWNER_HQOS = 2,
+    FA_QGRP_OWNER_ATS = 3,
+
+    FA_QGRP_OWNER_MAX_COUNT
+} vtss_fa_qgrp_owner_t;
+
+typedef struct {
+    vtss_fa_qgrp_owner_t owner;
+    uint32_t             key;
+    uint32_t             ref_cnt;
+} vtss_fa_qgrp_slot_t;
+
 /* L2 functions */
-vtss_rc vtss_fa_l2_init(vtss_state_t *vtss_state, vtss_init_cmd_t cmd);
-u32     vtss_fa_vtss_pgid(const vtss_state_t *const vtss_state, u32 pgid);
-vtss_rc vtss_fa_vlan_update(vtss_state_t *vtss_state, vtss_vid_t vid);
-vtss_rc vtss_fa_rb_port_update(vtss_state_t *vtss_state, vtss_port_no_t port_no);
-vtss_rc vtss_fa_l2_debug_print(vtss_state_t                  *vtss_state,
-                               lmu_ss_t                      *ss,
-                               const vtss_debug_info_t *const info);
+vtss_rc  vtss_fa_l2_init(vtss_state_t *vtss_state, vtss_init_cmd_t cmd);
+u32      vtss_fa_vtss_pgid(const vtss_state_t *const vtss_state, u32 pgid);
+vtss_rc  vtss_fa_vlan_update(vtss_state_t *vtss_state, vtss_vid_t vid);
+vtss_rc  vtss_fa_rb_port_update(vtss_state_t *vtss_state, vtss_port_no_t port_no);
+vtss_rc  vtss_fa_l2_debug_print(vtss_state_t                  *vtss_state,
+                                lmu_ss_t                      *ss,
+                                const vtss_debug_info_t *const info);
+uint16_t vtss_cil_l2_qgrp_find(vtss_state_t        *vtss_state,
+                               vtss_fa_qgrp_owner_t qgrp_owner,
+                               uint32_t             key);
+uint16_t vtss_cil_l2_qgrp_ref(vtss_state_t        *vtss_state,
+                              vtss_fa_qgrp_owner_t qgrp_owner,
+                              uint32_t             key);
+vtss_rc  vtss_cil_l2_qgrp_unref(vtss_state_t        *vtss_state,
+                                vtss_fa_qgrp_owner_t qgrp_owner,
+                                uint32_t             key);
 
 /* L3 functions */
 vtss_rc vtss_fa_l3_init(vtss_state_t *vtss_state, vtss_init_cmd_t cmd);

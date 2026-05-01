@@ -657,13 +657,18 @@ vtss_rc vtss_fa_vlan_update(vtss_state_t *vtss_state, vtss_vid_t vid)
                VTSS_F_ANA_L3_QGRP_CFG_QGRP_OAM_TYPE(0));
 #endif
 #if defined(VTSS_FEATURE_HQOS)
+#if defined(VTSS_ARCH_LAN932X)
+    REG_WR(VTSS_ANA_L3_QGRP_CFG(vid),
+           VTSS_F_ANA_L3_QGRP_CFG_QGRP_IDX(vtss_cil_l2_qgrp_find(vtss_state, FA_QGRP_OWNER_HQOS,
+                                                                 e->hqos_id)) |
+               VTSS_F_ANA_L3_QGRP_CFG_QGRP_OAM_TYPE(0));
+    // Re-write QMAP entries for VID hqos_id to fix indirect table aliasing on HB
+    VTSS_RC(vtss_cil_hqos_qmap_refresh(vtss_state, e->hqos_id));
+#else
     REG_WR(VTSS_ANA_L3_QGRP_CFG(vid),
            VTSS_F_ANA_L3_QGRP_CFG_QGRP_IDX((e->hqos_id == VTSS_HQOS_ID_NONE) ? 0
                                                                              : (e->hqos_id + 1)) |
                VTSS_F_ANA_L3_QGRP_CFG_QGRP_OAM_TYPE(0));
-#if defined(VTSS_ARCH_LAN932X)
-    // Re-write QMAP entries for VID hqos_id to fix indirect table aliasing on HB
-    VTSS_RC(vtss_cil_hqos_qmap_refresh(vtss_state, e->hqos_id));
 #endif
 #endif
 
@@ -901,6 +906,103 @@ static u16 fa_psfp_sfid(const vtss_psfp_filter_id_t id) { return (id + 1U); }
 #if defined(VTSS_FEATURE_QOS_BUM_POLICER)
 static u16 fa_bum_pol_id(const vtss_bum_policer_id_t id) { return (id + 1U); }
 #endif
+// Shared QGRP pool for ANA_L2_QGRP_CFG classification across OT/HQOS/ATS
+static vtss_fa_qgrp_slot_t qgrp_pool[FA_QGRP_CNT];
+
+static struct {
+    vtss_fa_qgrp_owner_t owner;
+    uint32_t             key;
+} qgrp_isdx_binding[VTSS_SDX_CNT + 1];
+
+uint16_t vtss_cil_l2_qgrp_find(vtss_state_t        *vtss_state,
+                               vtss_fa_qgrp_owner_t qgrp_owner,
+                               uint32_t             key)
+{
+    uint16_t i = 0U;
+
+    if (qgrp_owner == FA_QGRP_OWNER_NONE) {
+        return 0U;
+    }
+
+    for (i = 1U; i < FA_QGRP_CNT; i++) {
+        if (qgrp_pool[i].ref_cnt != 0U && qgrp_pool[i].owner == qgrp_owner &&
+            qgrp_pool[i].key == key) {
+            return i;
+        }
+    }
+
+    return 0U;
+}
+
+// Look up or allocate a QGRP slot for (owner, key)
+uint16_t vtss_cil_l2_qgrp_ref(vtss_state_t        *vtss_state,
+                              vtss_fa_qgrp_owner_t qgrp_owner,
+                              uint32_t             key)
+{
+    uint16_t i = 0U;
+    uint16_t slot = 0U;
+
+    if (qgrp_owner == FA_QGRP_OWNER_NONE) {
+        return 0U;
+    }
+
+    slot = vtss_cil_l2_qgrp_find(vtss_state, qgrp_owner, key);
+    if (slot != 0U) {
+        qgrp_pool[slot].ref_cnt++;
+        return slot;
+    }
+
+    if (qgrp_owner == FA_QGRP_OWNER_ATS) {
+        for (i = FA_QGRP_CNT - 1U; i >= 1U; i--) {
+            if (qgrp_pool[i].ref_cnt == 0U) {
+                slot = i;
+                break;
+            }
+        }
+    } else {
+        for (i = 1U; i < FA_QGRP_CNT; i++) {
+            if (qgrp_pool[i].ref_cnt == 0U) {
+                slot = i;
+                break;
+            }
+        }
+    }
+
+    if (slot == 0U) {
+        VTSS_E("QGRP pool drained (owner=%u key=%u)", qgrp_owner, key);
+        return 0U;
+    }
+
+    qgrp_pool[slot].owner = qgrp_owner;
+    qgrp_pool[slot].key = key;
+    qgrp_pool[slot].ref_cnt = 1U;
+    return slot;
+}
+
+// Drop a reference on (owner, key). When refcnt reaches 0 the slot is returned to the pool.
+vtss_rc vtss_cil_l2_qgrp_unref(vtss_state_t        *vtss_state,
+                               vtss_fa_qgrp_owner_t qgrp_owner,
+                               uint32_t             key)
+{
+    uint16_t slot;
+
+    if (qgrp_owner == FA_QGRP_OWNER_NONE) {
+        return VTSS_RC_OK;
+    }
+
+    slot = vtss_cil_l2_qgrp_find(vtss_state, qgrp_owner, key);
+    if (slot == 0U) {
+        VTSS_E("QGRP unref of missing entry (owner=%u key=%u)", qgrp_owner, key);
+        return VTSS_RC_ERROR;
+    }
+
+    qgrp_pool[slot].ref_cnt--;
+    if (qgrp_pool[slot].ref_cnt == 0U) {
+        qgrp_pool[slot].owner = FA_QGRP_OWNER_NONE;
+        qgrp_pool[slot].key = 0U;
+    }
+    return VTSS_RC_OK;
+}
 
 #if defined(VTSS_FEATURE_XFLOW)
 vtss_rc vtss_cil_l2_iflow_conf_set(struct vtss_state_s *vtss_state, const vtss_iflow_id_t id)
@@ -933,22 +1035,55 @@ vtss_rc vtss_cil_l2_iflow_conf_set(struct vtss_state_s *vtss_state, const vtss_i
 #endif
     REG_WR(VTSS_ANA_L2_MISC_CFG(isdx), val);
 
-#if defined(VTSS_FEATURE_QOS_OT)
-    REG_WR(VTSS_ANA_L2_QGRP_CFG(isdx), VTSS_F_ANA_L2_QGRP_CFG_QGRP_ENA(conf->ot ? 1 : 0) |
-                                           VTSS_F_ANA_L2_QGRP_CFG_QGRP_IDX(1) |
-                                           VTSS_F_ANA_L2_QGRP_CFG_QGRP_OAM_TYPE(0));
-#endif
-#if defined(VTSS_FEATURE_HQOS)
-    REG_WR(VTSS_ANA_L2_QGRP_CFG(isdx),
-           VTSS_F_ANA_L2_QGRP_CFG_QGRP_ENA((conf->hqos_id == VTSS_HQOS_ID_NONE) ? 0 : 1) |
-               VTSS_F_ANA_L2_QGRP_CFG_QGRP_IDX((conf->hqos_id == VTSS_HQOS_ID_NONE)
-                                                   ? 0
-                                                   : (conf->hqos_id + 1)) |
-               VTSS_F_ANA_L2_QGRP_CFG_QGRP_OAM_TYPE(0));
 #if defined(VTSS_ARCH_LAN932X)
+    // Resolve the QGRP classification via the shared ticket pool
+    {
+        vtss_fa_qgrp_owner_t new_owner = FA_QGRP_OWNER_NONE;
+        uint32_t             new_key = 0U;
+        uint16_t             qgrp_idx = 0U;
+
+#if defined(VTSS_FEATURE_HQOS)
+        if (conf->hqos_id != VTSS_HQOS_ID_NONE) {
+            new_owner = FA_QGRP_OWNER_HQOS;
+            new_key = conf->hqos_id;
+        }
+#endif
+#if defined(VTSS_FEATURE_ATS)
+        if (new_owner == FA_QGRP_OWNER_NONE && conf->ats_id != VTSS_ATS_ID_NONE) {
+            new_owner = FA_QGRP_OWNER_ATS;
+            new_key = conf->ats_id / 8U;
+        }
+#endif
+#if defined(VTSS_FEATURE_QOS_OT)
+        if (new_owner == FA_QGRP_OWNER_NONE && conf->ot) {
+            new_owner = FA_QGRP_OWNER_OT;
+            new_key = 0U;
+        }
+#endif
+
+        // Release the prior binding for this ISDX
+        VTSS_RC(vtss_cil_l2_qgrp_unref(vtss_state, qgrp_isdx_binding[isdx].owner,
+                                       qgrp_isdx_binding[isdx].key));
+        qgrp_isdx_binding[isdx].owner = FA_QGRP_OWNER_NONE;
+        qgrp_isdx_binding[isdx].key = 0U;
+
+        if (new_owner != FA_QGRP_OWNER_NONE) {
+            qgrp_idx = vtss_cil_l2_qgrp_ref(vtss_state, new_owner, new_key);
+            if (qgrp_idx == 0U) {
+                return VTSS_RC_ERROR;
+            }
+            qgrp_isdx_binding[isdx].owner = new_owner;
+            qgrp_isdx_binding[isdx].key = new_key;
+        }
+
+        REG_WR(VTSS_ANA_L2_QGRP_CFG(isdx),
+               VTSS_F_ANA_L2_QGRP_CFG_QGRP_ENA(new_owner != FA_QGRP_OWNER_NONE ? 1 : 0) |
+                   VTSS_F_ANA_L2_QGRP_CFG_QGRP_IDX(qgrp_idx) |
+                   VTSS_F_ANA_L2_QGRP_CFG_QGRP_OAM_TYPE(0));
+    }
+#if defined(VTSS_FEATURE_HQOS)
     // Re-write QMAP entries for IFLOW hqos_id to fix indirect table aliasing on HB
     VTSS_RC(vtss_cil_hqos_qmap_refresh(vtss_state, conf->hqos_id));
-#endif
 #endif
 #if defined(VTSS_FEATURE_ATS)
     {
@@ -961,15 +1096,23 @@ vtss_rc vtss_cil_l2_iflow_conf_set(struct vtss_state_s *vtss_state, const vtss_i
 #endif
         REG_WR(VTSS_ANA_L2_TSN_ATS_CFG(isdx),
                VTSS_F_ANA_L2_TSN_ATS_CFG_TSN_ATSID(ats_id == VTSS_ATS_ID_NONE ? 0 : ats_id));
-
-        if (ats_id != VTSS_ATS_ID_NONE) {
-            // QGRP selects which ATS scheduler group this ISDX feeds
-            REG_WR(VTSS_ANA_L2_QGRP_CFG(isdx), VTSS_F_ANA_L2_QGRP_CFG_QGRP_ENA(1) |
-                                                   VTSS_F_ANA_L2_QGRP_CFG_QGRP_IDX(ats_id / 8) |
-                                                   VTSS_F_ANA_L2_QGRP_CFG_QGRP_OAM_TYPE(0));
-        }
     }
 #endif
+#else /* VTSS_ARCH_LAN932X */
+#if defined(VTSS_FEATURE_QOS_OT)
+    REG_WR(VTSS_ANA_L2_QGRP_CFG(isdx), VTSS_F_ANA_L2_QGRP_CFG_QGRP_ENA(conf->ot ? 1 : 0) |
+                                           VTSS_F_ANA_L2_QGRP_CFG_QGRP_IDX(1) |
+                                           VTSS_F_ANA_L2_QGRP_CFG_QGRP_OAM_TYPE(0));
+#endif
+#if defined(VTSS_FEATURE_HQOS)
+    REG_WR(VTSS_ANA_L2_QGRP_CFG(isdx),
+           VTSS_F_ANA_L2_QGRP_CFG_QGRP_ENA((conf->hqos_id == VTSS_HQOS_ID_NONE) ? 0 : 1) |
+               VTSS_F_ANA_L2_QGRP_CFG_QGRP_IDX((conf->hqos_id == VTSS_HQOS_ID_NONE)
+                                                   ? 0
+                                                   : (conf->hqos_id + 1)) |
+               VTSS_F_ANA_L2_QGRP_CFG_QGRP_OAM_TYPE(0));
+#endif
+#endif /* VTSS_ARCH_LAN932X */
 
     /* DLB/ISDX mappings */
     VTSS_RC(vtss_cil_l2_isdx_update(vtss_state, sdx));
@@ -4254,6 +4397,11 @@ static vtss_rc fa_l2_port_map_set(vtss_state_t *vtss_state)
 static vtss_rc fa_l2_init(vtss_state_t *vtss_state)
 {
     u32 isdx;
+
+#if defined(VTSS_ARCH_LAN932X)
+    VTSS_MEMSET(qgrp_pool, 0, sizeof(qgrp_pool));
+    VTSS_MEMSET(qgrp_isdx_binding, 0, sizeof(qgrp_isdx_binding));
+#endif
 
     // Disable ISDX based QGRP classification
     for (isdx = 0U; isdx < (VTSS_SDX_CNT + 1U); isdx++) {
