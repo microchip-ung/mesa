@@ -789,13 +789,14 @@ typedef enum {
 } vtss_fa_qgrp_owner_t;
 
 /* L2 functions */
-vtss_rc  vtss_fa_l2_init(vtss_state_t *vtss_state, vtss_init_cmd_t cmd);
-u32      vtss_fa_vtss_pgid(const vtss_state_t *const vtss_state, u32 pgid);
-vtss_rc  vtss_fa_vlan_update(vtss_state_t *vtss_state, vtss_vid_t vid);
-vtss_rc  vtss_fa_rb_port_update(vtss_state_t *vtss_state, vtss_port_no_t port_no);
-vtss_rc  vtss_fa_l2_debug_print(vtss_state_t                  *vtss_state,
-                                lmu_ss_t                      *ss,
-                                const vtss_debug_info_t *const info);
+vtss_rc vtss_fa_l2_init(vtss_state_t *vtss_state, vtss_init_cmd_t cmd);
+u32     vtss_fa_vtss_pgid(const vtss_state_t *const vtss_state, u32 pgid);
+vtss_rc vtss_fa_vlan_update(vtss_state_t *vtss_state, vtss_vid_t vid);
+vtss_rc vtss_fa_rb_port_update(vtss_state_t *vtss_state, vtss_port_no_t port_no);
+vtss_rc vtss_fa_l2_debug_print(vtss_state_t                  *vtss_state,
+                               lmu_ss_t                      *ss,
+                               const vtss_debug_info_t *const info);
+#if defined(FA_QGRP_SUPPORT)
 uint16_t vtss_cil_l2_qgrp_find(vtss_state_t        *vtss_state,
                                vtss_fa_qgrp_owner_t qgrp_owner,
                                uint32_t             key);
@@ -805,6 +806,7 @@ uint16_t vtss_cil_l2_qgrp_ref(vtss_state_t        *vtss_state,
 vtss_rc  vtss_cil_l2_qgrp_unref(vtss_state_t        *vtss_state,
                                 vtss_fa_qgrp_owner_t qgrp_owner,
                                 uint32_t             key);
+#endif /* FA_QGRP_SUPPORT */
 
 /* L3 functions */
 vtss_rc vtss_fa_l3_init(vtss_state_t *vtss_state, vtss_init_cmd_t cmd);
