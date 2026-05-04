@@ -5,18 +5,19 @@
 #define MSCC_ETHERNET_SWITCH_API_ATS
 
 #include <microchip/ethernet/switch/api/types.h>
+#include <microchip/ethernet/switch/api/port_list.h>
 #include <microchip/ethernet/hdr_start.h> // ALL INCLUDE ABOVE THIS LINE
 
 #define MESA_ATS_CNT 8 // Number of ATS streams per port
 
 // ATS per-stream configuration
 typedef struct {
-    mesa_bool_t    enable;             // Enable this ATS stream
-    mesa_port_no_t port_no;            // Egress port bound to this ATS stream (must be Normal mode)
-    uint64_t       cir;                // Committed Information Rate (bps)
-    uint32_t       cbs;                // Committed Burst Size (bits)
-    uint32_t       max_residence_time; // Max Residence Time (nano-sec)
-    uint32_t       gap_val;            // Inter-frame adjustment bytes (preamble+IFG, 6-bit)
+    mesa_bool_t      enable;    // Enable this ATS stream
+    mesa_port_list_t port_list; // Egress ports bound to this ATS stream (must be Normal mode)
+    uint64_t         cir;       // Committed Information Rate (bps)
+    uint32_t         cbs;       // Committed Burst Size (bits)
+    uint32_t         max_residence_time; // Max Residence Time (nano-sec)
+    uint32_t         gap_val;            // Inter-frame adjustment bytes (preamble+IFG, 6-bit)
 } mesa_ats_conf_t CAP(ATS);
 
 // Get ATS stream configuration.

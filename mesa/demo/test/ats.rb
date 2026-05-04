@@ -27,6 +27,7 @@ def with_stream_title(entry)
     parts = ["ATS stream: cir = #{fmt_bps(cfg[:cir])}, cbs = #{cfg[:cbs]}"]
     parts << "mrt = #{cfg[:mrt]}" if (cfg[:mrt] != nil)
     parts << "and Verify SE" if (cfg[:verify_hsch_se] == true)
+    parts << "multi-egress #{cfg[:eg_idx_list]}" if (cfg[:eg_idx_list])
     entry.merge(txt: parts.join(', '))
 end
 
@@ -57,8 +58,8 @@ stream_test_table =
     }),
 
     with_stream_title({
-        cfg: {ats_id: 0, cir: 10_000_000, cbs: 10_000, del: true, verify_hsch_se: true},
-        chk: {lrdc: 204_800, e2fd: 1_000_000, traffic: {}},
+        cfg: {ats_id: 0, cir: 10_000_000, cbs: 10_000, del: true, verify_hsch_se: true, eg_idx_list: [1, 2, 3]},
+        chk: {lrdc: 204_800, e2fd: 1_000_000, traffic: {sec: 5, size: 64, eg_idx_list: [1, 2, 3]}},
     }),
 
     with_stream_title({
@@ -162,14 +163,13 @@ def ats_stream_traffic(cfg, chk)
 
     traffic = fld_get(chk, :traffic)
     ig_idx = fld_get(traffic, :ig_idx, 0)
-    eg_idx = fld_get(traffic, :eg_idx, 1)
+    eg_idx_list = fld_get(traffic, :eg_idx_list, [fld_get(traffic, :eg_idx, 1)])
     size = fld_get(traffic, :size, 1000)
     sec = fld_get(traffic, :sec, 1)
     etolerance = fld_get(traffic, :etolerance, 5)
     data_rate = fld_get(traffic, :data_rate, false) # TODO: Do something about data_rate/frame_rate
 
     ingress_port = $ts.dut.port_list[ig_idx]
-    egress_port = $ts.dut.port_list[eg_idx]
     $ts.dut.run("mesa-cmd port flow control #{ingress_port + 1} disable")
     sleep 2
 
@@ -194,20 +194,24 @@ def ats_stream_traffic(cfg, chk)
     # $ts.dut.run("mesa-cmd deb api vxlat act 3") # Dump VCAP / ISDX
 
     # Verify ATS was directed to the expected HSCH L0 SE for the egress port.
-    ats_verify_hsch_se(egress_port) if (fld_get(cfg, :verify_hsch_se, false) == true)
+    if (fld_get(cfg, :verify_hsch_se, false) == true)
+        eg_idx_list.each { |eg_idx| ats_verify_hsch_se($ts.dut.port_list[eg_idx]) }
+    end
 
     erate = [cir, 1_000_000_000].min
 
-    $ts.dut.call("mesa_port_counters_clear", ingress_port)
-
     begin
-        t_i("ATS traffic: ats_id=#{ats_id} cir=#{fmt_bps(cir)} " \
-            "erate=#{fmt_bps(erate)} size=#{size} sec=#{sec} data_rate=#{data_rate}")
-        check_rate({ig: [ig_idx], eg: eg_idx, size: size, sec: sec,
-                    erate: [erate], etolerance: [etolerance], data_rate: data_rate})
+        eg_idx_list.each do |eg_idx|
+            egress_port = $ts.dut.port_list[eg_idx]
+            $ts.dut.call("mesa_port_counters_clear", ingress_port)
+            t_i("ATS traffic: ats_id=#{ats_id} eg_idx=#{eg_idx} (port #{egress_port}) " \
+                "cir=#{fmt_bps(cir)} erate=#{fmt_bps(erate)} size=#{size} sec=#{sec} data_rate=#{data_rate}")
+            check_rate({ig: [ig_idx], eg: eg_idx, size: size, sec: sec,
+                        erate: [erate], etolerance: [etolerance], data_rate: data_rate})
+            discards = $ts.dut.call("mesa_port_counters_get", ingress_port)["bridge"]["dot1dTpPortInDiscards"]
+            t_i("ATS discards (ingress port #{ingress_port}, eg #{egress_port}): dot1dTpPortInDiscards=#{discards}")
+        end
     ensure
-        discards = $ts.dut.call("mesa_port_counters_get", ingress_port)["bridge"]["dot1dTpPortInDiscards"]
-        t_i("ATS discards (ingress port #{ingress_port}): dot1dTpPortInDiscards=#{discards}")
         $ts.dut.call("mesa_vce_del", vce_id)
     end
 end
@@ -241,8 +245,13 @@ def ats_stream_set(cfg)
     ats_id = fld_get(cfg, :ats_id)
     conf = $ts.dut.call("mesa_ats_stream_get", ats_id)
 
+    eg_idx_list = fld_get(cfg, :eg_idx_list, nil)
+    ports = eg_idx_list ?
+                eg_idx_list.map { |i| $ts.dut.port_list[i] } :
+                [fld_get(cfg, :port_no, $ts.dut.port_list[0])]
+
     conf["enable"] = true
-    conf["port_no"] = fld_get(cfg, :port_no, $ts.dut.port_list[0])
+    conf["port_list"] = ports.join(",")
     conf["cir"] = fld_get(cfg, :cir)
     conf["cbs"] = fld_get(cfg, :cbs)
     conf["max_residence_time"] = fld_get(cfg, :mrt, 2_000_000)
@@ -254,6 +263,13 @@ end
 def ats_stream_get(cfg, chk)
     ats_id = fld_get(cfg, :ats_id)
     conf = $ts.dut.call("mesa_ats_stream_get", ats_id)
+
+    eg_idx_list = fld_get(cfg, :eg_idx_list, nil)
+    if (eg_idx_list)
+        expected = eg_idx_list.map { |i| $ts.dut.port_list[i] }.sort
+        got = conf["port_list"].to_s.split(",").map(&:to_i).sort
+        t_e("port_list: expected #{expected}, got #{got}") if (got != expected)
+    end
 
     if (chk.key?(:lrdc))
         lrdc_expected = fld_get(chk, :lrdc)
@@ -303,7 +319,7 @@ test "ATS config check" do
 
     t_i("Enable ATS stream #{ats_id} on port #{port_no}")
     conf["enable"] = true
-    conf["port_no"] = port_no
+    conf["port_list"] = "#{port_no}"
     $ts.dut.call("mesa_ats_stream_set", ats_id, conf)
 
     t_i("Read back and verify enable is true")
@@ -331,7 +347,7 @@ test "ATS rejected on HQoS port" do
     begin
         conf = $ts.dut.call("mesa_ats_stream_get", ats_id)
         conf["enable"] = true
-        conf["port_no"] = port_no
+        conf["port_list"] = "#{port_no}"
         $ts.dut.call_err("mesa_ats_stream_set", ats_id, conf)
     ensure
         t_i("Restore port #{port_no} to Normal mode")

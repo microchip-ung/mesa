@@ -224,8 +224,6 @@
 #define RT_HSCH_MAX_RATE_QSHP_GROUP_2 6553550U
 #define RT_HSCH_MAX_RATE_QSHP_GROUP_3 10485680U
 #endif
-#define RT_HSCH_QMAP_VPORT_WIDTH (RT_XQS_QMAP_VPORT_VAL)
-#define RT_HSCH_QGRP_CNT_WIDTH   (RT_ANA_L2_QGRP_IDX_VAL)
 #if defined(VTSS_ARCH_SPARX5)
 #define SE_PERIOD 8U
 #endif
@@ -243,6 +241,11 @@
 #define LA_HSCH_TAS_SE(port, ot)                                                                   \
     (((ot) != 0) ? (FA_HSCH_L0_OT_SE((port))) : (RT_HSCH_L0_SES + (port)))
 #define LA_HSCH_L0_SE(port, queue) ((32U * (port)) + (4U * (queue)))
+
+#if defined(VTSS_FEATURE_HQOS) || defined(VTSS_FEATURE_QOS_OT) || defined(VTSS_FEATURE_ATS)
+#define FA_QGRP_SUPPORT
+#define FA_QGRP_CNT (1U << RT_ANA_L2_QGRP_IDX_VAL)
+#endif
 
 // TAS constants
 #define RT_TAS_NUMBER_OF_LISTS             VTSS_TAS_NUMBER_OF_LISTS
@@ -775,8 +778,6 @@ vtss_rc vtss_fa_ats_debug_print(vtss_state_t                  *vtss_state,
 #endif /* VTSS_FEATURE_ATS */
 
 /* L2 variables */
-#define FA_QGRP_CNT (1U << RT_HSCH_QGRP_CNT_WIDTH)
-
 typedef enum {
     FA_QGRP_OWNER_NONE = 0,
 
@@ -786,12 +787,6 @@ typedef enum {
 
     FA_QGRP_OWNER_MAX_COUNT
 } vtss_fa_qgrp_owner_t;
-
-typedef struct {
-    vtss_fa_qgrp_owner_t owner;
-    uint32_t             key;
-    uint32_t             ref_cnt;
-} vtss_fa_qgrp_slot_t;
 
 /* L2 functions */
 vtss_rc  vtss_fa_l2_init(vtss_state_t *vtss_state, vtss_init_cmd_t cmd);

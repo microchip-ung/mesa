@@ -62,8 +62,8 @@ static vtss_rc fa_ats_stream_set(vtss_state_t *vtss_state, const vtss_ats_id_t a
             VTSS_F_ANA_AC_ATS_ATS_MAX_RES_CFG_MAX_RES(conf->max_residence_time),
             VTSS_M_ANA_AC_ATS_ATS_MAX_RES_CFG_MAX_RES);
 
-    VTSS_D("ats_id = %u, enable = %u, port_no = %u, cir = %u, cbs = %u, mrt = %u", ats_id,
-           conf->enable, conf->port_no, conf->cir, conf->cbs, conf->max_residence_time);
+    VTSS_D("ats_id = %u, enable = %u, cir = %u, cbs = %u, mrt = %u", ats_id, conf->enable,
+           conf->cir, conf->cbs, conf->max_residence_time);
 
     uint32_t lrdc_readback;
     REG_RD(VTSS_ANA_AC_ATS_ATS_LRDC_CFG(ats_id), &lrdc_readback);
@@ -157,12 +157,28 @@ static vtss_rc fa_debug_ats(vtss_state_t                  *vtss_state,
 
     if (!info->has_action || ail_act) {
         vtss_debug_print_header(ss, "ATS AIL configuration");
-        pr("%-6s  %-6s  %-7s  %-12s  %-8s  %-6s\n", "ID", "ENABLE", "PORT", "CIR (bps)", "CBS (B)",
-           "MRT");
+        pr("%-6s  %-6s  %-20s  %-12s  %-8s  %-6s\n", "ID", "ENABLE", "PORTS", "CIR (bps)",
+           "CBS (B)", "MRT");
         for (i = 0; i < VTSS_ATS_CNT; i++) {
             vtss_ats_conf_t *c = &vtss_state->ats.conf[i];
-            pr("%-6u  %-6u  %-7u  %-12u  %-8u  %-6u\n", i, c->enable, c->port_no, c->cir, c->cbs,
-               c->max_residence_time);
+            lmu_fmt_buf_t    port_buf;
+            u32              p, printed = 0U;
+            const char      *delim = "";
+
+            lmu_fmt_buf_init(&port_buf);
+            for (p = 0U; p < VTSS_PORT_ARRAY_SIZE; p++) {
+                if (!c->port_list[p]) {
+                    continue;
+                }
+                LMU_SS_FMT(&port_buf.ss, "%s%u", delim, p);
+                delim = ",";
+                printed++;
+            }
+            if (printed == 0U) {
+                LMU_SS_FMT(&port_buf.ss, "-");
+            }
+            pr("%-6u  %-6u  %-20s  %-12u  %-8u  %-6u\n", i, c->enable, &port_buf.s[0], c->cir,
+               c->cbs, c->max_residence_time);
         }
         pr(DEBUG_BREAK_LINE);
     }

@@ -31,8 +31,10 @@ typedef uint8_t vtss_ats_id_t;
 
 /** \brief ATS per-stream configuration */
 typedef struct {
-    BOOL           enable;  /**< Enable this ATS stream */
-    vtss_port_no_t port_no; /**< Egress port bound to this ATS stream. Must be in Normal mode. */
+    BOOL enable;                          /**< Enable this ATS stream */
+    BOOL port_list[VTSS_PORT_ARRAY_SIZE]; /**< Egress ports bound to this ATS stream.
+                                  Bit N set binds port N to this stream, port must be in Normal
+                                  mode. */
     uint64_t cir; /**< Committed Information Rate (bps): the "bandwidth" allocated to the steam */
     uint32_t
         cbs; /**< Committed Burst Size (bits): the maximum amount of data to hold in the bucket */

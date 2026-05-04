@@ -44,13 +44,24 @@ vtss_rc vtss_ats_stream_set(const vtss_inst_t            inst,
 
     VTSS_ENTER();
     if ((rc = vtss_inst_check(inst, &vtss_state)) == VTSS_RC_OK &&
-        (rc = vtss_ats_id_check(ats_id)) == VTSS_RC_OK &&
-        (rc = vtss_port_no_check(vtss_state, conf->port_no)) == VTSS_RC_OK) {
-        if (vtss_state->hqos.port_conf[conf->port_no].sch_mode == VTSS_HQOS_SCH_MODE_HIERARCHICAL) {
-            VTSS_E("ats_id %u: port %u is in HQoS Hierarchical mode. ATS requires Normal mode",
-                   ats_id, conf->port_no);
-            rc = VTSS_RC_ERROR;
-        } else {
+        (rc = vtss_ats_id_check(ats_id)) == VTSS_RC_OK) {
+        vtss_port_no_t port_no;
+
+        for (port_no = VTSS_PORT_NO_START; port_no < VTSS_PORT_ARRAY_SIZE; port_no++) {
+            if (!conf->port_list[port_no]) {
+                continue;
+            }
+            if ((rc = vtss_port_no_check(vtss_state, port_no)) != VTSS_RC_OK) {
+                break;
+            }
+            if (vtss_state->hqos.port_conf[port_no].sch_mode == VTSS_HQOS_SCH_MODE_HIERARCHICAL) {
+                VTSS_E("ats_id %u: port %u is in HQoS Hierarchical mode. ATS requires Normal mode",
+                       ats_id, port_no);
+                rc = VTSS_RC_ERROR;
+                break;
+            }
+        }
+        if (rc == VTSS_RC_OK) {
             vtss_state->ats.conf[ats_id] = *conf;
             rc = vtss_cil_ats_stream_set(vtss_state, ats_id);
         }

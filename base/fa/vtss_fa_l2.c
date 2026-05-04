@@ -907,12 +907,20 @@ static u16 fa_psfp_sfid(const vtss_psfp_filter_id_t id) { return (id + 1U); }
 static u16 fa_bum_pol_id(const vtss_bum_policer_id_t id) { return (id + 1U); }
 #endif
 // Shared QGRP pool for ANA_L2_QGRP_CFG classification across OT/HQOS/ATS
-static vtss_fa_qgrp_slot_t qgrp_pool[FA_QGRP_CNT];
-
-static struct {
+#if defined(FA_QGRP_SUPPORT)
+typedef struct {
     vtss_fa_qgrp_owner_t owner;
     uint32_t             key;
-} qgrp_isdx_binding[VTSS_SDX_CNT + 1];
+    uint32_t             ref_cnt;
+} vtss_fa_qgrp_slot_t;
+
+typedef struct {
+    vtss_fa_qgrp_owner_t owner;
+    uint32_t             key;
+} vtss_qgrp_binding_t;
+
+static vtss_fa_qgrp_slot_t qgrp_pool[FA_QGRP_CNT];
+static vtss_qgrp_binding_t qgrp_isdx_binding[VTSS_SDX_CNT + 1];
 
 uint16_t vtss_cil_l2_qgrp_find(vtss_state_t        *vtss_state,
                                vtss_fa_qgrp_owner_t qgrp_owner,
@@ -1003,6 +1011,7 @@ vtss_rc vtss_cil_l2_qgrp_unref(vtss_state_t        *vtss_state,
     }
     return VTSS_RC_OK;
 }
+#endif /* FA_QGRP_SUPPORT */
 
 #if defined(VTSS_FEATURE_XFLOW)
 vtss_rc vtss_cil_l2_iflow_conf_set(struct vtss_state_s *vtss_state, const vtss_iflow_id_t id)
@@ -1061,6 +1070,7 @@ vtss_rc vtss_cil_l2_iflow_conf_set(struct vtss_state_s *vtss_state, const vtss_i
         }
 #endif
 
+#if defined(FA_QGRP_SUPPORT)
         // Release the prior binding for this ISDX
         VTSS_RC(vtss_cil_l2_qgrp_unref(vtss_state, qgrp_isdx_binding[isdx].owner,
                                        qgrp_isdx_binding[isdx].key));
@@ -1080,6 +1090,7 @@ vtss_rc vtss_cil_l2_iflow_conf_set(struct vtss_state_s *vtss_state, const vtss_i
                VTSS_F_ANA_L2_QGRP_CFG_QGRP_ENA(new_owner != FA_QGRP_OWNER_NONE ? 1 : 0) |
                    VTSS_F_ANA_L2_QGRP_CFG_QGRP_IDX(qgrp_idx) |
                    VTSS_F_ANA_L2_QGRP_CFG_QGRP_OAM_TYPE(0));
+#endif /* FA_QGRP_SUPPORT */
     }
 #if defined(VTSS_FEATURE_HQOS)
     // Re-write QMAP entries for IFLOW hqos_id to fix indirect table aliasing on HB
@@ -4398,7 +4409,7 @@ static vtss_rc fa_l2_init(vtss_state_t *vtss_state)
 {
     u32 isdx;
 
-#if defined(VTSS_ARCH_LAN932X)
+#if defined(FA_QGRP_SUPPORT)
     VTSS_MEMSET(qgrp_pool, 0, sizeof(qgrp_pool));
     VTSS_MEMSET(qgrp_isdx_binding, 0, sizeof(qgrp_isdx_binding));
 #endif
