@@ -640,6 +640,9 @@ typedef enum {
     MESA_MIIM_CONTROLLER_1 = 1,    // MIIM controller 1
     MESA_MIIM_CONTROLLER_2 = 2,    // MIIM controller 2
     MESA_MIIM_CONTROLLER_3 = 3,    // MIIM controller 3
+    MESA_MIIM_CONTROLLER_4 = 4,    // MIIM controller 4
+    MESA_MIIM_CONTROLLER_5 = 5,    // MIIM controller 5
+    MESA_MIIM_CONTROLLER_6 = 6,    // MIIM controller 6
     MESA_MIIM_CONTROLLERS,         // Number of MIIM controllers
     MESA_MIIM_CONTROLLER_NONE = -1 // Unassigned MIIM controller
 } mesa_miim_controller_t;

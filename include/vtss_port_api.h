@@ -21,11 +21,16 @@ typedef enum {
     VTSS_MIIM_CONTROLLER_0 = 0, /**< MIIM controller 0 */
     VTSS_MIIM_CONTROLLER_1 = 1, /**< MIIM controller 1 */
 #endif
-#if defined(VTSS_ARCH_JAGUAR_2) || defined(VTSS_ARCH_SPARX5)
+#if defined(VTSS_ARCH_JAGUAR_2) || defined(VTSS_ARCH_SPARX5) || defined(VTSS_ARCH_LAN932X)
     VTSS_MIIM_CONTROLLER_2 = 2, /**< MIIM controller 2 */
 #endif
-#if defined(VTSS_ARCH_SPARX5)
+#if defined(VTSS_ARCH_SPARX5) || defined(VTSS_ARCH_LAN932X)
     VTSS_MIIM_CONTROLLER_3 = 3, /**< MIIM controller 3 */
+#endif
+#if defined(VTSS_ARCH_LAN932X)
+    VTSS_MIIM_CONTROLLER_4 = 4, /**< MIIM controller 4 */
+    VTSS_MIIM_CONTROLLER_5 = 5, /**< MIIM controller 5 */
+    VTSS_MIIM_CONTROLLER_6 = 6, /**< MIIM controller 6 */
 #endif
     VTSS_MIIM_CONTROLLERS,         /**< Number of MIIM controllers */
     VTSS_MIIM_CONTROLLER_NONE = -1 /**< Unassigned MIIM controller */

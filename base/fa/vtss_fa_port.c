@@ -1003,9 +1003,16 @@ static vtss_rc fa_miim_cmd(vtss_state_t          *vtss_state,
     switch (miim_controller) {
     case VTSS_MIIM_CONTROLLER_0: i = 0U; break;
     case VTSS_MIIM_CONTROLLER_1: i = 1U; break;
-#if defined(VTSS_ARCH_SPARX5)
-    case VTSS_MIIM_CONTROLLER_2: i = 2; break;
-    case VTSS_MIIM_CONTROLLER_3: i = 3; break;
+#if defined(VTSS_ARCH_JAGUAR_2) || defined(VTSS_ARCH_SPARX5) || defined(VTSS_ARCH_LAN932X)
+    case VTSS_MIIM_CONTROLLER_2: i = 2U; break;
+#endif
+#if defined(VTSS_ARCH_SPARX5) || defined(VTSS_ARCH_LAN932X)
+    case VTSS_MIIM_CONTROLLER_3: i = 3U; break;
+#endif
+#if defined(VTSS_ARCH_LAN932X)
+    case VTSS_MIIM_CONTROLLER_4: i = 4U; break;
+    case VTSS_MIIM_CONTROLLER_5: i = 5U; break;
+    case VTSS_MIIM_CONTROLLER_6: i = 6U; break;
 #endif
     default:
         VTSS_E("illegal miim_controller: %d", miim_controller);
