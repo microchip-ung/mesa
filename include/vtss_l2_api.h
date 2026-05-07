@@ -1230,6 +1230,10 @@ vtss_rc vtss_dlb_policer_status_get(const vtss_inst_t                inst,
 // Number of BUM policer instances
 #if defined(VTSS_ARCH_JAGUAR_2_C) || defined(VTSS_ARCH_SPARX5)
 #define VTSS_BUM_POLICER_CNT 1023U
+#elif defined(VTSS_OPT_FPGA)
+#define VTSS_BUM_POLICER_CNT 15U
+#elif defined(VTSS_ARCH_LAN932X)
+#define VTSS_BUM_POLICER_CNT 63U
 #else
 #define VTSS_BUM_POLICER_CNT 127U
 #endif

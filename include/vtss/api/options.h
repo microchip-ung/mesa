@@ -386,8 +386,8 @@
 
 // VTSS_ARCH_LAN969X specific features
 #if defined(VTSS_ARCH_LAN969X)
-#define VTSS_FEATURE_SERDES_PRBS_TEST       /**< PRBS test for SerDes */
-#define VTSS_FEATURE_REDBOX /**< PRP/HSR RedBox */
+#define VTSS_FEATURE_SERDES_PRBS_TEST /**< PRBS test for SerDes */
+#define VTSS_FEATURE_REDBOX           /**< PRP/HSR RedBox */
 #endif
 
 #if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAN932X)
