@@ -1201,6 +1201,11 @@ vtss_rc vtss_cil_ts_status_change(struct vtss_state_s *vtss_state, vtss_port_no_
         rx_delay = 0U;
         tx_delay = 0U;
         break;
+    case VTSS_PORT_INTERFACE_OA3P:
+    case VTSS_PORT_INTERFACE_INTERNAL_T1:
+        /* Internal T1 Phys, TBD */
+        break;
+
     default:
         rc = VTSS_RC_ERROR;
         VTSS_E("unsupported interface: %u", interface);
@@ -1276,6 +1281,10 @@ vtss_rc vtss_cil_ts_status_change(struct vtss_state_s *vtss_state, vtss_port_no_
             rx_delay += (2000U * 1000U);
             tx_delay += (2000U * 1000U);
         }
+        break;
+    case VTSS_PORT_INTERFACE_OA3P:
+    case VTSS_PORT_INTERFACE_INTERNAL_T1:
+        /* Internal T1 Phys, TBD */
         break;
 
     default: VTSS_D("MISRA NON empty default"); break;

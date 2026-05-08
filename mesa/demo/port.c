@@ -2243,6 +2243,22 @@ static void port_init(meba_inst_t inst)
                                                        : MESA_SPEED_2500M;
             pc->autoneg = 1;
             break;
+        case MESA_PORT_INTERFACE_OA3P:
+            /* 10BASE-T1S via external PHY (e.g. LAN866x). Route through the CU
+             * path so meba_phy_reset/meba_phy_conf_set reach the PHY driver. */
+            entry->media_type = MSCC_PORT_TYPE_CU;
+            pc->speed = MESA_SPEED_10M;
+            break;
+        case MESA_PORT_INTERFACE_INTERNAL_T1:
+            /* Internal 100/1000BASE-T1 PHY; driver handled by chip-internal MEPA */
+            entry->media_type = MSCC_PORT_TYPE_CU;
+            pc->speed = (cap & MEBA_PORT_CAP_1G_FDX) ? MESA_SPEED_1G : MESA_SPEED_100M;
+            break;
+        case MESA_PORT_INTERFACE_RMII:
+            /* RMII: 10/100M only */
+            entry->media_type = MSCC_PORT_TYPE_CU;
+            pc->speed = MESA_SPEED_100M;
+            break;
         default: T_E("unknown if_type on port %u", port_no); break;
         }
         if ((entry->media_type == MSCC_PORT_TYPE_CU) || (cap & MEBA_PORT_CAP_VTSS_10G_PHY)) {
