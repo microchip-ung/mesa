@@ -304,8 +304,8 @@ meba_inst_t meba_initialize(size_t callouts_size, const meba_board_interface_t *
     // The name and target are fetched from the application (through MESA
     // capabilities)
     if ((inst = meba_state_alloc(callouts,
-                                 "LAN932X",           // Default name
-                                 MESA_TARGET_LAN9321, // Default target
+                                 "LAN932X",            // Default name
+                                 MESA_TARGET_LAN93240, // Default target
                                  sizeof(*board))) == NULL) {
         return NULL;
     }
@@ -315,7 +315,7 @@ meba_inst_t meba_initialize(size_t callouts_size, const meba_board_interface_t *
 
     board->type = BOARD_TYPE_LAN932X_FPGA;
     inst->props.board_type = board->type;
-    inst->props.target = MESA_TARGET_LAN9321;
+    inst->props.target = MESA_TARGET_LAN93240;
     board->port = (lan932x_port_info_t *)calloc(18, sizeof(lan932x_port_info_t));
     if (board->port == NULL) {
         fprintf(stderr, "Port table malloc failure\n");

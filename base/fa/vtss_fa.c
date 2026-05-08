@@ -556,10 +556,13 @@ static u32 fa_target_bw(vtss_state_t *vtss_state)
     case VTSS_TARGET_LAN9698:       u = 102000U; break;
     // Laika:
     case VTSS_TARGET_P64H: u = 240000U; break;
-    case VTSS_TARGET_LAN9321:
-    case VTSS_TARGET_LAN9322:
-        // TBD
-        u = 10000U;
+    // Hallberg:
+    case VTSS_TARGET_LAN93240:
+    case VTSS_TARGET_LAN93241:
+    case VTSS_TARGET_LAN93220:
+    case VTSS_TARGET_LAN93221:
+        // TBD set it high to allow test
+        u = 100000U;
         break;
     default: u = 0U; break;
     }
@@ -808,8 +811,10 @@ static vtss_rc fa_core_clock_config(vtss_state_t *vtss_state)
         }
         break;
 
-    case VTSS_TARGET_LAN9321:
-    case VTSS_TARGET_LAN9322:
+    case VTSS_TARGET_LAN93240:
+    case VTSS_TARGET_LAN93241:
+    case VTSS_TARGET_LAN93220:
+    case VTSS_TARGET_LAN93221:
         // TBD
         break;
 
@@ -1031,6 +1036,10 @@ static vtss_rc vtss_fa_verify_target(vtss_state_t *vtss_state)
 #if defined(VTSS_ARCH_SPARX5)
     return VTSS_RC_OK;
 #else
+#if defined(VTSS_OPT_FPGA)
+    // TBD (To allow SKU testing)
+    return VTSS_RC_OK;
+#endif
     vtss_rc rc = VTSS_RC_ERROR;
     u32     part = vtss_state->misc.chip_id.part_number;
     u32     chip_id = part;
@@ -1128,9 +1137,30 @@ static vtss_rc vtss_fa_verify_target(vtss_state_t *vtss_state)
             rc = VTSS_RC_OK;
         }
         break;
-    case VTSS_TARGET_LAN9321:
-    case VTSS_TARGET_LAN9322: rc = VTSS_RC_OK; break;
-    default:                  VTSS_E("Target (%x) not supported", vtss_state->create.target); break;
+    case VTSS_TARGET_LAN93240: // Hallberg SKU1, TFBGA-228, 2x10G SerDes
+        if (chip_id == (u32)VTSS_TARGET_LAN93240) {
+            rc = VTSS_RC_OK;
+        }
+        break;
+    case VTSS_TARGET_LAN93241: // Hallberg SKU2, TQFP-128, 2x10G SerDes
+        if (chip_id == (u32)VTSS_TARGET_LAN93241) {
+            rc = VTSS_RC_OK;
+        }
+        break;
+    case VTSS_TARGET_LAN93220: // Hallberg SKU3, TQFP-128, 2x5G SerDes, 4x 100BT1
+        // LAN93241 silicon is a superset of LAN93220 and may run this target.
+        if (chip_id == (u32)VTSS_TARGET_LAN93220 || chip_id == (u32)VTSS_TARGET_LAN93241) {
+            rc = VTSS_RC_OK;
+        }
+        break;
+    case VTSS_TARGET_LAN93221: // Hallberg SKU4, TQFP-128, 2x1G SerDes, 3x 100BT1
+        // LAN93220 and LAN93241 silicon are supersets of LAN93221 and may run this target.
+        if (chip_id == (u32)VTSS_TARGET_LAN93221 || chip_id == (u32)VTSS_TARGET_LAN93220 ||
+            chip_id == (u32)VTSS_TARGET_LAN93241) {
+            rc = VTSS_RC_OK;
+        }
+        break;
+    default: VTSS_E("Target (%x) not supported", vtss_state->create.target); break;
     }
 
     if (rc == VTSS_RC_ERROR) {
@@ -2821,8 +2851,10 @@ static vtss_rc fa_feature_init(vtss_state_t *vtss_state)
         vtss_state->vtss_features[FEATURE_REDBOX] = TRUE;
         break;
 
-    case VTSS_TARGET_LAN9321:
-    case VTSS_TARGET_LAN9322:
+    case VTSS_TARGET_LAN93240:
+    case VTSS_TARGET_LAN93241:
+    case VTSS_TARGET_LAN93220:
+    case VTSS_TARGET_LAN93221:
         vtss_state->vtss_features[FEATURE_MAC_INDEX_TABLE] = TRUE;
         vtss_state->vtss_features[FEATURE_QOS_FRAME_PREEMPTION] = TRUE;
         vtss_state->vtss_features[FEATURE_SYNCE] = TRUE;

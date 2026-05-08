@@ -581,8 +581,10 @@ vtss_rc vtss_inst_create(const vtss_inst_create_t *const create, vtss_inst_t *co
     case VTSS_TARGET_LAN9691REDVAO:
     case VTSS_TARGET_LAN9692REDVAO:
     case VTSS_TARGET_LAN9693REDVAO:
-    case VTSS_TARGET_LAN9321:
-    case VTSS_TARGET_LAN9322:
+    case VTSS_TARGET_LAN93240:
+    case VTSS_TARGET_LAN93241:
+    case VTSS_TARGET_LAN93220:
+    case VTSS_TARGET_LAN93221:
         arch = VTSS_ARCH_ANT;
         VTSS_RC(vtss_fa_inst_create(vtss_state));
         break;
