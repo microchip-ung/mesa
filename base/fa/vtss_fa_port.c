@@ -2623,6 +2623,84 @@ static const u32 hb_xmii_eio_mask[4][3] = {
 #define HB_OA3P7_EIO_MASK                                                                          \
     (VTSS_BIT(16U) | VTSS_BIT(17U) | VTSS_BIT(18U)) /* EIO16=TX7, EIO17=ED7, EIO18=RX7 */
 
+/* SKU bitmasks for the Hallberg port/interface SKU table (Table 8-4, DOS-06274). */
+#define HB_SKU1 (1U << 0)                           /* LAN93240 */
+#define HB_SKU2 (1U << 1)                           /* LAN93241 */
+#define HB_SKU3 (1U << 2)                           /* LAN93220 */
+#define HB_SKU4 (1U << 3)                           /* LAN93221 */
+
+typedef struct {
+    u8                    port_lo; /* first chip port in range */
+    u8                    port_hi; /* last chip port in range */
+    vtss_port_interface_t if_type;
+    u8                    sku_mask;  /* OR of HB_SKUn bits that allow this combo */
+    vtss_port_speed_t     max_speed; /* maximum allowed speed; 0 (UNDEFINED) = no cap */
+} hb_port_sku_t;
+
+/* Restricted (port, if_type) combinations from Table 8-4 (DOS-06274).
+ * Entries not listed here are allowed on all SKUs. */
+static const hb_port_sku_t hb_port_sku_table[] = {
+    {0,  7,  VTSS_PORT_INTERFACE_SGMII_2G5,   HB_SKU1 | HB_SKU2 | HB_SKU3, 0},
+    {0,  7,  VTSS_PORT_INTERFACE_VAUI,        HB_SKU1 | HB_SKU2 | HB_SKU3, 0},
+    {0,  7,  VTSS_PORT_INTERFACE_SFI,         HB_SKU1 | HB_SKU2,           0},
+    {0,  7,  VTSS_PORT_INTERFACE_USXGMII,     HB_SKU1 | HB_SKU2,           0},
+    {0,  7,  VTSS_PORT_INTERFACE_DXGMII_10G,  HB_SKU1 | HB_SKU2,           0},
+    {0,  7,  VTSS_PORT_INTERFACE_QXGMII,      HB_SKU1 | HB_SKU2,           0},
+    {0,  7,  VTSS_PORT_INTERFACE_DXGMII_5G,   HB_SKU1 | HB_SKU2,           0},
+    {0,  7,  VTSS_PORT_INTERFACE_QSGMII,      HB_SKU1 | HB_SKU2 | HB_SKU3, 0},
+    {4,  5,  VTSS_PORT_INTERFACE_OA3P,        HB_SKU1,                     0},
+    {8,  9,  VTSS_PORT_INTERFACE_INTERNAL_T1, HB_SKU1 | HB_SKU2 | HB_SKU3, 0},
+    {10, 10, VTSS_PORT_INTERFACE_INTERNAL_T1, HB_SKU1 | HB_SKU2 | HB_SKU4, 3},
+    {10, 10, VTSS_PORT_INTERFACE_INTERNAL_T1, HB_SKU3,                     2},
+    {11, 11, VTSS_PORT_INTERFACE_INTERNAL_T1, HB_SKU1 | HB_SKU2,           3},
+    {11, 11, VTSS_PORT_INTERFACE_INTERNAL_T1, HB_SKU3 | HB_SKU4,           2},
+    {12, 13, VTSS_PORT_INTERFACE_MII,         HB_SKU1,                     0},
+    {12, 13, VTSS_PORT_INTERFACE_RGMII,       HB_SKU1,                     0},
+    {12, 13, VTSS_PORT_INTERFACE_RGMII_ID,    HB_SKU1,                     0},
+    {12, 13, VTSS_PORT_INTERFACE_RGMII_RXID,  HB_SKU1,                     0},
+    {12, 13, VTSS_PORT_INTERFACE_RGMII_TXID,  HB_SKU1,                     0},
+    {12, 14, VTSS_PORT_INTERFACE_RMII,        HB_SKU1,                     0},
+    {17, 17, VTSS_PORT_INTERFACE_OA3P,        HB_SKU1,                     0},
+};
+
+/* Return a bitmask (HB_SKUn) for the target currently configured. */
+static u32 hb_sku_mask_get(vtss_state_t *vtss_state)
+{
+    switch (vtss_state->create.target) {
+    case VTSS_TARGET_LAN93240: return HB_SKU1;
+    case VTSS_TARGET_LAN93241: return HB_SKU2;
+    case VTSS_TARGET_LAN93220: return HB_SKU3;
+    case VTSS_TARGET_LAN93221: return HB_SKU4;
+    default:                   return HB_SKU1 | HB_SKU2 | HB_SKU3 | HB_SKU4;
+    }
+}
+
+/* Return TRUE if (chip_port, if_type, speed) is permitted on the current Hallberg SKU.
+ * Entries in hb_port_sku_table with the same (port, if_type) but different sku_masks cover
+ * disjoint SKU sets, so at most one entry will match the current SKU per loop pass. */
+static BOOL hb_port_if_allowed(vtss_state_t         *vtss_state,
+                               u32                   chip_port,
+                               vtss_port_interface_t if_type,
+                               vtss_port_speed_t     speed)
+{
+    u32  sku = hb_sku_mask_get(vtss_state);
+    BOOL found = FALSE;
+
+    for (u32 i = 0; i < VTSS_ARRSZ(hb_port_sku_table); i++) {
+        const hb_port_sku_t *e = &hb_port_sku_table[i];
+        if (chip_port >= (u32)e->port_lo && chip_port <= (u32)e->port_hi && e->if_type == if_type) {
+            found = TRUE;
+            if ((sku & e->sku_mask) != 0U) {
+                /* SKU is listed as allowed; honour the speed cap if one is set. */
+                return ((e->max_speed == VTSS_SPEED_UNDEFINED) ||
+                        (speed <= (vtss_port_speed_t)e->max_speed));
+            }
+        }
+    }
+    return (found ==
+            FALSE); /* not in table → allowed on all SKUs; found but no SKU match → blocked */
+}
+
 /* Configure the port interface mux for LAN932X (Hallberg).
  * Port  0- 3: SGMII / QSGMII / SERDES / 100FX / SFI      (PORT_CONF)
  * Port  4- 7: SGMII / QSGMII / SERDES / OA3P-0..3        (PORT_CONF + HSIO_ALT)
@@ -2637,6 +2715,14 @@ static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
 
     if (vtss_state->port.current_if_type[port_no] == vtss_state->port.conf[port_no].if_type) {
         return VTSS_RC_OK; // Nothing to do
+    }
+
+    if (!hb_port_if_allowed(vtss_state, p, vtss_state->port.conf[port_no].if_type,
+                            vtss_state->port.conf[port_no].speed)) {
+        VTSS_E("port %u: interface %d speed %d not supported on Hallberg target 0x%x", p,
+               vtss_state->port.conf[port_no].if_type, vtss_state->port.conf[port_no].speed,
+               vtss_state->create.target);
+        return VTSS_RC_ERROR;
     }
 
     if ((p >= 8U && p <= 11U) || p > 17U) {
