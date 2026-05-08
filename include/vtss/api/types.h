@@ -834,9 +834,8 @@ typedef u32 vtss_packet_tx_grp_t;
 /** \brief COSID number */
 typedef u8 vtss_cosid_t;
 #ifndef _VTSS_MAIN_TYPES_H_
-#define VTSS_COSIDS     8     /**< Number of COSIDs */
-#define VTSS_COSID_NONE 0xFFU /**< COSID Classification: No COSID */
-#endif                        // _VTSS_MAIN_TYPES_H_
+#define VTSS_COSIDS 8 /**< Number of COSIDs */
+#endif                // _VTSS_MAIN_TYPES_H_
 
 /** \brief Packet registration type */
 typedef enum {

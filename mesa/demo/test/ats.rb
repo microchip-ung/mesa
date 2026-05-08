@@ -178,19 +178,15 @@ def ats_stream_traffic(cfg, chk)
     iflow["ats_id"] = ats_id
     $ts.dut.call("mesa_iflow_conf_set", iflow_id, iflow)
 
-    # Stream identification per IEEE 802.1Qcr: CLM classifies ISDX (via flow_id)
-    # and COSID (scheduler-element input within the assigned QGRP).
-    cosid = ats_id % 8
     vce_id = 1000 + ats_id
     vce = $ts.dut.call("mesa_vce_init", "MESA_VCE_TYPE_ANY")
     vce["id"] = vce_id
     vce["key"]["port_list"] = "#{ingress_port}"
     vce["action"]["flow_id"] = iflow_id
-    vce["action"]["cosid"] = cosid
     $ts.dut.call("mesa_vce_add", 0, vce)
 
-    # Verify CLM-B action: expect isdx_sel=1, isdx_val=iflow_id, cosid_ena=1, cosid_val=cosid.
-    # t_i("CLM-B actions (expect isdx_sel=1, isdx_val=#{iflow_id}, cosid_ena=1, cosid_val=#{cosid} for ats_id=#{ats_id}):")
+    # Verify CLM-B action: expect isdx_sel=1, isdx_val=iflow_id, cosid_ena=1, cosid_val=ats_id%8.
+    # t_i("CLM-B actions (expect isdx_sel=1, isdx_val=#{iflow_id}, cosid_ena=1, cosid_val=#{ats_id % 8} for ats_id=#{ats_id}):")
     # $ts.dut.run("mesa-cmd deb api vxlat act 3") # Dump VCAP / ISDX
 
     # Verify ATS was directed to the expected HSCH L0 SE for the egress port.

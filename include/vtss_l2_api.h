@@ -1002,7 +1002,6 @@ typedef struct {
     vtss_pcp_t      pcp;         // PCP value
     BOOL            dei_enable;  // Enable DEI classification
     vtss_dei_t      dei;         // DEI value
-    vtss_cosid_t    cosid;       // COSID classification
 #if defined(VTSS_FEATURE_MATCH_ID)
     u16 match_id;   // Match ID value for CPU frame Rx information
     u16 match_mask; // Match ID mask

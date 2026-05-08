@@ -3016,7 +3016,6 @@ vtss_rc vtss_vce_init(const vtss_inst_t inst, const vtss_vce_type_t type, vtss_v
     }
 
     vce->action.policy_no = VTSS_ACL_POLICY_NO_NONE;
-    vce->action.cosid = VTSS_COSID_NONE;
     return rc;
 }
 
@@ -6711,8 +6710,8 @@ vtss_rc vtss_cmn_vce_add(struct vtss_state_s    *vtss_state,
     vtss_res_chg_t              res_chg;
     vtss_vcap_range_chk_table_t range_new =
         vtss_state->vcap.range; /* Make a temporary working copy of the range table */
-#if defined(VTSS_FEATURE_VOP_V2)
-    vtss_sdx_entry_t *sdx;
+#if defined(VTSS_FEATURE_VOP_V2) || defined(VTSS_FEATURE_ATS)
+    vtss_sdx_entry_t *sdx = NULL;
 #endif
     u8 lookup = 0U;
 
@@ -6786,13 +6785,15 @@ vtss_rc vtss_cmn_vce_add(struct vtss_state_s    *vtss_state,
         action->isdx_enable = TRUE;
         action->isdx = vce->action.flow_id;
         is1->isdx = action->isdx;
-#if defined(VTSS_FEATURE_VOP_V2)
+#if defined(VTSS_FEATURE_VOP_V2) || defined(VTSS_FEATURE_ATS)
         if ((sdx = vtss_iflow_lookup(vtss_state, vce->action.flow_id)) != NULL) {
+#if defined(VTSS_FEATURE_VOP_V2)
             if (sdx->conf.voi_idx != VTSS_VOI_IDX_NONE) {
                 action->mip_enable = TRUE; /* If a flow_id pointed to by VCE action is pointing
                                               to a MIP resource then the VCAP action must enable
                                               MIP */
             }
+#endif
         } else {
             VTSS_D("Could not lookup action.flow_id: %d", vce->action.flow_id);
         }
@@ -6821,10 +6822,12 @@ vtss_rc vtss_cmn_vce_add(struct vtss_state_s    *vtss_state,
     action->dei_enable = vce->action.dei_enable;
     action->pcp = vce->action.pcp;
     action->dei = vce->action.dei;
-    if (vce->action.cosid != VTSS_COSID_NONE) {
+#if defined(VTSS_FEATURE_ATS)
+    if (sdx != NULL && sdx->conf.ats_id != VTSS_ATS_ID_NONE) {
         action->cosid_enable = TRUE;
-        action->cosid = vce->action.cosid;
+        action->cosid = sdx->conf.ats_id % 8;
     }
+#endif
 #if defined(VTSS_FEATURE_MATCH_ID)
     action->match_id = vce->action.match_id;
     action->match_mask = vce->action.match_mask;

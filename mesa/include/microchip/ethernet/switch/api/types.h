@@ -211,8 +211,7 @@ typedef uint32_t mesa_packet_tx_grp_t;
 
 // COSID number
 typedef uint8_t mesa_cosid_t;
-#define MESA_COSID_CNT  8    // Number of COSIDs
-#define MESA_COSID_NONE 0xFF // No COSID classified by VCE action
+#define MESA_COSID_CNT 8 // Number of COSIDs
 
 // Packet registration type
 typedef enum {
