@@ -462,7 +462,7 @@ def ts_pch_read(port)
         ret = { port_id: fld.call(regval, 0x780, 7), tx_mode: fld.call(regval, 0x60, 5), rx_mode: fld.call(regval, 0x1C, 2), err_mode: fld.call(regval, 0x03, 0) }
     end
 
-    if (ts_family?("LAN969X", "SPARX5"))
+    if (ts_family?("LAN969X", "LAN932X", "SPARX5"))
         regval = reg.call("mesa-cmd deb sym read DEV2G5[#{chip_port}]:PTP_CFG_STATUS:PTP_CFG", 13)
         ret = { port_id: fld.call(regval, 0xF00, 8), tx_mode: fld.call(regval, 0x18, 3), rx_mode: fld.call(regval, 0x07, 0), err_mode: fld.call(regval, 0x6000, 13) }
         ret[:err_mode] = 3 if ts_family?("SPARX5")
