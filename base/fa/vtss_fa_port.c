@@ -5085,14 +5085,16 @@ vtss_rc vtss_cil_port_conf_set_bulk(struct vtss_state_s *vtss_state)
     vtss_serdes_mode_t      this_mode, sd_mode_org = VTSS_SERDES_MODE_DISABLE;
     vtss_port_speed_t       speed_org = VTSS_SPEED_UNDEFINED;
     u64                     bulk_port_mask = vtss_state->port.bulk_port_mask, m64;
+    vtss_rc                 rc = VTSS_RC_OK, rc2;
 
     /* Apply the stored port config in normal manner - serdes'es are skipped */
     for (port_no = VTSS_PORT_NO_START; port_no < vtss_state->port_count; port_no++) {
         m64 = 1U;
         m64 <<= port_no;
         if ((bulk_port_mask & m64) > 0U) {
-            if (vtss_cil_port_conf_set(vtss_state, port_no) != VTSS_RC_OK) {
+            if ((rc2 = vtss_cil_port_conf_set(vtss_state, port_no)) != VTSS_RC_OK) {
                 VTSS_E("Could not apply port conf to port %d", port_no);
+                rc = rc2;
             }
         }
     }
@@ -5156,8 +5158,9 @@ vtss_rc vtss_cil_port_conf_set_bulk(struct vtss_state_s *vtss_state)
         /* Apply the config to serdes'es defined in
          * 'vtss_state->port.bulk_port_mask' */
         if (vtss_state->port.bulk_port_mask > 0U) {
-            if (vtss_fa_sd_cfg(vtss_state, start_port, sd_mode_org) != VTSS_RC_OK) {
+            if ((rc2 = vtss_fa_sd_cfg(vtss_state, start_port, sd_mode_org)) != VTSS_RC_OK) {
                 VTSS_E("Could not set common serdes");
+                rc = rc2;
             }
         }
 
@@ -5170,7 +5173,7 @@ vtss_rc vtss_cil_port_conf_set_bulk(struct vtss_state_s *vtss_state)
 
     vtss_state->port.bulk_state = VTSS_PORT_BULK_DISABLED;
     vtss_state->port.bulk_port_mask = 0;
-    return VTSS_RC_OK;
+    return rc;
 }
 #endif /* VTSS_FEATURE_PORT_CONF_BULK */
 
