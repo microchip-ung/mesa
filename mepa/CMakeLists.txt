@@ -105,6 +105,14 @@ MEPA_LIB(LIB_NAME mepa_velocitysp_lan966x ADVANCED
          DEFS     -DMEPA_HAS_LAN8814
          DRVS     mepa_drv_lan8814)
 
+MEPA_LIB(LIB_NAME mepa_lan932x ADVANCED
+         DEFS     -DMEPA_HAS_VTSS             -DMEPA_HAS_LAN8814     -DMEPA_HAS_LAN866X
+         DRVS     mepa_drv_vtss_10g_macsec_ts mepa_drv_lan8814_light mepa_drv_lan866x)
+
+MEPA_LIB(LIB_NAME mepa_velocitysp_lan932x ADVANCED
+         DEFS     -DMEPA_HAS_LAN8814     -DMEPA_HAS_LAN866X
+         DRVS     mepa_drv_lan8814_light mepa_drv_lan866x)
+
 MEPA_LIB(LIB_NAME mepa_velocitysp_lan969x ADVANCED
          DEFS     -DMEPA_HAS_VSC8574 -DMEPA_HAS_LAN8814     -DMEPA_HAS_LAN884x -DMEPA_HAS_LAN8X8X -DMEPA_HAS_DUMMY_PHY -DMEPA_HAS_LAN887X -DMEPA_HAS_LAN867X
          DRVS     mepa_drv_vsc8574   mepa_drv_lan8814_light mepa_drv_lan884x   mepa_drv_lan8x8x   mepa_drv_dummy_phy   mepa_drv_lan887x   mepa_drv_lan867x)
