@@ -9,3 +9,4 @@ $suite_name = "hsch"
 
 run %w{./check_wireing.rb}, {:name => "check_wireing@qos", :abort_on_err => true}
 run %w{./hqos.rb}
+run %w{./ats.rb}
