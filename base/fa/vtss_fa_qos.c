@@ -3137,6 +3137,20 @@ static BOOL tas_trunk_port_conf_calc(vtss_qos_tas_port_conf_t *current_port_conf
     return TRUE;
 }
 
+static uint32_t fa_tas_clock_scale(vtss_state_t *vtss_state)
+{
+    uint32_t tas_scale = 1U;
+
+#if defined(VTSS_OPT_FPGA)
+    uint32_t clk_period = vtss_fa_clk_period(vtss_state->init_conf.core_clock.freq);
+    uint32_t fa_max_clk_period = 1600U; // Based on vtss_fa_clk_period for Max FA or default
+    tas_scale = (clk_period + (fa_max_clk_period - 1U)) / fa_max_clk_period;
+    tas_scale = (tas_scale < 1U) ? 1U : tas_scale;
+#endif /* VTSS_OPT_FPGA */
+
+    return tas_scale;
+}
+
 static void tas_stop_port_conf_calc(vtss_state_t             *vtss_state,
                                     vtss_timestamp_t         *current_end_time,
                                     BOOL                     *gate_open,
@@ -3146,7 +3160,7 @@ static void tas_stop_port_conf_calc(vtss_state_t             *vtss_state,
     VTSS_MEMSET(stop_port_conf, 0, sizeof(*stop_port_conf));
 
     stop_port_conf->base_time = *current_end_time;
-    stop_port_conf->cycle_time = 1000U;
+    stop_port_conf->cycle_time = 1000U * fa_tas_clock_scale(vtss_state);
 #if defined(VTSS_FEATURE_QOS_OT)
     if (vtss_state->vtss_features[FEATURE_QOS_OT] != 0U) {
         stop_port_conf->ot = current_port_conf->ot;
@@ -3156,7 +3170,7 @@ static void tas_stop_port_conf_calc(vtss_state_t             *vtss_state,
     stop_port_conf->gcl[0].gate_operation = VTSS_QOS_TAS_GCO_SET_AND_RELEASE_MAC;
     VTSS_MEMCPY(stop_port_conf->gcl[0].gate_open, gate_open,
                 sizeof(stop_port_conf->gcl[0].gate_open));
-    stop_port_conf->gcl[0].time_interval = 1000U;
+    stop_port_conf->gcl[0].time_interval = 1000U * fa_tas_clock_scale(vtss_state);
 }
 
 static vtss_rc tas_current_port_conf_calc(vtss_state_t             *vtss_state,
@@ -4243,7 +4257,7 @@ vtss_rc vtss_cil_qos_tas_port_conf_set(struct vtss_state_s *vtss_state,
             /* Calculate the stop GCL and stop startup time */
             tas_stop_port_conf_calc(vtss_state, &stop_base_time, new_port_conf->gate_open,
                                     &current_port_conf, &stop_port_conf);
-            stop_startup_time = 2000U;
+            stop_startup_time = 2000U * fa_tas_clock_scale(vtss_state);
 
             /* Allocate stop list */
             if ((stop_list_idx = tas_list_allocate(vtss_state, stop_port_conf.gcl_length)) ==
