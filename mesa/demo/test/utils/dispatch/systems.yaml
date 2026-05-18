@@ -16,36 +16,6 @@
 # A DUT may appear more than once (one entry per branch).  Those runs are
 # sequential on that DUT; different DUTs still run in parallel.
 
-# -------------------------------------------------------------------------------------------------
-# Configs
-# -------------------------------------------------------------------------------------------------
-
-timeout: 18000 # 5 hours
-
-# -------------------------------------------------------------------------------------------------
-# Suites
-# -------------------------------------------------------------------------------------------------
-
-suites_basic: []  # Add suites here when basic per-commit tests are desired
-
-suites_nightly:
-  - suite_acl.rb
-  - suite_examples.rb
-  - suite_hsch.rb
-  - suite_l2_basic.rb
-  - suite_l3_rt.rb
-  - suite_packet.rb
-  - suite_port.rb
-  - suite_protection.rb
-  - suite_qos.rb
-  - suite_ts.rb
-  - suite_vop.rb
-
-
-# -------------------------------------------------------------------------------------------------
-# Systems
-# -------------------------------------------------------------------------------------------------
-
 systems:
   - system: dk-t34-0
     dut: jr2
