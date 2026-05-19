@@ -202,6 +202,16 @@ typedef enum {
     MESA_PORT_INTERFACE_INTERNAL_T1,   // Internal T1 PHY
 } mesa_port_interface_t;
 
+// Pin-mux selection: selects between a port's default and alternate pad groups.
+typedef enum {
+    MESA_PORT_PIN_MUX_DEFAULT = 0, // Primary pin group
+    MESA_PORT_PIN_MUX_ALT1,
+    MESA_PORT_PIN_MUX_ALT2,
+    MESA_PORT_PIN_MUX_ALT3,
+    MESA_PORT_PIN_MUX_ALT4,
+    MESA_PORT_PIN_MUX_ALT5,
+} mesa_port_pin_mux_t;
+
 /** \brief PHY reset structure */
 typedef struct {
     mesa_port_interface_t      mac_if;   /**< MAC interface */

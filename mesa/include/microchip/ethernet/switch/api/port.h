@@ -192,6 +192,7 @@ typedef struct {
     // order to achieve correct comma alignment at the QSGMII interface. Which
     // ports that are mapped together can be found in the chip data-sheet.
     mesa_port_interface_t if_type; // Interface type
+    mesa_port_pin_mux_t   pin_mux; // Pin-mux selection (default or alternate pad group)
 
     mesa_bool_t                   sd_enable;        // Signal detect enable
     mesa_bool_t                   sd_active_high;   // External signal detect polarity

@@ -425,6 +425,16 @@ typedef enum {
     VTSS_PORT_INTERFACE_INTERNAL_T1,   /**< Internal T1 PHY */
 } vtss_port_interface_t;
 
+/** \brief Pin-mux selection: selects between a port's default and alternate pad groups. */
+typedef enum {
+    VTSS_PORT_PIN_MUX_DEFAULT = 0, /**< Primary pin group */
+    VTSS_PORT_PIN_MUX_ALT1,
+    VTSS_PORT_PIN_MUX_ALT2,
+    VTSS_PORT_PIN_MUX_ALT3,
+    VTSS_PORT_PIN_MUX_ALT4,
+    VTSS_PORT_PIN_MUX_ALT5,
+} vtss_port_pin_mux_t;
+
 /** \brief Auto negotiation struct */
 typedef struct {
     BOOL obey_pause;     /**< This port should obey PAUSE frames */

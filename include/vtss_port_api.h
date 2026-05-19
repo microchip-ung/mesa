@@ -301,14 +301,15 @@ typedef enum {
 
 /** \brief Port configuration structure */
 typedef struct {
-    vtss_port_interface_t         if_type;          /**< Interface type */
-    BOOL                          sd_enable;        /**< Signal detect enable */
-    BOOL                          sd_active_high;   /**< External signal detect polarity */
-    BOOL                          sd_internal;      /**< Internal signal detect selection */
-    vtss_port_frame_gaps_t        frame_gaps;       /**< Inter frame gaps */
-    BOOL                          power_down;       /**< Disable and power down the port */
-    vtss_port_speed_t             speed;            /**< Port speed */
-    BOOL                          fdx;              /**< Full duplex mode */
+    vtss_port_interface_t  if_type;   /**< Interface type */
+    vtss_port_pin_mux_t    pin_mux;   /**< Pin-mux selection (default or alternate pad group) */
+    BOOL                   sd_enable; /**< Signal detect enable */
+    BOOL                   sd_active_high;          /**< External signal detect polarity */
+    BOOL                   sd_internal;             /**< Internal signal detect selection */
+    vtss_port_frame_gaps_t frame_gaps;              /**< Inter frame gaps */
+    BOOL                   power_down;              /**< Disable and power down the port */
+    vtss_port_speed_t      speed;                   /**< Port speed */
+    BOOL                   fdx;                     /**< Full duplex mode */
     vtss_port_flow_control_conf_t flow_control;     /**< Flow control setup */
     u32                           max_frame_length; /**< Maximum frame length */
     BOOL frame_length_chk;                     /**< Enforce 802.3 frame length check (from ethertype
