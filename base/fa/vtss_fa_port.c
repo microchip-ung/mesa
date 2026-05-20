@@ -2561,13 +2561,13 @@ static vtss_rc fa_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
 /* Useful macroes to address the 42 pin EIO mux: */
 
 /* EIO alternate mode numbers for HSIO_ALT.
- * Source: gpio_map.tcl (authoritative).
- *   0=GPIO, 1=T1S-A, 2=MII, 3=RMII-A, 4=RMII-B, 5=T1S-B, 6=RGMII */
-#define HB_MII_EIO_ALT   2U /* MII (mode 2) */
-#define HB_RGMII_EIO_ALT 6U /* RGMII (mode 6) */
-#define HB_RMII_EIO_ALT  3U /* RMII primary A-pinout (mode 3) */
-#define HB_T1S_A_EIO_ALT 1U /* T1S primary A-pinout (mode 1) */
-#define HB_T1S_B_EIO_ALT 5U /* T1S alternate B-pinout (mode 5) */
+ * Source: gpio_map.tcl */
+#define HB_MII_EIO_ALT    2U /* MII (mode 2) */
+#define HB_RGMII_EIO_ALT  6U /* RGMII (mode 6) */
+#define HB_RMII_EIO_ALT   3U /* RMII primary A-pinout (mode 3) */
+#define HB_RMII_B_EIO_ALT 4U /* RMII secondary B-pinout (mode 4, ports 13/14 only) */
+#define HB_T1S_A_EIO_ALT  1U /* T1S primary A-pinout (mode 1) */
+#define HB_T1S_B_EIO_ALT  5U /* T1S secondary B-pinout (mode 5, OA3P-2/-3 only) */
 
 /* HSIO_ALT/HSIO_ALT1 register names differ between FPGA and silicon reg files. */
 #if defined(VTSS_OPT_FPGA)
@@ -2578,194 +2578,325 @@ static vtss_rc fa_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
 #define HB_HSIO_ALT1(ri) VTSS_HSIOWRAP_HSIO_ALT1(ri)
 #endif
 
-/* EIO pin masks for OA3P-0..3 (chip ports 4..7) via HSIO_ALT (EIO0-31).
- * TX and ED pins only; RX uses fixed VBAT18 pads T1S_RX0..3.
- * OA3P-0/1 use T1S primary A-pinout (mode 1); OA3P-2/3 use T1S alternate
- * B-pinout (mode 5) because T1S_2:A/T1S_3:A reside in HSIO_ALT1 (EIO32-35).
- * Source: gpio_map.tcl. */
-static const u32 hb_oa3p_eio_mask[4] = {
-    VTSS_BIT(28U) | VTSS_BIT(29U), /* OA3P-0 (port 4): T1S_0:A  EIO28=TX0, EIO29=ED0 */
-    VTSS_BIT(30U) | VTSS_BIT(31U), /* OA3P-1 (port 5): T1S_1:A  EIO30=TX1, EIO31=ED1 */
-    VTSS_BIT(20U) | VTSS_BIT(21U), /* OA3P-2 (port 6): T1S_2:B  EIO20=TX2, EIO21=ED2 */
-    VTSS_BIT(22U) | VTSS_BIT(23U), /* OA3P-3 (port 7): T1S_3:B  EIO22=TX3, EIO23=ED3 */
-};
-static const u32 hb_oa3p_eio_mode[4] = {
-    HB_T1S_A_EIO_ALT, /* OA3P-0: T1S_0 primary A */
-    HB_T1S_A_EIO_ALT, /* OA3P-1: T1S_1 primary A */
-    HB_T1S_B_EIO_ALT, /* OA3P-2: T1S_2 alternate B */
-    HB_T1S_B_EIO_ALT, /* OA3P-3: T1S_3 alternate B */
+/* All Hallberg port-mux constants, tables, and EIO assignments below follow
+ * Hallberg DOS-06274 rev B.2 (Table 8-3, Figure 8-3, Table 8-11). */
+
+/* OA3P pin programming entry: TX and ED pads plus the mux-mode encoding.
+ * RX uses fixed VBAT18 pads (T1S_RX*) and is not muxed via HSIO_ALT*. */
+typedef struct {
+    u32 alt_mask;  /* HSIO_ALT bit-mask (EIO0-31) */
+    u32 alt1_mask; /* HSIO_ALT1 bit-mask (EIO32-35 -> bits 0-3) */
+    u32 mode;      /* HB_T1S_A_EIO_ALT or HB_T1S_B_EIO_ALT */
+} hb_oa3p_pins_t;
+
+/* OA3P pin tables indexed by [oa3p_idx][primary=0|secondary=1]:
+ *   oa3p_idx = 0..3 -> OA3P-0..3 (chip ports 4..7)
+ *   oa3p_idx = 4    -> OA3P-4    (chip port 14)
+ *   oa3p_idx = 5    -> OA3P-5    (chip port 15)
+ * Only OA3P-2 and OA3P-3 expose a secondary pinout; the rest have [1] = {0,0,0}. */
+static const hb_oa3p_pins_t hb_oa3p_pins[6][2] = {
+    /* OA3P-0 (port 4): T1S_0 primary ALT1, EIO29=ED EIO28=TX */
+    {{VTSS_BIT(28U) | VTSS_BIT(29U), 0U, HB_T1S_A_EIO_ALT}, {0U, 0U, 0U}},
+    /* OA3P-1 (port 5): T1S_1 primary ALT1, EIO31=ED EIO30=TX */
+    {{VTSS_BIT(30U) | VTSS_BIT(31U), 0U, HB_T1S_A_EIO_ALT}, {0U, 0U, 0U}},
+    /* OA3P-2 (port 6): T1S_2 A primary ALT1 = HSIO_ALT1[0,1] (EIO32-33);
+     *                  T1S_2 B secondary ALT5 = HSIO_ALT[20,21] */
+    {{0U, VTSS_BIT(0U) | VTSS_BIT(1U), HB_T1S_A_EIO_ALT},
+     {VTSS_BIT(20U) | VTSS_BIT(21U), 0U, HB_T1S_B_EIO_ALT}              },
+    /* OA3P-3 (port 7): T1S_3 A primary ALT1 = HSIO_ALT1[2,3] (EIO34-35);
+     *                  T1S_3 B secondary ALT5 = HSIO_ALT[22,23] */
+    {{0U, VTSS_BIT(2U) | VTSS_BIT(3U), HB_T1S_A_EIO_ALT},
+     {VTSS_BIT(22U) | VTSS_BIT(23U), 0U, HB_T1S_B_EIO_ALT}              },
+    /* OA3P-4 (port 14): T1S_4 primary ALT1, EIO25=ED EIO24=TX */
+    {{VTSS_BIT(24U) | VTSS_BIT(25U), 0U, HB_T1S_A_EIO_ALT}, {0U, 0U, 0U}},
+    /* OA3P-5 (port 15): T1S_5 primary ALT1, EIO27=ED EIO26=TX */
+    {{VTSS_BIT(26U) | VTSS_BIT(27U), 0U, HB_T1S_A_EIO_ALT}, {0U, 0U, 0U}},
 };
 
 /* EIO pin masks for xMII ports 12-15 via HSIO_ALT (EIO0-31).
- * Each row: [MII mask, RGMII mask, RMII mask].
- * Source: Hallberg DOS-06274 A.2, Table 8-3. */
-static const u32 hb_xmii_eio_mask[4][3] = {
-    /* port 12 (xMII-0) */ {0x0000FFFFU, 0x00000FFFU, 0x000000FFU},
-    /* port 13 (xMII-1) */
-    {0xFFFF0000U, 0x00FFF000U, 0x0000FF00U},
-    /* port 14 (xMII-2) */
-    {0U,          0xFF000000U, 0x00FF0000U},
-    /* port 15 (xMII-3) */
-    {0U,          0U,          0xFF000000U},
+ * Columns: [MII, RGMII, RMII-default, RMII-alternate]. */
+#define HB_XMII_COL_MII       0U
+#define HB_XMII_COL_RGMII     1U
+#define HB_XMII_COL_RMII      2U
+#define HB_XMII_COL_RMII_A    3U
+static const u32 hb_xmii_eio_mask[4][4] = {
+    {0x0000FFFFU, 0x00000FFFU, 0x000000FFU, 0x00000000U}, /* port 12 (xMII-0) */
+    {0xFFFF0000U, 0x00FFF000U, 0x0000FF00U, 0xF0000000U}, /* port 13 (xMII-1) */
+    {0U,          0xFF000000U, 0x00FF0000U, 0x0FF00000U}, /* port 14 (xMII-2) */
+    {0U,          0U,          0xFF000000U, 0x00000000U}, /* port 15 (xMII-3) */
 };
 
-/* HSIO_ALT1 masks for OA3P-4/5 (ports 14-15) and port-14 RGMII (EIO32-35).
- * Bit n = EIO(32+n).  Source: Hallberg DOS-06274 A.2, Table 8-3. */
-#define HB_HSIO_ALT1_OA3P4   (VTSS_BIT(0U) | VTSS_BIT(1U)) /* EIO32=TX4, EIO33=ED4 */
-#define HB_HSIO_ALT1_OA3P5   (VTSS_BIT(2U) | VTSS_BIT(3U)) /* EIO34=TX5, EIO35=ED5 */
-#define HB_HSIO_ALT1_RGMII14 0xFU                          /* EIO32-35 (xMII-2 RGMII) */
+/* Port 13 RMII-A spillover onto HSIO_ALT1 (EIO32-35 = bits 0-3). */
+#define HB_HSIO_ALT1_RMII13_A 0xFU
+/* HSIO_ALT1 mask for port-14 RGMII upper nibble (EIO32-35). */
+#define HB_HSIO_ALT1_RGMII14  0xFU
 
 /* EIO masks for OA3P-6/7 (ports 16-17) via HSIO_ALT (EIO0-31).
- * Unlike OA3P-0..5, all three pins (TX, ED, RX) are muxed EIO pads.
- * Source: gpio_map.tcl (T1S_6:A, T1S_7:A). */
-#define HB_OA3P6_EIO_MASK                                                                          \
-    (VTSS_BIT(20U) | VTSS_BIT(21U) | VTSS_BIT(22U)) /* EIO20=TX6, EIO21=ED6, EIO22=RX6 */
-#define HB_OA3P7_EIO_MASK                                                                          \
-    (VTSS_BIT(16U) | VTSS_BIT(17U) | VTSS_BIT(18U)) /* EIO16=TX7, EIO17=ED7, EIO18=RX7 */
+ * Unlike OA3P-0..5, all three pins (TX, ED, RX) are muxed EIO pads. */
+#define HB_OA3P6_EIO_MASK     (VTSS_BIT(20U) | VTSS_BIT(21U) | VTSS_BIT(22U))
+#define HB_OA3P7_EIO_MASK     (VTSS_BIT(16U) | VTSS_BIT(17U) | VTSS_BIT(18U))
+/* EIO pin claim tracking */
+static u64 hb_eio_claimed_total;
 
-/* SKU bitmasks for the Hallberg port/interface SKU table (Table 8-4, DOS-06274). */
-#define HB_SKU1 (1U << 0)                           /* LAN93240 */
-#define HB_SKU2 (1U << 1)                           /* LAN93241 */
-#define HB_SKU3 (1U << 2)                           /* LAN93220 */
-#define HB_SKU4 (1U << 3)                           /* LAN93221 */
+/* Reserve EIO pins for a port; return VTSS_RC_ERROR if any bit is already taken. */
+static vtss_rc hb_eio_claim(u32 chip_port, u32 eio_mask, u32 eio1_mask)
+{
+    u64 new_claim = (u64)eio_mask | ((u64)eio1_mask << 32U);
+    u64 conflict = new_claim & hb_eio_claimed_total;
+
+    if (conflict != 0U) {
+        VTSS_E("port %u: EIO pin clash 0x%" PRIx64 " (already claimed by another port)", chip_port,
+               conflict);
+        return VTSS_RC_ERROR;
+    }
+    hb_eio_claimed_total |= new_claim;
+    return VTSS_RC_OK;
+}
+
+/* SKU bitmasks for the Hallberg port/interface SKU table. */
+#define SKU1                  (1U << 0) /* LAN93240 */
+#define SKU2                  (1U << 1) /* LAN93241 */
+#define SKU3                  (1U << 2) /* LAN93220 */
+#define SKU4                  (1U << 3) /* LAN93221 */
+#define SKU_ALL               (SKU1 | SKU2 | SKU3 | SKU4)
+/* Pin-mux bitmask: one bit per VTSS_PORT_PIN_MUX_* value. */
+#define HB_PM_DEF             (1U << VTSS_PORT_PIN_MUX_DEFAULT)
+#define HB_PM_ALT1            (1U << VTSS_PORT_PIN_MUX_ALT1)
+#define HB_PM_ALT2            (1U << VTSS_PORT_PIN_MUX_ALT2)
+#define HB_PM_ALT3            (1U << VTSS_PORT_PIN_MUX_ALT3)
+#define HB_PM_ALT4            (1U << VTSS_PORT_PIN_MUX_ALT4)
+#define HB_PM_ALT5            (1U << VTSS_PORT_PIN_MUX_ALT5)
 
 typedef struct {
-    u8                    port_lo; /* first chip port in range */
-    u8                    port_hi; /* last chip port in range */
-    vtss_port_interface_t if_type;
-    u8                    sku_mask;  /* OR of HB_SKUn bits that allow this combo */
-    vtss_port_speed_t     max_speed; /* maximum allowed speed; 0 (UNDEFINED) = no cap */
+    u8                    port_lo;   /* first chip port in range */
+    u8                    port_hi;   /* last chip port in range  */
+    vtss_port_interface_t if_type;   /* interface type           */
+    u8                    pin_mask;  /* OR of HB_PM_* bits this row covers */
+    u8                    sku_mask;  /* OR of SKUn bits that allow this combo */
+    vtss_port_speed_t     max_speed; /* vtss_port_speed_t value (0=no cap, 2=100M, 3=1G, 5=5G) */
 } hb_port_sku_t;
 
-/* Restricted (port, if_type) combinations from Table 8-4 (DOS-06274).
- * Entries not listed here are allowed on all SKUs. */
+/* Per-port (chip_port, if_type, pin_mux, speed) allow-list.
+ *
+ * Every legal combination MUST be listed below; any (port, if_type, pin_mux)
+ * tuple not covered by some row is rejected by hb_port_if_allowed(). A row is
+ * considered a match when port range, if_type, pin_mask, and sku_mask all hit;
+ * speed is then bounded by max_speed (0 = no cap). */
+/* clang-format off */
 static const hb_port_sku_t hb_port_sku_table[] = {
-    {0,  7,  VTSS_PORT_INTERFACE_SGMII_2G5,   HB_SKU1 | HB_SKU2 | HB_SKU3, 0},
-    {0,  7,  VTSS_PORT_INTERFACE_VAUI,        HB_SKU1 | HB_SKU2 | HB_SKU3, 0},
-    {0,  7,  VTSS_PORT_INTERFACE_SFI,         HB_SKU1 | HB_SKU2,           0},
-    {0,  7,  VTSS_PORT_INTERFACE_USXGMII,     HB_SKU1 | HB_SKU2,           0},
-    {0,  7,  VTSS_PORT_INTERFACE_DXGMII_10G,  HB_SKU1 | HB_SKU2,           0},
-    {0,  7,  VTSS_PORT_INTERFACE_QXGMII,      HB_SKU1 | HB_SKU2,           0},
-    {0,  7,  VTSS_PORT_INTERFACE_DXGMII_5G,   HB_SKU1 | HB_SKU2,           0},
-    {0,  7,  VTSS_PORT_INTERFACE_QSGMII,      HB_SKU1 | HB_SKU2 | HB_SKU3, 0},
-    {4,  5,  VTSS_PORT_INTERFACE_OA3P,        HB_SKU1,                     0},
-    {8,  9,  VTSS_PORT_INTERFACE_INTERNAL_T1, HB_SKU1 | HB_SKU2 | HB_SKU3, 0},
-    {10, 10, VTSS_PORT_INTERFACE_INTERNAL_T1, HB_SKU1 | HB_SKU2 | HB_SKU4, 3},
-    {10, 10, VTSS_PORT_INTERFACE_INTERNAL_T1, HB_SKU3,                     2},
-    {11, 11, VTSS_PORT_INTERFACE_INTERNAL_T1, HB_SKU1 | HB_SKU2,           3},
-    {11, 11, VTSS_PORT_INTERFACE_INTERNAL_T1, HB_SKU3 | HB_SKU4,           2},
-    {12, 13, VTSS_PORT_INTERFACE_MII,         HB_SKU1,                     0},
-    {12, 13, VTSS_PORT_INTERFACE_RGMII,       HB_SKU1,                     0},
-    {12, 13, VTSS_PORT_INTERFACE_RGMII_ID,    HB_SKU1,                     0},
-    {12, 13, VTSS_PORT_INTERFACE_RGMII_RXID,  HB_SKU1,                     0},
-    {12, 13, VTSS_PORT_INTERFACE_RGMII_TXID,  HB_SKU1,                     0},
-    {12, 14, VTSS_PORT_INTERFACE_RMII,        HB_SKU1,                     0},
-    {17, 17, VTSS_PORT_INTERFACE_OA3P,        HB_SKU1,                     0},
+    {0,  17, VTSS_PORT_INTERFACE_NO_CONNECTION, HB_PM_DEF,               SKU_ALL,            0},
+    {0,  17, VTSS_PORT_INTERFACE_MASQUERADING,  HB_PM_DEF,               SKU_ALL,            0},
+    {0,  17, VTSS_PORT_INTERFACE_LOOPBACK,      HB_PM_DEF,               SKU_ALL,            0},
+    {0,  7,  VTSS_PORT_INTERFACE_SGMII,         HB_PM_DEF,               SKU_ALL,            0},
+    {0,  7,  VTSS_PORT_INTERFACE_SGMII_CISCO,   HB_PM_DEF,               SKU_ALL,            0},
+    {0,  7,  VTSS_PORT_INTERFACE_SERDES,        HB_PM_DEF,               SKU_ALL,            0},
+    {0,  7,  VTSS_PORT_INTERFACE_100FX,         HB_PM_DEF,               SKU_ALL,            0},
+    {0,  7,  VTSS_PORT_INTERFACE_SGMII_2G5,     HB_PM_DEF,               SKU1 | SKU2 | SKU3, 0},
+    {0,  7,  VTSS_PORT_INTERFACE_VAUI,          HB_PM_DEF,               SKU1 | SKU2 | SKU3, 0},
+    {0,  7,  VTSS_PORT_INTERFACE_QSGMII,        HB_PM_DEF,               SKU1 | SKU2 | SKU3, 0},
+    {0,  7,  VTSS_PORT_INTERFACE_SFI,           HB_PM_DEF,               SKU1 | SKU2,        0},
+    {0,  7,  VTSS_PORT_INTERFACE_USXGMII,       HB_PM_DEF,               SKU1 | SKU2,        0},
+    {0,  7,  VTSS_PORT_INTERFACE_USXGMII,       HB_PM_DEF,               SKU3,               5},
+    {0,  7,  VTSS_PORT_INTERFACE_DXGMII_10G,    HB_PM_DEF,               SKU1 | SKU2,        0},
+    {0,  7,  VTSS_PORT_INTERFACE_QXGMII,        HB_PM_DEF,               SKU1 | SKU2,        0},
+    {0,  7,  VTSS_PORT_INTERFACE_DXGMII_5G,     HB_PM_DEF,               SKU1 | SKU2,        0},
+    {4,  5,  VTSS_PORT_INTERFACE_OA3P,          HB_PM_DEF,               SKU1,               0},
+    {6,  7,  VTSS_PORT_INTERFACE_OA3P,          HB_PM_ALT1 | HB_PM_ALT5, SKU_ALL,            0},
+    {14, 16, VTSS_PORT_INTERFACE_OA3P,          HB_PM_DEF,               SKU_ALL,            0},
+    {17, 17, VTSS_PORT_INTERFACE_OA3P,          HB_PM_DEF,               SKU1,               0},
+    {8,  9,  VTSS_PORT_INTERFACE_INTERNAL_T1,   HB_PM_DEF,               SKU1 | SKU2 | SKU3, 0},
+    {10, 10, VTSS_PORT_INTERFACE_INTERNAL_T1,   HB_PM_DEF,               SKU1 | SKU2 | SKU4, 3},
+    {10, 10, VTSS_PORT_INTERFACE_INTERNAL_T1,   HB_PM_DEF,               SKU3,               2},
+    {11, 11, VTSS_PORT_INTERFACE_INTERNAL_T1,   HB_PM_DEF,               SKU1 | SKU2,        3},
+    {11, 11, VTSS_PORT_INTERFACE_INTERNAL_T1,   HB_PM_DEF,               SKU3 | SKU4,        2},
+    {16, 17, VTSS_PORT_INTERFACE_INTERNAL_T1,   HB_PM_DEF,               SKU_ALL,            0},
+    {12, 13, VTSS_PORT_INTERFACE_MII,           HB_PM_DEF,               SKU1,               0},
+    {12, 13, VTSS_PORT_INTERFACE_RGMII,         HB_PM_DEF,               SKU1,               0},
+    {12, 13, VTSS_PORT_INTERFACE_RGMII_ID,      HB_PM_DEF,               SKU1,               0},
+    {12, 13, VTSS_PORT_INTERFACE_RGMII_RXID,    HB_PM_DEF,               SKU1,               0},
+    {12, 13, VTSS_PORT_INTERFACE_RGMII_TXID,    HB_PM_DEF,               SKU1,               0},
+    {14, 14, VTSS_PORT_INTERFACE_RGMII,         HB_PM_DEF,               SKU_ALL,            0},
+    {14, 14, VTSS_PORT_INTERFACE_RGMII_ID,      HB_PM_DEF,               SKU_ALL,            0},
+    {14, 14, VTSS_PORT_INTERFACE_RGMII_RXID,    HB_PM_DEF,               SKU_ALL,            0},
+    {14, 14, VTSS_PORT_INTERFACE_RGMII_TXID,    HB_PM_DEF,               SKU_ALL,            0},
+    {12, 12, VTSS_PORT_INTERFACE_RMII,          HB_PM_DEF,               SKU1,               0},
+    {13, 14, VTSS_PORT_INTERFACE_RMII,          HB_PM_ALT3,              SKU1,               0},
+    {13, 14, VTSS_PORT_INTERFACE_RMII,          HB_PM_ALT4,              SKU_ALL,            0},
+    {15, 15, VTSS_PORT_INTERFACE_RMII,          HB_PM_DEF,               SKU_ALL,            0},
 };
+/* clang-format on */
 
-/* Return a bitmask (HB_SKUn) for the target currently configured. */
+/* Return a bitmask (SKUn) for the target currently configured. */
 static u32 hb_sku_mask_get(vtss_state_t *vtss_state)
 {
     switch (vtss_state->create.target) {
-    case VTSS_TARGET_LAN93240: return HB_SKU1;
-    case VTSS_TARGET_LAN93241: return HB_SKU2;
-    case VTSS_TARGET_LAN93220: return HB_SKU3;
-    case VTSS_TARGET_LAN93221: return HB_SKU4;
-    default:                   return HB_SKU1 | HB_SKU2 | HB_SKU3 | HB_SKU4;
+    case VTSS_TARGET_LAN93240: return SKU1;
+    case VTSS_TARGET_LAN93241: return SKU2;
+    case VTSS_TARGET_LAN93220: return SKU3;
+    case VTSS_TARGET_LAN93221: return SKU4;
+    default:                   return SKU_ALL;
     }
 }
 
-/* Return TRUE if (chip_port, if_type, speed) is permitted on the current Hallberg SKU.
- * Entries in hb_port_sku_table with the same (port, if_type) but different sku_masks cover
- * disjoint SKU sets, so at most one entry will match the current SKU per loop pass. */
+/* Return TRUE if pin_mux is a valid choice for chip_port on Hallberg.
+ * DEFAULT is always allowed; only ports 6/7 and 13/14 support alternate pin groups:
+ *   port 6, 7  : ALT1 (primary alt) and ALT5 (secondary alt)
+ *   port 13, 14: ALT3 (primary alt) and ALT4 (secondary alt)
+ * All other ports only support DEFAULT. */
+static BOOL hb_pin_mux_supported(u32 chip_port, vtss_port_pin_mux_t pin_mux)
+{
+    if (pin_mux == VTSS_PORT_PIN_MUX_DEFAULT) {
+        return TRUE;
+    }
+    switch (chip_port) {
+    case 6U:
+    case 7U:  return (pin_mux == VTSS_PORT_PIN_MUX_ALT1) || (pin_mux == VTSS_PORT_PIN_MUX_ALT5);
+    case 13U:
+    case 14U: return (pin_mux == VTSS_PORT_PIN_MUX_ALT3) || (pin_mux == VTSS_PORT_PIN_MUX_ALT4);
+    default:  return FALSE;
+    }
+}
+
+/* Map DEFAULT to the chip-port's primary alternate for ports that have no real
+ * default pinout. All other ports / values pass through unchanged. */
+static vtss_port_pin_mux_t hb_pin_mux_resolve(u32 chip_port, vtss_port_pin_mux_t pin_mux)
+{
+    if (pin_mux == VTSS_PORT_PIN_MUX_DEFAULT) {
+        switch (chip_port) {
+        case 6U:
+        case 7U:  return VTSS_PORT_PIN_MUX_ALT1;
+        case 13U:
+        case 14U: return VTSS_PORT_PIN_MUX_ALT3;
+        default:
+            // Empty on purpose
+            break;
+        }
+    }
+    return pin_mux;
+}
+
+/* Return TRUE if (chip_port, if_type, pin_mux, speed) is permitted on the
+ * current Hallberg SKU. The table is the authoritative allow-list — any combo
+ * not covered by a matching row is rejected. */
 static BOOL hb_port_if_allowed(vtss_state_t         *vtss_state,
                                u32                   chip_port,
                                vtss_port_interface_t if_type,
+                               vtss_port_pin_mux_t   pin_mux,
                                vtss_port_speed_t     speed)
 {
-    u32  sku = hb_sku_mask_get(vtss_state);
-    BOOL found = FALSE;
+    u32 sku = hb_sku_mask_get(vtss_state);
+    u8  pv_bit = (u8)(1U << (u32)pin_mux);
 
-    for (u32 i = 0; i < VTSS_ARRSZ(hb_port_sku_table); i++) {
+    for (u32 i = 0U; i < VTSS_ARRSZ(hb_port_sku_table); i++) {
         const hb_port_sku_t *e = &hb_port_sku_table[i];
-        if (chip_port >= (u32)e->port_lo && chip_port <= (u32)e->port_hi && e->if_type == if_type) {
-            found = TRUE;
-            if ((sku & e->sku_mask) != 0U) {
-                /* SKU is listed as allowed; honour the speed cap if one is set. */
-                return ((e->max_speed == VTSS_SPEED_UNDEFINED) ||
-                        (speed <= (vtss_port_speed_t)e->max_speed));
-            }
+        if (chip_port < (u32)e->port_lo || chip_port > (u32)e->port_hi || e->if_type != if_type ||
+            (e->pin_mask & pv_bit) == 0U || (sku & e->sku_mask) == 0U) {
+            continue;
         }
+        return ((e->max_speed == VTSS_SPEED_UNDEFINED) ||
+                (speed <= (vtss_port_speed_t)e->max_speed));
     }
-    return (found ==
-            FALSE); /* not in table → allowed on all SKUs; found but no SKU match → blocked */
+    /* No row covers this combination → not supported on this SKU. */
+    return FALSE;
 }
 
 /* Configure the port interface mux for LAN932X (Hallberg).
- * Port  0- 3: SGMII / QSGMII / SERDES / 100FX / SFI      (PORT_CONF)
- * Port  4- 7: SGMII / QSGMII / SERDES / OA3P-0..3        (PORT_CONF + HSIO_ALT)
- * Port  8-11: INTERNAL_T1 only           (internal 100/1000BASE-T1 PHY, no mux)
- * Port 12-13: MII  / RMII / RGMII                        (HSIO_ALT)
- * Port    14: RMII / RGMII / OA3P-4                      (HSIO_ALT + HSIO_ALT1)
- * Port    15: RMII / OA3P-5                              (HSIO_ALT1)
- * Port 16-17: INTERNAL_T1 (internal 100BASE-T1 PHY) / OA3P-6..7 (HSIO_ALT) */
+ * Port  0- 3: SGMII / QSGMII / SERDES / 100FX / SFI
+ * Port  4- 7: same as 0-3 plus OA3P-0..3
+ *             OA3P-2/-3 also support an alternate pinout in HSIO_ALT1.
+ * Port  8-11: INTERNAL_T1 only
+ * Port 12   : MII / RMII / RGMII
+ * Port 13   : MII / RMII / RMII-A / RGMII
+ * Port 14   : RMII / RMII-A / RGMII / OA3P-4
+ * Port 15   : RMII / OA3P-5
+ * Port 16-17: INTERNAL_T1 / OA3P-6..7 */
 static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t port_no)
 {
-    u32 tgt, p = VTSS_CHIP_PORT(port_no);
+    u32                     tgt, port = VTSS_CHIP_PORT(port_no);
+    const vtss_port_conf_t *p = &vtss_state->port.conf[port_no];
+    vtss_port_pin_mux_t     pin_mux;
 
-    if (vtss_state->port.current_if_type[port_no] == vtss_state->port.conf[port_no].if_type) {
+    if (vtss_state->port.current_if_type[port_no] == p->if_type) {
         return VTSS_RC_OK; // Nothing to do
     }
 
-    if (!hb_port_if_allowed(vtss_state, p, vtss_state->port.conf[port_no].if_type,
-                            vtss_state->port.conf[port_no].speed)) {
-        VTSS_E("port %u: interface %d speed %d not supported on Hallberg target 0x%x", p,
-               vtss_state->port.conf[port_no].if_type, vtss_state->port.conf[port_no].speed,
-               vtss_state->create.target);
+    if (!hb_pin_mux_supported(port, p->pin_mux)) {
+        VTSS_E("port %u: pin_mux %d not supported on this port", port, p->pin_mux);
         return VTSS_RC_ERROR;
     }
 
-    if ((p >= 8U && p <= 11U) || p > 17U) {
+    /* Normalise DEFAULT to the chip-port's primary alternate (where applicable)
+     * so all downstream lookups see one canonical value. */
+    pin_mux = hb_pin_mux_resolve(port, p->pin_mux);
+
+    if (!hb_port_if_allowed(vtss_state, port, p->if_type, pin_mux, p->speed)) {
+        VTSS_E("port %u: interface %d / pin_mux %d / speed %d not supported on Hallberg target 0x%x",
+               port, p->if_type, pin_mux, p->speed, vtss_state->create.target);
+        return VTSS_RC_ERROR;
+    }
+
+    if ((port >= 8U && port <= 11U) || port > 17U) {
         return VTSS_RC_OK; // Ports 8-11 are internal PHY with no mux config
     }
 
-    if (p >= 12U && p <= 15U) {
+    if (port >= 12U && port <= 15U) {
         /* xMII/OA3P ports: configure EIO mux via HSIO_ALT/HSIO_ALT1 only */
-        vtss_port_interface_t if_type = vtss_state->port.conf[port_no].if_type;
-        u32                   pi = p - 12U; /* index 0-3 within xMII port group */
+        vtss_port_interface_t if_type = p->if_type;
+        u32                   pi = port - 12U; /* index 0-3 within xMII port group */
         u32                   eio_mask = 0U, eio1_mask = 0U;
         u32                   eio_mode = 0U, eio1_mode = 0U;
 
         switch (if_type) {
         case VTSS_PORT_INTERFACE_MII:
             eio_mode = HB_MII_EIO_ALT;
-            eio_mask = hb_xmii_eio_mask[pi][0];
+            eio_mask = hb_xmii_eio_mask[pi][HB_XMII_COL_MII];
             break;
         case VTSS_PORT_INTERFACE_RGMII:
         case VTSS_PORT_INTERFACE_RGMII_ID:
         case VTSS_PORT_INTERFACE_RGMII_RXID:
         case VTSS_PORT_INTERFACE_RGMII_TXID:
             eio_mode = HB_RGMII_EIO_ALT;
-            eio_mask = hb_xmii_eio_mask[pi][1];
-            if (p == 14U) {
+            eio_mask = hb_xmii_eio_mask[pi][HB_XMII_COL_RGMII];
+            if (port == 14U) {
                 /* Port 14 RGMII also uses EIO32-35 */
                 eio1_mask = HB_HSIO_ALT1_RGMII14;
                 eio1_mode = HB_RGMII_EIO_ALT;
             }
             break;
-        case VTSS_PORT_INTERFACE_RMII:
-            eio_mode = HB_RMII_EIO_ALT;
-            eio_mask = hb_xmii_eio_mask[pi][2];
+        case VTSS_PORT_INTERFACE_RMII: {
+            /* Ports 13/14 have two RMII pinouts: ALT3 = primary "A" (mode 3),
+             * ALT4 = secondary "B" (mode 4). Ports 12/15 have only the primary. */
+            BOOL use_secondary = (pin_mux == VTSS_PORT_PIN_MUX_ALT4);
+            if (use_secondary) {
+                eio_mode = HB_RMII_B_EIO_ALT;
+                eio_mask = hb_xmii_eio_mask[pi][HB_XMII_COL_RMII_A];
+                /* Port 13 secondary spans EIO28-35; EIO32-35 live in HSIO_ALT1. */
+                if (port == 13U) {
+                    eio1_mode = HB_RMII_B_EIO_ALT;
+                    eio1_mask = HB_HSIO_ALT1_RMII13_A;
+                }
+            } else {
+                eio_mode = HB_RMII_EIO_ALT;
+                eio_mask = hb_xmii_eio_mask[pi][HB_XMII_COL_RMII];
+            }
             break;
-        case VTSS_PORT_INTERFACE_OA3P:
-            /* OA3P-4 (port 14): T1S_2:A EIO32-33; OA3P-5 (port 15): T1S_3:A EIO34-35 */
-            eio1_mode = HB_T1S_A_EIO_ALT;
-            eio1_mask = (p == 14U) ? HB_HSIO_ALT1_OA3P4 : HB_HSIO_ALT1_OA3P5;
+        }
+        case VTSS_PORT_INTERFACE_OA3P: {
+            /* OA3P-4 (port 14): T1S_4:A EIO24-25; OA3P-5 (port 15): T1S_5:A EIO26-27. */
+            const hb_oa3p_pins_t *e = &hb_oa3p_pins[(port == 14U) ? 4U : 5U][0]; /* no ALT */
+            eio_mode = e->mode;
+            eio_mask = e->alt_mask;
+            eio1_mode = e->mode;
+            eio1_mask = e->alt1_mask;
             break;
+        }
         default:
             // Empty on purpose
             break;
         }
+
+        /* Reserve pins (and detect any clash with already-claimed pins). */
+        VTSS_RC(hb_eio_claim(port, eio_mask, eio1_mask));
 
         /* Program HSIO_ALT for EIO0-31 */
         if (eio_mask != 0U) {
@@ -2782,10 +2913,11 @@ static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
         return VTSS_RC_OK;
     }
 
-    if (p == 16U || p == 17U) {
+    if (port == 16U || port == 17U) {
         /* Ports 16-17 support internal PHY (no mux) and OA3P-6/7 (EIO mux) */
-        if (vtss_state->port.conf[port_no].if_type == VTSS_PORT_INTERFACE_OA3P) {
-            u32 eio_mask = (p == 16U) ? HB_OA3P6_EIO_MASK : HB_OA3P7_EIO_MASK;
+        if (p->if_type == VTSS_PORT_INTERFACE_OA3P) {
+            u32 eio_mask = (port == 16U) ? HB_OA3P6_EIO_MASK : HB_OA3P7_EIO_MASK;
+            VTSS_RC(hb_eio_claim(port, eio_mask, 0U));
             for (u32 ri = 0U; ri < 3U; ri++) {
                 REG_WRM(HB_HSIO_ALT(ri), ((HB_T1S_A_EIO_ALT >> ri) & 1U) ? eio_mask : 0U, eio_mask);
             }
@@ -2794,9 +2926,9 @@ static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
     }
 
     // Ports 0-7
-    tgt = (p < 4U ? VTSS_TO_PORT_CONF_0 : VTSS_TO_PORT_CONF_1);
+    tgt = (port < 4U ? VTSS_TO_PORT_CONF_0 : VTSS_TO_PORT_CONF_1);
 
-    switch (vtss_state->port.conf[port_no].if_type) {
+    switch (p->if_type) {
     case VTSS_PORT_INTERFACE_SGMII:
     case VTSS_PORT_INTERFACE_SGMII_2G5:
     case VTSS_PORT_INTERFACE_SGMII_CISCO:
@@ -2817,6 +2949,14 @@ static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
                                                     VTSS_F_PORT_CONF_USXGMII_CFG_RX_ENA(1) |
                                                     VTSS_F_PORT_CONF_USXGMII_CFG_NUM_PORTS(0));
         break;
+    case VTSS_PORT_INTERFACE_DXGMII_10G:
+        /* DXGMII-10G: 2x5G multichannel 64b66b (Mode 'U'). */
+        REG_WR(VTSS_PORT_CONF_SD_MODES(tgt), VTSS_F_PORT_CONF_SD_MODES_SD_MODE(1));
+        REG_WR(VTSS_PORT_CONF_QSGMII_CFG(tgt), 0);
+        REG_WR(VTSS_PORT_CONF_USXGMII_CFG(tgt), VTSS_F_PORT_CONF_USXGMII_CFG_TX_ENA(1) |
+                                                    VTSS_F_PORT_CONF_USXGMII_CFG_RX_ENA(1) |
+                                                    VTSS_F_PORT_CONF_USXGMII_CFG_NUM_PORTS(1));
+        break;
     case VTSS_PORT_INTERFACE_QXGMII:
         /* QXGMII: 4x2G5 multichannel 64b66b */
         REG_WR(VTSS_PORT_CONF_SD_MODES(tgt), VTSS_F_PORT_CONF_SD_MODES_SD_MODE(3));
@@ -2824,6 +2964,14 @@ static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
         REG_WR(VTSS_PORT_CONF_USXGMII_CFG(tgt), VTSS_F_PORT_CONF_USXGMII_CFG_TX_ENA(1) |
                                                     VTSS_F_PORT_CONF_USXGMII_CFG_RX_ENA(1) |
                                                     VTSS_F_PORT_CONF_USXGMII_CFG_NUM_PORTS(2));
+        break;
+    case VTSS_PORT_INTERFACE_DXGMII_5G:
+        /* DXGMII-5G: 2x2G5 multichannel 64b66b (Mode 'F'). */
+        REG_WR(VTSS_PORT_CONF_SD_MODES(tgt), VTSS_F_PORT_CONF_SD_MODES_SD_MODE(3));
+        REG_WR(VTSS_PORT_CONF_QSGMII_CFG(tgt), 0);
+        REG_WR(VTSS_PORT_CONF_USXGMII_CFG(tgt), VTSS_F_PORT_CONF_USXGMII_CFG_TX_ENA(1) |
+                                                    VTSS_F_PORT_CONF_USXGMII_CFG_RX_ENA(1) |
+                                                    VTSS_F_PORT_CONF_USXGMII_CFG_NUM_PORTS(1));
         break;
     case VTSS_PORT_INTERFACE_QSGMII:
         /* QSGMII: 4x1G multichannel 8b10b */
@@ -2833,18 +2981,33 @@ static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
                VTSS_F_PORT_CONF_QSGMII_CFG_ENA(1) | VTSS_F_PORT_CONF_QSGMII_CFG_E_DET_ENA(1));
         break;
     case VTSS_PORT_INTERFACE_OA3P: {
-        u32 pi = p - 4U;
-        u32 eio_mask = hb_oa3p_eio_mask[pi];
-        u32 eio_mode = hb_oa3p_eio_mode[pi];
-        /* Configure EIO mux: route TX and ED pins to T1S alternate function.
-         * Mode is encoded as 3 bits across HSIO_ALT[0..2], one bit per reg. */
-        for (u32 ri = 0U; ri < 3U; ri++) {
-            REG_WRM(HB_HSIO_ALT(ri), ((eio_mode >> ri) & 1U) ? eio_mask : 0U, eio_mask);
+        u32                   oa3p_idx = port - 4U; /* OA3P-0..3 */
+        u32                   vi = (pin_mux == VTSS_PORT_PIN_MUX_ALT5) ? 1U : 0U;
+        const hb_oa3p_pins_t *e = &hb_oa3p_pins[oa3p_idx][vi];
+
+        /* OA3P-0/1 have no secondary pinout. */
+        if (vi == 1U && e->alt_mask == 0U && e->alt1_mask == 0U) {
+            VTSS_E("OA3P secondary pinout not available on chip port %u (OA3P-%u)", port, oa3p_idx);
+            return VTSS_RC_ERROR;
+        }
+        /* Reserve pins (clash check). */
+        VTSS_RC(hb_eio_claim(port, e->alt_mask, e->alt1_mask));
+        /* Configure EIO mux: route TX and ED pads to the selected T1S pinout.
+         * Mode is encoded as 3 bits across HSIO_ALT[0..2] / HSIO_ALT1[0..2]. */
+        if (e->alt_mask != 0U) {
+            for (u32 ri = 0U; ri < 3U; ri++) {
+                REG_WRM(HB_HSIO_ALT(ri), ((e->mode >> ri) & 1U) ? e->alt_mask : 0U, e->alt_mask);
+            }
+        }
+        if (e->alt1_mask != 0U) {
+            for (u32 ri = 0U; ri < 3U; ri++) {
+                REG_WRM(HB_HSIO_ALT1(ri), ((e->mode >> ri) & 1U) ? e->alt1_mask : 0U, e->alt1_mask);
+            }
         }
         break;
     }
     default:
-        // Empty on purpose
+        /* Non-OA3P modes on ports 0-7 don't claim any EIO pins. */
         break;
     }
     return VTSS_RC_OK;
@@ -5085,16 +5248,16 @@ vtss_rc vtss_cil_port_conf_set_bulk(struct vtss_state_s *vtss_state)
     vtss_serdes_mode_t      this_mode, sd_mode_org = VTSS_SERDES_MODE_DISABLE;
     vtss_port_speed_t       speed_org = VTSS_SPEED_UNDEFINED;
     u64                     bulk_port_mask = vtss_state->port.bulk_port_mask, m64;
-    vtss_rc                 rc = VTSS_RC_OK, rc2;
+    vtss_rc                 bulk_rc = VTSS_RC_OK; /* aggregated per-port apply status */
 
     /* Apply the stored port config in normal manner - serdes'es are skipped */
     for (port_no = VTSS_PORT_NO_START; port_no < vtss_state->port_count; port_no++) {
         m64 = 1U;
         m64 <<= port_no;
         if ((bulk_port_mask & m64) > 0U) {
-            if ((rc2 = vtss_cil_port_conf_set(vtss_state, port_no)) != VTSS_RC_OK) {
+            if (vtss_cil_port_conf_set(vtss_state, port_no) != VTSS_RC_OK) {
                 VTSS_E("Could not apply port conf to port %d", port_no);
-                rc = rc2;
+                bulk_rc = VTSS_RC_ERROR;
             }
         }
     }
@@ -5158,9 +5321,8 @@ vtss_rc vtss_cil_port_conf_set_bulk(struct vtss_state_s *vtss_state)
         /* Apply the config to serdes'es defined in
          * 'vtss_state->port.bulk_port_mask' */
         if (vtss_state->port.bulk_port_mask > 0U) {
-            if ((rc2 = vtss_fa_sd_cfg(vtss_state, start_port, sd_mode_org)) != VTSS_RC_OK) {
+            if (vtss_fa_sd_cfg(vtss_state, start_port, sd_mode_org) != VTSS_RC_OK) {
                 VTSS_E("Could not set common serdes");
-                rc = rc2;
             }
         }
 
@@ -5173,7 +5335,7 @@ vtss_rc vtss_cil_port_conf_set_bulk(struct vtss_state_s *vtss_state)
 
     vtss_state->port.bulk_state = VTSS_PORT_BULK_DISABLED;
     vtss_state->port.bulk_port_mask = 0;
-    return rc;
+    return bulk_rc;
 }
 #endif /* VTSS_FEATURE_PORT_CONF_BULK */
 
