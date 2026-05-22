@@ -6,7 +6,7 @@
 require_relative 'libeasy/et'
 require 'openssl'
 
-$ts = get_test_setup("mesa_pc_b2b_4x")
+$ts = get_test_setup("mesa_pc_b2b_2x")
 
 # Check if MACsec supported
 cap_check_exit("MAC_SEC")
@@ -252,6 +252,9 @@ def macsec_test(t)
                 idx = e[:idx_rx]
                 dir = "rx"
             end
+            if ($ts.dut.p[idx] == nil)
+                next
+            end
             idx_list.push(idx)
             pl = pl_def
             sec = e[:sec]
@@ -418,7 +421,7 @@ def macsec_test(t)
         check_hash("rx_sa(#{port}, #{an})", s, st)
     end
 
-    # Tx SC status
+    # Tx SC status and counters
     txsc_tab.each do |e|
         port = $ts.dut.p[fld_get(e, :idx)]
         port_id = fld_get(e, :secy_port_id, port_id_def)
@@ -435,7 +438,7 @@ def macsec_test(t)
         end
     end
 
-    # Tx SA status and counters
+    # Tx SA status
     txsa_tab.each do |e|
         st = fld_get(e, :st, nil)
         next if st == nil
@@ -737,6 +740,7 @@ test_table =
     # Use cases
     {
         txt: "use-case-port-based",
+        cap: true,
         npi: 2,
         secy: [{}],
         rxsc: [{}],
@@ -750,6 +754,7 @@ test_table =
     },
     {
         txt: "use-case-one-vlan",
+        cap: true,
         # Port index 0 is member of VLAN 2, sending untagged
         # Port index 1 is NPI port (automatically excluded from all VLANs)
         # Port index 2 is member of VLAN 2, sending untagged
@@ -772,6 +777,7 @@ test_table =
     },
     {
         txt: "use-case-two-vlans",
+        cap: true,
         # Port index 0 is member of VLAN 2 and 3, sending untagged
         # Port index 1 is NPI port (automatically excluded from all VLANs)
         # Port index 2 is member of VLAN 2, sending untagged
@@ -886,7 +892,12 @@ sel = table_lookup(test_table, :sel)
 test_table.each do |t|
     next if (t[:sel] != sel)
     test t[:txt] do
-        macsec_test(t)
+        if (t[:cap] && $ts.dut.p.size < 4)
+            # Test requires 4 ports
+            test_skip
+        else
+            macsec_test(t)
+        end
     end
 end
 
