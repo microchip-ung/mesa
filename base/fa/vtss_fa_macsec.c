@@ -112,7 +112,7 @@ static vtss_rc fa_macsec_tcam_set(vtss_state_t *vtss_state, u16 i, vtss_fa_macse
 vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac_sec_secy_t *e)
 {
     u32                       port = VTSS_CHIP_PORT(e->port.port_no), val_tag, val_untag;
-    u8                        offs, offs6, lport = e->lport, vport = e->vport;
+    u8                        offs, offs6, len, lport = e->lport, vport = e->vport;
     vtss_mac_sec_secy_conf_t *c = &e->conf;
     vtss_mac_sec_lport_t     *l = &vtss_state->mac_sec.lport_table[lport];
     vtss_fa_macsec_tcam_t     t = {};
@@ -127,24 +127,28 @@ vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac
     REG_WR(VTSS_MS_IBUF_PORT_NUM_TO_CHIDS(port), VTSS_F_MS_IBUF_PORT_NUM_TO_CHIDS_ECHID(lport) |
                                                      VTSS_F_MS_IBUF_PORT_NUM_TO_CHIDS_PCHID(lport));
     REG_WR(VTSS_MS_IBUF_MOBS_CH_MISC(lport), VTSS_F_MS_IBUF_MOBS_CH_MISC_OTHER_CHID(lport));
+    len = 6;
     REG_WR(VTSS_MS_IBUF_MIBS_CH_FIFO_CFG(lport),
-           VTSS_F_MS_IBUF_MIBS_CH_FIFO_CFG_CH_FIFO_BASE_ADDR(0) |
-               VTSS_F_MS_IBUF_MIBS_CH_FIFO_CFG_CH_FIFO_LEN(6));
+           VTSS_F_MS_IBUF_MIBS_CH_FIFO_CFG_CH_FIFO_BASE_ADDR(len * lport) |
+               VTSS_F_MS_IBUF_MIBS_CH_FIFO_CFG_CH_FIFO_LEN(len));
+    len = 3;
     REG_WR(VTSS_MS_IBUF_MOBS_CH_FIFO_CFG(lport),
-           VTSS_F_MS_IBUF_MOBS_CH_FIFO_CFG_CH_FIFO_BASE_ADDR(0) |
-               VTSS_F_MS_IBUF_MOBS_CH_FIFO_CFG_CH_FIFO_LEN(3));
+           VTSS_F_MS_IBUF_MOBS_CH_FIFO_CFG_CH_FIFO_BASE_ADDR(len * lport) |
+               VTSS_F_MS_IBUF_MOBS_CH_FIFO_CFG_CH_FIFO_LEN(len));
 
     // LPORT egress mapping
     REG_WRM_CTL(VTSS_MS_EBUF_MACSEC_ENA, ena, VTSS_BIT(port));
     REG_WR(VTSS_MS_EBUF_PORT_NUM_TO_CHIDS(port), VTSS_F_MS_EBUF_PORT_NUM_TO_CHIDS_ECHID(lport) |
                                                      VTSS_F_MS_EBUF_PORT_NUM_TO_CHIDS_PCHID(lport));
     REG_WR(VTSS_MS_EBUF_MOBS_CH_MISC(lport), VTSS_F_MS_EBUF_MOBS_CH_MISC_OTHER_CHID(lport));
+    len = 6;
     REG_WR(VTSS_MS_EBUF_MIBS_CH_FIFO_CFG(lport),
-           VTSS_F_MS_EBUF_MIBS_CH_FIFO_CFG_CH_FIFO_BASE_ADDR(0) |
-               VTSS_F_MS_EBUF_MIBS_CH_FIFO_CFG_CH_FIFO_LEN(6));
+           VTSS_F_MS_EBUF_MIBS_CH_FIFO_CFG_CH_FIFO_BASE_ADDR(len * lport) |
+               VTSS_F_MS_EBUF_MIBS_CH_FIFO_CFG_CH_FIFO_LEN(len));
+    len = 5;
     REG_WR(VTSS_MS_EBUF_MOBS_CH_FIFO_CFG(lport),
-           VTSS_F_MS_EBUF_MOBS_CH_FIFO_CFG_CH_FIFO_BASE_ADDR(0) |
-               VTSS_F_MS_EBUF_MOBS_CH_FIFO_CFG_CH_FIFO_LEN(5));
+           VTSS_F_MS_EBUF_MOBS_CH_FIFO_CFG_CH_FIFO_BASE_ADDR(len * lport) |
+               VTSS_F_MS_EBUF_MOBS_CH_FIFO_CFG_CH_FIFO_LEN(len));
 
     // VPORT ingress mapping
     t.lport = lport;
