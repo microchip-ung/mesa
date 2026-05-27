@@ -3539,7 +3539,13 @@ static vtss_rc fa_port_flush(vtss_state_t        *vtss_state,
 #endif
     } else {
         if (!rgmii) {
-            (void)fa_dev1g_rst_ctrl(vtss_state, tgt, 3U, TRUE, TRUE, TRUE);
+#if defined(VTSS_OPT_FPGA)
+            // PCS reset may cause problems for the FPGA SerDes
+            BOOL pcs_rst = FALSE;
+#else
+            BOOL pcs_rst = TRUE;
+#endif
+            (void)fa_dev1g_rst_ctrl(vtss_state, tgt, 3U, TRUE, pcs_rst, TRUE);
         }
     }
 
@@ -4173,6 +4179,10 @@ static vtss_rc fa_port_conf_2g5_set(vtss_state_t *vtss_state, const vtss_port_no
     /* Update policer flow control configuration */
     VTSS_RC(vtss_fa_port_policer_fc_set(vtss_state, port_no));
 
+#if defined(VTSS_FEATURE_MAC_SEC)
+    VTSS_RC(vtss_fa_mac_sec_port_update(vtss_state, port_no));
+#endif
+
 #if defined(VTSS_ARCH_LAN969X)
     if (rgmii) {
         /* Enable RGMII mode */
@@ -4389,6 +4399,10 @@ static vtss_rc fa_port_conf_high_set(vtss_state_t *vtss_state, const vtss_port_n
 
     /* Update policer flow control configuration */
     VTSS_RC(vtss_fa_port_policer_fc_set(vtss_state, port_no));
+
+#if defined(VTSS_FEATURE_MAC_SEC)
+    VTSS_RC(vtss_fa_mac_sec_port_update(vtss_state, port_no));
+#endif
 
     /* Enable MAC module */
     REG_WR(VTSS_DEV10G_MAC_ENA_CFG(tgt),
@@ -4655,9 +4669,6 @@ vtss_rc vtss_cil_port_conf_set(struct vtss_state_s *vtss_state, const vtss_port_
 #endif
 #if defined(VTSS_FEATURE_PORT_DYNAMIC)
     VTSS_RC(fa_calendar_check(vtss_state, port_no, old_sd));
-#endif
-#if defined(VTSS_FEATURE_MAC_SEC)
-    VTSS_RC(vtss_fa_mac_sec_port_update(vtss_state, port_no));
 #endif
     return VTSS_RC_OK;
 }

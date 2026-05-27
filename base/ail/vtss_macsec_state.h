@@ -82,6 +82,7 @@ typedef struct {
 } vtss_mac_sec_lport_t;
 
 typedef struct {
+    BOOL                 enable[VTSS_PORTS];
     vtss_mac_sec_lport_t lport_table[VTSS_MAC_SEC_LPORT_CNT];
     vtss_mac_sec_secy_t  secy_table[VTSS_MAC_SEC_SECY_CNT];
     vtss_mac_sec_rx_sc_t rx_sc_table[VTSS_MAC_SEC_RX_SC_CNT];
