@@ -1383,6 +1383,14 @@ vtss_rc vtss_tc10_conf_get(const vtss_inst_t inst, vtss_tc10_conf_t *const conf)
 
 // Set TC10 configuration
 vtss_rc vtss_tc10_conf_set(const vtss_inst_t inst, const vtss_tc10_conf_t *const conf);
+
+// TC10 control selection
+typedef struct {
+    BOOL wake_out_exec; // Execute TC10 WAKE-OUT pulse to wakeup all interfaces
+} vtss_tc10_ctrl_t;
+
+// Set TC10 control
+vtss_rc vtss_tc10_ctrl_set(const vtss_inst_t inst, const vtss_tc10_ctrl_t *const ctrl);
 #endif
 
 #ifdef __cplusplus

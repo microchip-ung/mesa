@@ -945,5 +945,13 @@ mesa_rc mesa_tc10_conf_get(const mesa_inst_t inst, mesa_tc10_conf_t *const conf)
 // Set TC10 configuration
 mesa_rc mesa_tc10_conf_set(const mesa_inst_t inst, const mesa_tc10_conf_t *const conf);
 
+// TC10 control selection
+typedef struct {
+    mesa_bool_t wake_out_exec; // Execute TC10 WAKE-OUT pulse to wakeup all interfaces
+} mesa_tc10_ctrl_t;
+
+// Set TC10 control
+mesa_rc mesa_tc10_ctrl_set(const mesa_inst_t inst, const mesa_tc10_ctrl_t *const ctrl);
+
 #include <microchip/ethernet/hdr_end.h>
 #endif // MICROCHIP_ETHERNET_SWITCH_API_MISC

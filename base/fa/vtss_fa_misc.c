@@ -1277,6 +1277,17 @@ vtss_rc vtss_cil_misc_tc10_conf_set(struct vtss_state_s *vtss_state)
 
     return VTSS_RC_OK;
 }
+
+vtss_rc vtss_cil_misc_tc10_ctrl_set(struct vtss_state_s          *vtss_state,
+                                    const vtss_tc10_ctrl_t *const ctrl)
+{
+    if (ctrl->wake_out_exec) {
+        REG_WRM(VTSS_TC10_WKP_COM_CTL3, VTSS_F_TC10_WKP_COM_CTL3_WK_OUT_PIN_REQ(1),
+                VTSS_M_TC10_WKP_COM_CTL3_WK_OUT_PIN_REQ);
+    }
+
+    return VTSS_RC_OK;
+}
 #endif
 
 /* - Debug print --------------------------------------------------- */

@@ -862,6 +862,19 @@ vtss_rc vtss_tc10_conf_set(const vtss_inst_t inst, const vtss_tc10_conf_t *const
     VTSS_EXIT();
     return rc;
 }
+
+vtss_rc vtss_tc10_ctrl_set(const vtss_inst_t inst, const vtss_tc10_ctrl_t *const ctrl)
+{
+    vtss_state_t *vtss_state;
+    vtss_rc       rc;
+    VTSS_ENTER();
+    if ((rc = vtss_inst_check(inst, &vtss_state)) == VTSS_RC_OK) {
+        rc = vtss_cil_misc_tc10_ctrl_set(vtss_state, ctrl);
+    }
+    VTSS_EXIT();
+    return rc;
+}
+
 #endif
 
 #endif /* VTSS_FEATURE_MISC */

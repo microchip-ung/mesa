@@ -114,6 +114,8 @@ vtss_rc vtss_cil_misc_vscope_scan_status_get(struct vtss_state_s             *vt
 
 #if defined(VTSS_FEATURE_TC10)
 vtss_rc vtss_cil_misc_tc10_conf_set(struct vtss_state_s *vtss_state);
+vtss_rc vtss_cil_misc_tc10_ctrl_set(struct vtss_state_s          *vtss_state,
+                                    const vtss_tc10_ctrl_t *const ctrl);
 #endif
 
 typedef struct {
