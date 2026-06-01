@@ -57,6 +57,8 @@ def macsec_cnt(e)
     return (s == "" ? 1 : cap_get("MAC_SEC_" + s + "_CNT"))
 end
 
+$macsec_init_done = nil
+
 def macsec_test(t)
     # General defaults
     gen = fld_get(t, :gen, {})
@@ -73,6 +75,12 @@ def macsec_test(t)
     key_def = fld_get(gen, :key, key)
     salt_def = fld_get(gen, :salt, "bbaa99887766554433221100")
     ssci_def = fld_get(gen, :ssci, "11223344")
+
+    if($macsec_init_done == nil)
+        $macsec_init_done = true
+        $ts.dut.run("mesa-cmd port flow control disable")
+        test_sleep(10)
+    end
 
     # NPI port
     idx_npi = fld_get(t, :npi, nil)
@@ -113,6 +121,16 @@ def macsec_test(t)
     vln = fld_get(t, :vln, [])
     vln.each do |e|
         $ts.dut.call("mesa_vlan_port_members_set", e[:vid], port_idx_list_str(e[:idx_list]))
+    end
+
+    # Send background frames during configuration
+    frm_tab = fld_get(t, :frb, [])
+    frm_tab.each do |f|
+        cmd = "ef name f0 eth et 0xaaaa data pattern cnt #{f[:len]}"
+        f[:idx_tx].each do |idx|
+            cmd += " tx #{$ts.pc.p[idx]} rep #{f[:rep]} name f0"
+        end
+        $ts.pc.bg("ef", cmd)
     end
 
     # Add SecY entries
@@ -481,6 +499,13 @@ def macsec_test(t)
             $ts.dut.call("mesa_mac_sec_secy_conf_del", { port_no: port, port_id: port_id})
         end
     end
+
+    wait = fld_get(t, :wait)
+    if (wait > 0)
+        # Wait and run some command to get background output processed
+        test_sleep(wait)
+        $ts.pc.run("ls")
+    end
 end
 
 test_table =
@@ -735,6 +760,14 @@ test_table =
         txsc: [{}],
         txsa: [{}],
         frm: [{fwd: [{idx_tx: 1}, {idx_rx: 0, sec: {}}]}],
+    },
+
+    # Traffic during reconfiguration
+    {
+        txt: "rx-tx-reconfig",
+        secy: [{val_frm: "NULL", prot_frm: false}],
+        frb: [{rep: 200000, len: 1500, idx_tx: [0, 1]}],
+        wait: 10,
     },
 
     # Use cases

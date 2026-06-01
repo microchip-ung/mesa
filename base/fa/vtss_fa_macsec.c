@@ -109,16 +109,6 @@ static vtss_rc fa_macsec_tcam_set(vtss_state_t *vtss_state, u16 i, vtss_fa_macse
     return VTSS_RC_OK;
 }
 
-static vtss_rc fa_mac_sec_port_set(vtss_state_t *vtss_state, vtss_port_no_t port_no)
-{
-    u32  port = VTSS_CHIP_PORT(port_no);
-    BOOL ena = vtss_state->mac_sec.enable[port_no];
-
-    REG_WRM_CTL(VTSS_MS_IBUF_MACSEC_ENA, ena, VTSS_BIT(port));
-    REG_WRM_CTL(VTSS_MS_EBUF_MACSEC_ENA, ena, VTSS_BIT(port));
-    return VTSS_RC_OK;
-}
-
 vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac_sec_secy_t *e)
 {
     vtss_port_no_t            port_no = e->port.port_no;
@@ -128,20 +118,16 @@ vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac
     vtss_mac_sec_lport_t     *l = &vtss_state->mac_sec.lport_table[lport];
     vtss_fa_macsec_tcam_t     t = {};
     vtss_es2_macsec_t         ms = {};
+    BOOL                     *p_ena = &vtss_state->mac_sec.enable[port_no];
     BOOL                      ena = (l->secy_cnt > 0U);
     BOOL                      ptp = (l->ptp_cnt > 0U);
     BOOL                      vlan = (c->vid != VTSS_VID_NULL);
     BOOL                      eapol_tagged = (vlan && c->eapol_tagged);
 
-    // Check if MACSec is enabled/disabled on port
-    if (vtss_state->mac_sec.enable[port_no] != ena) {
-        vtss_state->mac_sec.enable[port_no] = ena;
-        if (vtss_state->l2.port_state[port_no]) {
-            // Port is up, reset procedure needed
-            VTSS_RC(vtss_cil_port_conf_set(vtss_state, port_no));
-        } else {
-            VTSS_RC(fa_mac_sec_port_set(vtss_state, port_no));
-        }
+    // Check if MACSec is enabled/disabled on port, requiring port reset procedure
+    if (*p_ena != ena) {
+        *p_ena = ena;
+        VTSS_RC(vtss_cil_port_conf_set(vtss_state, port_no));
     }
 
     // LPORT ingress mapping
@@ -922,6 +908,9 @@ static vtss_rc fa_macsec_port_mtu_update(vtss_state_t *vtss_state, u8 sa, vtss_p
 
 vtss_rc vtss_fa_mac_sec_port_update(vtss_state_t *vtss_state, vtss_port_no_t port_no)
 {
+    u32                   port = VTSS_CHIP_PORT(port_no);
+    u32                   mask = VTSS_BIT(port);
+    BOOL                  ena = vtss_state->mac_sec.enable[port_no];
     u16                   i;
     vtss_mac_sec_tx_sa_t *e;
 
@@ -931,7 +920,9 @@ vtss_rc vtss_fa_mac_sec_port_update(vtss_state_t *vtss_state, vtss_port_no_t por
             VTSS_RC(fa_macsec_port_mtu_update(vtss_state, i, port_no));
         }
     }
-    return fa_mac_sec_port_set(vtss_state, port_no);
+    REG_WRM_CTL(VTSS_MS_IBUF_MACSEC_ENA, ena, mask);
+    REG_WRM_CTL(VTSS_MS_EBUF_MACSEC_ENA, ena, mask);
+    return VTSS_RC_OK;
 }
 
 vtss_rc vtss_cil_mac_sec_tx_sa_set(struct vtss_state_s  *vtss_state,
