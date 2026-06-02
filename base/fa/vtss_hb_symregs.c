@@ -2141,10 +2141,10 @@ static const vtss_symreg_reg_t regs_within_HALL_IP_STDR_PHY_CLAUSE22[] = {
 };
 static const vtss_symreg_reggrp_t reggrps_within_HALL_IP[] = {
     //reggrp name                           , base_addr , repl_cnt  , repl_width, reg list
-    {"PHY_PCS"                              , 0x00000000, 0x00000001, 0x00000409, regs_within_HALL_IP_PHY_PCS},
-    {"PHY_PMA_PMD"                          , 0x00010000, 0x00000001, 0x00000409, regs_within_HALL_IP_PHY_PMA_PMD},
-    {"PHY_VENDOR"                           , 0x00020000, 0x00000001, 0x00000409, regs_within_HALL_IP_PHY_VENDOR},
-    {"STDR_PHY_CLAUSE22"                    , 0x00030000, 0x00000001, 0x00000409, regs_within_HALL_IP_STDR_PHY_CLAUSE22},
+    {"PHY_PCS"                              , 0x00000000, 0x00000001, 0x00010000, regs_within_HALL_IP_PHY_PCS},
+    {"PHY_PMA_PMD"                          , 0x00010000, 0x00000001, 0x00010000, regs_within_HALL_IP_PHY_PMA_PMD},
+    {"PHY_VENDOR"                           , 0x00020000, 0x00000001, 0x00010000, regs_within_HALL_IP_PHY_VENDOR},
+    {"STDR_PHY_CLAUSE22"                    , 0x00030000, 0x00000001, 0x00000020, regs_within_HALL_IP_STDR_PHY_CLAUSE22},
     {NULL, 0, 0, 0, NULL}
 };
 static const vtss_symreg_reg_t regs_within_HSCH_HSCH_L0_CFG[] = {
@@ -2320,6 +2320,11 @@ static const vtss_symreg_reg_t regs_within_HSIO_WRAP_PHY_CFG[] = {
     {"PHY_STRAP_CFG"                        , 0x00000003, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
+static const vtss_symreg_reg_t regs_within_HSIO_WRAP_PHY_MISC_CFG[] = {
+    //reg name                              , addr      , repl_cnt  , repl_width
+    {"PHY_RESCAL_CFG"                       , 0x00000000, 0x00000001, 0x00000001},
+    {NULL, 0, 0, 0}
+};
 static const vtss_symreg_reg_t regs_within_HSIO_WRAP_PHY_DEVID[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"E1000_DEV_ID"                         , 0x00000000, 0x00000001, 0x00000001},
@@ -2336,7 +2341,8 @@ static const vtss_symreg_reggrp_t reggrps_within_HSIO_WRAP[] = {
     {"CLK_MON"                              , 0x00000060, 0x00000001, 0x00000001, regs_within_HSIO_WRAP_CLK_MON},
     {"HALL_IP_CFG"                          , 0x00000061, 0x00000008, 0x00000002, regs_within_HSIO_WRAP_HALL_IP_CFG},
     {"PHY_CFG"                              , 0x00000071, 0x00000006, 0x00000004, regs_within_HSIO_WRAP_PHY_CFG},
-    {"PHY_DEVID"                            , 0x00000089, 0x00000001, 0x00000003, regs_within_HSIO_WRAP_PHY_DEVID},
+    {"PHY_MISC_CFG"                         , 0x00000089, 0x00000001, 0x00000001, regs_within_HSIO_WRAP_PHY_MISC_CFG},
+    {"PHY_DEVID"                            , 0x0000008a, 0x00000001, 0x00000003, regs_within_HSIO_WRAP_PHY_DEVID},
     {NULL, 0, 0, 0, NULL}
 };
 static const vtss_symreg_reg_t regs_within_LRN_COMMON[] = {
@@ -4369,6 +4375,7 @@ static const vtss_symreg_reg_t regs_within_REW_PTP_MISC[] = {
     {"CF_TOO_BIG_STICKY"                    , 0x00000000, 0x00000001, 0x00000001},
     {"PTP_RSRV_NOT_ZERO"                    , 0x00000003, 0x00000001, 0x00000001},
     {"PTP_GEN_STAMP_FMT"                    , 0x00000006, 0x00000004, 0x00000001},
+    {"PTP_DBG"                              , 0x0000000a, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
 static const vtss_symreg_reg_t regs_within_REW_ENCAP[] = {
@@ -4475,7 +4482,7 @@ static const vtss_symreg_reggrp_t reggrps_within_REW[] = {
     {"MIP_TBL"                              , 0x000005c0, 0x00000008, 0x00000008, regs_within_REW_MIP_TBL},
     {"MAC_TBL"                              , 0x00000e40, 0x00000010, 0x00000004, regs_within_REW_MAC_TBL},
     {"ISDX_TBL"                             , 0x00000f80, 0x00000020, 0x00000004, regs_within_REW_ISDX_TBL},
-    {"PTP_MISC"                             , 0x0000115f, 0x00000001, 0x0000000a, regs_within_REW_PTP_MISC},
+    {"PTP_MISC"                             , 0x0000115f, 0x00000001, 0x0000000b, regs_within_REW_PTP_MISC},
     {"ENCAP"                                , 0x00000600, 0x00000020, 0x00000010, regs_within_REW_ENCAP},
     {"VMID"                                 , 0x00001150, 0x0000000f, 0x00000001, regs_within_REW_VMID},
     {"PTP_SEQ_NO"                           , 0x00000800, 0x00000001, 0x00000400, regs_within_REW_PTP_SEQ_NO},
@@ -5296,9 +5303,9 @@ static const vtss_symreg_reg_t regs_within_TC10_TC10_COM_REG[] = {
     {"WKP_COM_TEST"                         , 0x00000018, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
-static const vtss_symreg_reg_t regs_within_TC10_ISOLATION_CFG[] = {
+static const vtss_symreg_reg_t regs_within_TC10_MISC[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
-    {"ISOLATION"                            , 0x00000000, 0x00000001, 0x00000001},
+    {"GENERAL"                              , 0x00000000, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
 static const vtss_symreg_reg_t regs_within_TC10_TC10_PORT_REG[] = {
@@ -5320,7 +5327,7 @@ static const vtss_symreg_reg_t regs_within_TC10_TC10_PORT_REG[] = {
 static const vtss_symreg_reggrp_t reggrps_within_TC10[] = {
     //reggrp name                           , base_addr , repl_cnt  , repl_width, reg list
     {"TC10_COM_REG"                         , 0x00000000, 0x00000001, 0x00000019, regs_within_TC10_TC10_COM_REG},
-    {"ISOLATION_CFG"                        , 0x00000019, 0x00000001, 0x00000001, regs_within_TC10_ISOLATION_CFG},
+    {"MISC"                                 , 0x00000019, 0x00000001, 0x00000001, regs_within_TC10_MISC},
     {"TC10_PORT_REG"                        , 0x0000001a, 0x00000006, 0x0000000c, regs_within_TC10_TC10_PORT_REG},
     {NULL, 0, 0, 0, NULL}
 };
@@ -6614,11 +6621,12 @@ static const vtss_symreg_reg_t regs_within_QSPI_QSPI_REGS[] = {
     {"QSPI_DLL_SO0"                         , 0x000000c2, 0x00000001, 0x00000001},
     {"QSPI_DLL_SYNCR"                       , 0x000000f8, 0x00000001, 0x00000001},
     {"QSPI_DLL_VERSION"                     , 0x000000ff, 0x00000001, 0x00000001},
+    {"IO_TEST_MODE"                         , 0x00000380, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
 static const vtss_symreg_reggrp_t reggrps_within_QSPI[] = {
     //reggrp name                           , base_addr , repl_cnt  , repl_width, reg list
-    {"QSPI_REGS"                            , 0x00000000, 0x00000001, 0x00000100, regs_within_QSPI_QSPI_REGS},
+    {"QSPI_REGS"                            , 0x00000000, 0x00000001, 0x00000381, regs_within_QSPI_QSPI_REGS},
     {NULL, 0, 0, 0, NULL}
 };
 static const vtss_symreg_reg_t regs_within_SEC_CPU_SEC_CPU_REGS[] = {
