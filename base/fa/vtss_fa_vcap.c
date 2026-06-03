@@ -1331,6 +1331,17 @@ typedef struct {
 #define FA_DBG_VCAP_BITS_PM(vcap, name, fld)                                                       \
     {name, vcap##_KO_##fld, RT_CHIP_PORTS, VCAP_DBG_FLAG_BITS}
 
+#if defined(VTSS_ARCH_LAN932X)
+#define FA_DBG_VCAP_FBITS(vcap, name, fld)    FA_DBG_VCAP_BITS(vcap, name, X4_##fld)
+#define FA_DBG_VCAP_FBITS_NL(vcap, name, fld) FA_DBG_VCAP_BITS_NL(vcap, name, X4_##fld)
+#define FA_DBG_VCAP_FBITS_PM(vcap, name, fld) FA_DBG_VCAP_BITS_PM(vcap, name, X4_##fld)
+#define FA_DBG_VCAP_HBITS(vcap, name, fld)    FA_DBG_VCAP_BITS(vcap, name, X2_##fld)
+#define FA_DBG_VCAP_HBITS_NL(vcap, name, fld) FA_DBG_VCAP_BITS_NL(vcap, name, X2_##fld)
+#define FA_DBG_VCAP_HBITS_PM(vcap, name, fld) FA_DBG_VCAP_BITS_PM(vcap, name, X2_##fld)
+#define FA_DBG_VCAP_QBITS(vcap, name, fld)    FA_DBG_VCAP_BITS(vcap, name, X1_##fld)
+#define FA_DBG_VCAP_QBITS_NL(vcap, name, fld) FA_DBG_VCAP_BITS_NL(vcap, name, X1_##fld)
+#define FA_DBG_VCAP_QBITS_PM(vcap, name, fld) FA_DBG_VCAP_BITS_PM(vcap, name, X1_##fld)
+#else
 #define FA_DBG_VCAP_FBITS(vcap, name, fld)    FA_DBG_VCAP_BITS(vcap, name, X12_##fld)
 #define FA_DBG_VCAP_FBITS_NL(vcap, name, fld) FA_DBG_VCAP_BITS_NL(vcap, name, X12_##fld)
 #define FA_DBG_VCAP_FBITS_PM(vcap, name, fld) FA_DBG_VCAP_BITS_PM(vcap, name, X12_##fld)
@@ -1340,6 +1351,7 @@ typedef struct {
 #define FA_DBG_VCAP_QBITS(vcap, name, fld)    FA_DBG_VCAP_BITS(vcap, name, X2_##fld)
 #define FA_DBG_VCAP_QBITS_NL(vcap, name, fld) FA_DBG_VCAP_BITS_NL(vcap, name, X2_##fld)
 #define FA_DBG_VCAP_QBITS_PM(vcap, name, fld) FA_DBG_VCAP_BITS_PM(vcap, name, X2_##fld)
+#endif
 
 static void fa_dbg_vcap(fa_vcap_data_t *data, const vtss_vcap_dbg_t *dbg, u32 cnt)
 {
@@ -2534,6 +2546,7 @@ static vtss_rc fa_clm_c_entry_get(vtss_state_t    *vtss_state,
     return fa_vcap_entry_get(vtss_state, VTSS_VCAP_TYPE_CLM_C, idx, counter, clear);
 }
 
+#if !defined(VTSS_ARCH_LAN932X)
 #if !VTSS_OPT_LIGHT
 static const vtss_vcap_dbg_t fa_clm_dbg_act_x2[] = {
     FA_DBG_VCAP_ACT_ENA(CLM, "dscp", CLASSIFICATION_DSCP_ENA, CLASSIFICATION_DSCP_VAL),
@@ -2590,6 +2603,7 @@ static const vtss_vcap_dbg_t fa_clm_dbg_act_x2[] = {
     FA_DBG_VCAP_ACT(CLM, "nxt_idx_ctrl", CLASSIFICATION_NXT_IDX_CTRL),
     FA_DBG_VCAP_ACT(CLM, "nxt_idx", CLASSIFICATION_NXT_IDX),
 };
+#endif
 #endif
 
 static const vtss_vcap_dbg_t fa_clm_dbg_act_quarter[] = {
@@ -2664,7 +2678,7 @@ static const vtss_vcap_dbg_t fa_clm_dbg_act_quarter[] = {
     FA_DBG_VCAP_ACT_NL(CLM, "mpls_ip_ctrl_ena", FULL_MPLS_IP_CTRL_ENA),
 #endif
 #if defined(CLM_AO_FULL_CTRL_PDU)
-    FA_DBG_VCAL_ACT(CLM, "tc_label", FULL_CTRL_PDU),
+    FA_DBG_VCAP_ACT(CLM, "tc_label", FULL_CTRL_PDU),
 #endif
     FA_DBG_VCAP_ACT(CLM, "custom_ace_ena", FULL_CUSTOM_ACE_ENA),
     FA_DBG_VCAP_ACT(CLM, "custom_ace_offset", FULL_CUSTOM_ACE_OFFSET),
@@ -4329,7 +4343,7 @@ static vtss_rc fa_debug_is2(vtss_state_t *vtss_state, fa_vcap_data_t *data)
         pr("(%s) ", mask == 0U ? "any" : str);
         FA_DEBUG_HBITS(IS2, "first", FIRST);
         FA_DEBUG_HBITS(IS2, "pag", PAG);
-        if (i == IS2_X6_TYPE_IP6_VID) {
+        if (i == IS2_H_TYPE_IP6_VID) {
             FA_DBG_VCAP(fa_is2_dbg_key_ip6_vid);
             break;
         }
@@ -4369,7 +4383,7 @@ static vtss_rc fa_debug_is2(vtss_state_t *vtss_state, fa_vcap_data_t *data)
         mask = FA_FMASK_GET(IS2, TYPE);
         pr("(%s) ", mask == 0U ? "any" : str);
         FA_DBG_VCAP(fa_is2_dbg_key_full);
-        if (i == IS2_X12_TYPE_IP_7TUPLE) {
+        if (i == IS2_F_TYPE_IP_7TUPLE) {
             FA_DBG_VCAP(fa_is2_dbg_key_7tuple);
         }
         break;
@@ -4777,14 +4791,14 @@ static const vtss_vcap_dbg_t fa_es2_dbg_key_etype[] = {
 };
 
 static const vtss_vcap_dbg_t fa_es2_dbg_key_ip4[] = {
-    FA_DBG_VCAP_BITS(ES2, "ip4", X6_IP4),
-    FA_DBG_VCAP_BITS(ES2, "l3_fragment_type", X6_L3_FRAGMENT_TYPE),
-    FA_DBG_VCAP_BITS(ES2, "l3_options", X6_L3_OPTIONS),
-    FA_DBG_VCAP_BITS(ES2, "l3_ttl_gt0", X6_L3_TTL_GT0),
-    FA_DBG_VCAP_BITS_NL(ES2, "l3_tos", X6_L3_TOS),
-    FA_DBG_VCAP_BITS(ES2, "l3_ip4_dip", X6_L3_IP4_DIP),
-    FA_DBG_VCAP_BITS(ES2, "l3_ip4_sip", X6_L3_IP4_SIP),
-    FA_DBG_VCAP_BITS(ES2, "dip_eq_sip", X6_DIP_EQ_SIP),
+    FA_DBG_VCAP_HBITS(ES2, "ip4", IP4),
+    FA_DBG_VCAP_HBITS(ES2, "l3_fragment_type", L3_FRAGMENT_TYPE),
+    FA_DBG_VCAP_HBITS(ES2, "l3_options", L3_OPTIONS),
+    FA_DBG_VCAP_HBITS(ES2, "l3_ttl_gt0", L3_TTL_GT0),
+    FA_DBG_VCAP_HBITS_NL(ES2, "l3_tos", L3_TOS),
+    FA_DBG_VCAP_HBITS(ES2, "l3_ip4_dip", L3_IP4_DIP),
+    FA_DBG_VCAP_HBITS(ES2, "l3_ip4_sip", L3_IP4_SIP),
+    FA_DBG_VCAP_HBITS(ES2, "dip_eq_sip", DIP_EQ_SIP),
 };
 
 static const vtss_vcap_dbg_t fa_es2_dbg_key_ip4_other[] = {
