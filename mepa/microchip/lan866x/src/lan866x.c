@@ -7,6 +7,7 @@
 #include <mepa_driver.h>
 #include <lan866x_private.h>
 #include <lan866x_registers.h>
+#include <lan8679_registers.h>
 
 /* LAN866X is a Single-Port 10BASE-T1S Ethernet Phy */
 
@@ -86,15 +87,21 @@ static mepa_rc lan866x_delete(mepa_device_t *dev)
     return rc;
 }
 
+static mepa_rc lan866x_xrcv_clause22_read(struct mepa_device *dev, uint32_t address, uint16_t *const value)
+{
+    return lan866x_mmd_reg_read(dev, PHY_VENDOR, XRCV_OFST(address), value);
+}
+
 static mepa_device_t *lan866x_probe(mepa_driver_t *drv,
                                     const mepa_callout_t    MEPA_SHARED_PTR *callout,
                                     struct mepa_callout_ctx MEPA_SHARED_PTR *callout_ctx,
                                     struct mepa_board_conf                  *conf)
 {
     mepa_rc rc;
+    uint32_t xrcv_phy_id;
     phy_data_t *pdata = NULL;
     mepa_device_t *pdev = NULL;
-    uint16_t val2 = 0;
+    uint16_t val1 = 0, val2 = 0;
 
 #ifdef MEPA_LAN866X_STATIC_MEM
     uint8_t pidx = 0;
@@ -145,6 +152,18 @@ static mepa_device_t *lan866x_probe(mepa_driver_t *drv,
 
     pdata->dev.part_number = (uint8_t)LAN866X_MODEL(val2);
     pdata->dev.revision = (uint8_t)LAN866X_REV(val2);
+
+    // Get Tranceiver PHY ID
+    MEPA_RC_GOTO(rc, lan866x_xrcv_clause22_read(pdev, LAN8679_PHY_ID1_REG, &val1));
+    MEPA_RC_GOTO(rc, lan866x_xrcv_clause22_read(pdev, LAN8679_PHY_ID2_REG, &val2));
+
+    xrcv_phy_id = ((uint32_t)val1 << 16) | val2;
+
+    if ((xrcv_phy_id & LAN8679_PHY_ID_MASK) != LAN8679_PHY_ID) {
+        MEPA_RC_GOTO(rc, lan866x_delete(pdev));
+        return NULL;
+    }
+
     pdata->init_done = true;
 
     T_I(MEPA_TRACE_GRP_GEN, "LAN866X driver probed for port %u  \r\n", pdata->port_no);
