@@ -2905,7 +2905,7 @@ static vtss_rc fa_debug_clm(vtss_state_t *vtss_state, fa_vcap_data_t *data)
         str = (type == CLM_H_TYPE_LL_FULL             ? "ll_full"
                : type == CLM_H_TYPE_NORMAL            ? "normal"
                : type == CLM_H_TYPE_NORMAL_5TUPLE_IP4 ? "5tuple_ip4"
-                                                       : "custom_2");
+                                                      : "custom_2");
         pr("(%s) ", str);
         if (type == CLM_H_TYPE_NORMAL) {
             FA_DBG_VCAP(fa_clm_dbg_key_half);
@@ -3146,7 +3146,7 @@ static const vtss_vcap_dbg_t fa_lpm_dbg_key_dbl_ip4[] = {
     FA_DBG_VCAP_BITS(LPM, "ip4_dip", DBL_IP4_IP4_DIP),
 };
 
-static const vtss_vcap_dbg_t fa_lpm_dbg_key_sgl_ip6[] = { 
+static const vtss_vcap_dbg_t fa_lpm_dbg_key_sgl_ip6[] = {
 #if defined(VTSS_ARCH_LAN932X)
     FA_DBG_VCAP_BITS(LPM, "dst_flag", X1_DST_FLAG),
     FA_DBG_VCAP_BITS_NL(LPM, "affix", X1_AFFIX),
@@ -3233,9 +3233,7 @@ static vtss_rc fa_debug_lpm(vtss_state_t *vtss_state, fa_vcap_data_t *data)
         FA_DBG_VCAP(fa_lpm_dbg_key_sgl_ip6);
 #endif
         break;
-    case FA_VCAP_TG_HALF:
-        FA_DBG_VCAP(fa_lpm_dbg_key_dbl_ip6);
-        break;
+    case FA_VCAP_TG_HALF: FA_DBG_VCAP(fa_lpm_dbg_key_dbl_ip6); break;
     default:
         VTSS_E("not X1/X2/X3/X6");
         rc = VTSS_RC_ERROR;
@@ -4335,7 +4333,7 @@ static vtss_rc fa_debug_is2(vtss_state_t *vtss_state, fa_vcap_data_t *data)
                : i == IS2_H_TYPE_IP4_TCP_UDP ? "ip4_tcp_udp"
                : i == IS2_H_TYPE_IP4_OTHER   ? "ip4_other"
                : i == IS2_H_TYPE_IP6_VID     ? "ip6_vid"
-               : NULL);
+                                             : NULL);
         if (str == NULL) {
             return VTSS_RC_OK;
         }
@@ -4736,7 +4734,8 @@ static const vtss_vcap_dbg_t fa_es2_dbg_act[] = {
     FA_DBG_VCAP_ACT_NL(ES2, "ignore_pipeline_ctrl", BASE_TYPE_IGNORE_PIPELINE_CTRL),
     FA_DBG_VCAP_ACT(ES2, "egr_sof_cl", BASE_TYPE_MS_EGR_SOF_CL_ENA),
     FA_DBG_VCAP_ACT(ES2, "ctrl_pkt", BASE_TYPE_CTRL_PKT),
-    FA_DBG_VCAP_ACT_ENA(ES2, "vport", BASE_TYPE_VPORT_VLD, BASE_TYPE_VPORT),
+    FA_DBG_VCAP_ACT(ES2, "vport_vld", BASE_TYPE_VPORT_VLD),
+    FA_DBG_VCAP_ACT(ES2, "vport", BASE_TYPE_VPORT),
     FA_DBG_VCAP_ACT(ES2, "sectag_offs", BASE_TYPE_SECTAG_OFFSET),
     FA_DBG_VCAP_ACT(ES2, "frm_size_chg", BASE_TYPE_FRM_SIZE_CHG),
 #else
