@@ -299,17 +299,22 @@ typedef enum {
 } vtss_port_pcs_conf_t;
 #endif /* VTSS_FEATURE_PORT_PCS_CONF */
 
+/** \brief Hardware pad configuration (set once at board init, before vtss_port_conf_set) */
+typedef struct {
+    vtss_port_pin_mux_t pin_mux; /**< Pin-mux / alternate pad group selection */
+    vtss_port_vddio_t   vddio;   /**< VDDIO supply for RGMII/RMII/MII pads (LAN932X) */
+} vtss_port_hw_conf_t;
+
 /** \brief Port configuration structure */
 typedef struct {
-    vtss_port_interface_t  if_type;   /**< Interface type */
-    vtss_port_pin_mux_t    pin_mux;   /**< Pin-mux selection (default or alternate pad group) */
-    BOOL                   sd_enable; /**< Signal detect enable */
-    BOOL                   sd_active_high;          /**< External signal detect polarity */
-    BOOL                   sd_internal;             /**< Internal signal detect selection */
-    vtss_port_frame_gaps_t frame_gaps;              /**< Inter frame gaps */
-    BOOL                   power_down;              /**< Disable and power down the port */
-    vtss_port_speed_t      speed;                   /**< Port speed */
-    BOOL                   fdx;                     /**< Full duplex mode */
+    vtss_port_interface_t         if_type;          /**< Interface type */
+    BOOL                          sd_enable;        /**< Signal detect enable */
+    BOOL                          sd_active_high;   /**< External signal detect polarity */
+    BOOL                          sd_internal;      /**< Internal signal detect selection */
+    vtss_port_frame_gaps_t        frame_gaps;       /**< Inter frame gaps */
+    BOOL                          power_down;       /**< Disable and power down the port */
+    vtss_port_speed_t             speed;            /**< Port speed */
+    BOOL                          fdx;              /**< Full duplex mode */
     vtss_port_flow_control_conf_t flow_control;     /**< Flow control setup */
     u32                           max_frame_length; /**< Maximum frame length */
     BOOL frame_length_chk;                     /**< Enforce 802.3 frame length check (from ethertype
@@ -357,6 +362,34 @@ vtss_rc vtss_port_conf_set(const vtss_inst_t             inst,
 vtss_rc vtss_port_conf_get(const vtss_inst_t       inst,
                            const vtss_port_no_t    port_no,
                            vtss_port_conf_t *const conf);
+
+/**
+ * \brief Set hardware pad configuration (pin-mux, VDDIO voltage).
+ *  Must be called before vtss_port_conf_set(). The configuration is applied
+ *  immediately and stored; subsequent vtss_port_conf_set() calls will apply it.
+ *
+ * \param inst [IN]     Target instance reference.
+ * \param port_no [IN]  Port number.
+ * \param conf [IN]     Hardware pad configuration.
+ *
+ * \return Return code.
+ **/
+vtss_rc vtss_port_hw_conf_set(const vtss_inst_t          inst,
+                              const vtss_port_no_t       port_no,
+                              const vtss_port_hw_conf_t *conf);
+
+/**
+ * \brief Get hardware pad configuration.
+ *
+ * \param inst [IN]     Target instance reference.
+ * \param port_no [IN]  Port number.
+ * \param conf [OUT]    Hardware pad configuration.
+ *
+ * \return Return code.
+ **/
+vtss_rc vtss_port_hw_conf_get(const vtss_inst_t    inst,
+                              const vtss_port_no_t port_no,
+                              vtss_port_hw_conf_t *conf);
 
 /**
  * \brief Get port status.

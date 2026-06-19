@@ -212,6 +212,14 @@ typedef enum {
     MESA_PORT_PIN_MUX_ALT5,
 } mesa_port_pin_mux_t;
 
+// VDDIO supply voltage for RGMII/RMII/MII pad groups (LAN932X).
+typedef enum {
+    MESA_PORT_VDDIO_DEFAULT = 0, // Use chip default
+    MESA_PORT_VDDIO_1V8,         // 1.8V
+    MESA_PORT_VDDIO_2V5,         // 2.5V
+    MESA_PORT_VDDIO_3V3,         // 3.3V
+} mesa_port_vddio_t;
+
 /** \brief PHY reset structure */
 typedef struct {
     mesa_port_interface_t      mac_if;   /**< MAC interface */

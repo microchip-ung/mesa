@@ -435,6 +435,14 @@ typedef enum {
     VTSS_PORT_PIN_MUX_ALT5,
 } vtss_port_pin_mux_t;
 
+/** \brief VDDIO supply voltage for RGMII/RMII/MII pad groups (LAN932X). */
+typedef enum {
+    VTSS_PORT_VDDIO_DEFAULT = 0, /**< Use chip default */
+    VTSS_PORT_VDDIO_1V8,         /**< 1.8V */
+    VTSS_PORT_VDDIO_2V5,         /**< 2.5V */
+    VTSS_PORT_VDDIO_3V3,         /**< 3.3V */
+} vtss_port_vddio_t;
+
 /** \brief Auto negotiation struct */
 typedef struct {
     BOOL obey_pause;     /**< This port should obey PAUSE frames */

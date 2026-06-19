@@ -148,6 +148,39 @@ vtss_rc vtss_port_clause_37_control_get(const vtss_inst_t                    ins
     return rc;
 }
 
+vtss_rc vtss_port_hw_conf_set(const vtss_inst_t          inst,
+                              const vtss_port_no_t       port_no,
+                              const vtss_port_hw_conf_t *conf)
+{
+    vtss_rc rc = VTSS_RC_ERROR;
+#if defined(VTSS_ARCH_LAN932X)
+    vtss_state_t *vtss_state;
+    VTSS_ENTER();
+    if ((rc = vtss_inst_port_no_check(inst, &vtss_state, port_no)) == VTSS_RC_OK) {
+        vtss_state->port.hw_conf[port_no] = *conf;
+        rc = vtss_cil_port_hw_conf_set(vtss_state, port_no);
+    }
+    VTSS_EXIT();
+#endif
+    return rc;
+}
+
+vtss_rc vtss_port_hw_conf_get(const vtss_inst_t    inst,
+                              const vtss_port_no_t port_no,
+                              vtss_port_hw_conf_t *conf)
+{
+    vtss_rc rc = VTSS_RC_ERROR;
+#if defined(VTSS_ARCH_LAN932X)
+    vtss_state_t *vtss_state;
+    VTSS_ENTER();
+    if ((rc = vtss_inst_port_no_check(inst, &vtss_state, port_no)) == VTSS_RC_OK) {
+        *conf = vtss_state->port.hw_conf[port_no];
+    }
+    VTSS_EXIT();
+#endif
+    return rc;
+}
+
 vtss_rc vtss_port_conf_get(const vtss_inst_t       inst,
                            const vtss_port_no_t    port_no,
                            vtss_port_conf_t *const conf)

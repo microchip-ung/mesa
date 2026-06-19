@@ -453,12 +453,13 @@ typedef struct {
     BOOL               conf_set_called[VTSS_PORT_ARRAY_SIZE];
     vtss_serdes_mode_t sd6g40_mode[VTSS_SD6G_40_CNT];
 #if defined(VTSS_ARCH_FA)
-    vtss_serdes_mode_t sd28_mode[VTSS_SD28_CNT];
-    u32                cmu_enable_mask;
-    BOOL               link[VTSS_PORT_ARRAY_SIZE];
-    u64                ctle_done;
-    vtss_port_bulk_t   bulk_state;
-    u64                bulk_port_mask;
+    vtss_serdes_mode_t  sd28_mode[VTSS_SD28_CNT];
+    u32                 cmu_enable_mask;
+    BOOL                link[VTSS_PORT_ARRAY_SIZE];
+    u64                 ctle_done;
+    vtss_port_bulk_t    bulk_state;
+    u64                 bulk_port_mask;
+    vtss_port_hw_conf_t hw_conf[VTSS_PORT_ARRAY_SIZE];
 #if defined(VTSS_FEATURE_SERDES_PRBS_TEST)
     BOOL prbs_chk_restart[VTSS_PORT_ARRAY_SIZE]; /* Restart PRBS checker at first status read */
 #endif
@@ -500,6 +501,7 @@ typedef struct {
 } vtss_port_state_t;
 
 vtss_rc vtss_cil_port_conf_set(struct vtss_state_s *vtss_state, const vtss_port_no_t port_no);
+vtss_rc vtss_cil_port_hw_conf_set(struct vtss_state_s *vtss_state, const vtss_port_no_t port_no);
 vtss_rc vtss_cil_port_conf_get(struct vtss_state_s    *vtss_state,
                                const vtss_port_no_t    port_no,
                                vtss_port_conf_t *const conf);

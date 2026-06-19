@@ -2812,22 +2812,23 @@ static BOOL hb_port_if_allowed(vtss_state_t         *vtss_state,
  * Port 16-17: INTERNAL_T1 / OA3P-6..7 */
 static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t port_no)
 {
-    u32                     tgt, port = VTSS_CHIP_PORT(port_no);
-    const vtss_port_conf_t *p = &vtss_state->port.conf[port_no];
-    vtss_port_pin_mux_t     pin_mux;
+    u32                        tgt, port = VTSS_CHIP_PORT(port_no);
+    const vtss_port_conf_t    *p = &vtss_state->port.conf[port_no];
+    const vtss_port_hw_conf_t *hw = &vtss_state->port.hw_conf[port_no];
+    vtss_port_pin_mux_t        pin_mux;
 
     if (vtss_state->port.current_if_type[port_no] == p->if_type) {
         return VTSS_RC_OK; // Nothing to do
     }
 
-    if (!hb_pin_mux_supported(port, p->pin_mux)) {
-        VTSS_E("port %u: pin_mux %d not supported on this port", port, p->pin_mux);
+    if (!hb_pin_mux_supported(port, hw->pin_mux)) {
+        VTSS_E("port %u: pin_mux %d not supported on this port", port, hw->pin_mux);
         return VTSS_RC_ERROR;
     }
 
     /* Normalise DEFAULT to the chip-port's primary alternate (where applicable)
      * so all downstream lookups see one canonical value. */
-    pin_mux = hb_pin_mux_resolve(port, p->pin_mux);
+    pin_mux = hb_pin_mux_resolve(port, hw->pin_mux);
 
     if (!hb_port_if_allowed(vtss_state, port, p->if_type, pin_mux, p->speed)) {
         VTSS_E("port %u: interface %d / pin_mux %d / speed %d not supported on Hallberg target 0x%x",
@@ -3828,7 +3829,6 @@ static vtss_rc hb_rgmii_setup(vtss_state_t         *vtss_state,
 {
     u32 port = VTSS_CHIP_PORT(port_no);
 
-    (void)vtss_state;
     (void)fdx;
 
     if (port < 12U || port > 15U) {
@@ -3840,7 +3840,6 @@ static vtss_rc hb_rgmii_setup(vtss_state_t         *vtss_state,
     {
         u32  gmiimode, spd;
         bool tx_delay = FALSE, rx_delay = FALSE;
-
         switch (mode) {
         case VTSS_PORT_INTERFACE_MII:  gmiimode = 2U; break;
         case VTSS_PORT_INTERFACE_RMII: gmiimode = 4U; break;
@@ -4537,6 +4536,31 @@ static vtss_rc fa_calendar_check(vtss_state_t        *vtss_state,
         vtss_state, TRUE /* force a new calendar because the port map has changed */);
 }
 #endif /* defined(VTSS_FEATURE_PORT_DYNAMIC) */
+
+vtss_rc vtss_cil_port_hw_conf_set(struct vtss_state_s *vtss_state, const vtss_port_no_t port_no)
+{
+#if defined(VTSS_ARCH_LAN932X) && !defined(VTSS_OPT_FPGA)
+    u32                        port = VTSS_CHIP_PORT(port_no);
+    const vtss_port_hw_conf_t *hw = &vtss_state->port.hw_conf[port_no];
+    u32                        sel;
+
+    if (port < 12U || port > 15U || hw->vddio == VTSS_PORT_VDDIO_DEFAULT) {
+        return VTSS_RC_OK; /* Only xMII ports have configurable pad voltage;
+                            * DEFAULT leaves chip reset values intact
+                            * (VARIO_A/B: 2.5V, VARIO_C: 3.3V). */
+    }
+
+    sel = (hw->vddio == VTSS_PORT_VDDIO_1V8) ? 0U : (hw->vddio == VTSS_PORT_VDDIO_2V5) ? 1U : 2U;
+    if (port == 12U) {
+        REG_WRM(VTSS_CHIP_TOP_VARIO3V3_CFG, VTSS_F_CHIP_TOP_VARIO3V3_CFG_UVOV_SEL_VARIO3V3(sel),
+                VTSS_M_CHIP_TOP_VARIO3V3_CFG_UVOV_SEL_VARIO3V3);
+    } else {
+        REG_WRM(VTSS_CHIP_TOP_VARIO2V5_CFG, VTSS_F_CHIP_TOP_VARIO2V5_CFG_UVOV_SEL_VARIO2V5(sel),
+                VTSS_M_CHIP_TOP_VARIO2V5_CFG_UVOV_SEL_VARIO2V5);
+    }
+#endif /* VTSS_ARCH_LAN932X && !VTSS_OPT_FPGA */
+    return VTSS_RC_OK;
+}
 
 vtss_rc vtss_cil_port_conf_set(struct vtss_state_s *vtss_state, const vtss_port_no_t port_no)
 {

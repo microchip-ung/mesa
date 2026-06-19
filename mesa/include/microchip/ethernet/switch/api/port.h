@@ -183,6 +183,27 @@ typedef enum {
     MESA_PORT_PCS_IGNORE   // Skip any PCS settings
 } mesa_port_pcs_conf_t CAP(PORT_PCS_CONF);
 
+// Hardware pad configuration (set once at board init, before mesa_port_conf_set)
+typedef struct {
+    mesa_port_pin_mux_t pin_mux; // Pin-mux / alternate pad group selection
+    mesa_port_vddio_t   vddio;   // VDDIO supply for RGMII/RMII/MII pads (LAN932X)
+} mesa_port_hw_conf_t;
+
+// Set hardware pad configuration (pin-mux, VDDIO voltage).
+// Must be called before mesa_port_conf_set().
+// port_no [IN]  Port number.
+// conf [IN]     Hardware pad configuration.
+mesa_rc mesa_port_hw_conf_set(const mesa_inst_t          inst,
+                              const mesa_port_no_t       port_no,
+                              const mesa_port_hw_conf_t *conf);
+
+// Get hardware pad configuration.
+// port_no [IN]  Port number.
+// conf [OUT]    Hardware pad configuration.
+mesa_rc mesa_port_hw_conf_get(const mesa_inst_t    inst,
+                              const mesa_port_no_t port_no,
+                              mesa_port_hw_conf_t *conf);
+
 // Port configuration structure
 typedef struct {
     // Note: If if_type field is set to MESA_PORT_INTERFACE_QSGMII, the ports
@@ -192,7 +213,6 @@ typedef struct {
     // order to achieve correct comma alignment at the QSGMII interface. Which
     // ports that are mapped together can be found in the chip data-sheet.
     mesa_port_interface_t if_type; // Interface type
-    mesa_port_pin_mux_t   pin_mux; // Pin-mux selection (default or alternate pad group)
 
     mesa_bool_t                   sd_enable;        // Signal detect enable
     mesa_bool_t                   sd_active_high;   // External signal detect polarity
