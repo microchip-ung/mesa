@@ -59,7 +59,12 @@ test_table =
         txt: "Policer frame rate 100000 fps",
         cfg: {idx: 0, frame_rate: true, level: 206, rate: 100000},
         chk: {etolerance: [2]}
-    }
+    },
+    {
+        txt: "Policer frame rate 1M fps",
+        cfg: {idx: 0, frame_rate: true, level: 206, rate: 1_000_000},
+        chk: {etolerance: [2]}
+    },
 ]
 
 # Policer test function
@@ -89,17 +94,18 @@ end
 def setup_chk_params(cfg, chk)
     chk[:ig] = [cfg[:idx]]
     chk[:eg] = cfg[:idx] == 0 ? 1 : 0
-    chk[:size] = 1000
+    chk[:size] = 64
     rate_multiplier = cfg[:frame_rate] ? 1 : 1000
     chk[:erate] = [cfg[:rate] * rate_multiplier]
     chk[:frame_rate] = cfg[:frame_rate]
+    chk[:tx_path] = fld_get(cfg, :tx_path, :xdp)
 end
 
 # Run all or selected test
 sel = table_lookup(test_table, :sel)
 test_table.each do |t|
     test t[:txt] do
-        next if (t[:sel] != sel)
+        (test_skip(); next) if (t[:sel] != sel)
         policer_test(t)
     end
 end

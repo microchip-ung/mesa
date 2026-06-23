@@ -876,9 +876,9 @@ def check_rate(cfg)
         streams.times do |s_idx|
             smac = "00:00:00:00:0#{s_idx + 1}:1#{ig_idx}"
             if (pcp != [])
-                pid_ef << $ts.pc.bg("ef tx #{pcp[ig_idx]} s#{s_idx}", "sudo ef tx #{$ts.pc.p[ig_value]} rep #{rep} eth dmac #{dmac} smac #{smac} ctag vid 0 pcp #{pcp[ig_idx]} data pattern cnt #{size - (6+6+4+2+4)}") # 'size' is requested frame size inclusive checksum
+                pid_ef << $ts.pc.bg("ef tx #{pcp[ig_idx]} s#{s_idx}", "sudo #{ef_bin} tx #{$ts.pc.p[ig_value]} rep #{rep} eth dmac #{dmac} smac #{smac} ctag vid 0 pcp #{pcp[ig_idx]} data pattern cnt #{size - (6+6+4+2+4)}") # 'size' is requested frame size inclusive checksum
             else
-                pid_ef << $ts.pc.bg("ef tx s#{s_idx}",                "sudo ef tx #{$ts.pc.p[ig_value]} rep #{rep} eth dmac #{dmac} smac #{smac} data pattern cnt #{size - (6+6+2+4)}") # 'size' is requested frame size inclusive checksum
+                pid_ef << $ts.pc.bg("ef tx s#{s_idx}",                "sudo #{ef_bin} tx #{$ts.pc.p[ig_value]} rep #{rep} eth dmac #{dmac} smac #{smac} data pattern cnt #{size - (6+6+2+4)}") # 'size' is requested frame size inclusive checksum
             end
         end
         max = 0
