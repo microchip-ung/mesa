@@ -399,20 +399,6 @@ static mepa_rc lan8814_workaround_after_reset(mepa_device_t *dev)
     (void)EP_WR(dev, LAN8814_POWER_CH_B, 0xabbf);
     (void)EP_WR(dev, LAN8814_POWER_CH_A, 0xbd3f);
 
-    // Magjack center tapped ports
-    EP_WR(dev, LAN8814_POWER_MGMT_MODE_3, 0x6677);
-    EP_WR(dev, LAN8814_POWER_MGMT_MODE_4, 0x6677);
-    EP_WR(dev, LAN8814_POWER_MGMT_MODE_5, 0x6677);
-    EP_WR(dev, LAN8814_POWER_MGMT_MODE_6, 0x6677);
-    EP_WR(dev, LAN8814_POWER_MGMT_MODE_7, 0x0077);
-    EP_WR(dev, LAN8814_POWER_MGMT_MODE_8, 0x4377);
-    EP_WR(dev, LAN8814_POWER_MGMT_MODE_9, 0x4377);
-    EP_WR(dev, LAN8814_POWER_MGMT_MODE_10, 0x6777);
-    EP_WR(dev, LAN8814_POWER_MGMT_MODE_11, 0x0777);
-    EP_WR(dev, LAN8814_POWER_MGMT_MODE_12, 0x0777);
-    EP_WR(dev, LAN8814_POWER_MGMT_MODE_13, 0x6777);
-    EP_WR(dev, LAN8814_POWER_MGMT_MODE_14, 0x6777);
-
     return MEPA_RC_OK;
 }
 
