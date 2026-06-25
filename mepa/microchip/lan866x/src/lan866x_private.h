@@ -5,38 +5,7 @@
 #define LAN866X_PRIVATE_H
 
 #include <stdbool.h>
-#define MEPA_RC_GOTO(rc, expr)  do { (rc) = (expr);     \
-                                    if ((rc) != 0) {    \
-                                        goto error;     \
-                                    }                   \
-                                } while(false)          \
-
-#define T_D(grp, format, ...) MEPA_trace((grp), MEPA_TRACE_LVL_DEBUG, __FUNCTION__, __LINE__,  __FILE__,format, ##__VA_ARGS__);
-#define T_I(grp, format, ...) MEPA_trace((grp), MEPA_TRACE_LVL_INFO, __FUNCTION__, __LINE__,  __FILE__, format, ##__VA_ARGS__);
-#define T_W(grp, format, ...) MEPA_trace((grp), MEPA_TRACE_LVL_WARNING, __FUNCTION__, __LINE__,  __FILE__, format, ##__VA_ARGS__);
-#define T_E(grp, format, ...) MEPA_trace((grp), MEPA_TRACE_LVL_ERROR, __FUNCTION__, __LINE__,  __FILE__, format, ##__VA_ARGS__);
-
-// Locking Macros
-// The variable 'dev' is passed as macro argument to obtain callback pointers and call actual lock functions. It does not indicate locks per port.
-#define MEPA_ENTER(dev) do {                                            \
-                            mepa_lock_t lock;                           \
-                            lock.function = __FUNCTION__;               \
-                            lock.file = __FILE__;                       \
-                            lock.line = __LINE__;                       \
-                            if ((dev)->callout->lock_enter != NULL) {   \
-                                (dev)->callout->lock_enter(&lock);      \
-                            }                                           \
-                        } while(false)
-
-#define MEPA_EXIT(dev) do {                                             \
-                            mepa_lock_t lock;                           \
-                            lock.function = __FUNCTION__;               \
-                            lock.file = __FILE__;                       \
-                            lock.line = __LINE__;                       \
-                            if ((dev)->callout->lock_exit != NULL) {    \
-                                (dev)->callout->lock_exit(&lock);       \
-                            }                                           \
-                        } while(false)
+#include <mepa_utils.h>
 
 #define LAN866X_PHY_ID_MAX      1U
 #define LAN866X_PHY_ID          0x0007c270U
