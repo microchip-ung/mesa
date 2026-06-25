@@ -2043,17 +2043,8 @@ vtss_rc vtss_cil_qos_port_conf_update(struct vtss_state_s *vtss_state, const vts
     if (!hqos_hier_mode)
 #endif
     {
-#if defined(VTSS_ARCH_LAN932X)
-        // HB Normal mode L1 inputs use equal DWRR
-        {
-            vtss_pct_t hb_equal_pct[8] = {1, 1, 1, 1, 1, 1, 1, 1};
-            VTSS_RC(fa_qos_dwrr_conf_set(vtss_state, chip_port, layer, TRUE, conf->dwrr_mode, 8,
-                                         hb_equal_pct));
-        }
-#else
         VTSS_RC(fa_qos_dwrr_conf_set(vtss_state, chip_port, layer, conf->dwrr_enable,
                                      conf->dwrr_mode, conf->dwrr_cnt, conf->queue_pct));
-#endif
     }
 
     // Port shaper configuration. Use SE in layer 2 indexed by
@@ -5901,32 +5892,43 @@ static vtss_rc fa_debug_qos(vtss_state_t                  *vtss_state,
         pr("Port configuration:\n");
         pr("-------------------\n");
         for (port_no = VTSS_PORT_NO_START; port_no < vtss_state->port_count; port_no++) {
-            u32           layer = 2U, se;
-            lmu_fmt_buf_t cost_buf;
-            const char   *delim = "";
+            u32 layers[2] = {2U, 2U};
+            u32 nlayers = 1U;
+            u32 li;
+#if defined(VTSS_ARCH_LAN932X)
+            layers[0] = 1U;
+            layers[1] = 2U;
+            nlayers = 2U;
+#endif
             if (!info->port_list[port_no]) {
                 continue;
             }
             chip_port = VTSS_CHIP_PORT(port_no);
-            se = chip_port;
-            pr("Port %2u (chip port %2u), layer %u, se %4u:\n", port_no, chip_port, layer, se);
-            REG_WRM(VTSS_HSCH_HSCH_CFG_CFG,
-                    VTSS_F_HSCH_HSCH_CFG_CFG_HSCH_LAYER(layer) |
-                        VTSS_F_HSCH_HSCH_CFG_CFG_CFG_SE_IDX(se),
-                    VTSS_M_HSCH_HSCH_CFG_CFG_HSCH_LAYER | VTSS_M_HSCH_HSCH_CFG_CFG_CFG_SE_IDX);
-            REG_RD(VTSS_HSCH_SE_CFG(se), &value);
-            pr("%-32s: %2u\n", "SE_DWRR_CNT", VTSS_X_HSCH_SE_CFG_SE_DWRR_CNT(value));
-            pr("%-32s: %2u\n", "SE_DWRR_FRM_MODE", VTSS_X_HSCH_SE_CFG_SE_DWRR_FRM_MODE(value));
-            lmu_fmt_buf_init(&cost_buf);
-            for (i = VTSS_QUEUE_START; i < VTSS_QUEUE_END; i++) {
-                REG_RD(VTSS_HSCH_DWRR_ENTRY(i), &value);
-                LMU_SS_FMT(&cost_buf.ss, "%s%2u", delim, VTSS_X_HSCH_DWRR_ENTRY_DWRR_COST(value));
-                delim = ",";
-            }
-            pr("%-32s: %s\n", "DWRR_COST", "C0 C1 C2 C3 C4 C5 C6 C7");
-            pr("%-32s: %s\n", "", &cost_buf);
+            for (li = 0U; li < nlayers; li++) {
+                u32           layer = layers[li], se;
+                lmu_fmt_buf_t cost_buf;
+                const char   *delim = "";
+                se = chip_port;
+                pr("Port %2u (chip port %2u), layer %u, se %4u:\n", port_no, chip_port, layer, se);
+                REG_WRM(VTSS_HSCH_HSCH_CFG_CFG,
+                        VTSS_F_HSCH_HSCH_CFG_CFG_HSCH_LAYER(layer) |
+                            VTSS_F_HSCH_HSCH_CFG_CFG_CFG_SE_IDX(se),
+                        VTSS_M_HSCH_HSCH_CFG_CFG_HSCH_LAYER | VTSS_M_HSCH_HSCH_CFG_CFG_CFG_SE_IDX);
+                REG_RD(VTSS_HSCH_SE_CFG(se), &value);
+                pr("%-32s: %2u\n", "SE_DWRR_CNT", VTSS_X_HSCH_SE_CFG_SE_DWRR_CNT(value));
+                pr("%-32s: %2u\n", "SE_DWRR_FRM_MODE", VTSS_X_HSCH_SE_CFG_SE_DWRR_FRM_MODE(value));
+                lmu_fmt_buf_init(&cost_buf);
+                for (i = VTSS_QUEUE_START; i < VTSS_QUEUE_END; i++) {
+                    REG_RD(VTSS_HSCH_DWRR_ENTRY(i), &value);
+                    LMU_SS_FMT(&cost_buf.ss, "%s%2u", delim,
+                               VTSS_X_HSCH_DWRR_ENTRY_DWRR_COST(value));
+                    delim = ",";
+                }
+                pr("%-32s: %s\n", "DWRR_COST", "C0 C1 C2 C3 C4 C5 C6 C7");
+                pr("%-32s: %s\n", "", &cost_buf);
 
-            pr("\n");
+                pr("\n");
+            }
         }
 
         for (port_no = VTSS_PORT_NO_START; port_no < vtss_state->port_count; port_no++) {

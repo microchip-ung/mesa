@@ -102,9 +102,10 @@ def run_test(t)
         etol = fld_get(tol, :fa, etol)
     when "MESA_CHIP_FAMILY_LAN969X"
         etol = fld_get(tol, :la, etol)
-    else
-        # Jaguar-2/Serval-T
+    when "MESA_CHIP_FAMILY_JAGUAR2", "MESA_CHIP_FAMILY_SERVALT"
         etol = fld_get(tol, :j2, etol)
+    else
+        # No action required
     end
 
     # Rate check
@@ -146,13 +147,15 @@ test "config" do
     port_list = port_idx_list_str(idx_list)
     $ts.dut.call("mesa_vlan_port_members_set", 1, port_list)
 
-    t_i ("Configure ingress ports to C tag aware")
-    ig.each do |i|
+    t_i ("Configure all ports as both ingress (C tag aware) and egress (mapped)")
+    dpl_cnt = cap_get("QOS_DPL_CNT")
+    idx_list.each do |i|
         port = $ts.dut.p[i]
         $ts.dut.run("mesa-cmd port flow control #{port + 1} disable")
 
         c = $ts.dut.call("mesa_vlan_port_conf_get", port)
         c["port_type"] = "MESA_VLAN_PORT_TYPE_C"
+        c["untagged_vid"] = 0
         $ts.dut.call("mesa_vlan_port_conf_set", port, c)
 
         c = $ts.dut.call("mesa_qos_port_conf_get", port)
@@ -167,31 +170,18 @@ test "config" do
         c["tag"]["pcp_dei_map"][1][1]["dpl"] = 1
         c["default_prio"] = i
         c["default_dpl"] = 0
+        c["tag"]["remark_mode"] = "MESA_TAG_REMARK_MODE_MAPPED"
         $ts.dut.call("mesa_qos_port_conf_set", port, c)
+
+        c = $ts.dut.call("mesa_qos_port_dpl_conf_get", port, dpl_cnt)
+        c[0]["pcp"] = [0,1,2,3,4,5,6,7]
+        c[0]["dei"] = [0,0,0,0,0,0,0,0]
+        c[1]["pcp"] = [0,1,2,3,4,5,6,7]
+        c[1]["dei"] = [1,1,1,1,1,1,1,1]
+        $ts.dut.call("mesa_qos_port_dpl_conf_set", port, dpl_cnt, c)
     end
     sleep(5)
-    dut_port_state_up(ig)
-
-    t_i ("Configure egress port to C tag all")
-    port = $ts.dut.p[eg]
-    c = $ts.dut.call("mesa_vlan_port_conf_get", port)
-    c["port_type"] = "MESA_VLAN_PORT_TYPE_C"
-    c["untagged_vid"] = 0
-    $ts.dut.call("mesa_vlan_port_conf_set", port, c)
-
-    t_i("Configure egress prio and dpl mapping to 1:1")
-    dpl_cnt = cap_get("QOS_DPL_CNT")
-    c = $ts.dut.call("mesa_qos_port_dpl_conf_get", port, dpl_cnt)
-    c[0]["pcp"] = [0,1,2,3,4,5,6,7]
-    c[0]["dei"] = [0,0,0,0,0,0,0,0]
-    c[1]["pcp"] = [0,1,2,3,4,5,6,7]
-    c[1]["dei"] = [1,1,1,1,1,1,1,1]
-    $ts.dut.call("mesa_qos_port_dpl_conf_set", port, dpl_cnt, c)
-
-    t_i("Configure egress prio and dpl tagging to mapped")
-    c = $ts.dut.call("mesa_qos_port_conf_get", port)
-    c["tag"]["remark_mode"] = "MESA_TAG_REMARK_MODE_MAPPED"
-    $ts.dut.call("mesa_qos_port_conf_set", port, c)
+    dut_port_state_up(idx_list)
 
     if (cap_get("MISC_CHIP_FAMILY") == chip_family_to_id("MESA_CHIP_FAMILY_OCELOT"))
         # For some reason on Ocelot if flooding is not prevented tests will - by far - not pass.
