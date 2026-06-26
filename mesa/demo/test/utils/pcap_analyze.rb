@@ -57,6 +57,8 @@ OptionParser.new do |opts|
     end
 end.parse!
 
+RATE_MATCH_MIN_WINDOW = 0.25
+
 if $options[:frame_count].nil?
     $stderr.puts "--frame-count is missing"
     exit 1
@@ -248,13 +250,20 @@ def analyze_exit(success_msg)
 end
 
 if (last_time < (pre_tx_time + count_sec))
-    if ($options[:frame_count] == :all)
-        puts "count_sec time has NOT elapsed. counted #{count}. pre_tx_time #{pre_tx_time} last_time #{last_time} count_sec #{count_sec}"
+    actual_window = last_time - pre_tx_time
+    if ($options[:rate_match] && $options[:frame_count] == :all && pre_tx_sec == 0 && actual_window >= RATE_MATCH_MIN_WINDOW)
+        scaled = (count.to_f * count_sec / actual_window).round
+        puts "count_sec time has NOT elapsed. rate-match scales counted #{count} over #{actual_window} to #{scaled} for count_sec #{count_sec}"
+        count = scaled
+    else
+        if ($options[:frame_count] == :all)
+            puts "count_sec time has NOT elapsed. counted #{count}. pre_tx_time #{pre_tx_time} last_time #{last_time} count_sec #{count_sec}"
+        end
+        if ($options[:frame_count] == :pcp)
+            puts "count_sec time has NOT elapsed. counted #{pcp_count}. pre_tx_time #{pre_tx_time} last_time #{last_time} count_sec #{count_sec}"
+        end
+        save_pcap_file
     end
-    if ($options[:frame_count] == :pcp)
-        puts "count_sec time has NOT elapsed. counted #{pcp_count}. pre_tx_time #{pre_tx_time} last_time #{last_time} count_sec #{count_sec}"
-    end
-    save_pcap_file
 end
 
 if ($options[:frame_count] == :all)
