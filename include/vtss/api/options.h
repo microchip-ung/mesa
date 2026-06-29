@@ -388,6 +388,9 @@
 #if defined(VTSS_ARCH_LAN969X)
 #define VTSS_FEATURE_SERDES_PRBS_TEST /**< PRBS test for SerDes */
 #define VTSS_FEATURE_REDBOX           /**< PRP/HSR RedBox */
+#if !VTSS_OPT_LIGHT
+#define VTSS_FEATURE_QOS_OT /**< Operational Technology traffic handling */
+#endif
 #endif
 
 #if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAN932X)
@@ -397,7 +400,6 @@
                                                MAC address matching */
 #if !VTSS_OPT_LIGHT
 #define VTSS_FEATURE_MAC_INDEX_TABLE /**< Index-based MAC address table */
-#define VTSS_FEATURE_QOS_OT          /**< Operational Technology traffic handling */
 #define VTSS_FEATURE_MRP             /**< IEC 62439-2 MRP */
 #define VTSS_FEATURE_MRP_V1          /**< Version 1 MRP implementation. */
 #endif                               // !VTSS_OPT_LIGHT
