@@ -246,6 +246,7 @@ static inline uint32_t LAN878X_CD_LOC(uint32_t v)
 #define T1_BASE_FCB             0xF000U
 #define T1_BASE_HOST            0xF100U
 #define T1_BASE_LINE            0xF300U
+#define T1_HL_OFFSET            0x100U
 
 // Cable Diagonistics length to fault
 #define LAN8X8X_CD_LOC0  (0x0U)

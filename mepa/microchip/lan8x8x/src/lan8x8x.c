@@ -973,12 +973,20 @@ static mepa_rc lan8x8x_onetime_post_config_done(mepa_device_t *const dev)
     mepa_rc rc;
 
     if (!data->init_done) {
-        rc = lan8x8x_mac_init(dev, PHY_TRUE, T1_BASE_HOST);
+        if (IS_REV_A(data->dev.rev) == ONE) {
+            rc = lan8x8x_mac_init(dev, PHY_TRUE, T1_BASE_HOST);
+        } else {
+            rc = lan8x8x_mac_init(dev, PHY_TRUE, (T1_BASE_HOST + T1_HL_OFFSET));
+        }
         if (rc != MEPA_RC_OK) {
             return rc;
         }
 
-        rc = lan8x8x_mac_init(dev, PHY_FALSE, T1_BASE_LINE);
+        if (IS_REV_A(data->dev.rev) == ONE) {
+            rc = lan8x8x_mac_init(dev, PHY_FALSE, T1_BASE_LINE);
+        } else {
+            rc = lan8x8x_mac_init(dev, PHY_TRUE, (T1_BASE_LINE + T1_HL_OFFSET));
+        }
         if (rc != MEPA_RC_OK) {
             return rc;
         }
@@ -2157,18 +2165,12 @@ static mepa_rc lan8x8x_debug_info(mepa_device_t *dev,
         {"TX_FIFO_UW_WRCNT",    MDIO_MMD_VEND1, 0xF0B4},
         {"TX_FIFO_LW_RDCNT",    MDIO_MMD_VEND1, 0xF0B5},
         {"TX_FIFO_UW_RDCNT",    MDIO_MMD_VEND1, 0xF0B6},
-        {"HMAC:RX_TAGGED_FRAME",    0x3, 0xF176},
-        {"HMAC:RX_UNTAGGED_FRAME",  0x3, 0xF178},
-        {"HMAC:TX_TAGGED_FRAME",    0x3, 0xF17A},
-        {"HMAC:TX_UNTAGGED_FRAME",  0x3, 0xF17C},
-        {"LINE:RX_TAGGED_FRAME",    0x3, 0xF376},
-        {"LINE:RX_UNTAGGED_FRAME",  0x3, 0xF378},
-        {"LINE:TX_TAGGED_FRAME",    0x3, 0xF37A},
-        {"LINE:TX_UNTAGGED_FRAME",  0x3, 0xF37C},
     };
+
     mepa_rc rc = MEPA_RC_ERROR;
 
     if ((dev != NULL) && (ss != NULL) && (info != NULL)) {
+        lan8x8x_data_t *const data = (lan8x8x_data_t *const)dev->data;
         //PHY Debugging
         switch (info->group) {
         case MEPA_DEBUG_GROUP_ALL:
@@ -2176,6 +2178,33 @@ static mepa_rc lan8x8x_debug_info(mepa_device_t *dev,
             MEPA_ENTER(dev);
             phy_reg_dump(dev, ss, lan8x8x_regs,
                          (uint8_t)(sizeof(lan8x8x_regs) / sizeof((lan8x8x_regs)[0])), 0U);
+            if (IS_REV_A(data->dev.rev) == ONE) {
+                static const struct phy_reg_dbg lan8x8x_hl_regs[] = {
+                    {"HMAC:RX_TAGGED_FRAME",    0x3, (T1_BASE_HOST + 0x76U)},
+                    {"HMAC:RX_UNTAGGED_FRAME",  0x3, (T1_BASE_HOST + 0x78U)},
+                    {"HMAC:TX_TAGGED_FRAME",    0x3, (T1_BASE_HOST + 0x7AU)},
+                    {"HMAC:TX_UNTAGGED_FRAME",  0x3, (T1_BASE_HOST + 0x7CU)},
+                    {"LINE:RX_TAGGED_FRAME",    0x3, (T1_BASE_LINE + 0x76U)},
+                    {"LINE:RX_UNTAGGED_FRAME",  0x3, (T1_BASE_LINE + 0x78U)},
+                    {"LINE:TX_TAGGED_FRAME",    0x3, (T1_BASE_LINE + 0x7AU)},
+                    {"LINE:TX_UNTAGGED_FRAME",  0x3, (T1_BASE_LINE + 0x7CU)},
+                };
+                phy_reg_dump(dev, ss, lan8x8x_hl_regs,
+                             (uint8_t)(sizeof(lan8x8x_hl_regs) / sizeof((lan8x8x_hl_regs)[0])), 0U);
+            } else {
+                static const struct phy_reg_dbg lan8x8x_hl_regs[] = {
+                    {"HMAC:RX_TAGGED_FRAME",    0x3, (T1_BASE_HOST + T1_HL_OFFSET + 0x76U)},
+                    {"HMAC:RX_UNTAGGED_FRAME",  0x3, (T1_BASE_HOST + T1_HL_OFFSET + 0x78U)},
+                    {"HMAC:TX_TAGGED_FRAME",    0x3, (T1_BASE_HOST + T1_HL_OFFSET + 0x7AU)},
+                    {"HMAC:TX_UNTAGGED_FRAME",  0x3, (T1_BASE_HOST + T1_HL_OFFSET + 0x7CU)},
+                    {"LINE:RX_TAGGED_FRAME",    0x3, (T1_BASE_LINE + T1_HL_OFFSET + 0x76U)},
+                    {"LINE:RX_UNTAGGED_FRAME",  0x3, (T1_BASE_LINE + T1_HL_OFFSET + 0x78U)},
+                    {"LINE:TX_TAGGED_FRAME",    0x3, (T1_BASE_LINE + T1_HL_OFFSET + 0x7AU)},
+                    {"LINE:TX_UNTAGGED_FRAME",  0x3, (T1_BASE_LINE + T1_HL_OFFSET + 0x7CU)},
+                };
+                phy_reg_dump(dev, ss, lan8x8x_hl_regs,
+                             (uint8_t)(sizeof(lan8x8x_hl_regs) / sizeof((lan8x8x_hl_regs)[0])), 0U);
+            }
             rc = MEPA_RC_OK;
             MEPA_EXIT(dev);
         }

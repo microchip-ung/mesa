@@ -45,6 +45,10 @@ static inline uint16_t GET_PHY_REV(uint16_t x)
 {
     return EXTRACT_BITS(x, 0U, 4U);
 }
+static inline uint8_t IS_REV_A(uint32_t x)
+{
+    return ((x == 1U) ? 1U : 0U);
+}
 
 /*
  * Data structures
