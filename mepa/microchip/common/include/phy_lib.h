@@ -78,4 +78,34 @@ void phy_reg_dump(struct mepa_device *dev,
                   lmu_ss_t *const ss,
                   const struct phy_reg_dbg *const regs,
                   const uint8_t reglen, const uint8_t is_ms);
+
+mepa_rc phy_apb_reg_rd(mepa_device_t *const phydev,
+                       mepa_regacc_apb_idx_t const dev,
+                       uint32_t const offset,
+                       uint32_t *const value);
+
+mepa_rc phy_apb_reg_wr(mepa_device_t *const phydev,
+                       mepa_regacc_apb_idx_t const dev,
+                       uint32_t const offset,
+                       uint32_t const value);
+
+mepa_rc phy_apb_reg_modify(mepa_device_t *const phydev,
+                           mepa_regacc_apb_idx_t const dev,
+                           uint32_t const offset,
+                           uint32_t const mask, uint32_t const value);
+
+mepa_rc phy_apb_reg_clear_bits(mepa_device_t *const phydev,
+                               mepa_regacc_apb_idx_t const dev,
+                               uint32_t const offset,
+                               uint32_t const value);
+
+mepa_rc phy_apb_reg_set_bits(mepa_device_t *const phydev,
+                             mepa_regacc_apb_idx_t const dev,
+                             uint32_t const offset,
+                             uint32_t const value);
+
+mepa_rc phy_apb_reg_poll(mepa_device_t *const dev,
+                         mepa_regacc_apb_idx_t const devad,
+                         uint32_t const addr, uint32_t match, uint32_t mask,
+                         uint8_t cond, uint32_t to, uint32_t *val);
 #endif //PHY_LIB_H

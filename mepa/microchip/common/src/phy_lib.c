@@ -308,9 +308,102 @@ void phy_reg_dump(struct mepa_device *dev,
 
     //Direct registers
     pr("************ Register Dump for PHY-0x%x ************ \r\n", dev_id);
+
     pr("%-45s:\tPAGE.REG\t=\tVALUE \r\n", "REG_NAME");
     for (i = 0; i < reglen; i++) {
         phy_dbg_pr(dev, ss, regs[i].mmd, regs[i].reg,
                    regs[i].string, is_ms);
     }
+}
+
+mepa_rc phy_apb_reg_rd(mepa_device_t *const phydev,
+                       mepa_regacc_apb_idx_t const dev,
+                       uint32_t const offset,
+                       uint32_t *const value)
+{
+    mepa_rc rc = MEPA_RC_NOT_IMPLEMENTED;
+
+    if (phydev->callout->apb_read != NULL) {
+        rc = phydev->callout->apb_read(phydev->callout_ctx, dev, offset, value);
+    }
+
+    return rc;
+}
+
+mepa_rc phy_apb_reg_wr(mepa_device_t *const phydev,
+                       mepa_regacc_apb_idx_t const dev,
+                       uint32_t const offset,
+                       uint32_t const value)
+{
+    mepa_rc rc = MEPA_RC_NOT_IMPLEMENTED;
+
+    if (phydev->callout->apb_write != NULL) {
+        rc = phydev->callout->apb_write(phydev->callout_ctx, dev, offset, value);
+    }
+
+    return rc;
+}
+
+mepa_rc phy_apb_reg_modify(mepa_device_t *const phydev,
+                           mepa_regacc_apb_idx_t const dev,
+                           uint32_t const offset,
+                           uint32_t const mask, uint32_t const value)
+{
+    uint32_t val = 0;
+    uint32_t new_val = 0;
+    mepa_rc rc = MEPA_RC_OK;
+
+    rc = phy_apb_reg_rd(phydev, dev, offset, &val);
+    if (rc != MEPA_RC_OK) {
+        return rc;
+    }
+
+    new_val = (val & ~mask) | value;
+    if (val != new_val) {
+        rc = phy_apb_reg_wr(phydev, dev, offset, new_val);
+    }
+
+    return rc;
+
+}
+
+mepa_rc phy_apb_reg_clear_bits(mepa_device_t *const phydev,
+                               mepa_regacc_apb_idx_t const dev,
+                               uint32_t const offset,
+                               uint32_t const value)
+{
+    return phy_apb_reg_modify(phydev, dev, offset, value, 0);
+}
+
+mepa_rc phy_apb_reg_set_bits(mepa_device_t *const phydev,
+                             mepa_regacc_apb_idx_t const dev,
+                             uint32_t const offset,
+                             uint32_t const value)
+{
+    return phy_apb_reg_modify(phydev, dev, offset, 0, value);
+}
+
+
+mepa_rc phy_apb_reg_poll(mepa_device_t *const dev,
+                         mepa_regacc_apb_idx_t const devad,
+                         uint32_t const addr, uint32_t match, uint32_t mask,
+                         uint8_t cond, uint32_t to, uint32_t *val)
+{
+    mepa_bool_t timeout = PHY_FALSE;
+    mepa_mtimer_t   timer = { 0 };
+    uint8_t result;
+
+    MEPA_MTIMER_START(&timer, to);
+
+    // wait for reset to complete
+    while (timeout == PHY_FALSE) {
+        timeout = (mepa_bool_t)(MEPA_MTIMER_TIMEOUT(&timer));
+        (void) phy_apb_reg_rd(dev, devad, addr, val);
+        result = ((*val & mask) == match) ? 1U : 0U;
+        if (result == cond) {
+            return MEPA_RC_OK;
+        }
+    }
+
+    return MEPA_RC_INCOMPLETE;
 }
