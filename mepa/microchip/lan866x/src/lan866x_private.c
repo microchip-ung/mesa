@@ -13,8 +13,12 @@ mepa_rc lan866x_miim_reg_read(mepa_device_t *const dev, uint8_t const addr, uint
 {
     mepa_rc rc = MEPA_RC_ERROR;
 
-    if(dev->callout->apb_read != NULL) {
-        rc = dev->callout->apb_read(dev->callout_ctx, MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, APB_PHY_STDR_OFST(addr), value);
+    if (dev->callout->apb_read != NULL) {
+        uint32_t val;
+
+        rc = dev->callout->apb_read(dev->callout_ctx, MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, APB_PHY_STDR_OFST(addr), &val);
+        *value = val;
+
         return rc;
     }
 
@@ -29,8 +33,10 @@ mepa_rc lan866x_miim_reg_write(mepa_device_t *const dev, uint8_t const addr, uin
 {
     mepa_rc rc = MEPA_RC_ERROR;
 
-    if(dev->callout->apb_write != NULL) {
-        rc = dev->callout->apb_write(dev->callout_ctx, MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, APB_PHY_STDR_OFST(addr), value);
+    if (dev->callout->apb_write != NULL) {
+        uint32_t val = value;
+
+        rc = dev->callout->apb_write(dev->callout_ctx, MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, APB_PHY_STDR_OFST(addr), val);
         return rc;
     }
 
@@ -45,8 +51,12 @@ mepa_rc lan866x_mmd_reg_read(mepa_device_t *const dev, uint8_t const devaddr, ui
 {
     mepa_rc rc = MEPA_RC_ERROR;
 
-    if(dev->callout->apb_read != NULL) {
-        rc = dev->callout->apb_read(dev->callout_ctx, MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, APB_MMD_OFST(devaddr, addr), value);
+    if (dev->callout->apb_read != NULL) {
+        uint32_t val;
+
+        rc = dev->callout->apb_read(dev->callout_ctx, MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, APB_MMD_OFST(devaddr, addr), &val);
+        *value = val;
+
         return rc;
     }
 
@@ -68,13 +78,14 @@ mepa_rc lan866x_mmd_reg_write(mepa_device_t *const dev, uint8_t const devaddr, u
 {
     mepa_rc rc = MEPA_RC_ERROR;
 
-    if(dev->callout->apb_write != NULL) {
-        rc = dev->callout->apb_write(dev->callout_ctx, MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, APB_MMD_OFST(devaddr, addr), value);
+    if (dev->callout->apb_write != NULL) {
+        uint32_t val = value;
+
+        rc = dev->callout->apb_write(dev->callout_ctx, MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, APB_MMD_OFST(devaddr, addr), val);
         return rc;
     }
 
-    if ((dev->callout->miim_read != NULL) && (dev->callout->miim_write != NULL))
-    {
+    if ((dev->callout->miim_read != NULL) && (dev->callout->miim_write != NULL)) {
         MEPA_RC_GOTO(rc, dev->callout->miim_write(dev->callout_ctx, LAN866X_MMDCTRL_REG, (MMDCTRL_ADDRESS | devaddr)));
         MEPA_RC_GOTO(rc, dev->callout->miim_write(dev->callout_ctx, LAN866X_MMDAD_REG, addr));
         MEPA_RC_GOTO(rc, dev->callout->miim_write(dev->callout_ctx, LAN866X_MMDCTRL_REG, (MMDCTRL_NO_POST_INC | devaddr)));
@@ -131,7 +142,7 @@ error:
 }
 
 mepa_rc lan866x_phy_t1s_set_plca_config(struct mepa_device *dev,
-                                                 const mepa_t1s_plca_cfg_t cfg)
+                                        const mepa_t1s_plca_cfg_t cfg)
 {
     mepa_rc rc;
     uint16_t val;
