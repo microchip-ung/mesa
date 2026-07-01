@@ -80,13 +80,13 @@ Injecting frames with TAG VID 200-300-400 will hit the HQOS entry 1-2-3 on egres
 \n\
 Command 0 will delete a HQOS entry\n\
 \n\
-Command 1 will configuring Shaper like this:\n\
-HQOS-ID 0 Burst-level 100 Bytes - Rate 200000 Kbps - Mode Line-rate\n\
+Command 1 will configuring Shaper like this (min_rate is set equal to the shaper rate):\n\
+HQOS-ID 0 Burst-level 100 Bytes - Rate 100000 Kbps - Mode Line-rate\n\
 HQOS-ID 1 Burst-level  10 Bytes - Rate  10000 Kbps - Mode Line-rate\n\
-HQOS-ID 2 Burst-level 100 Bytes - Rate 290000 Kbps - Mode Line-rate\n\
+HQOS-ID 2 Burst-level 100 Bytes - Rate 190000 Kbps - Mode Line-rate\n\
 HQOS-ID 3 Burst-level 200 Bytes - Rate 700000 Kbps - Mode Line-rate\n\
 \n\
-Command 2 will configuring DWRR like this:\n\
+Command 2 will configuring DWRR like this (min_rate is set to 1000000 Kbps):\n\
 HQOS-ID 0-3 Priority 0 10 Percent\n\
             Priority 1 30 Percent\n\
             Priority 2 60 Percent\n\
@@ -126,6 +126,15 @@ static int port_configuration(mesa_port_no_t port, uint32_t index, mesa_port_lis
 
     state.ports[index] = port;
 
+    // Set VLAN port configuration
+    RC(mesa_vlan_port_conf_get(NULL, port, &state.vlan_conf[index]));
+    vlan_conf = state.vlan_conf[index];
+    vlan_conf.port_type = MESA_VLAN_PORT_TYPE_C;
+    vlan_conf.untagged_vid = MESA_VID_NULL;
+    vlan_conf.frame_type = MESA_VLAN_FRAME_ALL;
+    vlan_conf.pvid = 100;
+    RC(mesa_vlan_port_conf_set(NULL, port, &vlan_conf));
+
     /* Disable flow control */
     RC(mesa_port_conf_get(NULL, port, &state.port_conf[index]));
     port_conf = state.port_conf[index];
@@ -134,15 +143,6 @@ static int port_configuration(mesa_port_no_t port, uint32_t index, mesa_port_lis
     RC(mesa_port_conf_set(NULL, port, &port_conf));
 
     mesa_port_list_set(port_list, port, TRUE);
-
-    // Set VLAN port configuration
-    RC(mesa_vlan_port_conf_get(NULL, port, &state.vlan_conf[index]));
-    vlan_conf = state.vlan_conf[index];
-    vlan_conf.port_type = MESA_VLAN_PORT_TYPE_C;
-    vlan_conf.untagged_vid = MESA_VID_NULL;
-    vlan_conf.frame_type = MESA_VLAN_FRAME_ALL;
-    vlan_conf.pvid = 1000;
-    RC(mesa_vlan_port_conf_set(NULL, port, &vlan_conf));
 
     /* Configure ingress prio classification and prio and dpl mapping to 1:1 */
     RC(mesa_qos_port_conf_get(NULL, port, &state.qos_conf[index]));
@@ -223,6 +223,11 @@ static int hqos_init(int argc, const char *argv[])
 
     // snippet_begin ex-hqos-vid-config
     for (i = 0, vid = 100; i < 4; ++i, vid += 100) {
+        RC(mesa_hqos_get(NULL, port_eg, i, &hqos_conf));
+        hqos_conf.priority_service = (i == 0) ? TRUE : FALSE;
+        hqos_conf.min_rate = hqos_min_rate[i];
+        RC(mesa_hqos_add(NULL, port_eg, i, &hqos_conf));
+
         // Configure VID to classify frames to hqos_id
         RC(mesa_vlan_vid_conf_get(NULL, vid, &state.vlan_vid_conf[i]));
         vlan_vid_conf = state.vlan_vid_conf[i];
@@ -232,11 +237,6 @@ static int hqos_init(int argc, const char *argv[])
 
         // Configure the VLAN port membership
         RC(mesa_vlan_port_members_set(NULL, vid, &port_list));
-
-        RC(mesa_hqos_get(NULL, port_eg, i, &hqos_conf));
-        hqos_conf.priority_service = (i == 0) ? TRUE : FALSE;
-        hqos_conf.min_rate = hqos_min_rate[i];
-        RC(mesa_hqos_add(NULL, port_eg, i, &hqos_conf));
     }
     // snippet_end
 
@@ -319,6 +319,7 @@ static int hqos_run(int argc, const char *argv[])
         hqos_conf.dwrr_cnt = 0;
 
         hqos_conf.shaper = hqos_shaper[hqos_id];
+        hqos_conf.min_rate = hqos_shaper[hqos_id].rate;
         RC(mesa_hqos_add(NULL, state.port_eg, hqos_id, &hqos_conf));
         // snippet_end
         break;
@@ -350,6 +351,7 @@ static int hqos_run(int argc, const char *argv[])
         //        }
 
         hqos_conf.dwrr_cnt = 3;
+        hqos_conf.min_rate = 1000000;
         memcpy(hqos_conf.input_pct, hqos_input_pct, sizeof(hqos_conf.input_pct));
         RC(mesa_hqos_add(NULL, state.port_eg, hqos_id, &hqos_conf));
         // snippet_end
