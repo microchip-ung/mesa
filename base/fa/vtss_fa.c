@@ -463,7 +463,7 @@ vtss_rc vtss_cil_debug_info_print(struct vtss_state_s           *vtss_state,
 #endif /* VTSS_FEATURE_MRP */
 #endif
 #if VTSS_OPT_DEBUG_PRINT_MACSEC
-#if defined(VTSS_FEATURE_MACSEC)
+#if defined(VTSS_FEATURE_MAC_SEC)
     VTSS_RC(vtss_fa_mac_sec_debug_print(vtss_state, ss, info));
 #endif
 #endif
