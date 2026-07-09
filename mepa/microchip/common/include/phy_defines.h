@@ -136,6 +136,9 @@
 
 /* Generic MDIO registers. */
 #define MDIO_CTRL1          MII_BMCR
+#define MDIO_PMA_CTRL1_LOOPBACK         (0x0001U)
+#define MDIO_PCS_CTRL1_LOOPBACK         BMCR_LOOPBACK
+
 #define MDIO_STAT1          MII_BMSR
 
 #define MDIO_AN_CTRL1_ENABLE            BMCR_ANENABLE

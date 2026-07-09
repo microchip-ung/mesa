@@ -29,6 +29,14 @@ if (${MEPA_lan8x8x_static_mem})
 endif()
 
 ##
+## Enable internal PHY driver instances
+##
+option(MEPA_lan8x8x_intphy "Add LAN8X8X Internal PHY support in libmeba" OFF)
+if (${MEPA_lan8x8x_intphy})
+	list(APPEND MEPA_lan8x8x_custom_defs -DMEPA_HAS_LAN8X8X_INTPHY)
+endif()
+
+##
 ## Driver combinations
 ##
 MEPA_DRV(LIB_NAME mepa_drv_lan8x8x

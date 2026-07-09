@@ -6,6 +6,7 @@
 #include <mepa_utils.h>
 #include <phy_defines_macsec.h>
 #include <string.h>
+#include "lan8x8x_registers_apb.h"
 #include "lan8x8x_private.h"
 
 #ifdef MEPA_lan8x8x_static_mem
@@ -16,21 +17,196 @@ static lan8x8x_data_t lan8x8x_data[LAN8X8X_PHY_MAX];
 /**********************************
  * Internal APIs
  *********************************/
+static mepa_rc lan8x8x_reg_wr(mepa_device_t *const dev,
+                              mepa_regacc_apb_idx_t const apb_idx,
+                              uint32_t const apb_offset,
+                              uint8_t const mmd,
+                              uint16_t const mmd_offset,
+                              uint32_t const value)
+{
+    mepa_rc rc;
+
+    if (IS_LAN932X(dev->drv->id) == ONE) {
+        rc = phy_apb_reg_wr(dev, apb_idx, apb_offset, value);
+    } else {
+        rc = phy_mmd_reg_wr(dev, mmd, mmd_offset, (uint16_t)value);
+    }
+
+    return rc;
+}
+
+static mepa_rc lan8x8x_reg_wr32(mepa_device_t *const dev,
+                                mepa_regacc_apb_idx_t const apb_idx,
+                                uint32_t const apb_offset,
+                                uint8_t const mmd,
+                                uint16_t const mmd_offset,
+                                uint32_t const value)
+{
+    mepa_rc rc;
+
+    if (IS_LAN932X(dev->drv->id) == ONE) {
+        rc = phy_apb_reg_wr(dev, apb_idx, apb_offset, value);
+    } else {
+        rc = phy_mmd_reg_wr32(dev, mmd, mmd_offset, value);
+    }
+
+    return rc;
+}
+
+static mepa_rc lan8x8x_reg_rd(mepa_device_t *const dev,
+                              mepa_regacc_apb_idx_t const apb_idx,
+                              uint32_t const apb_offset,
+                              uint8_t const mmd,
+                              uint16_t const mmd_offset,
+                              uint32_t *const value)
+{
+    mepa_rc rc;
+
+    if (IS_LAN932X(dev->drv->id) == ONE) {
+        rc = phy_apb_reg_rd(dev, apb_idx, apb_offset, value);
+    } else {
+        uint16_t val;
+
+        rc = phy_mmd_reg_rd(dev, mmd, mmd_offset, &val);
+        *value = val;
+    }
+
+    return rc;
+}
+
+static mepa_rc lan8x8x_reg_rd32(mepa_device_t *const dev,
+                                mepa_regacc_apb_idx_t const apb_idx,
+                                uint32_t const apb_offset,
+                                uint8_t const mmd,
+                                uint16_t const mmd_offset,
+                                uint32_t *const value)
+{
+    mepa_rc rc;
+
+    if (IS_LAN932X(dev->drv->id) == ONE) {
+        rc = phy_apb_reg_rd(dev, apb_idx, apb_offset, value);
+    } else {
+        rc = phy_mmd_reg_rd32(dev, mmd, mmd_offset, value);
+    }
+
+    return rc;
+}
+
+static mepa_rc lan8x8x_reg_mod(mepa_device_t *const dev,
+                               mepa_regacc_apb_idx_t const apb_idx,
+                               uint32_t const apb_offset,
+                               uint8_t const mmd,
+                               uint16_t const mmd_offset,
+                               uint32_t const mask, uint32_t const value)
+{
+    mepa_rc rc;
+
+    if (IS_LAN932X(dev->drv->id) == ONE) {
+        rc = phy_apb_reg_modify(dev, apb_idx, apb_offset, mask, value);
+    } else {
+        rc = phy_mmd_reg_modify(dev, mmd, mmd_offset,
+                                (uint16_t) mask, (uint16_t) value);
+    }
+
+    return rc;
+}
+
+static mepa_rc lan8x8x_reg_mod32(mepa_device_t *const dev,
+                                 mepa_regacc_apb_idx_t const apb_idx,
+                                 uint32_t const apb_offset,
+                                 uint8_t const mmd,
+                                 uint16_t const mmd_offset,
+                                 uint32_t const mask, uint32_t const value)
+{
+    mepa_rc rc;
+
+    if (IS_LAN932X(dev->drv->id) == ONE) {
+        rc = phy_apb_reg_modify(dev, apb_idx, apb_offset, mask, value);
+    } else {
+        rc = phy_mmd_reg_mod32(dev, mmd, mmd_offset, mask, value);
+    }
+
+    return rc;
+}
+
+
+static mepa_rc lan8x8x_reg_clear_bits(mepa_device_t *const dev,
+                                      mepa_regacc_apb_idx_t const apb_idx,
+                                      uint32_t const apb_offset,
+                                      uint8_t const mmd,
+                                      uint16_t const mmd_offset,
+                                      uint32_t const value)
+{
+    return lan8x8x_reg_mod(dev, apb_idx, apb_offset, mmd, mmd_offset, value, 0U);
+}
+
+static mepa_rc lan8x8x_reg_set_bits(mepa_device_t *const dev,
+                                    mepa_regacc_apb_idx_t const apb_idx,
+                                    uint32_t const apb_offset,
+                                    uint8_t const mmd,
+                                    uint16_t const mmd_offset,
+                                    uint32_t const value)
+{
+    return lan8x8x_reg_mod(dev, apb_idx, apb_offset, mmd, mmd_offset, 0U, value);
+}
+
+static mepa_rc lan8x8x_reg_poll(mepa_device_t *const dev,
+                                mepa_regacc_apb_idx_t const apb_idx,
+                                uint32_t const apb_offset,
+                                uint8_t const mmd,
+                                uint16_t const mmd_offset,
+                                uint32_t match, uint32_t mask,
+                                uint8_t cond, uint32_t to, uint32_t *val)
+{
+    mepa_rc rc;
+
+    if (IS_LAN932X(dev->drv->id) == ONE) {
+        rc = phy_apb_reg_poll(dev, apb_idx, apb_offset, match, mask, cond, to, val);
+    } else {
+        uint16_t v;
+
+        rc = phy_mmd_reg_poll(dev, mmd, mmd_offset,
+                              (uint16_t) match, (uint16_t) mask, cond, to, &v);
+        *val = v;
+    }
+
+    return rc;
+}
+
+static mepa_rc lan8x8x_reg_poll32(mepa_device_t *const dev,
+                                  mepa_regacc_apb_idx_t const apb_idx,
+                                  uint32_t const apb_offset,
+                                  uint8_t const mmd,
+                                  uint16_t const mmd_offset,
+                                  uint32_t match, uint32_t mask,
+                                  uint8_t cond, uint32_t to, uint32_t *val)
+{
+    mepa_rc rc;
+
+    if (IS_LAN932X(dev->drv->id) == ONE) {
+        rc = phy_apb_reg_poll(dev, apb_idx, apb_offset, match, mask, cond, to, val);
+    } else {
+        rc = phy_mmd_reg_poll32(dev, mmd, mmd_offset, match, mask, cond, to, val);
+    }
+
+    return rc;
+}
+
 //Retrieve PHY information
 static mepa_rc phy_get_device_info(mepa_device_t *const dev)
 {
     lan8x8x_data_t *const data = (lan8x8x_data_t *const)dev->data;
-    uint16_t val;
+    uint32_t val = 0U;
 
     //Init structure
     data->dev.rev = ZERO;
     data->dev.is_master = PHY_FALSE;
     data->dev.is_master_fault = PHY_FALSE;
 
-    (void) phy_reg_rd(dev, MII_PHYSID2, &val);
+    (void) lan8x8x_reg_rd(dev, data->apb_idx, MII_PHYSID2, 0U, MII_PHYSID2, &val);
 
     //Setup structure
-    data->dev.rev   = GET_PHY_REV(val);
+    data->dev.rev   = GET_PHY_REV((uint16_t)val);
 
     return MEPA_RC_OK;
 }
@@ -43,6 +219,16 @@ static mepa_rc lan8x8x_read_capabilities(mepa_device_t *const dev)
     mepa_bool_t     auto_neg = PHY_FALSE;
     mepa_bool_t     is_master = PHY_FALSE;
     mepa_rc rc;
+
+    if (IS_LAN932X(dev->drv->id) == ONE) {
+        priv->t1_cap.dis_1000 = PHY_TRUE;
+        if (IS_LAN878X_I(dev->drv->id) == ONE) {
+            priv->t1_cap.dis_1000 = PHY_FALSE;
+        }
+        priv->t1_cap.dis_macsec = PHY_TRUE;
+
+        return;
+    }
 
     // Model/Part ID from OTP
     rc = phy_mmd_reg_rd(dev, MDIO_MMD_VEND1, T1_OTP_RO_PART_ID, &val);
@@ -164,8 +350,45 @@ static mepa_rc lan8x8x_read_capabilities(mepa_device_t *const dev)
     return MEPA_RC_OK;
 }
 
-static mepa_rc lan8x8x_setup_lpbk(mepa_device_t *const dev,
-                                  const mepa_loopback_t *loopback)
+static mepa_rc lan8x8x_intphy_setup_lpbk(mepa_device_t *const dev, const mepa_loopback_t *loopback)
+{
+    lan8x8x_data_t *const data = (lan8x8x_data_t *const)dev->data;
+    mepa_rc rc = MEPA_RC_OK;
+    uint32_t reg = T1_APB_1G_IEEE_PMA_PMD;
+    // misra_c_2025_rule_2_5_violation
+    uint32_t val = 0U;
+
+    (void) memset(&data->loopback, 0, sizeof(mepa_loopback_t));
+
+    //if loopback == NULL, it could be during init clear loopback case
+    if (loopback != NULL) {
+        if (loopback->near_end_ena == PHY_TRUE) {
+            reg = T1_APB_1G_IEEE_PMA_PMD;
+            val = MDIO_PMA_CTRL1_LOOPBACK;
+            data->loopback.near_end_ena = PHY_TRUE;
+        } else if (loopback->far_end_ena == PHY_TRUE) {
+            reg = T1_APB_1G_IEEE_PCS;
+            val = MDIO_PCS_CTRL1_LOOPBACK;
+            data->loopback.far_end_ena = PHY_TRUE;
+        } else {
+            //misra_c_2023_rule_15_7_violation
+        }
+    }
+
+    if (val == 0U) {
+        // Disable loopback
+        rc =  phy_apb_reg_clear_bits(dev, data->apb_idx, T1_APB_1G_IEEE_PMA_PMD, MDIO_PMA_CTRL1_LOOPBACK);
+        if (rc == MEPA_RC_OK) {
+            rc =  phy_apb_reg_clear_bits(dev, data->apb_idx, T1_APB_1G_IEEE_PCS, MDIO_PCS_CTRL1_LOOPBACK);
+        }
+    } else {
+        // Enable loopback
+        rc =  phy_apb_reg_set_bits(dev, data->apb_idx, reg, val);
+    }
+    return rc;
+}
+
+static mepa_rc lan8x8x_extphy_setup_lpbk(mepa_device_t *const dev, const mepa_loopback_t *loopback)
 {
     lan8x8x_data_t *const data = (lan8x8x_data_t *const)dev->data;
     mepa_rc rc = MEPA_RC_OK;
@@ -202,6 +425,16 @@ static mepa_rc lan8x8x_setup_lpbk(mepa_device_t *const dev,
         rc = phy_mmd_reg_wr(dev, MDIO_MMD_VEND1, reg, val);
     }
     return rc;
+}
+
+static mepa_rc lan8x8x_setup_lpbk(mepa_device_t *const dev,
+                                  const mepa_loopback_t *loopback)
+{
+    if (IS_LAN932X(dev->drv->id) == ONE) {
+        return lan8x8x_intphy_setup_lpbk(dev, loopback);
+    }
+
+    return lan8x8x_extphy_setup_lpbk(dev, loopback);
 }
 
 struct lan8x8x_regwr_map {
@@ -382,6 +615,10 @@ static mepa_rc lan8x8x_config_mac(mepa_device_t *dev)
     uint16_t clk = 0U;
     mepa_rc rc;
 
+    if (IS_LAN932X(dev->drv->id) == ONE) {
+        return MEPA_RC_OK;
+    }
+
     if (data->mac_if == MESA_PORT_INTERFACE_SGMII) {
         if (!data->t1_cap.is_sgmii) {
             return MEPA_RC_INV_STATE;
@@ -404,10 +641,13 @@ static mepa_rc lan8x8x_config_mac(mepa_device_t *dev)
 
 static mepa_rc lan8x8x_phy_init(mepa_device_t *const dev)
 {
+    const lan8x8x_data_t *const data = (const lan8x8x_data_t *const)dev->data;
     mepa_rc rc;
 
-    if (IS_LAN888X(dev->drv->id) == ONE) {
-        rc = phy_mmd_reg_mod32(dev, MDIO_MMD_PCS, T1_1G_E1000T1_PCS_EN_REG,
+    if ((IS_LAN888X(dev->drv->id) == ONE) ||
+        (IS_LAN888X_I(dev->drv->id) == ONE)) {
+        rc = lan8x8x_reg_mod32(dev, data->apb_idx, T1_APB_1G_E1000T1_PCS_EN_REG,
+                               MDIO_MMD_PCS, T1_1G_E1000T1_PCS_EN_REG,
                                T1_1G_E1000T1_PCS_EN_, T1_1G_E1000T1_PCS_EN_);
     } else {
         rc = phy_mmd_reg_wr32(dev, MDIO_MMD_PCS, T1_1G_E1000T1_PCS_EN_REG, 0);
@@ -436,7 +676,7 @@ static mepa_rc lan8x8x_check_media(const mepa_device_t *const dev,
 
     if (((media_if == MESA_PHY_MEDIA_IF_T1_100FX) && (!data->t1_cap.cap.dis_100)) ||
         (((media_if == MESA_PHY_MEDIA_IF_T1_1000FX) && (!data->t1_cap.cap.dis_1000)) &&
-         (IS_LAN888X(dev->drv->id) == ONE))) {
+         ((IS_LAN888X(dev->drv->id) == ONE) || (IS_LAN888X_I(dev->drv->id) == ONE)))) {
 
         rc = MEPA_RC_OK;
         // speed selection based on media type
@@ -511,26 +751,28 @@ static mepa_rc lan8x8x_int_events_set(mepa_device_t *dev,
         }
     }
 
-    //Enable T1 top level interrupts
-    rc = phy_mmd_reg_wr(dev, MDIO_MMD_VEND1,
-                        LAN8X8X_INT_EN0_SC, en0_mask);
-    if (rc != MEPA_RC_OK) {
-        return rc;
-    }
-
     //Enable IRQ interrupts
-    rc = phy_mmd_reg_wr32(dev, MDIO_MMD_PMAPMD,
-                          LAN8X8X_INT_IRQ_FUNC_MSK, int_mask);
+    rc = lan8x8x_reg_wr32(dev, data->apb_idx, T1_APB_1G_IRQ_FUNC_MSK,
+                          MDIO_MMD_PMAPMD, LAN8X8X_INT_IRQ_FUNC_MSK, int_mask);
     if (rc != MEPA_RC_OK) {
         return rc;
     }
 
-    rc = phy_mmd_reg_wr(dev, MDIO_MMD_VEND1,
-                        LAN8X8X_INT_EN1_SC, macsec_mask | en1_mask);
-    if (rc != MEPA_RC_OK) {
-        return rc;
-    }
 
+    if (IS_LAN932X(dev->drv->id) != ONE) {
+        //Enable T1 top level interrupts
+        rc = phy_mmd_reg_wr(dev, MDIO_MMD_VEND1,
+                            LAN8X8X_INT_EN0_SC, en0_mask);
+        if (rc != MEPA_RC_OK) {
+            return rc;
+        }
+
+        rc = phy_mmd_reg_wr(dev, MDIO_MMD_VEND1,
+                            LAN8X8X_INT_EN1_SC, macsec_mask | en1_mask);
+        if (rc != MEPA_RC_OK) {
+            return rc;
+        }
+    }
     T_D(MEPA_TRACE_GRP_GEN, "set events=0x%x, int_mask=0x%x! rc=%d\r\n",
         data->events, int_mask, rc);
 
@@ -654,6 +896,10 @@ static mepa_rc lan8x8x_isolate_mode_int(struct mepa_device *dev, mepa_bool_t con
 {
     mepa_rc rc;
 
+    if (IS_LAN932X(dev->drv->id) == ONE) {
+        return MEPA_RC_OK;
+    }
+
     if (en) {
         rc = phy_reg_set_bits(dev, MII_BMCR, BMCR_ISOLATE);
     } else {
@@ -670,13 +916,16 @@ static mepa_rc lan8x8x_isolate_mode_int(struct mepa_device *dev, mepa_bool_t con
 static mepa_rc lan8x8x_phy_cfg_clr(mepa_device_t *const dev)
 {
     lan8x8x_data_t *data = (lan8x8x_data_t *) dev->data;
-    uint16_t reg_val = 0;
     mepa_rc rc;
 
-    //clear tc10 interrupt register
-    rc = phy_mmd_reg_rd(dev, MDIO_MMD_VEND1, 0xc22U, &reg_val);
-    if (rc != MEPA_RC_OK) {
-        return rc;
+    if (IS_LAN932X(dev->drv->id) != ONE) {
+        uint16_t reg_val = 0;
+
+        //clear tc10 interrupt register
+        rc = phy_mmd_reg_rd(dev, MDIO_MMD_VEND1, 0xc22U, &reg_val);
+        if (rc != MEPA_RC_OK) {
+            return rc;
+        }
     }
 
     //clear isolate bit
@@ -699,18 +948,16 @@ static mepa_rc lan8x8x_phy_reset(mepa_device_t *dev)
 {
     lan8x8x_data_t *const data = (lan8x8x_data_t *const)dev->data;
     mepa_rc rc;
-    uint16_t val;
-    uint32_t v32;
+    uint32_t val;
 
     // CL22 soft-reset to let the link re-train
-    rc = phy_reg_set_bits(dev, MII_BMCR, BMCR_RESET);
+    rc = lan8x8x_reg_set_bits(dev, data->apb_idx, MII_BMCR, 0U, MII_BMCR, BMCR_RESET);
     if (rc != MEPA_RC_OK) {
         return rc;
     }
 
-    rc = phy_mmd_reg_poll(dev, 0U, MII_BMCR,
-                          BMCR_RESET, BMCR_RESET,
-                          0U, 4000U, &val);
+    rc = lan8x8x_reg_poll(dev, data->apb_idx, MII_BMCR, 0U, MII_BMCR,
+                          BMCR_RESET, BMCR_RESET, 0U, 4000U, &val);
     if (rc != MEPA_RC_OK) {
         T_D(MEPA_TRACE_GRP_GEN, "Reset failed(0x%x! rc=%d\r\n", val, rc);
     }
@@ -722,33 +969,36 @@ static mepa_rc lan8x8x_phy_reset(mepa_device_t *dev)
     }
 
     // disable aneg
-    rc = phy_mmd_reg_clear_bits(dev, MDIO_MMD_AN, MDIO_AN_T1_CTRL,
-                                MDIO_AN_CTRL1_ENABLE | MDIO_AN_CTRL1_RESTART);
+    rc = lan8x8x_reg_clear_bits(dev, data->apb_idx, T1_APB_1G_IEEE_ANEG_CTL,
+                                MDIO_MMD_AN, MDIO_AN_T1_CTRL,
+                                (MDIO_AN_CTRL1_ENABLE | MDIO_AN_CTRL1_RESTART));
     if (rc != MEPA_RC_OK) {
         return rc;
     }
 
     // Clear LINK_CONTROL and PHY_CONFIG_DONE
-    rc = phy_mmd_reg_wr32(dev, MDIO_MMD_PMAPMD, T1_1G_TOP_CTRL_CONFIG, 0U);
+    rc = lan8x8x_reg_wr32(dev, data->apb_idx, T1_APB_1G_TOP_CTRL_CONFIG,
+                          MDIO_MMD_PMAPMD, T1_1G_TOP_CTRL_CONFIG, 0U);
     if (rc != MEPA_RC_OK) {
         return rc;
     }
 
     // Set SYSTEM_CONTROL_SOFT_RESET
-    rc = phy_mmd_reg_wr32(dev, MDIO_MMD_PMAPMD, T1_1G_TOP_CTRL_CONFIG,
+    rc = lan8x8x_reg_wr32(dev, data->apb_idx, T1_APB_1G_TOP_CTRL_CONFIG,
+                          MDIO_MMD_PMAPMD, T1_1G_TOP_CTRL_CONFIG,
                           T1_1G_TOP_CTRL_SOFT_RESET);
     if (rc != MEPA_RC_OK) {
         return rc;
     }
 
     // Wait for RESET done
-    rc = phy_mmd_reg_poll32(dev, MDIO_MMD_PMAPMD,
-                            T1_1G_TOP_CTRL_CONFIG,
+    rc = lan8x8x_reg_poll32(dev, data->apb_idx, T1_APB_1G_TOP_CTRL_CONFIG,
+                            MDIO_MMD_PMAPMD, T1_1G_TOP_CTRL_CONFIG,
                             T1_1G_TOP_CTRL_SOFT_RESET,
                             T1_1G_TOP_CTRL_SOFT_RESET,
-                            ZERO, 4000U, &v32);
+                            ZERO, 4000U, &val);
     if (rc != MEPA_RC_OK) {
-        T_D(MEPA_TRACE_GRP_GEN, "CHIP reset failed(0x%x! rc=%d\r\n", v32, rc);
+        T_D(MEPA_TRACE_GRP_GEN, "CHIP reset failed(0x%x! rc=%d\r\n", val, rc);
     }
 
     data->init_done = PHY_FALSE;
@@ -813,18 +1063,20 @@ static mepa_rc lan8x8x_gpio_mode_set_private(mepa_device_t *dev,
 
 static void lan8x8x_macsec_disable(mepa_device_t *const dev)
 {
-    static const struct lan8x8x_regwr_map mac_dis[] = {
-        // Bypass Egress
-        {0x9U, 0x1880U, 0x103U, 1U, 0U},
-        {0x9U, 0x1880U, 0x101U, 1U, 0U},
-        // Bypass Ingress
-        {0x8U, 0x1880U, 0x103U, 1U, 0U},
-        {0x8U, 0x1880U, 0x101U, 1U, 0U},
-        // Bypass MACsec mega block
-        {MDIO_MMD_VEND1, XGMII_GMII_BYPASS, 0x1U, 0U, 0U},
-    };
+    if (IS_LAN932X(dev->drv->id) != ONE) {
+        static const struct lan8x8x_regwr_map mac_dis[] = {
+            // Bypass Egress
+            {0x9U, 0x1880U, 0x103U, 1U, 0U},
+            {0x9U, 0x1880U, 0x101U, 1U, 0U},
+            // Bypass Ingress
+            {0x8U, 0x1880U, 0x103U, 1U, 0U},
+            {0x8U, 0x1880U, 0x101U, 1U, 0U},
+            // Bypass MACsec mega block
+            {MDIO_MMD_VEND1, XGMII_GMII_BYPASS, 0x1U, 0U, 0U},
+        };
 
-    (void) lan8x8x_phy_regsetup(dev, mac_dis, (uint8_t)(sizeof(mac_dis) / sizeof((mac_dis)[0])));
+        (void) lan8x8x_phy_regsetup(dev, mac_dis, (uint8_t)(sizeof(mac_dis) / sizeof((mac_dis)[0])));
+    }
 }
 
 static mepa_rc lan8x8x_mac_init(mepa_device_t *dev, mepa_bool_t is_host, uint32_t base)
@@ -966,6 +1218,39 @@ static mepa_rc lan8x8x_fc_buff_init(mepa_device_t *dev, uint32_t base)
                              MCHP_FCB_FC_READ_THRESH_CFG_RX_THRESH(val)));
 }
 
+static mepa_rc lan8x8x_macsec_init(mepa_device_t *const dev)
+{
+    const lan8x8x_data_t *const data = (const lan8x8x_data_t *const)dev->data;
+    mepa_rc rc;
+
+    if (IS_REV_A(data->dev.rev) == ONE) {
+        rc = lan8x8x_mac_init(dev, PHY_TRUE, T1_BASE_HOST);
+    } else {
+        rc = lan8x8x_mac_init(dev, PHY_TRUE, (T1_BASE_HOST + T1_HL_OFFSET));
+    }
+    if (rc != MEPA_RC_OK) {
+        return rc;
+    }
+
+    if (IS_REV_A(data->dev.rev) == ONE) {
+        rc = lan8x8x_mac_init(dev, PHY_FALSE, T1_BASE_LINE);
+    } else {
+        rc = lan8x8x_mac_init(dev, PHY_TRUE, (T1_BASE_LINE + T1_HL_OFFSET));
+    }
+    if (rc != MEPA_RC_OK) {
+        return rc;
+    }
+
+    rc = lan8x8x_fc_buff_init(dev, T1_BASE_FCB);
+    if (rc != MEPA_RC_OK) {
+        return rc;
+    }
+
+    lan8x8x_macsec_disable(dev);
+
+    return MEPA_RC_OK;
+}
+
 //one-time configuration to be done after CONFIG_DONE
 static mepa_rc lan8x8x_onetime_post_config_done(mepa_device_t *const dev)
 {
@@ -973,35 +1258,17 @@ static mepa_rc lan8x8x_onetime_post_config_done(mepa_device_t *const dev)
     mepa_rc rc;
 
     if (!data->init_done) {
-        if (IS_REV_A(data->dev.rev) == ONE) {
-            rc = lan8x8x_mac_init(dev, PHY_TRUE, T1_BASE_HOST);
-        } else {
-            rc = lan8x8x_mac_init(dev, PHY_TRUE, (T1_BASE_HOST + T1_HL_OFFSET));
-        }
-        if (rc != MEPA_RC_OK) {
-            return rc;
-        }
+        if (IS_LAN932X(dev->drv->id) != ONE) {
+            rc = lan8x8x_macsec_init(dev);
+            if (rc != MEPA_RC_OK) {
+                return rc;
+            }
 
-        if (IS_REV_A(data->dev.rev) == ONE) {
-            rc = lan8x8x_mac_init(dev, PHY_FALSE, T1_BASE_LINE);
-        } else {
-            rc = lan8x8x_mac_init(dev, PHY_TRUE, (T1_BASE_LINE + T1_HL_OFFSET));
-        }
-        if (rc != MEPA_RC_OK) {
-            return rc;
-        }
-
-        rc = lan8x8x_fc_buff_init(dev, T1_BASE_FCB);
-        if (rc != MEPA_RC_OK) {
-            return rc;
-        }
-
-        lan8x8x_macsec_disable(dev);
-
-        //MAC Setup - SGMII-aneg must be initiated post T1 link-up
-        rc = lan8x8x_config_mac(dev);
-        if (rc != MEPA_RC_OK) {
-            return rc;
+            //MAC Setup - SGMII-aneg must be initiated post T1 link-up
+            rc = lan8x8x_config_mac(dev);
+            if (rc != MEPA_RC_OK) {
+                return rc;
+            }
         }
 
         data->init_done = PHY_TRUE;
@@ -1012,10 +1279,13 @@ static mepa_rc lan8x8x_onetime_post_config_done(mepa_device_t *const dev)
 
 static mepa_rc lan8x8x_config_done(mepa_device_t *const dev, mepa_bool_t skip_config)
 {
+    const lan8x8x_data_t *const data = (const lan8x8x_data_t *const)dev->data;
     mepa_rc rc;
 
     // Enable LINK_CONTROL + CONFIG_DONE
-    rc = phy_mmd_reg_wr32(dev, MDIO_MMD_PMAPMD, T1_1G_TOP_CTRL_CONFIG,
+    rc = lan8x8x_reg_wr32(dev,
+                          data->apb_idx, T1_APB_1G_TOP_CTRL_CONFIG,
+                          MDIO_MMD_PMAPMD, T1_1G_TOP_CTRL_CONFIG,
                           T1_1G_TOP_CTRL_CONFIG_SET);
     if (rc != MEPA_RC_OK) {
         return rc;
@@ -1033,23 +1303,34 @@ static mepa_rc lan8x8x_config_done(mepa_device_t *const dev, mepa_bool_t skip_co
 
 static mepa_bool_t lan8x8x_speed_config(mepa_device_t *const dev, mesa_port_speed_t speed)
 {
+    const lan8x8x_data_t *const data = (const lan8x8x_data_t *const)dev->data;
     mepa_bool_t valid = PHY_TRUE;
 
     if (speed == MEPA_SPEED_100M) {
-        (void) phy_mmd_reg_wr32(dev, MDIO_MMD_PMAPMD,
+        (void) lan8x8x_reg_wr32(dev, data->apb_idx,
+                                T1_APB_1G_E100T1_PMD_ADPLL_CFG_0,
+                                MDIO_MMD_PMAPMD,
                                 T1_1G_E100T1_PMD_ADPLL_CFG_0, 0x600E2804U);
 
         // AFE Config
-        (void) phy_mmd_reg_wr32(dev, MDIO_MMD_PMAPMD,
+        (void) lan8x8x_reg_wr32(dev, data->apb_idx,
+                                T1_APB_1G_E100T1_PMA_ADFE_CFG2,
+                                MDIO_MMD_PMAPMD,
                                 T1_1G_E100T1_PMA_ADFE_CFG2, 0x14F4040CU);
 
-        (void) phy_mmd_reg_wr32(dev, MDIO_MMD_PMAPMD,
+        (void) lan8x8x_reg_wr32(dev, data->apb_idx,
+                                T1_APB_1G_E100T1_PMA_ADFE_CFG3,
+                                MDIO_MMD_PMAPMD,
                                 T1_1G_E100T1_PMA_ADFE_CFG3, 0x43U);
     } else if (speed == MEPA_SPEED_1G) {
-        (void) phy_mmd_reg_wr32(dev, MDIO_MMD_PMAPMD,
+        (void) lan8x8x_reg_wr32(dev, data->apb_idx,
+                                T1_APB_1G_E1000T1_PMD_LCPLL_CFG_0,
+                                MDIO_MMD_PMAPMD,
                                 T1_1G_E1000T1_PMD_LCPLL_CFG_0, 0x5FE34C08U);
 
-        (void) phy_mmd_reg_wr32(dev, MDIO_MMD_PMAPMD,
+        (void) lan8x8x_reg_wr32(dev, data->apb_idx,
+                                T1_APB_1G_E1000T1_PMA_ADFE_CFG3,
+                                MDIO_MMD_PMAPMD,
                                 T1_1G_E1000T1_PMA_ADFE_CFG3, 0x1043U);
     } else {
         valid = PHY_FALSE;
@@ -1070,7 +1351,7 @@ static mepa_rc lan8x8x_phy_config(mepa_device_t *const dev, mesa_port_speed_t sp
 static mepa_rc lan8x8x_pma_baset1_setup_forced(mepa_device_t *const dev)
 {
     lan8x8x_data_t *data = (lan8x8x_data_t *)dev->data;
-    uint16_t reg_val = 0;
+    uint32_t reg_val = 0;
 
     // mode configuration
     if (data->conf.man_neg == MEPA_MANUAL_NEG_REF) {
@@ -1083,16 +1364,19 @@ static mepa_rc lan8x8x_pma_baset1_setup_forced(mepa_device_t *const dev)
         reg_val |= LAN8X8X_PMA_COMM_100T1_CTL_T1_TYPE_1000;
     }
 
-    return phy_mmd_reg_wr(dev, MDIO_MMD_PMAPMD, MDIO_PMA_PMD_BT1_CTRL, reg_val);
+    return lan8x8x_reg_wr(dev, data->apb_idx,
+                          T1_APB_1G_IEEE_PMA_PMD_BT1_CTRL,
+                          MDIO_MMD_PMAPMD,
+                          MDIO_PMA_PMD_BT1_CTRL, reg_val);
 }
 
 static mepa_rc lan8x8x_pma_baset1_setup_aneg(mepa_device_t *const dev)
 {
     lan8x8x_data_t *data = (lan8x8x_data_t *)dev->data;
     mepa_rc rc;
-    u16 adv_r1 = 0;
-    u16 adv_r2_mask = 0;
-    u16 adv_r2 = 0;
+    uint32_t adv_r1 = 0;
+    uint32_t adv_r2_mask = 0;
+    uint32_t adv_r2 = 0;
 
     adv_r2_mask = (MDIO_AN_T1_ADV_M_B1000 |
                    MDIO_AN_T1_ADV_M_B100 |
@@ -1111,8 +1395,10 @@ static mepa_rc lan8x8x_pma_baset1_setup_aneg(mepa_device_t *const dev)
         adv_r2 |= MDIO_AN_T1_ADV_M_B100;
     }
 
-    rc = phy_mmd_reg_modify(dev, MDIO_MMD_AN, MDIO_AN_T1_ADV_M,
-                            adv_r2_mask, adv_r2);
+    rc = lan8x8x_reg_mod(dev, data->apb_idx,
+                         T1_APB_1G_IEEE_ANEG_ADV_M,
+                         MDIO_MMD_AN, MDIO_AN_T1_ADV_M,
+                         adv_r2_mask, adv_r2);
     if (rc != MEPA_RC_OK) {
         return rc;
     }
@@ -1121,13 +1407,17 @@ static mepa_rc lan8x8x_pma_baset1_setup_aneg(mepa_device_t *const dev)
      *  The Base Page value is transferred to mr_adv_ability when register 7.514 is written.
      *  Therefore, registers 7.515 and 7.516 should be written before 7.514.
      */
-    rc = phy_mmd_reg_wr(dev, MDIO_MMD_AN, MDIO_AN_T1_ADV_L, adv_r1);
+    rc = lan8x8x_reg_wr(dev, data->apb_idx,
+                        T1_APB_1G_IEEE_ANEG_ADV_L,
+                        MDIO_MMD_AN, MDIO_AN_T1_ADV_L, adv_r1);
     if (rc != MEPA_RC_OK) {
         return rc;
     }
 
-    return phy_mmd_reg_set_bits(dev, MDIO_MMD_AN, MDIO_AN_T1_CTRL,
-                                MDIO_AN_CTRL1_ENABLE | MDIO_AN_CTRL1_RESTART);
+    return lan8x8x_reg_set_bits(dev, data->apb_idx,
+                                T1_APB_1G_IEEE_ANEG_CTL,
+                                MDIO_MMD_AN, MDIO_AN_T1_CTRL,
+                                (MDIO_AN_CTRL1_ENABLE | MDIO_AN_CTRL1_RESTART));
 }
 
 static mepa_rc lan8x8x_phy_setup(mepa_device_t *const dev)
@@ -1226,7 +1516,9 @@ static mepa_rc lan8x8x_config_set(mepa_device_t *dev, const mepa_conf_t *config)
             //config change and admin enable
             if (data->conf.admin.enable == PHY_TRUE) {
                 //clear power down bit
-                rc = phy_mmd_reg_clear_bits(dev, MDIO_MMD_PMAPMD,
+                rc = lan8x8x_reg_clear_bits(dev, data->apb_idx,
+                                            T1_APB_1G_IEEE_PMA_PMD_CTRL_1,
+                                            MDIO_MMD_PMAPMD,
                                             MDIO_CTRL1, BMCR_PDOWN);
                 if (rc != MEPA_RC_OK) {
                     return rc;
@@ -1239,7 +1531,9 @@ static mepa_rc lan8x8x_config_set(mepa_device_t *dev, const mepa_conf_t *config)
                 }
             } else {
                 //Power down
-                rc = phy_mmd_reg_set_bits(dev, MDIO_MMD_PMAPMD,
+                rc = lan8x8x_reg_set_bits(dev, data->apb_idx,
+                                          T1_APB_1G_IEEE_PMA_PMD_CTRL_1,
+                                          MDIO_MMD_PMAPMD,
                                           MDIO_CTRL1, BMCR_PDOWN);
                 if (rc != MEPA_RC_OK) {
                     return rc;
@@ -1260,8 +1554,11 @@ static mepa_rc lan8x8x_aneg_resolve_master_slave(mepa_device_t *dev,
 {
     uint32_t val;
     mepa_rc rc;
+    lan8x8x_data_t *const data = (lan8x8x_data_t *const)dev->data;
 
-    rc = phy_mmd_reg_rd32(dev, MDIO_MMD_AN, T1_AUTONEG_STATUS, &val);
+    rc = lan8x8x_reg_rd32(dev, data->apb_idx,
+                          T1_APB_AUTONEG_STATUS,
+                          MDIO_MMD_AN, T1_AUTONEG_STATUS, &val);
     if (rc != MEPA_RC_OK) {
         return rc;
     }
@@ -1282,7 +1579,7 @@ static mepa_rc lan8x8x_aneg_read_status(mepa_device_t *dev,
                                         mepa_status_t *status)
 {
     mepa_rc rc;
-    uint16_t val = 0, lp_l = 0, lp_m = 0;
+    uint32_t val = 0, lp_l = 0, lp_m = 0;
     lan8x8x_data_t *data = (lan8x8x_data_t *)dev->data;
 
     status->aneg.obey_pause = PHY_FALSE;
@@ -1290,7 +1587,9 @@ static mepa_rc lan8x8x_aneg_read_status(mepa_device_t *dev,
     status->link = PHY_FALSE;
     status->speed = MESA_SPEED_UNDEFINED;
 
-    rc = phy_mmd_reg_rd(dev, MDIO_MMD_AN, MDIO_AN_T1_STAT, &val);
+    rc = lan8x8x_reg_rd(dev, data->apb_idx,
+                        T1_APB_1G_IEEE_ANEG_STS,
+                        MDIO_MMD_AN, MDIO_AN_T1_STAT, &val);
     if (rc != MEPA_RC_OK) {
         return rc;
     }
@@ -1299,12 +1598,16 @@ static mepa_rc lan8x8x_aneg_read_status(mepa_device_t *dev,
         T_D(MEPA_TRACE_GRP_GEN, "aneg is not completed(0x%x)\r\n", val);
     } else {
         T_I(MEPA_TRACE_GRP_GEN, "aneg is complete!\r\n");
-        rc = phy_mmd_reg_rd(dev, MDIO_MMD_AN, MDIO_AN_T1_LP_L, &lp_l);
+        rc = lan8x8x_reg_rd(dev, data->apb_idx,
+                            T1_APB_1G_IEEE_ANEG_LP_L,
+                            MDIO_MMD_AN, MDIO_AN_T1_LP_L, &lp_l);
         if (rc != MEPA_RC_OK) {
             return rc;
         }
 
-        rc = phy_mmd_reg_rd(dev, MDIO_MMD_AN, MDIO_AN_T1_LP_M, &lp_m);
+        rc = lan8x8x_reg_rd(dev, data->apb_idx,
+                            T1_APB_1G_IEEE_ANEG_LP_M,
+                            MDIO_MMD_AN, MDIO_AN_T1_LP_M, &lp_m);
         if (rc != MEPA_RC_OK) {
             return rc;
         }
@@ -1333,6 +1636,11 @@ static mepa_rc lan8x8x_fill_probe_data(mepa_driver_t *drv,
 {
     mepa_rc rc;
 
+    data->apb_idx = MEPA_REGACC_APB_BASE_ADDR_IDX_MAX;
+    if (IS_LAN932X(dev->drv->id) == ONE) {
+        data->apb_idx = MEPA_REGACC_APB_PORT_BASE_ADDR_IDX;
+    }
+
     data->ctx_status = PHY_TRUE;
     data->port_no = conf->numeric_handle;
 
@@ -1353,6 +1661,30 @@ static mepa_rc lan8x8x_fill_probe_data(mepa_driver_t *drv,
     rc = lan8x8x_read_capabilities(dev);
     if (rc != MEPA_RC_OK) {
         return rc;
+
+    //phy aneg
+    data->conf.aneg.speed_1g_fdx = PHY_FALSE;
+    data->conf.aneg.speed_100m_fdx = PHY_FALSE;
+    if (IS_LAN932X(dev->drv->id) == ONE) {
+        if (IS_LAN878X_I(dev->drv->id) == ONE) {
+            data->conf.aneg.speed_100m_fdx = PHY_TRUE;
+            data->media_intf = MESA_PHY_MEDIA_IF_T1_100FX;
+        } else if (IS_LAN888X_I(dev->drv->id) == ONE) {
+            data->media_intf = MESA_PHY_MEDIA_IF_T1_1000FX;
+            data->conf.aneg.speed_1g_fdx = PHY_TRUE;
+        } else {
+            //misra_c_2025_rule_15_7_violation
+        }
+    } else {
+        if ((IS_LAN878X(dev->drv->id) == ONE) || !data->t1_cap.dis_100) {
+            data->conf.aneg.speed_100m_fdx = PHY_TRUE;
+            data->media_intf = MESA_PHY_MEDIA_IF_T1_100FX;
+        } else if ((IS_LAN888X(dev->drv->id) == ONE) && !data->t1_cap.dis_1000) {
+            data->media_intf = MESA_PHY_MEDIA_IF_T1_1000FX;
+            data->conf.aneg.speed_1g_fdx = PHY_TRUE;
+        } else {
+            //misra_c_2025_rule_15_7_violation
+        }
     }
 
     //Default LED settings
@@ -1409,7 +1741,8 @@ static mepa_rc lan8x8x_delete(mepa_device_t *dev)
 static mepa_rc lan8x8x_sqi_read(mepa_device_t *dev, uint32_t *const value)
 {
     mepa_rc rc = MEPA_RC_ERROR;
-    uint32_t sqi_reg = LAN8X8X_SQI_1000_REG, sqi_val = 0;
+    uint32_t sqi_val = 0;
+    uint16_t sqi_reg;
 
     if ((dev != NULL) && (value != NULL)) {
         MEPA_ENTER(dev);
@@ -1419,9 +1752,17 @@ static mepa_rc lan8x8x_sqi_read(mepa_device_t *dev, uint32_t *const value)
 
         if (data->conf.speed == MESA_SPEED_100M) {
             sqi_reg = LAN8X8X_SQI_100_REG;
+            if (IS_LAN932X(dev->drv->id) == ONE) {
+                sqi_reg = T1_APB_1G_E100T1_PMA_SQI;
+            }
+        }  else if (IS_LAN932X(dev->drv->id) == ONE) {
+            sqi_reg = T1_APB_1G_E1000T1_PMA_SQI;
+        } else {
+            sqi_reg = LAN8X8X_SQI_1000_REG;
         }
 
-        rc = phy_mmd_reg_rd32(dev, MDIO_MMD_PMAPMD, sqi_reg, &sqi_val);
+        rc = lan8x8x_reg_rd32(dev, data->apb_idx, sqi_reg,
+                              MDIO_MMD_PMAPMD, sqi_reg, &sqi_val);
         if (rc == MEPA_RC_OK) {
             *value = LAN8X8X_SQI_GET(sqi_val);
         }
@@ -1864,85 +2205,91 @@ static mepa_rc lan8x8x_event_status_poll_int(mepa_device_t *dev,
     uint16_t event_set = 0, i;
     *status = 0;
 
-    rc = phy_mmd_reg_rd(dev, MDIO_MMD_VEND1, LAN8X8X_INT_EN0_SC, &en0_mask);
-    if (rc != MEPA_RC_OK) {
-        return rc;
-    }
-
-    rc = phy_mmd_reg_rd(dev, MDIO_MMD_VEND1, LAN8X8X_INT_STS0_SC, &en0_sts);
-    if (rc != MEPA_RC_OK) {
-        return rc;
-    }
-
-    en0_sts = en0_sts & en0_mask;
-
-    rc = phy_mmd_reg_rd(dev, MDIO_MMD_VEND1, LAN8X8X_INT_EN1_SC, &en1_mask);
-    if (rc != MEPA_RC_OK) {
-        return rc;
-    }
-
-    rc = phy_mmd_reg_rd(dev, MDIO_MMD_VEND1, LAN8X8X_INT_STS1_SC, &en1_sts);
-    if (rc != MEPA_RC_OK) {
-        return rc;
-    }
-
-    en1_sts = en1_sts & en1_mask;
-
-    if ((en0_sts == ZERO) && (en1_sts == ZERO)) {
-        return rc;
-    }
-
-    if (en1_sts != ZERO) {
-        for (i = ZERO; i < 9U; i++) {
-            uint16_t mask = (ONE << i);
-
-            if ((en1_sts & mask) == LAN8X8X_INT_EN1_PTP_PRT) {
-                en1_sts &= ~mask;
-                *status |= MESA_PHY_LINK_TX_FIFO_OVERFLOW_INT_EV;
-            } else if ((en1_sts & mask) == LAN8X8X_INT_EN1_MS_HMAC_EN) {
-                en1_sts &= ~mask;
-                *status |= MESA_PHY_LINK_EXT_MACSEC_HOST_MAC_EV;
-            } else if ((en1_sts & mask) == LAN8X8X_INT_EN1_MS_LMAC_EN) {
-                en1_sts &= ~mask;
-                *status |= MESA_PHY_LINK_EXT_MACSEC_LINE_MAC_EV;
-            } else if ((en1_sts & mask) == LAN8X8X_INT_EN1_MS_FCB_EN) {
-                en1_sts &= ~mask;
-                *status |= MESA_PHY_LINK_EXT_MACSEC_FC_BUFF_EV;
-            } else if ((en1_sts & mask) == LAN8X8X_INT_EN1_MS_IG_EN) {
-                en1_sts &= ~mask;
-                *status |= MESA_PHY_LINK_EXT_MACSEC_INGRESS_EV;
-            } else if ((en1_sts & mask) == LAN8X8X_INT_EN1_MS_EG_EN) {
-                en1_sts &= ~mask;
-                *status |= MESA_PHY_LINK_EXT_MACSEC_EGRESS_EV;
-            } else {
-                //Not implemented
-                en1_sts &= ~mask;
-            }
-
-            if (en1_sts == ZERO) {
-                break;
-            }
+    if (IS_LAN932X(dev->drv->id) == ONE) {
+        en0_sts = LAN8X8X_INT_EN0_T1_DATA_FAULT;
+    } else {
+        rc = phy_mmd_reg_rd(dev, MDIO_MMD_VEND1, LAN8X8X_INT_EN0_SC, &en0_mask);
+        if (rc != MEPA_RC_OK) {
+            return rc;
         }
-        *status &= data->events;
+
+        rc = phy_mmd_reg_rd(dev, MDIO_MMD_VEND1, LAN8X8X_INT_STS0_SC, &en0_sts);
+        if (rc != MEPA_RC_OK) {
+            return rc;
+        }
+
+        en0_sts = en0_sts & en0_mask;
+
+        rc = phy_mmd_reg_rd(dev, MDIO_MMD_VEND1, LAN8X8X_INT_EN1_SC, &en1_mask);
+        if (rc != MEPA_RC_OK) {
+            return rc;
+        }
+
+        rc = phy_mmd_reg_rd(dev, MDIO_MMD_VEND1, LAN8X8X_INT_STS1_SC, &en1_sts);
+        if (rc != MEPA_RC_OK) {
+            return rc;
+        }
+
+        en1_sts = en1_sts & en1_mask;
+
+        if ((en0_sts == ZERO) && (en1_sts == ZERO)) {
+            return rc;
+        }
+
+        if (en1_sts != ZERO) {
+            for (i = ZERO; i < 9U; i++) {
+                uint16_t mask = (ONE << i);
+
+                if ((en1_sts & mask) == LAN8X8X_INT_EN1_PTP_PRT) {
+                    en1_sts &= ~mask;
+                    *status |= MESA_PHY_LINK_TX_FIFO_OVERFLOW_INT_EV;
+                } else if ((en1_sts & mask) == LAN8X8X_INT_EN1_MS_HMAC_EN) {
+                    en1_sts &= ~mask;
+                    *status |= MESA_PHY_LINK_EXT_MACSEC_HOST_MAC_EV;
+                } else if ((en1_sts & mask) == LAN8X8X_INT_EN1_MS_LMAC_EN) {
+                    en1_sts &= ~mask;
+                    *status |= MESA_PHY_LINK_EXT_MACSEC_LINE_MAC_EV;
+                } else if ((en1_sts & mask) == LAN8X8X_INT_EN1_MS_FCB_EN) {
+                    en1_sts &= ~mask;
+                    *status |= MESA_PHY_LINK_EXT_MACSEC_FC_BUFF_EV;
+                } else if ((en1_sts & mask) == LAN8X8X_INT_EN1_MS_IG_EN) {
+                    en1_sts &= ~mask;
+                    *status |= MESA_PHY_LINK_EXT_MACSEC_INGRESS_EV;
+                } else if ((en1_sts & mask) == LAN8X8X_INT_EN1_MS_EG_EN) {
+                    en1_sts &= ~mask;
+                    *status |= MESA_PHY_LINK_EXT_MACSEC_EGRESS_EV;
+                } else {
+                    //Not implemented
+                    en1_sts &= ~mask;
+                }
+
+                if (en1_sts == ZERO) {
+                    break;
+                }
+            }
+            *status &= data->events;
+        }
     }
 
     event_set = (en0_sts & LAN8X8X_INT_EN0_T1_DATA_FAULT);
     if (event_set == LAN8X8X_INT_EN0_T1_DATA_FAULT) {
-        rc = phy_mmd_reg_rd32(dev, MDIO_MMD_PMAPMD, LAN8X8X_INT_IRQ_FUNC_MSK,
+        rc = lan8x8x_reg_rd32(dev, data->apb_idx, T1_APB_1G_IRQ_FUNC_MSK,
+                              MDIO_MMD_PMAPMD, LAN8X8X_INT_IRQ_FUNC_MSK,
                               &int_mask);
         if (rc != MEPA_RC_OK) {
             return rc;
         }
 
-        rc = phy_mmd_reg_rd32(dev, MDIO_MMD_PMAPMD, LAN8X8X_INT_IRQ_FUNC_STS,
+        rc = lan8x8x_reg_rd32(dev, data->apb_idx, T1_APB_1G_IRQ_FUNC_STS,
+                              MDIO_MMD_PMAPMD, LAN8X8X_INT_IRQ_FUNC_STS,
                               &int_sts);
         if (rc != MEPA_RC_OK) {
             return rc;
         }
 
         //Clear interrupts that are set in status
-        (void) phy_mmd_reg_wr32(dev, MDIO_MMD_PMAPMD,
-                                LAN8X8X_INT_IRQ_FUNC_CLR,
+        (void) lan8x8x_reg_wr32(dev, data->apb_idx, T1_APB_1G_IRQ_FUNC_CLR,
+                                MDIO_MMD_PMAPMD, LAN8X8X_INT_IRQ_FUNC_CLR,
                                 int_sts);
 
         int_sts = int_sts & int_mask;
@@ -2036,17 +2383,37 @@ static uint32_t lan8x8x_capability(mepa_device_t *dev, uint32_t capability)
     return c;
 }
 
+static void lan8x8x_info_common(mepa_device_t *dev,
+                                mepa_phy_info_t *const phy_info)
+{
+    const lan8x8x_data_t *const data = (const lan8x8x_data_t *const)dev->data;
+    uint32_t cap = 0;
+
+    phy_info->revision = data->dev.rev;
+
+    if ((lan8x8x_capability_priv(dev, (uint32_t)MEPA_CAP_SPEED_1G) > 0U) &&
+        (data->t1_cap.dis_1000 == PHY_FALSE)) {
+        cap |= (uint32_t)MEPA_CAP_SPEED_MASK_1G;
+    }
+
+    if (lan8x8x_capability_priv(dev, (uint32_t)MEPA_CAP_TS_NONE) > 0U) {
+        cap |= (uint32_t)MEPA_CAP_TS_MASK_NONE;
+    }
+    phy_info->cap = (mepa_phy_cap_t)cap;
+
+    phy_info->manufactor_name = "Microchip";
+}
+
 static mepa_rc lan8x8x_info_get(mepa_device_t *dev,
                                 mepa_phy_info_t *const phy_info)
 {
     mepa_rc rc = MEPA_RC_ERROR;
-    uint32_t cap = 0;
 
     if ((dev != NULL) && (phy_info != NULL)) {
         const lan8x8x_data_t *const data = (const lan8x8x_data_t *const)dev->data;
 
         MEPA_ENTER(dev);
-        phy_info->revision = data->dev.rev;
+        lan8x8x_info_common(dev, phy_info);
 
         if ((lan8x8x_capability_priv(dev, (uint32_t)MEPA_CAP_SPEED_1G) > 0U) &&
             (data->t1_cap.cap.dis_1000 == PHY_FALSE)) {
@@ -2171,6 +2538,7 @@ static mepa_rc lan8x8x_debug_info(mepa_device_t *dev,
 
     if ((dev != NULL) && (ss != NULL) && (info != NULL)) {
         lan8x8x_data_t *const data = (lan8x8x_data_t *const)dev->data;
+
         //PHY Debugging
         switch (info->group) {
         case MEPA_DEBUG_GROUP_ALL:
@@ -2223,7 +2591,7 @@ static mepa_rc lan8x8x_poll_int(mepa_device_t *dev, mepa_status_t *status)
     mepa_port_speed_t old_speed = status->speed;
     mepa_rc rc;
     uint8_t master_slave;
-    uint16_t val;
+    uint32_t val;
 
     //Current link status
     data->link_status = PHY_FALSE;
@@ -2231,24 +2599,34 @@ static mepa_rc lan8x8x_poll_int(mepa_device_t *dev, mepa_status_t *status)
     if (data->conf.speed != MESA_SPEED_AUTO) {
         if (data->conf.speed == MESA_SPEED_100M) {
             //Latch-low register
-            rc = phy_mmd_reg_rd(dev, MDIO_MMD_PMAPMD, MDIO_STAT1, &val);
+            rc = lan8x8x_reg_rd(dev, data->apb_idx,
+                                T1_APB_1G_IEEE_PMA_PMD_STS_1,
+                                MDIO_MMD_PMAPMD, MDIO_STAT1, &val);
             if (rc != MEPA_RC_OK) {
                 return rc;
             }
 
-            rc = phy_mmd_reg_rd(dev, MDIO_MMD_PMAPMD, MDIO_STAT1, &val);
+            rc = lan8x8x_reg_rd(dev, data->apb_idx,
+                                T1_APB_1G_IEEE_PMA_PMD_STS_1,
+                                MDIO_MMD_PMAPMD, MDIO_STAT1, &val);
             if (rc != MEPA_RC_OK) {
                 return rc;
             }
 
             status->link = ((val & MDIO_STAT1_LSTATUS) != ZERO);
         } else {
-            rc = phy_mmd_reg_rd(dev, MDIO_MMD_PMAPMD, MDIO_PMA_PMD_BT1_STAT, &val);
+            rc = lan8x8x_reg_rd(dev, data->apb_idx,
+                                T1_APB_1G_IEEE_PMA_PMD_BT1_STAT,
+                                MDIO_MMD_PMAPMD,
+                                MDIO_PMA_PMD_BT1_STAT, &val);
             if (rc != MEPA_RC_OK) {
                 return rc;
             }
 
-            rc = phy_mmd_reg_rd(dev, MDIO_MMD_PMAPMD, MDIO_PMA_PMD_BT1_STAT, &val);
+            rc = lan8x8x_reg_rd(dev, data->apb_idx,
+                                T1_APB_1G_IEEE_PMA_PMD_BT1_STAT,
+                                MDIO_MMD_PMAPMD,
+                                MDIO_PMA_PMD_BT1_STAT, &val);
             if (rc != MEPA_RC_OK) {
                 return rc;
             }
@@ -2282,12 +2660,16 @@ static mepa_rc lan8x8x_poll_int(mepa_device_t *dev, mepa_status_t *status)
         }
 
         //Resolve link status
-        rc = phy_mmd_reg_rd(dev, MDIO_MMD_AN, MDIO_AN_T1_STAT, &val);
+        rc = lan8x8x_reg_rd(dev, data->apb_idx,
+                            T1_APB_1G_IEEE_ANEG_STS,
+                            MDIO_MMD_AN, MDIO_AN_T1_STAT, &val);
         if (rc != MEPA_RC_OK) {
             return rc;
         }
 
-        rc = phy_mmd_reg_rd(dev, MDIO_MMD_AN, MDIO_AN_T1_STAT, &val);
+        rc = lan8x8x_reg_rd(dev, data->apb_idx,
+                            T1_APB_1G_IEEE_ANEG_STS,
+                            MDIO_MMD_AN, MDIO_AN_T1_STAT, &val);
         if (rc != MEPA_RC_OK) {
             return rc;
         }
@@ -2824,6 +3206,37 @@ static mepa_rc lan8x8x_cable_diag_get(mepa_device_t *dev, mepa_cable_diag_result
     return rc;
 }
 
+#ifdef MEPA_HAS_LAN8X8X_INTPHY
+static mepa_rc lan8x8x_int_info_get(mepa_device_t *dev,
+                                    mepa_phy_info_t *const phy_info)
+{
+    mepa_rc rc = MEPA_RC_ERROR;
+
+    if ((dev != NULL) && (phy_info != NULL)) {
+        lan8x8x_data_t *const data = (lan8x8x_data_t *const)dev->data;
+        uint32_t val = 0U;
+
+        MEPA_ENTER(dev);
+
+        lan8x8x_info_common(dev, phy_info);
+
+        // Internal PHYs have no OTP part ID, use the model from PHY ID 2
+        (void) lan8x8x_reg_rd(dev, data->apb_idx, MII_PHYSID2, 0U, MII_PHYSID2, &val);
+        phy_info->part_number = (uint16_t)EXTRACT_BITS(val, 4U, 6U);
+        if (IS_LAN878X_I(dev->drv->id) == ONE) {
+            phy_info->model_name = "LAN878X";
+        } else {
+            phy_info->model_name = "LAN888X";
+        }
+        rc = MEPA_RC_OK;
+        MEPA_EXIT(dev);
+    }
+    T_D(MEPA_TRACE_GRP_GEN, "phy_info_get rc=%d\r\n", rc);
+
+    return rc;
+}
+#endif
+
 static void fill_driver_info(uint32_t id, uint32_t mask, mepa_driver_t *drv_inst)
 {
     T_D(MEPA_TRACE_GRP_GEN,   "Fill driver info for phy_id=0x%x\n", id);
@@ -2866,16 +3279,58 @@ static void fill_driver_info(uint32_t id, uint32_t mask, mepa_driver_t *drv_inst
     drv_inst->mepa_driver_cable_diag_poll        = &lan8x8x_cable_diag_poll;
 }
 
+#ifdef MEPA_HAS_LAN8X8X_INTPHY
+static void fill_int_driver_info(uint32_t id, uint32_t mask, mepa_driver_t *drv_inst)
+{
+    T_D(MEPA_TRACE_GRP_GEN,   "Fill driver info for phy_id=0x%x\n", id);
+    // Device ID & Mask
+    drv_inst->id             = id;
+    drv_inst->mask           = mask;
+    // LAN8X8X Driver APIs
+    drv_inst->mepa_driver_delete             = &lan8x8x_delete;
+    drv_inst->mepa_driver_reset              = &lan8x8x_reset;
+    drv_inst->mepa_driver_poll               = &lan8x8x_poll;
+    drv_inst->mepa_driver_probe              = &lan8x8x_probe;
+    drv_inst->mepa_driver_aneg_status_get    = &lan8x8x_aneg_status_get;
+    drv_inst->mepa_driver_conf_set           = &lan8x8x_conf_set;
+    drv_inst->mepa_driver_conf_get           = &lan8x8x_conf_get;
+    drv_inst->mepa_driver_media_set          = &lan8x8x_media_set;
+    drv_inst->mepa_driver_media_get          = &lan8x8x_media_get;
+    drv_inst->mepa_driver_sqi_read           = &lan8x8x_sqi_read;
+    drv_inst->mepa_driver_loopback_set       = &lan8x8x_loopback_set;
+    drv_inst->mepa_driver_loopback_get       = &lan8x8x_loopback_get;
+    drv_inst->mepa_driver_capability         = &lan8x8x_capability;
+    drv_inst->mepa_driver_phy_info_get       = &lan8x8x_int_info_get;
+    drv_inst->mepa_driver_event_enable_set   = &lan8x8x_event_enable_set;
+    drv_inst->mepa_driver_event_enable_get   = &lan8x8x_event_enable_get;
+    drv_inst->mepa_driver_event_poll         = &lan8x8x_event_status_poll;
+}
+#endif
+
 mepa_drivers_t mepa_lan8x8x_driver_init(void)
 {
     uint32_t lan8x8x_ids[] = {PHY_ID_LAN888X, PHY_ID_LAN878X};
+#ifdef MEPA_HAS_LAN8X8X_INTPHY
+    uint32_t lan8x8x_int_ids[] = {PHY_ID_LAN878X_I, PHY_ID_LAN888X_I};
+    static mepa_driver_t lan8x8x_driver[4U];
+#else
     static mepa_driver_t lan8x8x_driver[2U];
+#endif
     mepa_drivers_t result;
+    uint8_t count = 0;
     uint8_t idx = 0;
 
-    for (idx = 0; idx < (sizeof(lan8x8x_driver) / sizeof((lan8x8x_driver)[0])); idx++) {
-        fill_driver_info(lan8x8x_ids[idx], PHY_ID_MASK, &lan8x8x_driver[idx]);
+    for (idx = 0; idx < (sizeof(lan8x8x_ids) / sizeof((lan8x8x_ids)[0])); idx++) {
+        fill_driver_info(lan8x8x_ids[idx], PHY_ID_MASK, &lan8x8x_driver[count]);
+        count += 1U;
     }
+
+#ifdef MEPA_HAS_LAN8X8X_INTPHY
+    for (idx = 0; idx < (sizeof(lan8x8x_int_ids) / sizeof((lan8x8x_int_ids)[0])); idx++) {
+        fill_int_driver_info(lan8x8x_int_ids[idx], PHY_ID_MASK, &lan8x8x_driver[count]);
+        count += 1U;
+    }
+#endif
 
     result.phy_drv = &lan8x8x_driver[0];
     result.count = (uint32_t)(sizeof(lan8x8x_driver) / sizeof((lan8x8x_driver)[0]));

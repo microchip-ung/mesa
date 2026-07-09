@@ -26,9 +26,15 @@ static inline void LAN8X8X_NSLEEP(uint32_t ns)
 #endif
 #endif //MEPA_lan8x8x_static_mem
 
+//External PHY_IDs
 #define PHY_ID_LAN878X          (0x002216A0U)
 #define PHY_ID_LAN888X          (0x002216B0U)
 #define PHY_ID_MASK     (0xFFFFFFF0U)
+
+//Internal PHY_IDs
+#define PHY_ID_LAN878X_I      (0x002216E0U)
+#define PHY_ID_LAN888X_I      (0x002216F0U)
+
 static inline uint8_t IS_LAN888X(uint32_t id)
 {
     return ((((id) & PHY_ID_MASK) == PHY_ID_LAN888X) ? 1U : 0U);
@@ -38,6 +44,18 @@ static inline uint8_t IS_LAN878X(uint32_t id)
     return ((((id) & PHY_ID_MASK) == PHY_ID_LAN878X) ? 1U : 0U);
 }
 
+static inline uint8_t IS_LAN888X_I(uint32_t id)
+{
+    return ((((id) & PHY_ID_MASK) == PHY_ID_LAN888X_I) ? 1U : 0U);
+}
+static inline uint8_t IS_LAN878X_I(uint32_t id)
+{
+    return ((((id) & PHY_ID_MASK) == PHY_ID_LAN878X_I) ? 1U : 0U);
+}
+static inline uint8_t IS_LAN932X(uint32_t id)
+{
+    return (IS_LAN878X_I(id) | IS_LAN888X_I(id));
+}
 #define PHY_LINKUP                  (PHY_TRUE)
 #define PHY_LINKDOWN                (PHY_FALSE)
 
@@ -73,6 +91,8 @@ typedef struct {
 
 typedef struct {
     lan8x8x_t1_cap_t        t1_cap;
+    mepa_regacc_apb_idx_t   apb_idx;
+    lan8x8x_otp_cap_t       t1_cap;
     mepa_bool_t             init_done;
     mepa_bool_t             link_status;
     mepa_port_no_t          port_no;
