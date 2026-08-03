@@ -7,7 +7,9 @@ require_relative 'libeasy/et'
 
 $ts = get_test_setup("mesa_pc_b2b_4x")
 
-#---------- Configuration -----------------------------------------------------
+################################################
+# Capability & Configuration
+################################################
 
 cap_check_exit("HQOS")
 
@@ -48,6 +50,158 @@ HQOS_L0_INPUT_CNT = cap_get("HQOS_L0_INPUT_CNT")
 HQOS_ID_MAX       = cap_get("HQOS_ID_MAX")
 HQOS_MIN_RATE = (1_000_000 / HQOS_PORT_MAX_CNT).to_i
 
+################################################
+# Test Tables
+################################################
+
+test_table =
+[
+    {
+        txt: "Shaper disabled",
+        cfg: {check_rate: true, frame_rate: false, rate: 1_000_000, pcp: [3]},
+        chk: {etolerance: [2]}
+    },
+    {
+        txt: "Hier Mode - Add and Delete",
+        fun: -> (t) {
+            set_to_hier()
+            exclude_hier_unknown_port()
+            add_and_delete()
+        }
+    },
+    {
+        txt: "Normal to Hier Mode",
+        fun: -> (t) {
+            test "Normal Mode - New vs Initial Config" do
+                set_to_normal()
+            end
+
+            test "Normal to Hier - Add and Delete" do
+                set_to_hier()
+                add_and_delete()
+            end
+        }
+    },
+    {
+        txt: "Hier Prio - Add and Delete",
+        fun: -> (t) { priority_add_and_delete() }
+    },
+    {
+        txt: "Hier Prio vs Normal",
+        fun: -> (t) { priority_vs_normal() }
+    },
+    {
+        txt: "Egress Shaper",
+        fun: -> (t) { egress_shaper() }
+    },
+    {
+        txt: "Normal DWRR",
+        fun: -> (t) { normal_dwrr() }
+    },
+    {
+        txt: "Multiple L2 Input",
+        fun: -> (t) { multiple_l2_input_test() }
+    },
+    {
+        txt: "IFLOW Classification",
+        fun: -> (t) { iflow_classification() }
+    },
+    {
+        txt: "Multiple Ports With Same ID",
+        fun: -> (t) { multiple_ports_same_id() }
+    },
+    {
+        txt: "Measure on Hier, Hier Unknown, and Normal Port",
+        fun: -> (t) { hier_unknown_normal() }
+    },
+    {
+        txt: "Actual Minimum Rate",
+        fun: -> (t) { actual_min_rate() }
+    }
+]
+
+################################################
+# General/Helper Functions
+################################################
+def exclude_hier_unknown_port()
+    members = port_idx_list_str([0, 1, 3])
+    $ts.dut.call("mesa_vlan_port_members_set", $vid, members)
+    $ts.dut.call("mesa_vlan_port_members_set", $unknown_vid, members)
+    $ts.dut.call("mesa_vlan_port_members_set", $priority_vid, members)
+end
+
+def include_hier_unknown_port()
+    members = port_idx_list_str($vid_members)
+    $ts.dut.call("mesa_vlan_port_members_set", $vid, members)
+    $ts.dut.call("mesa_vlan_port_members_set", $unknown_vid, members)
+    $ts.dut.call("mesa_vlan_port_members_set", $priority_vid, members)
+end
+
+def set_to_hier()
+    t_i("Set to Hierarchical mode")
+    conf = $ts.dut.call("mesa_hqos_port_conf_get", $hier_port)
+    conf["sch_mode"] = "MESA_HQOS_SCH_MODE_HIERARCHICAL"
+    $ts.dut.call("mesa_hqos_port_conf_set", $hier_port, conf)
+    $ts.dut.call("mesa_hqos_port_conf_set", $hier_unknown_port, conf)
+end
+
+def set_to_normal()
+    delete_all()
+
+    conf = $ts.dut.call("mesa_hqos_port_conf_get", $hier_port)
+    conf["sch_mode"] = "MESA_HQOS_SCH_MODE_NORMAL"
+    $ts.dut.call("mesa_hqos_port_conf_set", $hier_port, conf)
+
+    t_i("Get new Normal Mode configuration")
+    t_i("-------------------------")
+    t_i("hier_port = #{$hier_port}")
+    new_normal_vport = $ts.dut.run("mesa-cmd deb api cil hqos act 20#{$hier_port}")
+    new_normal_se = $ts.dut.run("mesa-cmd deb api cil hqos act 40#{$hier_port}")
+    sleep 1
+
+    t_i("new_normal_vport = #{new_normal_vport[:out]}")
+    t_i("normal_vport = #{$normal_vport[:out]}")
+    if (new_normal_vport[:out] != $normal_vport[:out])
+        t_e("Unexpected new_normal_vport")
+    end
+    t_i("new_normal_se = #{new_normal_se[:out]}")
+    t_i("normal_se = #{$normal_se[:out]}")
+    if (new_normal_se[:out] != $normal_se[:out])
+        t_e("Unexpected new_normal_se")
+    end
+end
+
+def delete_all()
+    t_i("Delete all entries")
+    t_i("------------------------")
+    hqos_id = 0
+    HQOS_PORT_MAX_CNT.times do
+        $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
+        hqos_id += 1
+    end
+
+    hqos_id = 500
+    (HQOS_L1_INPUT_CNT+3).times do
+        $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
+        hqos_id += 1
+    end
+end
+
+# Setup the chk parameters logic
+def setup_chk_params(cfg, chk)
+    chk[:ig] = [fld_get(cfg, :idx, $ingress_idx)]
+    chk[:eg] = fld_get(cfg, :eg_idx, $hier_idx)
+    chk[:size] = fld_get(chk, :size, 1000)
+    rate_multiplier = cfg[:frame_rate] ? 1 : 1000
+    chk[:erate] = [cfg[:rate] * rate_multiplier]
+    chk[:frame_rate] = cfg[:frame_rate]
+    chk[:etolerance] = fld_get(chk, :etolerance, [3])
+    chk[:tx_path] = fld_get(cfg, :tx_path, :default)
+end
+
+################################################
+# Test Section
+################################################
 test "conf" do
     t_i("Set VLAN port configuration")
     t_i("Enable ingress tag pcp mapping")
@@ -100,22 +254,7 @@ test "conf" do
     sleep 1
 end
 
-def exclude_hier_unknown_port()
-    members = port_idx_list_str([0, 1, 3])
-    $ts.dut.call("mesa_vlan_port_members_set", $vid, members)
-    $ts.dut.call("mesa_vlan_port_members_set", $unknown_vid, members)
-    $ts.dut.call("mesa_vlan_port_members_set", $priority_vid, members)
-end
-
-def include_hier_unknown_port()
-    members = port_idx_list_str($vid_members)
-    $ts.dut.call("mesa_vlan_port_members_set", $vid, members)
-    $ts.dut.call("mesa_vlan_port_members_set", $unknown_vid, members)
-    $ts.dut.call("mesa_vlan_port_members_set", $priority_vid, members)
-end
-
 def add_and_delete()
-test "Add and Delete" do
     hqos_id = 0
     conf = $ts.dut.call("mesa_hqos_get", $hier_port, hqos_id)
 
@@ -246,10 +385,11 @@ test "Add and Delete" do
     res = $ts.dut.run("mesa-cmd deb api cil hqos act 10#{$hier_port}")
     sleep 1
 end
-end
 
 def priority_add_and_delete()
-test "Priority Add and Delete" do
+    set_to_hier()
+    delete_all()
+
     hqos_id = 0
     conf = $ts.dut.call("mesa_hqos_get", $hier_port, hqos_id)
     per_phase = [HQOS_L1_INPUT_CNT, (HQOS_ID_MAX - 1) / 3].min
@@ -426,102 +566,9 @@ test "Priority Add and Delete" do
         hqos_id += 1
     end
 end
-end
-
-def delete_all()
-    t_i("Delete all entries")
-    t_i("------------------------")
-    hqos_id = 0
-    HQOS_PORT_MAX_CNT.times do
-        $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
-        hqos_id += 1
-    end
-
-    hqos_id = 500
-    (HQOS_L1_INPUT_CNT+3).times do
-        $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
-        hqos_id += 1
-    end
-end
-
-def set_to_normal()
-test "Back to Normal Mode" do
-    delete_all()
-
-    conf = $ts.dut.call("mesa_hqos_port_conf_get", $hier_port)
-    conf["sch_mode"] = "MESA_HQOS_SCH_MODE_NORMAL"
-    $ts.dut.call("mesa_hqos_port_conf_set", $hier_port, conf)
-
-    t_i("Get new Normal Mode configuration")
-    t_i("-------------------------")
-    t_i("hier_port = #{$hier_port}")
-    new_normal_vport = $ts.dut.run("mesa-cmd deb api cil hqos act 20#{$hier_port}")
-    new_normal_se = $ts.dut.run("mesa-cmd deb api cil hqos act 40#{$hier_port}")
-    sleep 1
-
-    t_i("new_normal_vport = #{new_normal_vport[:out]}")
-    t_i("normal_vport = #{$normal_vport[:out]}")
-    if (new_normal_vport[:out] != $normal_vport[:out])
-        t_e("Unexpected new_normal_vport")
-    end
-    t_i("new_normal_se = #{new_normal_se[:out]}")
-    t_i("normal_se = #{$normal_se[:out]}")
-    if (new_normal_se[:out] != $normal_se[:out])
-        t_e("Unexpected new_normal_se")
-    end
-end
-end
-
-def egress_shaper
-test "Egress Shaper Test" do
-    hqos_id = 0
-    conf = $ts.dut.call("mesa_hqos_get", $hier_port, hqos_id)
-    vlan = $ts.dut.call("mesa_vlan_vid_conf_get", $vid);
-
-    t_i("Add Normal entry with output shaper - 1 Mbit")
-    conf["min_rate"] = 700000
-    conf["shaper"]["rate"] = 700000
-    conf["shaper"]["level"] = 10000
-    conf["shaper"]["mode"] = "MESA_SHAPER_MODE_LINE"
-    $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
-
-    t_i("Add Priority entry with output shaper - 10 Mbit")
-    prio_hqos_id = HQOS_ID_MAX - 1
-    conf["priority_service"] = true
-    conf["min_rate"] = 10000
-    conf["shaper"]["rate"] = 10000
-    conf["shaper"]["level"] = 10
-    conf["shaper"]["mode"] = "MESA_SHAPER_MODE_LINE"
-    $ts.dut.call("mesa_hqos_add", $hier_port, prio_hqos_id, conf)
-
-    t_i("Inject frames into the VID generating Normal QGRP")
-    vlan["hqos_id"] = hqos_id
-    $ts.dut.call("mesa_vlan_vid_conf_set", $vid, vlan);
-    erate = 700000000
-   #measure(ig,             eg,        size, sec=1, frame_rate=false, data_rate=false, erate=1000000000, tolerance=1, with_pre_tx=false, pcp=MEASURE_PCP_NONE)
-    measure([$ingress_idx], $hier_idx, 1000, 1,     false,            false,           [erate],          [3],         false,             [3])
-
-    t_i("Inject frames into the VID generating Priority QGRP")
-    vlan["hqos_id"] = prio_hqos_id
-    $ts.dut.call("mesa_vlan_vid_conf_set", $vid, vlan);
-    erate = 10000000
-   #measure(ig,             eg,        size, sec=1, frame_rate=false, data_rate=false, erate=1000000000, tolerance=1, with_pre_tx=false, pcp=MEASURE_PCP_NONE)
-    measure([$ingress_idx], $hier_idx, 1000, 1,     false,            false,           [erate],          [3],         false,             [4])
-
-    t_i("Inject frames into the Unknown VID generating QGRP 0 hitting the Unknown L0 SE at egress")
-    conf = $ts.dut.call("mesa_vlan_port_conf_get", $ingress_port)
-    conf["pvid"] = $unknown_vid
-    $ts.dut.call("mesa_vlan_port_conf_set", $ingress_port, conf)
-   #measure(ig,             eg,        size, sec=1, frame_rate=false, data_rate=false, erate=1000000000, tolerance=1, with_pre_tx=false, pcp=MEASURE_PCP_NONE)
-    measure([$ingress_idx], $hier_idx, 1000, 1,     false,            false,           [0],              [5],         false,             [1])
-
-    $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
-    $ts.dut.call("mesa_hqos_del", $hier_port, prio_hqos_id)
-end
-end
 
 def priority_vs_normal()
-test "Priority vs Normal Test" do
+    set_to_hier()
     hqos_id = 0
     conf = $ts.dut.call("mesa_hqos_get", $hier_port, hqos_id)
     normal_vlan = $ts.dut.call("mesa_vlan_vid_conf_get", $vid);
@@ -557,17 +604,68 @@ test "Priority vs Normal Test" do
 
     t_i("Inject frames into Normal and Priority VID")
     cos = 3
-    erate = 1000000
-   #measure(ig,                            eg,        size, sec=1, frame_rate=false, data_rate=false, erate=1000000000, tolerance=1, with_pre_tx=false, pcp=MEASURE_PCP_NONE)
-    measure([$ingress_idx, $priority_idx], $hier_idx, 1000, 1,     false,            false,           [0, 1000000000],  [260,3],     false,              [2,5])
+    check_rate({
+        ig: [$ingress_idx, $priority_idx], eg: $hier_idx, size: 1000, erate: [0, 1_000_000_000],
+        etolerance: [260, 3], pcp: [2, 5]
+    })
 
     $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
     $ts.dut.call("mesa_hqos_del", $hier_port, prio_hqos_id)
 end
+
+def egress_shaper
+    set_to_hier()
+    hqos_id = 0
+    conf = $ts.dut.call("mesa_hqos_get", $hier_port, hqos_id)
+    vlan = $ts.dut.call("mesa_vlan_vid_conf_get", $vid);
+
+    t_i("Add Normal entry with output shaper - 1 Mbit")
+    conf["min_rate"] = 700000
+    conf["shaper"]["rate"] = 700000
+    conf["shaper"]["level"] = 10000
+    conf["shaper"]["mode"] = "MESA_SHAPER_MODE_LINE"
+    $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
+
+    t_i("Add Priority entry with output shaper - 10 Mbit")
+    prio_hqos_id = HQOS_ID_MAX - 1
+    conf["priority_service"] = true
+    conf["min_rate"] = 10000
+    conf["shaper"]["rate"] = 10000
+    conf["shaper"]["level"] = 10
+    conf["shaper"]["mode"] = "MESA_SHAPER_MODE_LINE"
+    $ts.dut.call("mesa_hqos_add", $hier_port, prio_hqos_id, conf)
+
+    t_i("Inject frames into the VID generating Normal QGRP")
+    vlan["hqos_id"] = hqos_id
+    $ts.dut.call("mesa_vlan_vid_conf_set", $vid, vlan);
+    check_rate({
+        ig: [$ingress_idx], eg: $hier_idx, size: 1000, erate: [700_000_000],
+        etolerance: [3], pcp: [3]
+    })
+
+    t_i("Inject frames into the VID generating Priority QGRP")
+    vlan["hqos_id"] = prio_hqos_id
+    $ts.dut.call("mesa_vlan_vid_conf_set", $vid, vlan);
+    check_rate({
+        ig: [$ingress_idx], eg: $hier_idx, size: 1000, erate: [10_000_000],
+        etolerance: [3], pcp: [4]
+    })
+
+    t_i("Inject frames into the Unknown VID generating QGRP 0 hitting the Unknown L0 SE at egress")
+    conf = $ts.dut.call("mesa_vlan_port_conf_get", $ingress_port)
+    conf["pvid"] = $unknown_vid
+    $ts.dut.call("mesa_vlan_port_conf_set", $ingress_port, conf)
+    check_rate({
+        ig: [$ingress_idx], eg: $hier_idx, size: 1000, erate: [0],
+        etolerance: [5], pcp: [1]
+    })
+
+    $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
+    $ts.dut.call("mesa_hqos_del", $hier_port, prio_hqos_id)
 end
 
 def normal_dwrr()
-test "DWRR on Normal Test" do
+    set_to_hier()
     hqos_id = 0
     hqos = $ts.dut.call("mesa_hqos_get", $hier_port, hqos_id)
     normal_vlan = $ts.dut.call("mesa_vlan_vid_conf_get", $vid);
@@ -590,11 +688,12 @@ test "DWRR on Normal Test" do
     end
 
     t_i("Inject frames into all ingress ports")
-    erate = 1000000000
-   #measure(ig,      eg,        size, sec=1, frame_rate=false, data_rate=false, erate=1000000000, tolerance=1, with_pre_tx=false, pcp=MEASURE_PCP_NONE)
     3.times do |i|
         t_i("Strict priority iteration #{i+1}")
-        measure([0,1,2], $hier_idx, 1000, 1,     false,            false,           [0,0,erate],          [180,600,3],           true,              [2,4,7])
+        check_rate({
+            ig: [0, 1, 2], eg: $hier_idx, size: 1000, erate: [0, 0, 1_000_000_000],
+            etolerance: [180, 600, 3], with_pre_tx: true, pcp: [2, 4, 7]
+        })
     end
 
     t_i("Configure the DWRR to give equal percentage to all priorities")
@@ -605,18 +704,16 @@ test "DWRR on Normal Test" do
     $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, hqos)
 
     t_i("Inject frames into all ingress ports")
-    erate0 = 100000000
-    erate1 = 300000000
-    erate2 = 600000000
-   #measure(ig,      eg,        size, sec=1, frame_rate=false, data_rate=false, erate=1000000000,        tolerance=1, with_pre_tx=false, pcp=MEASURE_PCP_NONE)
-    measure([0,1,2], $hier_idx, 1000, 1,     false,            false,           [erate0,erate1,erate2],  [4,7,13],     true,              [0,1,2])
+    check_rate({
+        ig: [0, 1, 2], eg: $hier_idx, size: 1000, erate: [100_000_000, 300_000_000, 600_000_000],
+        etolerance: [4, 7, 13], with_pre_tx: true, pcp: [0, 1, 2]
+    })
 
     $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
 end
-end
 
 def multiple_l2_input_test()
-test "Multiple L2 input" do
+    set_to_hier()
     hqos_id = 0
     conf = $ts.dut.call("mesa_hqos_get", $hier_port, hqos_id)
     per_phase = [HQOS_L1_INPUT_CNT, (HQOS_ID_MAX - 1) / 3].min
@@ -658,9 +755,10 @@ test "Multiple L2 input" do
     $ts.dut.run("mesa-cmd deb api cil hqos act 10#{$hier_port}")
 
     t_i("Inject frames into all ingress ports")
-    erate = 333333333
-   #measure(ig,      eg,        size, sec=1, frame_rate=false, data_rate=false, erate=1000000000,    tolerance=1, with_pre_tx=false, pcp=MEASURE_PCP_NONE)
-    measure([0,1,2], $hier_idx, 1000, 1,     false,            false,           [erate,erate,erate], [3,3,3],     false,             [2,4,7])
+    check_rate({
+        ig: [0, 1, 2], eg: $hier_idx, size: 1000, erate: [333_333_333, 333_333_333, 333_333_333],
+        etolerance: [3, 3, 3], pcp: [2, 4, 7]
+    })
 
     t_i("Add output shaper to traffic carrying L0 with different rate")
     # Shapers must target the same hqos_ids as the VID mapping above
@@ -679,11 +777,10 @@ test "Multiple L2 input" do
     $ts.dut.call("mesa_hqos_add", $hier_port, 2, conf)
 
     t_i("Inject frames into all ingress ports")
-    erate2 = 1000000
-    erate4 = 10000000
-    erate7 = 100000000
-   #measure(ig,      eg,        size, sec=1, frame_rate=false, data_rate=false, erate=1000000000,       tolerance=1, with_pre_tx=false, pcp=MEASURE_PCP_NONE)
-    measure([0,1,2], $hier_idx, 1000, 1,     false,            false,           [erate2,erate4,erate7], [3,3,3],     false,             [2,4,7])
+    check_rate({
+        ig: [0, 1, 2], eg: $hier_idx, size: 1000, erate: [1_000_000, 10_000_000, 100_000_000],
+        etolerance: [3, 3, 3], pcp: [2, 4, 7]
+    })
 
     hqos_id = 0
     (per_phase * 3).times do
@@ -691,10 +788,9 @@ test "Multiple L2 input" do
         hqos_id += 1
     end
 end
-end
 
 def iflow_classification()
-test "HQOS classification using IFLOW (ISDX)" do
+    set_to_hier()
     t_i("Add Normal entry shaping to 1 Mbit")
     hqos_id = HQOS_ID_MAX - 1
     hqos = $ts.dut.call("mesa_hqos_get", $hier_port, hqos_id)
@@ -738,17 +834,18 @@ test "HQOS classification using IFLOW (ISDX)" do
     $ts.dut.call("mesa_vce_add", VCE_ID_LAST, vce)
 
     t_i("Inject frames into ingress ports")
-    erate = 1000000
-   #measure(ig,             eg,        size, sec=1, frame_rate=false, data_rate=false, erate=1000000000, tolerance=1, with_pre_tx=false, pcp=MEASURE_PCP_NONE)
-    measure([$ingress_idx], $hier_idx, 1000, 1,     false,            false,           [erate],          [3],         false,             [6])
+    check_rate({
+        ig: [$ingress_idx], eg: $hier_idx, size: 1000, erate: [1_000_000],
+        etolerance: [3], pcp: [6]
+    })
 
     $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
     $ts.dut.call("mesa_vce_del", vce_id)
 end
-end
 
 def multiple_ports_same_id()
-test "Create HQOS entry on two ports with same ID" do
+    set_to_hier()
+    t_i("Create HQOS entry on two ports with same ID")
     include_hier_unknown_port()
     hqos_id = HQOS_ID_MAX - 1
 
@@ -756,11 +853,6 @@ test "Create HQOS entry on two ports with same ID" do
     conf = $ts.dut.call("mesa_vlan_port_conf_get", $ingress_port)
     conf["pvid"] = $vid
     $ts.dut.call("mesa_vlan_port_conf_set", $ingress_port, conf)
-
-    t_i("HQOS-ID on Normal VID")
-    vlan = $ts.dut.call("mesa_vlan_vid_conf_get", $vid);
-    vlan["hqos_id"] = hqos_id
-    $ts.dut.call("mesa_vlan_vid_conf_set", $vid, vlan);
 
     conf = $ts.dut.call("mesa_hqos_get", $hier_port, hqos_id)
 
@@ -778,24 +870,31 @@ test "Create HQOS entry on two ports with same ID" do
     conf["shaper"]["mode"] = "MESA_SHAPER_MODE_LINE"
     $ts.dut.call("mesa_hqos_add", $hier_unknown_port, hqos_id, conf)
 
+    t_i("HQOS-ID on Normal VID")
+    vlan = $ts.dut.call("mesa_vlan_vid_conf_get", $vid);
+    vlan["hqos_id"] = hqos_id
+    $ts.dut.call("mesa_vlan_vid_conf_set", $vid, vlan);
+
     t_i("Inject frames and measure on 1Mbit port")
-    erate = 1000000
-   #measure(ig,             eg,        size, sec=1, frame_rate=false, data_rate=false, erate=1000000000, tolerance=1, with_pre_tx=false, pcp=MEASURE_PCP_NONE)
-    measure([$ingress_idx], $hier_idx, 1000, 1,     false,            false,           [erate],          [3],         false,             [3])
+    check_rate({
+        ig: [$ingress_idx], eg: $hier_idx, size: 1000, erate: [1_000_000],
+        etolerance: [3], pcp: [3]
+    })
 
     t_i("Inject frames and measure on 10Mbit port")
-    erate = 10000000
-   #measure(ig,             eg,                size, sec=1, frame_rate=false, data_rate=false, erate=1000000000, tolerance=1, with_pre_tx=false, pcp=MEASURE_PCP_NONE)
-    measure([$ingress_idx], $hier_unknown_idx, 1000, 1,     false,            false,           [erate],          [3],         false,             [7])
+    check_rate({
+        ig: [$ingress_idx], eg: $hier_unknown_idx, size: 1000, erate: [10_000_000],
+        etolerance: [3], pcp: [7]
+    })
 
     $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
     $ts.dut.call("mesa_hqos_del", $hier_unknown_port, hqos_id)
     exclude_hier_unknown_port()
 end
-end
 
 def hier_unknown_normal()
-test "Measure on HIER - HIER Unknown - Normal port" do
+    set_to_hier()
+    t_i("Measure on HIER - HIER Unknown - Normal port")
     include_hier_unknown_port()
     hqos_id = HQOS_ID_MAX - 1
 
@@ -803,11 +902,6 @@ test "Measure on HIER - HIER Unknown - Normal port" do
     conf = $ts.dut.call("mesa_vlan_port_conf_get", $ingress_port)
     conf["pvid"] = $vid
     $ts.dut.call("mesa_vlan_port_conf_set", $ingress_port, conf)
-
-    t_i("HQOS-ID on Normal VID")
-    vlan = $ts.dut.call("mesa_vlan_vid_conf_get", $vid);
-    vlan["hqos_id"] = hqos_id
-    $ts.dut.call("mesa_vlan_vid_conf_set", $vid, vlan);
 
     conf = $ts.dut.call("mesa_hqos_get", $hier_port, hqos_id)
 
@@ -818,28 +912,35 @@ test "Measure on HIER - HIER Unknown - Normal port" do
     conf["shaper"]["mode"] = "MESA_SHAPER_MODE_LINE"
     $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
 
+    t_i("HQOS-ID on Normal VID")
+    vlan = $ts.dut.call("mesa_vlan_vid_conf_get", $vid);
+    vlan["hqos_id"] = hqos_id
+    $ts.dut.call("mesa_vlan_vid_conf_set", $vid, vlan);
+
     t_i("Inject frames and measure on 1Mbit port")
-    erate = 1000000
-   #measure(ig,             eg,        size, sec=1, frame_rate=false, data_rate=false, erate=1000000000, tolerance=1, with_pre_tx=false, pcp=MEASURE_PCP_NONE)
-    measure([$ingress_idx], $hier_idx, 1000, 1,     false,            false,           [erate],          [3],         false,             [2])
+    check_rate({
+        ig: [$ingress_idx], eg: $hier_idx, size: 1000, erate: [1_000_000],
+        etolerance: [3], pcp: [2]
+    })
 
     t_i("Inject frames and measure on Unknown port")
-    erate = 0
-   #measure(ig,             eg,        size, sec=1, frame_rate=false, data_rate=false, erate=1000000000, tolerance=1, with_pre_tx=false, pcp=MEASURE_PCP_NONE)
-    measure([$ingress_idx], $hier_unknown_idx, 1000, 1,     false,            false,           [erate],          [10],         false,             [5])
+    check_rate({
+        ig: [$ingress_idx], eg: $hier_unknown_idx, size: 1000, erate: [0],
+        etolerance: [10], pcp: [5]
+    })
 
     t_i("Inject frames and measure on Normal port")
-    erate = 1000000000
-   #measure(ig,             eg,          size, sec=1, frame_rate=false, data_rate=false, erate=1000000000, tolerance=1, with_pre_tx=false, pcp=MEASURE_PCP_NONE)
-    measure([$ingress_idx], $normal_idx, 1000, 1,     false,            false,           [erate],          [3],         false,             [7])
+    check_rate({
+        ig: [$ingress_idx], eg: $normal_idx, size: 1000, erate: [1_000_000_000],
+        etolerance: [3], pcp: [7]
+    })
 
     $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
     exclude_hier_unknown_port()
 end
-end
 
 def actual_min_rate()
-test "Actual minimum rate" do
+    set_to_hier()
     conf = $ts.dut.call("mesa_hqos_get", $hier_port, 0)
 
     conf["min_rate"] =  100000
@@ -871,8 +972,10 @@ test "Actual minimum rate" do
     $act2 = status["min_rate"] * 1000
 
     t_i("Inject frames into all ingress ports")
-   #measure(ig,      eg,        size, sec=1, frame_rate=false, data_rate=false, erate=1000000000,    tolerance=1, with_pre_tx=false, pcp=MEASURE_PCP_NONE)
-    measure([0,1,2], $hier_idx, 1000, 1,     false,            false,           [$act0,$act1,$act2], [4,4,4],     true,              [2,4,7])
+    check_rate({
+        ig: [0, 1, 2], eg: $hier_idx, size: 1000, erate: [$act0, $act1, $act2],
+        etolerance: [4, 4, 4], with_pre_tx: true, pcp: [2, 4, 7]
+    })
 
     hqos_id = 0
     3.times do
@@ -880,42 +983,38 @@ test "Actual minimum rate" do
         hqos_id += 1
     end
 end
+
+################################################
+# Test Runners
+################################################
+
+# Test Runner
+def test_runner(t)
+    cfg = fld_get(t, :cfg, {})
+    chk = fld_get(t, :chk, {})
+    fun = fld_get(t, :fun, nil)
+    check_rate = fld_get(cfg, :check_rate, false)
+
+    fun.call(t) if (fun != nil)
+
+    if (check_rate != false)
+        setup_chk_params(cfg, chk)
+        check_rate(chk)
+    end
 end
 
-test "The Test" do
-    # Check rate without using a shaper
-    erate = 1000000000
-   #measure(ig,             eg,        size, sec=1, frame_rate=false, data_rate=false, erate=1000000000, tolerance=1, with_pre_tx=false, pcp=MEASURE_PCP_NONE)
-    measure([$ingress_idx], $hier_idx, 1000, 1,     false,            false,           [erate],          [2],         false,             [3])
-
-    t_i("Set to Hierarchical mode")
-    conf = $ts.dut.call("mesa_hqos_port_conf_get", $hier_port)
-    conf["sch_mode"] = "MESA_HQOS_SCH_MODE_HIERARCHICAL"
-    $ts.dut.call("mesa_hqos_port_conf_set", $hier_port, conf)
-    $ts.dut.call("mesa_hqos_port_conf_set", $hier_unknown_port, conf)
-    exclude_hier_unknown_port()
-    add_and_delete()
-
-    t_i("Set to Normal mode. This also check the new normal configuration against the initial one")
-    set_to_normal()
-
-    t_i("Set to Hierarchical mode and run the Add-Delete test again")
-    $ts.dut.call("mesa_hqos_port_conf_set", $hier_port, conf)
-    add_and_delete()
-
-    delete_all()
-
-    priority_add_and_delete()
-
-    priority_vs_normal()
-    egress_shaper()
-    normal_dwrr()
-    multiple_l2_input_test()
-    iflow_classification()
-    multiple_ports_same_id()
-    hier_unknown_normal()
-    actual_min_rate()
+# Run all or selected test
+sel = table_lookup(test_table, :sel)
+test_table.each do |t|
+    next if (t[:sel] != sel)
+    test t[:txt] do
+        test_runner(t)
+    end
 end
+
+################################################
+# Test Dump & Summary
+################################################
 
 test_summary()
 
