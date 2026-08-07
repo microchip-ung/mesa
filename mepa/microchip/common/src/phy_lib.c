@@ -95,9 +95,9 @@ mepa_rc phy_mmd_reg_rd(mepa_device_t *const phydev,
 {
     mepa_rc rc = MEPA_RC_NOT_IMPLEMENTED;
 
+    *value = 0;
     if ((phydev->callout->miim_read != NULL) &&
         (phydev->callout->miim_write != NULL)) {
-        *value = 0;
 
         rc = phy_mmd_indirect(phydev, dev, offset);
         if (rc != MEPA_RC_OK) {
@@ -178,6 +178,7 @@ mepa_rc phy_mmd_reg_rd32(mepa_device_t *const dev,
     uint16_t data_l;
     uint16_t data_h;
 
+    *value = 0;
     /* Read lsb first */
     rc = phy_mmd_reg_rd(dev, devad, addr, &data_l);
     if (rc != MEPA_RC_OK) {
@@ -240,6 +241,7 @@ mepa_rc phy_mmd_reg_poll(mepa_device_t *const dev, uint8_t const devad,
     mepa_mtimer_t   timer = { 0 };
     uint8_t result;
 
+    *val = 0;
     MEPA_MTIMER_START(&timer, to);
 
     // wait for reset to complete
@@ -267,6 +269,7 @@ mepa_rc phy_mmd_reg_poll32(mepa_device_t *const dev, uint8_t const devad,
     mepa_mtimer_t   timer = { 0 };
     uint8_t result;
 
+    *val = 0;
     MEPA_MTIMER_START(&timer, to);
 
     // wait for reset to complete
@@ -323,6 +326,7 @@ mepa_rc phy_apb_reg_rd(mepa_device_t *const phydev,
 {
     mepa_rc rc = MEPA_RC_NOT_IMPLEMENTED;
 
+    *value = 0;
     if (phydev->callout->apb_read != NULL) {
         rc = phydev->callout->apb_read(phydev->callout_ctx, dev, offset, value);
     }
@@ -393,6 +397,7 @@ mepa_rc phy_apb_reg_poll(mepa_device_t *const dev,
     mepa_mtimer_t   timer = { 0 };
     uint8_t result;
 
+    *val = 0;
     MEPA_MTIMER_START(&timer, to);
 
     // wait for reset to complete
