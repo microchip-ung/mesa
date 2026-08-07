@@ -649,11 +649,9 @@ static mepa_rc lan8x8x_phy_init(mepa_device_t *const dev)
         rc = lan8x8x_reg_mod32(dev, data->apb_idx, T1_APB_1G_E1000T1_PCS_EN_REG,
                                MDIO_MMD_PCS, T1_1G_E1000T1_PCS_EN_REG,
                                T1_1G_E1000T1_PCS_EN_, T1_1G_E1000T1_PCS_EN_);
-    } else {
-        rc = phy_mmd_reg_wr32(dev, MDIO_MMD_PCS, T1_1G_E1000T1_PCS_EN_REG, 0);
-    }
-    if (rc != MEPA_RC_OK) {
-        return rc;
+        if (rc != MEPA_RC_OK) {
+            return rc;
+        }
     }
 
     //MAC Setup
