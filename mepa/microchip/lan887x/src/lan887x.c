@@ -179,19 +179,27 @@ static mepa_rc phy_get_device_info(mepa_device_t *const dev)
     lan887x_data_t *data = (lan887x_data_t *)dev->data;
     uint32_t id1 = 0, id2 = 0;
     uint16_t val = 0;
+    mepa_rc rc;
 
     //Init structure
     data->dev.id = ZERO;
+    data->dev.devid = ZERO;
     data->dev.model = ZERO;
     data->dev.rev = ZERO;
     data->dev.is_master = PHY_FALSE;
     data->dev.is_master_fault = PHY_FALSE;
 
-    (void) phy_reg_rd(dev, MII_PHYSID1, &val);
+    rc = phy_reg_rd(dev, MII_PHYSID1, &val);
+    if (rc != MEPA_RC_OK) {
+        return rc;
+    }
     id1 = val;
 
     val = 0;
-    (void) phy_reg_rd(dev, MII_PHYSID2, &val);
+    rc = phy_reg_rd(dev, MII_PHYSID2, &val);
+    if (rc != MEPA_RC_OK) {
+        return rc;
+    }
     id2 = val;
 
     //Setup structure
@@ -205,6 +213,13 @@ static mepa_rc phy_get_device_info(mepa_device_t *const dev)
      *  PHY_ID_NUM1: Assigned to the 19th through 24th bits of the OUI.
      */
     data->dev.id |= GET_PHY_ID2(id2);
+
+    rc = phy_mmd_reg_rd(dev, MDIO_MMD_VEND1, LAN887X_EFUSE_READ_DAT7, &val);
+    if (rc != MEPA_RC_OK) {
+        return rc;
+    }
+
+    data->dev.devid = LAN887X_DEV_ID(val);
 
     return MEPA_RC_OK;
 }
@@ -1620,13 +1635,15 @@ static mepa_rc lan887x_read_capabilities(mepa_device_t *const dev)
     return MEPA_RC_OK;
 }
 
-static void lan887x_fill_probe_data(mepa_driver_t *drv,
-                                    mepa_device_t *dev,
-                                    lan887x_data_t *data,
-                                    const mepa_callout_t    MEPA_SHARED_PTR *callout,
-                                    struct mepa_callout_ctx MEPA_SHARED_PTR *callout_ctx,
-                                    struct mepa_board_conf                  *conf)
+static mepa_rc lan887x_fill_probe_data(mepa_driver_t *drv,
+                                       mepa_device_t *dev,
+                                       lan887x_data_t *data,
+                                       const mepa_callout_t    MEPA_SHARED_PTR *callout,
+                                       struct mepa_callout_ctx MEPA_SHARED_PTR *callout_ctx,
+                                       struct mepa_board_conf                  *conf)
 {
+    mepa_rc rc;
+
     data->ctx_status = PHY_TRUE;
     data->port_no = conf->numeric_handle;
 
@@ -1667,11 +1684,16 @@ static void lan887x_fill_probe_data(mepa_driver_t *drv,
     data->cd_res.status[0] = MESA_VERIPHY_STATUS_UNKNOWN;
 
     //Strap data
-    lan887x_read_capabilities(dev);
+    rc = lan887x_read_capabilities(dev);
+    if (rc != MEPA_RC_OK) {
+        return rc;
+    }
 
-    (void) lan887x_phy_setup(dev);
+    rc = lan887x_phy_setup(dev);
 
     T_I( MEPA_TRACE_GRP_GEN, "phy probe port=%u probed phy_id=0x%x", data->port_no, data->dev.id);
+
+    return rc;
 }
 
 static mepa_device_t *lan887x_probe(mepa_driver_t *drv,
@@ -1680,6 +1702,7 @@ static mepa_device_t *lan887x_probe(mepa_driver_t *drv,
                                     struct mepa_board_conf                  *conf)
 {
     mepa_device_t   *dev = NULL;
+    mepa_rc rc;
 
     if (drv != NULL) {
         lan887x_data_t      *data = NULL;
@@ -1698,7 +1721,12 @@ static mepa_device_t *lan887x_probe(mepa_driver_t *drv,
             data = &lan887x_data[pidx];
 
             T_D( MEPA_TRACE_GRP_GEN, "LAN887X driver probe @ idx=%d, port=%d!!\n", pidx, conf->numeric_handle);
-            lan887x_fill_probe_data(drv, dev, data, callout, callout_ctx, conf);
+            rc = lan887x_fill_probe_data(drv, dev, data, callout, callout_ctx, conf);
+            if (rc != MEPA_RC_OK) {
+                (void) memset(data, 0, sizeof(lan887x_data_t));
+                (void) memset(dev, 0, sizeof(mepa_device_t));
+                dev = NULL;
+            }
 
             break;
         }
@@ -1709,7 +1737,11 @@ static mepa_device_t *lan887x_probe(mepa_driver_t *drv,
             data = dev->data;
             data->port_no = conf->numeric_handle;
 
-            lan887x_fill_probe_data(drv, dev, data, callout, callout_ctx, conf);
+            rc = lan887x_fill_probe_data(drv, dev, data, callout, callout_ctx, conf);
+            if (rc != MEPA_RC_OK) {
+                (void) mepa_delete_int(dev);
+                dev = NULL;
+            }
         }
 #endif
     }
@@ -2259,25 +2291,39 @@ static mepa_rc lan887x_info_get(mepa_device_t *dev, mepa_phy_info_t *const phy_i
         lan887x_data_t *data = (lan887x_data_t *)(dev->data);
 
         MEPA_ENTER(dev);
+
         if (data->init_done == PHY_TRUE) {
             uint32_t cap_value = 0U;
 
-            phy_info->part_number = data->dev.model;
-            phy_info->revision = data->dev.rev;
+            rc = phy_get_device_info(dev);
+            if (rc == MEPA_RC_OK) {
+                phy_info->revision = data->dev.rev;
 
-            if (lan887x_capability_priv(dev, (uint32_t)MEPA_CAP_SPEED_1G) != 0U) {
-                cap_value |= (uint32_t)MEPA_CAP_SPEED_MASK_1G;
+                if (lan887x_capability_priv(dev, (uint32_t)MEPA_CAP_SPEED_1G) != 0U) {
+                    cap_value |= (uint32_t)MEPA_CAP_SPEED_MASK_1G;
+                }
+
+                if (lan887x_capability_priv(dev, (uint32_t)MEPA_CAP_TS_NONE) != 0U) {
+                    cap_value |= (uint32_t)MEPA_CAP_TS_MASK_NONE;
+                }
+                phy_info->cap = (mepa_phy_cap_t)cap_value;
+
+                phy_info->manufactor_name = "Microchip";
+                if (data->dev.devid == 0x8871U) {
+                    phy_info->part_number = 8871U;
+                    phy_info->model_name = "LAN8871";
+                } else if (data->dev.devid == 0x8872U) {
+                    phy_info->part_number = 8872U;
+                    phy_info->model_name = "LAN8872";
+                } else if (data->dev.devid == 0x8870U) {
+                    phy_info->part_number = 8870U;
+                    phy_info->model_name = "LAN8870";
+                } else {
+                    T_W(MEPA_TRACE_GRP_GEN, "Non-OTP-programmed part!\r\n");
+                    phy_info->part_number = data->dev.devid;
+                    phy_info->model_name = "LAN887X";
+                }
             }
-
-            if (lan887x_capability_priv(dev, (uint32_t)MEPA_CAP_TS_NONE) != 0U) {
-                cap_value |= (uint32_t)MEPA_CAP_TS_MASK_NONE;
-            }
-            phy_info->cap = (mepa_phy_cap_t)cap_value;
-
-            phy_info->manufactor_name = "Microchip";
-            phy_info->model_name = "LAN887X";
-
-            rc = MEPA_RC_OK;
         }
         MEPA_EXIT(dev);
     }

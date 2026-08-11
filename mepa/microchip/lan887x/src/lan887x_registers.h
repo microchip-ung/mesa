@@ -289,4 +289,14 @@
 #define LAN887X_EFUSE_READ_DAT9_SGMII_DIS       BIT(9)
 #define LAN887X_EFUSE_READ_DAT9_MAC_MODE        GENMASK(0, 2)
 
+#define LAN887X_EFUSE_READ_DAT7     (0xF207U)
+#define LAN887X_DEV_ID_HI_M         GENMASK(12, 4)
+#define LAN887X_DEV_ID_HI(v)        (((v) & LAN887X_DEV_ID_HI_M) >> 12U)
+#define LAN887X_DEV_ID_LO_M         GENMASK(8, 4)
+#define LAN887X_DEV_ID_LO(v)        (((v) & LAN887X_DEV_ID_LO_M) >> 8U)
+#define LAN887X_DEV_ID(v)           ( \
+                0x8070U | \
+                (uint16_t)(LAN887X_DEV_ID_HI(v) << 8U) | \
+                (uint16_t)LAN887X_DEV_ID_LO(v))
+
 #endif //LAN887X_REGISTERS_H

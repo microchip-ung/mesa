@@ -51,6 +51,7 @@ typedef struct {
     uint32_t id;
     uint16_t  model;
     uint16_t  rev;
+    uint16_t  devid;
     mepa_bool_t is_master;
     mepa_bool_t is_master_fault;
 } lan887x_dev_info_t;
