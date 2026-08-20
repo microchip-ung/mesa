@@ -707,6 +707,7 @@ API Configuration settings of `phy25g_pps_input_conf_t` are listed in following 
 | pin_inv_pol             | LSC Pin polarity configuration (Active High or Active Low)
 | pin_sync_mode           | LTC Save mode (Immediate or one time on active edge or continously on active edge of PPS signal)
 | lsc_select              | LSC Pin to be configured with above configurations
+| pin_load_delay          | TOD LOAD compensation delay in nanoseconds. Added to the TOD value before it is applied to the LTC, to compensate for internal pin routing latency on the LOAD operation (register `PTP_LTC_PIN_LOAD_DELAY_CFG`). Set to 0 if no compensation is required.
 |===
 
 The `clk_select` option allows you to specify when the 1PPS signal pin should be sampled to determine its current state.
@@ -745,6 +746,7 @@ This API configures the selected LSC pin to output a timing signal using the par
 * *clk_select* -- Determines the clock source for the output.
 * *pin_inv_pol* -- Sets the output polarity (active high or active low).
 * *pps_pulse_high / pps_pulse_low* -- Configure the high and low durations of the output waveform.
+* *pin_store_delay[4]* -- TOD STORE compensation delay in nanoseconds, one entry per LSC pin (index 0-3). Subtracted from the captured TOD value to compensate for internal pin routing latency on the STORE operation. Set entries to 0 if no compensation is required. Different board layouts with different PCB routing lengths may require different values per pin.
 
 The configuration is written to the appropriate hardware registers. If an unsupported LSC pin is selected, the API returns an error.
 

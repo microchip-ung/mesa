@@ -49,6 +49,7 @@ typedef struct {
     phy25g_lsc_pin_polarity_t        pin_inv_pol;
     phy25g_pps_action_t              pin_sync_mode;//00:Load immediate 01:excute on active edge on pin 11:action repeate at next active edge.
     phy25g_lsc_pin_sel_t             lsc_select;   //LSC Pin select.
+    uint16_t                         pin_load_delay; /**< TOD load compensation delay in ns (PTP_LTC_PIN_LOAD_DELAY_CFG) */
 } phy25g_pps_input_conf_t;
 
 
@@ -65,6 +66,7 @@ typedef struct {
     uint32_t                      pps_pulse_high ;    /**< Pulse or waveform high width in NSEC*/
     uint32_t                      pps_pulse_low;      /**< Waveform low width or 1PPS Pulse start boundary in NSEC */
     phy25g_lsc_pin_sel_t          lsc_select;         /**< LSC Pin select */
+    uint16_t                      pin_store_delay[4]; /**< TOD store compensation delay in ns per LSC pin (PTP_LTC_PIN_STORE_DELAY_CFG[0-3]) */
 } phy25g_pps_output_conf_t;
 
 

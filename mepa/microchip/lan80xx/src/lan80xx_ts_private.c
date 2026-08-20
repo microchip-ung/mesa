@@ -5780,6 +5780,11 @@ static mepa_rc lan80xx_ts_csr_set_priv(mepa_device_t *dev,
         LAN80XX_CSR_WRM(base_port, LAN80XX_PTP_LTC_PTP_PIN_CFG(base_data->ptp_lsc_output_config.pps_conf.lsc_select),
                         LAN80XX_F_PTP_LTC_PTP_PIN_CFG_PTP_PIN_ACTION(3),
                         LAN80XX_M_PTP_LTC_PTP_PIN_CFG_PTP_PIN_ACTION);
+
+        for (int i = 0; i < 4; i++) {
+            LAN80XX_CSR_WR(dev, base_port, LAN80XX_PTP_LTC_PIN_STORE_DELAY_CFG(i),
+                           LAN80XX_F_PTP_LTC_PIN_STORE_DELAY_CFG_PTP_STORE_DELAY(base_data->ptp_lsc_output_config.pps_conf.pin_store_delay[i]));
+        }
         break;
     case LAN80XX_PHY_TS_SERTOD_INPUT_SET:
         value = 0;
@@ -5942,6 +5947,9 @@ static mepa_rc lan80xx_ts_csr_set_priv(mepa_device_t *dev,
         }
 
         LAN80XX_CSR_WRM(base_port, LAN80XX_PTP_LTC_PHAD_CTRL(base_data->ptp_lsc_input_config.pps_conf.lsc_select), value, mask);
+
+        LAN80XX_CSR_WR(dev, base_port, LAN80XX_PTP_LTC_PIN_LOAD_DELAY_CFG,
+                       LAN80XX_F_PTP_LTC_PIN_LOAD_DELAY_CFG_PTP_LOAD_DELAY(base_data->ptp_lsc_input_config.pps_conf.pin_load_delay));
         break;
     case LAN80XX_PHY_TS_EPPS_SET:
 

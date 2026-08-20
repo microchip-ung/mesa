@@ -117,6 +117,7 @@ mepa_rc test_ptp_init(mepa_device_t *dev) {
         pin_conf.pin_inv_pol = LAN80XX_PTP_LSC_ACTIVE_HIGH;
         pin_conf.pin_sync_mode = LAN80XX_PTP_ACTION_CONTINUOUS;
         pin_conf.lsc_select = LAN80XX_PTP_LSC_PIN_0;
+        pin_conf.pin_load_delay = 0; /* Set to non-zero (e.g. 250) to compensate for TOD LOAD pin latency */
 
         if(lan80xx_phy_ts_pps_input_confset(dev, port_no, &pin_conf) != MEPA_RC_OK) {
             return MEPA_RC_ERROR;
