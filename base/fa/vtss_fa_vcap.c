@@ -5168,16 +5168,16 @@ vtss_rc vtss_cil_vcap_hace_add(struct vtss_state_s     *vtss_state,
 #else
     vtss_vcap_key_size_t key_lpm = VTSS_VCAP_KEY_SIZE_TWELFTH;
 #endif
-    int                          j;
-    u32                          i, add_cnt = 0U, del_cnt = 0U, max, mod;
-    u16                          cnt_id = 0U;
-    u8                           lookup = vtss_state->vcap.lookup;
-    BOOL                         racl = FALSE, vacl = FALSE, first;
-    BOOL                         sip_smac_old = FALSE, sip_smac_new = FALSE, found = FALSE;
-    vtss_port_mask_t             pmask;
-    vtss_fa_prl_range_t          prl_range[FA_HACE_RULE_MAX], *prl;
-    vtss_vcap_id_t               id, id_next = ace_id_next;
-    vtss_port_no_t               port_no;
+    int                 j;
+    u32                 i, add_cnt = 0U, del_cnt = 0U, max, mod;
+    u16                 cnt_id = 0U;
+    u8                  lookup = vtss_state->vcap.lookup;
+    BOOL                racl = FALSE, vacl = FALSE, first;
+    BOOL                sip_smac_old = FALSE, sip_smac_new = FALSE, found = FALSE;
+    vtss_port_mask_t    pmask;
+    vtss_fa_prl_range_t prl_range[FA_HACE_RULE_MAX], *prl;
+    vtss_vcap_id_t      id, id_next = ace_id_next;
+    vtss_port_no_t      port_no;
 
     /* Check ACE ID */
     if (hace->id == VTSS_ACE_ID_LAST || hace->id == ace_id_next) {
