@@ -221,13 +221,13 @@ static mepa_rc lan8x8x_read_capabilities(mepa_device_t *const dev)
     mepa_rc rc;
 
     if (IS_LAN932X(dev->drv->id) == ONE) {
-        priv->t1_cap.dis_1000 = PHY_TRUE;
+        priv->t1_cap.cap.dis_1000 = PHY_TRUE;
         if (IS_LAN878X_I(dev->drv->id) == ONE) {
-            priv->t1_cap.dis_1000 = PHY_FALSE;
+            priv->t1_cap.cap.dis_1000 = PHY_FALSE;
         }
-        priv->t1_cap.dis_macsec = PHY_TRUE;
+        priv->t1_cap.cap.dis_macsec = PHY_TRUE;
 
-        return;
+        return MEPA_RC_OK;
     }
 
     // Model/Part ID from OTP
@@ -1659,6 +1659,7 @@ static mepa_rc lan8x8x_fill_probe_data(mepa_driver_t *drv,
     rc = lan8x8x_read_capabilities(dev);
     if (rc != MEPA_RC_OK) {
         return rc;
+    }
 
     //phy aneg
     data->conf.aneg.speed_1g_fdx = PHY_FALSE;
@@ -1674,10 +1675,10 @@ static mepa_rc lan8x8x_fill_probe_data(mepa_driver_t *drv,
             //misra_c_2025_rule_15_7_violation
         }
     } else {
-        if ((IS_LAN878X(dev->drv->id) == ONE) || !data->t1_cap.dis_100) {
+        if ((IS_LAN878X(dev->drv->id) == ONE) || !data->t1_cap.cap.dis_100) {
             data->conf.aneg.speed_100m_fdx = PHY_TRUE;
             data->media_intf = MESA_PHY_MEDIA_IF_T1_100FX;
-        } else if ((IS_LAN888X(dev->drv->id) == ONE) && !data->t1_cap.dis_1000) {
+        } else if ((IS_LAN888X(dev->drv->id) == ONE) && !data->t1_cap.cap.dis_1000) {
             data->media_intf = MESA_PHY_MEDIA_IF_T1_1000FX;
             data->conf.aneg.speed_1g_fdx = PHY_TRUE;
         } else {
@@ -2390,7 +2391,7 @@ static void lan8x8x_info_common(mepa_device_t *dev,
     phy_info->revision = data->dev.rev;
 
     if ((lan8x8x_capability_priv(dev, (uint32_t)MEPA_CAP_SPEED_1G) > 0U) &&
-        (data->t1_cap.dis_1000 == PHY_FALSE)) {
+        (data->t1_cap.cap.dis_1000 == PHY_FALSE)) {
         cap |= (uint32_t)MEPA_CAP_SPEED_MASK_1G;
     }
 
@@ -2406,6 +2407,7 @@ static mepa_rc lan8x8x_info_get(mepa_device_t *dev,
                                 mepa_phy_info_t *const phy_info)
 {
     mepa_rc rc = MEPA_RC_ERROR;
+    uint32_t cap = 0;
 
     if ((dev != NULL) && (phy_info != NULL)) {
         const lan8x8x_data_t *const data = (const lan8x8x_data_t *const)dev->data;

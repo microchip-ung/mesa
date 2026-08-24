@@ -92,7 +92,6 @@ typedef struct {
 typedef struct {
     lan8x8x_t1_cap_t        t1_cap;
     mepa_regacc_apb_idx_t   apb_idx;
-    lan8x8x_otp_cap_t       t1_cap;
     mepa_bool_t             init_done;
     mepa_bool_t             link_status;
     mepa_port_no_t          port_no;
