@@ -2265,6 +2265,13 @@ static vtss_rc fa_clm_entry_add(vtss_state_t     *vtss_state,
     }
 
     filter = (action->port_action == VTSS_VCL_PORT_ACTION_FILTER);
+    if (filter) {
+        u = 1U; // AND_VLANMASK
+    } else if (action->port_action == VTSS_VCL_PORT_ACTION_REDIR) {
+        u = 3U; // REPLACE_ALL
+    } else {
+        u = 0U; // OR_DSTMASK
+    }
 #if defined(VTSS_ARCH_LAN932X)
     // Always use FULL action
     FA_ACT_SET(CLM, X1_TYPE, CLM_X1_TYPE_FULL);
@@ -2281,9 +2288,22 @@ static vtss_rc fa_clm_entry_add(vtss_state_t     *vtss_state,
     FA_ACT_SET(CLM, X1_VLAN_POP_CNT, action->pop);
     FA_ACT_SET(CLM, X1_ISDX_ADD_REPLACE_SEL, action->isdx_enable);
     FA_ACT_SET(CLM, X1_ISDX_VAL, action->isdx_enable ? action->isdx : 0U);
-    FA_ACT_SET(CLM, FULL_MASK_MODE,
-               action->fwd_disable ? 2 : 0); // REPLACE_PGID
+    FA_ACT_SET(CLM, FULL_MASK_MODE, u);
+    if (action->port_action != VTSS_VCL_PORT_ACTION_NONE) {
+        is1->flags |= (filter ? 0U : VTSS_IS1_FLAG_REDIR);
+        offs = CLM_AO_FULL_PORT_MASK_0;
+        for (port_no = 0U; port_no < vtss_state->port_count; port_no++) {
+            if (action->port_list[port_no]) {
+                VTSS_PORT_BF_SET(is1->member, port_no, TRUE);
+                if (filter || vtss_state->l2.tx_forward_aggr[port_no]) {
+                    port = VTSS_CHIP_PORT(port_no);
+                    fa_act_set(data, offs + port, 1U, 1U);
+                }
+            }
+        }
+    }
     FA_ACT_SET(CLM, FULL_RT_SEL, action->rt_sel);
+    FA_ACT_SET(CLM, FULL_CPU_ENA, action->cpu ? 1 : 0);
     FA_ACT_SET(CLM, FULL_CPU_Q, action->cpu_queue);
     FA_ACT_SET(CLM, FULL_MIP_SEL, action->mip_enable ? 1 : 0);
     FA_ACT_SET(CLM, FULL_OAM_Y1731_SEL, oam);
@@ -2349,13 +2369,6 @@ static vtss_rc fa_clm_entry_add(vtss_state_t     *vtss_state,
         FA_ACT_SET(CLM, FULL_VLAN_POP_CNT, action->pop);
         FA_ACT_SET(CLM, FULL_ISDX_ADD_REPLACE_SEL, action->isdx_enable);
         FA_ACT_SET(CLM, FULL_ISDX_VAL, action->isdx_enable ? action->isdx : 0U);
-        if (filter) {
-            u = 1U; // AND_VLANMASK
-        } else if (action->port_action == VTSS_VCL_PORT_ACTION_REDIR) {
-            u = 3U; // REPLACE_ALL
-        } else {
-            u = 0U; // OR_DSTMASK
-        }
         FA_ACT_SET(CLM, FULL_MASK_MODE, u);
         if (action->port_action != VTSS_VCL_PORT_ACTION_NONE) {
             is1->flags |= (filter ? 0U : VTSS_IS1_FLAG_REDIR);
