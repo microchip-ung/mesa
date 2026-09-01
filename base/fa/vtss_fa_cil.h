@@ -30,10 +30,11 @@
 #if defined(VTSS_ARCH_LAN932X)
 #if defined(VTSS_OPT_FPGA)
 #include "vtss_hb_fpga_regs.h"
+#include "vtss_hb_fpga_vcap.h"
 #else
 #include "vtss_hb_regs.h"
+#include "vtss_hb_vcap.h"
 #endif
-#include "vtss_hb_fpga_vcap.h"
 #else
 #endif
 

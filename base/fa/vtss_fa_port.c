@@ -2562,21 +2562,16 @@ static vtss_rc fa_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
 
 /* EIO alternate mode numbers for HSIO_ALT.
  * Source: gpio_map.tcl */
-#define HB_MII_EIO_ALT    2U /* MII (mode 2) */
-#define HB_RGMII_EIO_ALT  6U /* RGMII (mode 6) */
-#define HB_RMII_EIO_ALT   3U /* RMII primary A-pinout (mode 3) */
-#define HB_RMII_B_EIO_ALT 4U /* RMII secondary B-pinout (mode 4, ports 13/14 only) */
-#define HB_T1S_A_EIO_ALT  1U /* T1S primary A-pinout (mode 1) */
-#define HB_T1S_B_EIO_ALT  5U /* T1S secondary B-pinout (mode 5, OA3P-2/-3 only) */
+#define HB_MII_EIO_ALT        2U /* MII (mode 2) */
+#define HB_RGMII_EIO_ALT      6U /* RGMII (mode 6) */
+#define HB_RMII_EIO_ALT       3U /* RMII primary A-pinout (mode 3) */
+#define HB_RMII_B_EIO_ALT     4U /* RMII secondary B-pinout (mode 4, ports 13/14 only) */
+#define HB_T1S_A_EIO_ALT      1U /* T1S primary A-pinout (mode 1) */
+#define HB_T1S_B_EIO_ALT      5U /* T1S secondary B-pinout (mode 5, OA3P-2/-3 only) */
 
-/* HSIO_ALT/HSIO_ALT1 register names differ between FPGA and silicon reg files. */
-#if defined(VTSS_OPT_FPGA)
-#define HB_HSIO_ALT(ri)  VTSS_HSIO_WRAP_HSIO_ALT(ri)
-#define HB_HSIO_ALT1(ri) VTSS_HSIO_WRAP_HSIO_ALT1(ri)
-#else
-#define HB_HSIO_ALT(ri)  VTSS_HSIOWRAP_HSIO_ALT(ri)
-#define HB_HSIO_ALT1(ri) VTSS_HSIOWRAP_HSIO_ALT1(ri)
-#endif
+/* HSIO_ALT/HSIO_ALT1 register name wrappers. */
+#define HB_HSIO_ALT(ri)       VTSS_HSIO_WRAP_HSIO_ALT(ri)
+#define HB_HSIO_ALT1(ri)      VTSS_HSIO_WRAP_HSIO_ALT1(ri)
 
 /* All Hallberg port-mux constants, tables, and EIO assignments below follow
  * Hallberg DOS-06274 rev B.2 (Table 8-3, Figure 8-3, Table 8-11). */
@@ -3857,15 +3852,15 @@ static vtss_rc hb_rgmii_setup(vtss_state_t         *vtss_state,
             rx_delay = TRUE;
         }
 
-        REG_WRM(VTSS_HSIOWRAP_GMII_CFG(port),
-                VTSS_F_HSIOWRAP_GMII_CFG_GMIIMODE(gmiimode) |
-                    VTSS_F_HSIOWRAP_GMII_CFG_GMII_GTX_DELAY(tx_delay ? 1U : 0U) |
-                    VTSS_F_HSIOWRAP_GMII_CFG_PAD_RX_DELAY(rx_delay ? 1U : 0U) |
-                    VTSS_F_HSIOWRAP_GMII_CFG_TX_CLK_SEL(gmiimode == 2U ? 1U : 0U) |
-                    VTSS_F_HSIOWRAP_GMII_CFG_GMII_LINK_SPEED(spd),
-                VTSS_M_HSIOWRAP_GMII_CFG_GMIIMODE | VTSS_M_HSIOWRAP_GMII_CFG_GMII_GTX_DELAY |
-                    VTSS_M_HSIOWRAP_GMII_CFG_PAD_RX_DELAY | VTSS_M_HSIOWRAP_GMII_CFG_TX_CLK_SEL |
-                    VTSS_M_HSIOWRAP_GMII_CFG_GMII_LINK_SPEED);
+        REG_WRM(VTSS_HSIO_WRAP_GMII_CFG(port),
+                VTSS_F_HSIO_WRAP_GMII_CFG_GMIIMODE(gmiimode) |
+                    VTSS_F_HSIO_WRAP_GMII_CFG_GMII_GTX_DELAY(tx_delay ? 1U : 0U) |
+                    VTSS_F_HSIO_WRAP_GMII_CFG_PAD_RX_DELAY(rx_delay ? 1U : 0U) |
+                    VTSS_F_HSIO_WRAP_GMII_CFG_TX_CLK_SEL(gmiimode == 2U ? 1U : 0U) |
+                    VTSS_F_HSIO_WRAP_GMII_CFG_GMII_LINK_SPEED(spd),
+                VTSS_M_HSIO_WRAP_GMII_CFG_GMIIMODE | VTSS_M_HSIO_WRAP_GMII_CFG_GMII_GTX_DELAY |
+                    VTSS_M_HSIO_WRAP_GMII_CFG_PAD_RX_DELAY | VTSS_M_HSIO_WRAP_GMII_CFG_TX_CLK_SEL |
+                    VTSS_M_HSIO_WRAP_GMII_CFG_GMII_LINK_SPEED);
     }
 #endif /* !VTSS_OPT_FPGA */
 
