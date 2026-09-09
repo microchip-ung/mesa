@@ -41,31 +41,16 @@ static inline uint8_t IS_LAN878X(uint32_t id)
 #define PHY_LINKUP                  (PHY_TRUE)
 #define PHY_LINKDOWN                (PHY_FALSE)
 
-//Retrieve PHY_ID
-static inline uint32_t GET_PHY_ID1(uint32_t x)
-{
-    return (((x) << 2U) & 0x03FFFCU);
-}
-static inline uint32_t GET_PHY_ID2(uint32_t x)
-{
-    return ((EXTRACT_BITS(x, 10U, 6U) << 18U) & 0xFFFFFFFFU);
-}
-static inline uint32_t GET_PHY_REV(uint32_t x)
+static inline uint16_t GET_PHY_REV(uint16_t x)
 {
     return EXTRACT_BITS(x, 0U, 4U);
-}
-static inline uint32_t GET_PHY_MODEL(uint32_t x)
-{
-    return EXTRACT_BITS(x, 4U, 6U);
 }
 
 /*
  * Data structures
  */
 typedef struct {
-    uint32_t id;
     uint16_t  part_id;
-    uint16_t  model;
     uint16_t  rev;
     mepa_bool_t is_master;
     mepa_bool_t is_master_fault;

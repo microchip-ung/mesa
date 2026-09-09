@@ -20,30 +20,17 @@ static lan8x8x_data_t lan8x8x_data[LAN8X8X_PHY_MAX];
 static mepa_rc phy_get_device_info(mepa_device_t *const dev)
 {
     lan8x8x_data_t *const data = (lan8x8x_data_t *const)dev->data;
-    uint32_t id1 = 0, id2 = 0;
-    uint16_t val = 0;
+    uint16_t val;
 
     //Init structure
-    data->dev.id = ZERO;
-    data->dev.model = ZERO;
     data->dev.rev = ZERO;
     data->dev.is_master = PHY_FALSE;
     data->dev.is_master_fault = PHY_FALSE;
 
-    (void) phy_reg_rd(dev, MII_PHYSID1, &val);
-    id1 = val;
-
-    val = 0;
     (void) phy_reg_rd(dev, MII_PHYSID2, &val);
-    id2 = val;
 
     //Setup structure
-    data->dev.rev   = (uint16_t)GET_PHY_REV(id2);
-    data->dev.model = (uint16_t)GET_PHY_MODEL(id2);
-    // PHY_ID_NUM0: Assigned to the 3rd through 18th bits of the Organizationally Unique Identifier (OUI), respectively.
-    data->dev.id = GET_PHY_ID1(id1);
-    // PHY_ID_NUM1: Assigned to the 19th through 24th bits of the OUI.
-    data->dev.id |= GET_PHY_ID2(id2);
+    data->dev.rev   = GET_PHY_REV(val);
 
     return MEPA_RC_OK;
 }
