@@ -2051,7 +2051,6 @@ static mepa_rc lan8x8x_info_get(mepa_device_t *dev,
         const lan8x8x_data_t *const data = (const lan8x8x_data_t *const)dev->data;
 
         MEPA_ENTER(dev);
-        phy_info->part_number = data->dev.part_id;
         phy_info->revision = data->dev.rev;
 
         if ((lan8x8x_capability_priv(dev, (uint32_t)MEPA_CAP_SPEED_1G) > 0U) &&
@@ -2064,18 +2063,67 @@ static mepa_rc lan8x8x_info_get(mepa_device_t *dev,
         }
         phy_info->cap = (mepa_phy_cap_t)cap;
 
+        rc = MEPA_RC_OK;
         phy_info->manufactor_name = "Microchip";
-        if (data->dev.id == PHY_ID_LAN878X) {
-            phy_info->model_name = "LAN878X";
-        } else {
-            if ((data->dev.part_id == 0x8782U) ||
-                (data->dev.part_id == 0x878BU)) {
+        switch (data->dev.part_id) {
+        case 0x8881:
+            phy_info->model_name = "LAN8881";
+            phy_info->part_number = 8881U;
+            break;
+        case 0x8882:
+            phy_info->model_name = "LAN8882";
+            phy_info->part_number = 8882U;
+            break;
+        case 0x8883:
+            phy_info->model_name = "LAN8883";
+            phy_info->part_number = 8883U;
+            break;
+        case 0x8884:
+            phy_info->model_name = "LAN8884";
+            phy_info->part_number = 8884U;
+            break;
+        case 0x888A:
+            phy_info->model_name = "LAN8881M";
+            phy_info->part_number = 8881U;
+            break;
+        case 0x888B:
+            phy_info->model_name = "LAN8882M";
+            phy_info->part_number = 8882U;
+            break;
+        case 0x888C:
+            phy_info->model_name = "LAN8883M";
+            phy_info->part_number = 8883U;
+            break;
+        case 0x888D:
+            phy_info->model_name = "LAN8884M";
+            phy_info->part_number = 8884U;
+            break;
+        case 0x8781:
+            phy_info->model_name = "LAN8781";
+            phy_info->part_number = 8781U;
+            break;
+        case 0x8782:
+            phy_info->model_name = "LAN8782";
+            phy_info->part_number = 8782U;
+            break;
+        case 0x878A:
+            phy_info->model_name = "LAN8781M";
+            phy_info->part_number = 8781U;
+            break;
+        case 0x878B:
+            phy_info->model_name = "LAN8782M";
+            phy_info->part_number = 8782U;
+            break;
+        default:
+            T_W(MEPA_TRACE_GRP_GEN, "Non-OTP-programmed part!\r\n");
+            if (IS_LAN878X(dev->drv->id) == ONE) {
                 phy_info->model_name = "LAN878X";
             } else {
                 phy_info->model_name = "LAN888X";
             }
+            phy_info->part_number = data->dev.part_id;
+            break;
         }
-        rc = MEPA_RC_OK;
         MEPA_EXIT(dev);
     }
     T_D(MEPA_TRACE_GRP_GEN,   "phy_info_get rc=%d\r\n", rc);
