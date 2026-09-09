@@ -13,7 +13,7 @@ spec:
     tty: true
     resources:
       requests:
-        cpu: '8'
+        cpu: '11'
         memory: 16Gi
       limits:
         cpu: '12'

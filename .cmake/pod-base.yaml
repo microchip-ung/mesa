@@ -13,8 +13,8 @@ spec:
     tty: true
     resources:
       requests:
-        cpu: '4'
-        memory: 16Gi
+        cpu: '2'
+        memory: 10Gi
         ephemeral-storage: 30Gi
       limits:
         cpu: '4'
@@ -24,7 +24,7 @@ spec:
     resources:
       requests:
         cpu: '250m'
-        memory: 2560Mi
+        memory: 4Gi
       limits:
-        cpu: '1'
+        cpu: '2'
         memory: 4Gi

@@ -13,10 +13,18 @@ spec:
     tty: true
     resources:
       requests:
-        cpu: '30'
-        memory: 60Gi
+        cpu: '32'
+        memory: 16Gi
         ephemeral-storage: 60Gi
       limits:
-        cpu: '30'
+        cpu: '40'
         memory: 60Gi
         ephemeral-storage: 60Gi
+  - name: jnlp
+    resources:
+      requests:
+        cpu: '250m'
+        memory: 4Gi
+      limits:
+        cpu: '2'
+        memory: 4Gi
