@@ -2000,6 +2000,7 @@ static vtss_rc fa_clm_entry_add(vtss_state_t     *vtss_state,
         /* X2 action: CLASSIFICATION */
         FA_ACT_SET(CLM, X2_TYPE, CLM_X2_TYPE_CLASSIFICATION);
         FA_ACT_ENA_SET(CLM, CLASSIFICATION_DSCP, action->dscp_enable, action->dscp);
+        FA_ACT_ENA_SET(CLM, CLASSIFICATION_COSID, action->cosid_enable, action->cosid);
         FA_ACT_ENA_SET(CLM, CLASSIFICATION_QOS, action->prio_enable, action->prio);
         FA_ACT_ENA_SET(CLM, CLASSIFICATION_DP, action->dp_enable, action->dp);
         FA_ACT_ENA_SET(CLM, CLASSIFICATION_DEI, action->dei_enable, action->dei);
@@ -2031,6 +2032,7 @@ static vtss_rc fa_clm_entry_add(vtss_state_t     *vtss_state,
     } else {
         /* X3 action: FULL */
         FA_ACT_ENA_SET(CLM, FULL_DSCP, action->dscp_enable, action->dscp);
+        FA_ACT_ENA_SET(CLM, FULL_COSID, action->cosid_enable, action->cosid);
         FA_ACT_ENA_SET(CLM, FULL_QOS, action->prio_enable, action->prio);
         FA_ACT_ENA_SET(CLM, FULL_DP, action->dp_enable, action->dp);
         FA_ACT_ENA_SET(CLM, FULL_DEI, action->dei_enable, action->dei);

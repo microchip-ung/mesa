@@ -6648,6 +6648,10 @@ vtss_rc vtss_cmn_vce_add(struct vtss_state_s    *vtss_state,
 #endif
     action->prio_enable = vce->action.prio_enable;
     action->prio = vce->action.prio;
+#if defined(VTSS_FEATURE_QOS_COSID_CLASSIFICATION)
+    action->cosid_enable = vce->action.cosid_enable;
+    action->cosid = vce->action.cosid;
+#endif
     action->dp_enable = vce->action.dp_enable;
     action->dp = vce->action.dp;
     action->dscp_enable = vce->action.dscp_enable;

@@ -967,8 +967,12 @@ typedef struct {
                                      containing OAM behind a number of tags. */
     BOOL mrp_enable;              // Enable MRP
 #endif
-    BOOL            prio_enable; // Enable priority classification
-    vtss_prio_t     prio;        // Priority value
+    BOOL        prio_enable; // Enable priority classification
+    vtss_prio_t prio;        // Priority value
+#if defined(VTSS_FEATURE_QOS_COSID_CLASSIFICATION)
+    BOOL         cosid_enable; // Enable COSID classification
+    vtss_cosid_t cosid;        // COSID value
+#endif
     BOOL            dp_enable;   // Enable DP classification
     vtss_dp_level_t dp;          // DP value
     BOOL            dscp_enable; // Enable DSCP classification
