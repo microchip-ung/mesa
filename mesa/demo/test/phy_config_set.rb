@@ -147,6 +147,7 @@ test "restore the speed to default" do
 
         conf = $ts.dut.call "mesa_port_conf_get", $ts.dut.p[idx]
         conf["speed"] = "MESA_SPEED_1G"
+        conf["fdx"] = true
         $ts.dut.call "mesa_port_conf_set", $ts.dut.p[idx], conf
 
         sleep 1
