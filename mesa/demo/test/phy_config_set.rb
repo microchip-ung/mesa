@@ -208,3 +208,5 @@ test "restore the aneg advertisement to default" do
         $ts.dut.call "mesa_port_conf_set", $ts.dut.p[idx], conf
     end
 end
+
+test_summary()
