@@ -191,3 +191,20 @@ test "aneg speed" do
         end
     end
 end
+
+# Leave the ports advertising everything again, so the next test starts from the default
+# This was added to allow running the test suite in a loop
+test "restore the aneg advertisement to default" do
+    $ts.dut.p.each_index do |idx|
+        conf = $ts.dut.call "meba_phy_conf_get", $ts.dut.p[idx]
+        conf["adv_dis"] = 0
+        $ts.dut.call "meba_phy_conf_set", $ts.dut.p[idx], conf
+
+        wait_for_link(idx)
+
+        conf = $ts.dut.call "mesa_port_conf_get", $ts.dut.p[idx]
+        conf["speed"] = "MESA_SPEED_1G"
+        conf["fdx"] = true
+        $ts.dut.call "mesa_port_conf_set", $ts.dut.p[idx], conf
+    end
+end
