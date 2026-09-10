@@ -81,12 +81,14 @@ def send_traffic(idx)
     $ts.pc.try cmd
 end
 
-def wait_for_link(idx)
+# Wait for the PHY to link up and for the application to have acted on it. The application enables
+# forwarding from its own poll loop, so traffic is dropped until it has seen the link-up event.
+def wait_for_link(idx, timeout = 30)
+    ts_begin = Time.now
     loop do
-      status = $ts.dut.call "meba_phy_status_poll", $ts.dut.p[idx]
-      if status["link"] == true
-          return status
-      end
+      status = $ts.dut.call "mscc_appl_port_status_get", $ts.dut.p[idx]
+      return status if status["link"] == true
+      assert((Time.now - ts_begin) < timeout, "Port #{idx} link did not come up within #{timeout}s")
       sleep 1
     end
 end
