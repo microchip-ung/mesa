@@ -143,9 +143,14 @@ test "restore the speed to default" do
     $ts.dut.p.each_index do |idx|
         conf = $ts.dut.call "meba_phy_conf_get", $ts.dut.p[idx]
         conf["speed"] = "MESA_SPEED_AUTO"
+        # Clear any advertisement mask left over from an earlier aneg test, or the PHY relinks at the
+        # one speed still advertised instead of 1G
+        conf["adv_dis"] = 0
         $ts.dut.call "meba_phy_conf_set", $ts.dut.p[idx], conf
 
-        wait_for_link(idx)
+        status = wait_for_link(idx)
+        assert(status["speed"] == "MESA_SPEED_1G" && status["fdx"] == true,
+               "Port #{idx} negotiated #{status["speed"]}/fdx=#{status["fdx"]}, expected 1G fdx")
 
         conf = $ts.dut.call "mesa_port_conf_get", $ts.dut.p[idx]
         conf["speed"] = "MESA_SPEED_1G"
