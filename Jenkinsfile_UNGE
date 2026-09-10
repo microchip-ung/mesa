@@ -209,7 +209,7 @@ pipeline {
                                 container('pod-mesa-build') {
                                     unstash name: "src"
                                     sh "tar -xf ws.tar && rm ws.tar"
-                                    sh "./.cmake/create_cmake_project.rb -vfnp arm64 arm64"
+                                    sh "./.cmake/create_cmake_project.rb --internal -vfnp arm64 arm64"
                                     stash name: "bin-arm64", includes: "arm64.tar,build-arm64/cmake_target_db*.txt,bsp-spdx/**"
                                 }
                             }
@@ -245,7 +245,7 @@ pipeline {
                         container('pod-mesa-build') {
                             unstash name: "src"
                             sh "tar -xf ws.tar && rm ws.tar"
-                            sh "./.cmake/create_cmake_project.rb -vfnp arm arm"
+                            sh "./.cmake/create_cmake_project.rb --internal -vfnp arm arm"
                             stash name: "bin-arm", includes: "arm.tar,build-arm/cmake_target_db*.txt,bsp-spdx/**"
                         }
                     }
@@ -256,7 +256,7 @@ pipeline {
                         container('pod-mesa-build') {
                             unstash name: "src"
                             sh "tar -xf ws.tar && rm ws.tar"
-                            sh "./.cmake/create_cmake_project.rb -vfnp mipsel mipsel"
+                            sh "./.cmake/create_cmake_project.rb --internal -vfnp mipsel mipsel"
                             stash name: "bin-mipsel", includes: "mipsel.tar,build-mipsel/cmake_target_db*.txt,bsp-spdx/**"
                         }
                     }
@@ -278,7 +278,7 @@ pipeline {
                                 .cmake/source-prepare.rb ws
                             """
                             sh "tar -xf ws.tar && rm ws.tar"
-                            sh "./.cmake/create_cmake_project.rb -vfnb arm arm"
+                            sh "./.cmake/create_cmake_project.rb --internal -vfnb arm arm"
                             stash name: "bin-hallberg", includes: "arm/mesa/demo/armv7_lan932x_fpga.itb"
                         }
                     }
