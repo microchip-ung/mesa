@@ -343,6 +343,19 @@ out:
     return rc;
 }
 
+mepa_rc lan866x_sqi_read(mepa_device_t *dev, uint32_t *const value)
+{
+    mepa_rc rc;
+
+    MEPA_ENTER(dev);
+
+    rc = lan866x_phy_sqi_read(dev, value);
+
+    MEPA_EXIT(dev);
+
+    return rc;
+}
+
 mepa_drivers_t mepa_lan866x_driver_init(void)
 {
     mepa_drivers_t result;
@@ -368,6 +381,7 @@ mepa_drivers_t mepa_lan866x_driver_init(void)
             .mepa_driver_capability         = lan866x_capability,
             .mepa_driver_phy_info_get       = lan866x_info_get,
             .mepa_driver_debug_info_dump    = lan866x_debug_info,
+            .mepa_driver_sqi_read           = lan866x_sqi_read,
             .mepa_t1s                       = &lan866x_t1s_driver,
         },
     };

@@ -44,5 +44,6 @@ mepa_rc lan866x_mmd_reg_write(mepa_device_t *const dev, uint8_t const devaddr, u
 mepa_rc lan866x_phy_conf_set(mepa_device_t *dev, const mepa_conf_t *config);
 mepa_rc lan866x_get_link_status(mepa_device_t *const dev, mepa_status_t *const status);
 mepa_rc lan866x_phy_t1s_set_plca_config(struct mepa_device *dev, const mepa_t1s_plca_cfg_t cfg);
+mepa_rc lan866x_phy_sqi_read(mepa_device_t *dev, uint32_t *const value);
 
 #endif //LAN866X_PRIVATE_H

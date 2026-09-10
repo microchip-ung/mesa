@@ -74,4 +74,24 @@
 #define LAN866X_OUI(x, y)                   (((x) << 2U) & 0x0003FFFCU) | (((y) & 0x0000FC00U) << 18U)
 
 
+/* Vendor Registers */
+#define LAN866X_DCQ_SQI_REG                             (uint16_t)0xCC03U
+#define LAN866X_DCQ_SQI_UPDATE                          BIT(15)
+#define LAN866X_DCQ_SQI_MASK                            (0x07U)
+#define LAN866X_DCQ_SQI_VALUE(x)                        ((x) & LAN866X_DCQ_SQI_MASK)
+
+#define LAN866X_DCQ_SQI_PLUS_REG                        (uint16_t)0xCC04U
+#define LAN866X_DCQ_SQI_PLUS_UPDATE                     BIT(15)
+#define LAN866X_DCQ_SQI_PLUS_MASK                       (0x1FU << 3U)
+#define LAN866X_DCQ_SQI_PLUS_VALUE(x)                   (((x) >> 3U) & 0x1FU)
+
+#define LAN866X_OASQI_JITTER_CONTROL0_REG               (uint16_t)0xCD1CU
+#define LAN866X_SQI_STATISTIC_AUTO_MODE                 BIT(8)
+#define LAN866X_SQI_JITTER_CAL_PERIOD_MASK              (0x03U << 6U)
+#define LAN866X_SQI_JITTER_CAL_PERIOD(x)                (((x) & 0x03U) << 6U)
+#define LAN866X_SQI_SCR_SEL_MASK                        (0x07U << 3U)
+#define LAN866X_SQI_SCR_SEL(x)                          (((x) & 0x07U) << 3U)
+#define LAN866X_SQI_STATISTIC_AUTO                      BIT(1)
+#define LAN866X_SQI_STATISTIC_EN                        BIT(0)
+
 #endif // LAN866X_REGISTERS_H

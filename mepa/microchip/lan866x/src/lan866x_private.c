@@ -165,3 +165,56 @@ mepa_rc lan866x_phy_t1s_set_plca_config(struct mepa_device *dev,
 error:
     return rc;
 }
+
+mepa_rc lan866x_phy_sqi_read(mepa_device_t *dev, uint32_t *const value)
+{
+    mepa_rc rc;
+    mepa_status_t link;
+    uint16_t val, count = 0;
+    phy_data_t *data = (phy_data_t *)dev->data;
+
+    if (value == NULL) {
+        return MEPA_RC_ERR_PARM;
+    }
+
+    MEPA_RC_GOTO(rc, lan866x_get_link_status(dev, &link));
+
+    if (!data->conf.admin.enable || !link.link) {
+        return MEPA_RC_ERROR;
+    }
+
+    MEPA_RC_GOTO(rc, lan866x_mmd_reg_read(dev, PHY_VENDOR, LAN866X_OASQI_JITTER_CONTROL0_REG, &val));
+
+    val &= ~(LAN866X_SQI_STATISTIC_EN | LAN866X_SQI_STATISTIC_AUTO_MODE | LAN866X_SQI_STATISTIC_AUTO);
+    MEPA_RC_GOTO(rc, lan866x_mmd_reg_write(dev, PHY_VENDOR, LAN866X_OASQI_JITTER_CONTROL0_REG, val));
+
+    val |= LAN866X_SQI_STATISTIC_AUTO_MODE;
+    MEPA_RC_GOTO(rc, lan866x_mmd_reg_write(dev, PHY_VENDOR, LAN866X_OASQI_JITTER_CONTROL0_REG, val));
+
+    val |= LAN866X_SQI_STATISTIC_AUTO;
+    MEPA_RC_GOTO(rc, lan866x_mmd_reg_write(dev, PHY_VENDOR, LAN866X_OASQI_JITTER_CONTROL0_REG, val));
+
+    val |= LAN866X_SQI_STATISTIC_EN;
+    MEPA_RC_GOTO(rc, lan866x_mmd_reg_write(dev, PHY_VENDOR, LAN866X_OASQI_JITTER_CONTROL0_REG, val));
+
+    /* Wait for SQI measurement to complete by polling DCQ_SQI_PLUS_UPDATE */
+    do {
+        MEPA_RC_GOTO(rc, lan866x_mmd_reg_read(dev, PHY_VENDOR, LAN866X_DCQ_SQI_PLUS_REG, &val));
+        if ((val & LAN866X_DCQ_SQI_PLUS_UPDATE) != 0) {
+            break;
+        }
+        MEPA_MSLEEP(10);
+    } while (++count < 100U);
+
+    if (count >= 100U) {
+        T_D(MEPA_TRACE_GRP_GEN, "SQI: timeout waiting for update");
+        return MEPA_RC_ERROR;
+    }
+
+    MEPA_RC_GOTO(rc, lan866x_mmd_reg_read(dev, PHY_VENDOR, LAN866X_DCQ_SQI_REG, &val));
+
+    *value = LAN866X_DCQ_SQI_VALUE(val);
+
+error:
+    return rc;
+}
