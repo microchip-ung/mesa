@@ -147,6 +147,18 @@ cmake-targets:
   - id: cmake-target-vsc7558TSN_static
     name: vsc7558TSN_static
     spdx-id: SPDXRef-mesa-api
+  - id: cmake-target-lan932x_fpga_static
+    name: lan932x_fpga_static
+    spdx-id: SPDXRef-mesa-api
+  - id: cmake-target-lan932x_fpga_lm_static
+    name: lan932x_fpga_lm_static
+    spdx-id: SPDXRef-mesa-api
+  - id: cmake-target-lan932x_static
+    name: lan932x_static
+    spdx-id: SPDXRef-mesa-api
+  - id: cmake-target-lan932x_lm_static
+    name: lan932x_lm_static
+    spdx-id: SPDXRef-mesa-api
 
 spdx-elements:
   - id: SPDXRef-mesa-api
