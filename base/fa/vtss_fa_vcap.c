@@ -4861,6 +4861,7 @@ vtss_rc vtss_cil_vcap_hace_add(struct vtss_state_s     *vtss_state,
             e->rng = prl->rng;
             e->mask[0] = prl->mask[0];
             e->mask[1] = prl->mask[1];
+            e->mask[2] = prl->mask[2];
             VTSS_RC(vtss_vcap_add(vtss_state, obj, user, id, id_next, &data, FALSE));
             id_next = id;
         } else {
