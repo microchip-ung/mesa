@@ -565,6 +565,22 @@ def basic_rootfs install_dir
     end
 end
 
+def overlay_rootfs install_dir
+    sys "rm -rf #{install_dir}"
+    sys "mkdir -p #{install_dir}"
+
+    $o[:install].each do |i|
+        install i, install_dir
+    end
+
+    $o[:symlink].each do |l|
+        if l =~ /(.*)@(.*)/
+            sys "mkdir -p #{install_dir}/#{File.dirname($2)}"
+            sys "ln -sf #{$1} #{install_dir}/#{$2}"
+        end
+    end
+end
+
 case $o[:type]
 when "fit"
     # This is a simple DTB with a kernel, DT(s) and rootfs
@@ -641,6 +657,25 @@ when "mfi"
     c += " --soc-no #{$m[:chipno]} ${MFI_CHIPNO}"
 
     sys c
+when "tar.gz"
+    # Just the MESA demo payload: the executables, the shared libraries they
+    # need, the overlay files and the symlinks. Nothing from the BSP rootfs, no
+    # kernel and no DT. Meant to be unpacked on an already running target:
+    #
+    #   tar -C / -xzf <name>.tar.gz
+    #
+    install_dir = "install_#{$o[:name]}_tar"
+    sys "rm -f #{$o[:name]}.tar.gz"
+    overlay_rootfs install_dir
+    # Only archive the files, not the directories holding them: unpacking must
+    # not change the mode of /usr, /etc, ... on the target (tar creates any
+    # missing parent itself). --owner/--group/--numeric-owner make the content
+    # land as root:root and --mode=go-w keeps it independent of the builders
+    # umask, no matter who did the build.
+    sys "find #{install_dir} ! -type d -printf './%P\\0' | " +
+        "tar -C #{install_dir} --null -T - -czf #{$o[:name]}.tar.gz " +
+        "--owner=0 --group=0 --numeric-owner --mode=go-w"
+
 else
     raise "Image type: #{$o[:type]} not supported"
 

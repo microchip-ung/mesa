@@ -166,9 +166,12 @@ macro(IMG_TARGET)
         set(KERNEL "${RELOCATED_HOST_DIR}/../mscc-linux-kernel.bin.gz")
     endif()
 
-    option(IMG_${A_NAME}_${A_TYPE} "Build the MESA DEMO firmware image for ${A_MESA}/${A_MEBA}" OFF)
+    # A_TYPE goes into a variable name, so it must not contain a '.' (tar.gz)
+    string(REPLACE "." "_" A_TYPE_VAR "${A_TYPE}")
+
+    option(IMG_${A_NAME}_${A_TYPE_VAR} "Build the MESA DEMO firmware image for ${A_MESA}/${A_MEBA}" OFF)
     if (${BUILD_MESA_IMG_ALL} OR ${BUILD_ALL})
-        set(IMG_${A_NAME}_${A_TYPE} ON CACHE BOOL "" FORCE)
+        set(IMG_${A_NAME}_${A_TYPE_VAR} ON CACHE BOOL "" FORCE)
     endif()
 
     # Building up the imggen.rb command
@@ -216,7 +219,7 @@ macro(IMG_TARGET)
     # Make sure the 'init' program is installed, even though it is not always needed
     list(APPEND EXECUTABLES init)
 
-    if (IMG_${A_NAME}_${A_TYPE})
+    if (IMG_${A_NAME}_${A_TYPE_VAR})
         if (${A_TYPE} STREQUAL "fit")
             add_custom_command(
                 OUTPUT ${A_NAME}.itb
@@ -252,6 +255,17 @@ macro(IMG_TARGET)
                 COMMAND touch ${CMAKE_CURRENT_SOURCE_DIR}/imggen.rb
             )
             add_custom_target(${A_NAME}_mfi ALL DEPENDS ${A_NAME}.mfi)
+
+        elseif (${A_TYPE} STREQUAL "tar.gz")
+            # Only the demo payload, to be unpacked on an already running
+            # target. No kernel and no DT, hence no ${KERNEL} dependency.
+            add_custom_command(
+                OUTPUT ${A_NAME}.tar.gz
+                DEPENDS ${EXECUTABLES} ${SOLIBS} ${CMAKE_CURRENT_SOURCE_DIR}/imggen.rb
+                COMMAND ${CMAKE_COMMAND} -E env "PATH=\"${RELOCATED_HOST_DIR}/bin:${RELOCATED_HOST_DIR}/sbin:$ENV{PATH}\"" ${cmd} -t tar.gz
+                COMMAND touch ${CMAKE_CURRENT_SOURCE_DIR}/imggen.rb
+            )
+            add_custom_target(${A_NAME}_targz ALL DEPENDS ${A_NAME}.tar.gz)
 
         endif()
     endif()
@@ -363,22 +377,23 @@ elseif(CMAKE_SYSTEM_PROCESSOR STREQUAL "armv7l")
         IMG_TARGET(NAME armv7_lan9662     TYPE ext4   APP app_lan966x         MACHINE lan966x)
     endif ()
 
-    IMG_TARGET(NAME armv7_lan966x                 TYPE ext4   APP app_lan966x         MACHINE lan966x)
-    IMG_TARGET(NAME armv7_lan966x_lm              TYPE fit    APP app_lan966x_lm      MACHINE lan966x)
-    IMG_TARGET(NAME armv7_lan969x_lan966x         TYPE fit    APP app_lan969x         MACHINE lan966x)
-    IMG_TARGET(NAME armv7_lan966x_lan966x         TYPE fit    APP app_lan966x         MACHINE lan966x)
-    IMG_TARGET(NAME armv7_vsc7428_lan966x         TYPE fit    APP app_vsc7428         MACHINE lan966x)
-    IMG_TARGET(NAME armv7_vsc7429_lan966x         TYPE fit    APP app_vsc7429         MACHINE lan966x)
-    IMG_TARGET(NAME armv7_vsc7468_lan966x         TYPE fit    APP app_vsc7468         MACHINE lan966x)
-    IMG_TARGET(NAME armv7_vsc7449_lan966x         TYPE fit    APP app_vsc7449         MACHINE lan966x)
-    IMG_TARGET(NAME armv7_vsc7436_lan966x         TYPE fit    APP app_vsc7436         MACHINE lan966x)
-    IMG_TARGET(NAME armv7_vsc7437_lan966x         TYPE fit    APP app_vsc7437         MACHINE lan966x)
-    IMG_TARGET(NAME armv7_vsc7438_lan966x         TYPE fit    APP app_vsc7438         MACHINE lan966x)
-    IMG_TARGET(NAME armv7_vsc7514_lan966x         TYPE fit    APP app_vsc7514         MACHINE lan966x)
-    IMG_TARGET(NAME armv7_vsc7512_lan966x         TYPE fit    APP app_vsc7512         MACHINE lan966x)
-    IMG_TARGET(NAME armv7_vsc7558TSN_lan966x      TYPE fit    APP app_vsc7558TSN      MACHINE lan966x)
-    IMG_TARGET(NAME armv7_lan932x                 TYPE fit    APP app_lan932x         MACHINE lan932x_on_lan966x)
-    IMG_TARGET(NAME armv7_lan932x_fpga            TYPE fit    APP app_lan932x_fpga    MACHINE lan932x_on_lan966x)
+    IMG_TARGET(NAME armv7_lan966x                 TYPE ext4    APP app_lan966x         MACHINE lan966x)
+    IMG_TARGET(NAME armv7_lan966x_lm              TYPE fit     APP app_lan966x_lm      MACHINE lan966x)
+    IMG_TARGET(NAME armv7_lan969x_lan966x         TYPE fit     APP app_lan969x         MACHINE lan966x)
+    IMG_TARGET(NAME armv7_lan966x_lan966x         TYPE fit     APP app_lan966x         MACHINE lan966x)
+    IMG_TARGET(NAME armv7_vsc7428_lan966x         TYPE fit     APP app_vsc7428         MACHINE lan966x)
+    IMG_TARGET(NAME armv7_vsc7429_lan966x         TYPE fit     APP app_vsc7429         MACHINE lan966x)
+    IMG_TARGET(NAME armv7_vsc7468_lan966x         TYPE fit     APP app_vsc7468         MACHINE lan966x)
+    IMG_TARGET(NAME armv7_vsc7449_lan966x         TYPE fit     APP app_vsc7449         MACHINE lan966x)
+    IMG_TARGET(NAME armv7_vsc7436_lan966x         TYPE fit     APP app_vsc7436         MACHINE lan966x)
+    IMG_TARGET(NAME armv7_vsc7437_lan966x         TYPE fit     APP app_vsc7437         MACHINE lan966x)
+    IMG_TARGET(NAME armv7_vsc7438_lan966x         TYPE fit     APP app_vsc7438         MACHINE lan966x)
+    IMG_TARGET(NAME armv7_vsc7514_lan966x         TYPE fit     APP app_vsc7514         MACHINE lan966x)
+    IMG_TARGET(NAME armv7_vsc7512_lan966x         TYPE fit     APP app_vsc7512         MACHINE lan966x)
+    IMG_TARGET(NAME armv7_vsc7558TSN_lan966x      TYPE fit     APP app_vsc7558TSN      MACHINE lan966x)
+    IMG_TARGET(NAME armv7_lan932x                 TYPE fit     APP app_lan932x         MACHINE lan932x_on_lan966x)
+    IMG_TARGET(NAME armv7_lan932x_fpga            TYPE fit     APP app_lan932x_fpga    MACHINE lan932x_on_lan966x)
+    IMG_TARGET(NAME armv7_lan932x_overlay         TYPE tar.gz  APP app_lan932x_fpga    MACHINE lan932x_on_lan966x)
 
 endif()
 
