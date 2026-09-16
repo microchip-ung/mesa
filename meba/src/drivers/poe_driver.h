@@ -131,10 +131,15 @@ int meba_pd_i2c_adapter_open(const meba_poe_ctrl_inst_t *const inst,
  * \brief Open a socket for communication with the PoE controller
  *
  * \param filename       [IN] Filename for the socket
+ * \param max_attempts   [IN] Number of connect attempts, 5 seconds apart. Zero means keep
+ *                            trying forever, for use at board initialization where the
+ *                            controller process may not have created the socket yet.
  *
- * \return File descriptor for I2C driver
+ * \return File descriptor for the socket, or -1 if it could not be connected
  */
-int meba_pd_socket_adapter_open(const meba_poe_ctrl_inst_t *const inst, const char *filename);
+int meba_pd_socket_adapter_open(const meba_poe_ctrl_inst_t *const inst,
+                                const char                       *filename,
+                                uint32_t                          max_attempts);
 
 /**
  * \brief Initialize driver
@@ -155,7 +160,7 @@ int meba_pd_socket_adapter_open(const meba_poe_ctrl_inst_t *const inst, const ch
 void meba_pd69200_driver_init(meba_poe_ctrl_inst_t       *inst,
                               char const                 *driver_name,
                               int                         adapter_fd,
-                              const char                 *i2c_device,
+                              const char                 *adapter_path,
                               uint8_t                     i2c_addr,
                               meba_poe_ctrl_cap_t         capabilities,
                               meba_poe_port_properties_t *port_map,
@@ -184,7 +189,7 @@ void meba_pd69200_driver_init(meba_poe_ctrl_inst_t       *inst,
 void meba_pd_bt_driver_init(meba_poe_ctrl_inst_t       *inst,
                             char const                 *driver_name,
                             int                         adapter_fd,
-                            const char                 *i2c_device,
+                            const char                 *adapter_path,
                             uint8_t                     i2c_addr,
                             meba_poe_ctrl_cap_t         capabilities,
                             meba_poe_port_properties_t *port_map,

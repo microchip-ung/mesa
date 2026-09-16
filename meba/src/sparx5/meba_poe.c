@@ -32,6 +32,14 @@ i2c_config_t sparx5_gen7_i2c_config[] = {
     {"/dev/i2c-0", SPARX5_POE_GEN7_CONTROLLER_I2C_ADDRESS}
 };
 
+// IPC socket of the PoE controller process, used when the controller is embedded. The driver
+// keeps the path so it can reconnect if the process is restarted.
+#define POE_EMBEDDED_CONTROLLER_SOCKET "/tmp/poe_socket_ipc"
+
+// Wait for the socket at board initialization: the controller process may not have created
+// it yet.
+#define POE_EMBEDDED_CONNECT_FOREVER 0
+
 void set_sparx_parameters(meba_poe_firmware_type_t poe_type)
 {
     // poe firmware type - TYPE_PREBT , GEN6_BT
@@ -294,8 +302,9 @@ mesa_rc meba_poe_sparx5_pcb135_system_initialize(meba_inst_t             inst,
         if (tPoe_init_params->poe_controller_embedded) {
             meba_pd_bt_driver_init(&pd_system.controllers[0], "ap77010",
                                    meba_pd_socket_adapter_open(&pd_system.controllers[0],
-                                                               "/tmp/poe_socket_ipc"),
-                                   "", 0,
+                                                               POE_EMBEDDED_CONTROLLER_SOCKET,
+                                                               POE_EMBEDDED_CONNECT_FOREVER),
+                                   POE_EMBEDDED_CONTROLLER_SOCKET, 0,
                                    MEBA_POE_CTRL_CAP_POWER_MANAGEMENT |
                                        MEBA_POE_CTRL_INTERRUPTIBLE_POWER |
                                        MEBA_POE_CTRL_PD_AUTO_CLASS_REQUEST | MEBA_POE_CTRL_EMBEDDED,
@@ -626,8 +635,9 @@ mesa_rc meba_poe_laguna_pcb8398_system_initialize(meba_inst_t             inst,
         if (tPoe_init_params->poe_controller_embedded) {
             meba_pd_bt_driver_init(&pd_system.controllers[0], "ap77010",
                                    meba_pd_socket_adapter_open(&pd_system.controllers[0],
-                                                               "/tmp/poe_socket_ipc"),
-                                   "", 0,
+                                                               POE_EMBEDDED_CONTROLLER_SOCKET,
+                                                               POE_EMBEDDED_CONNECT_FOREVER),
+                                   POE_EMBEDDED_CONTROLLER_SOCKET, 0,
                                    MEBA_POE_CTRL_CAP_POWER_MANAGEMENT |
                                        MEBA_POE_CTRL_INTERRUPTIBLE_POWER |
                                        MEBA_POE_CTRL_PD_AUTO_CLASS_REQUEST | MEBA_POE_CTRL_EMBEDDED,

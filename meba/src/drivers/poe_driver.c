@@ -635,10 +635,14 @@ typedef struct {
     int iFF_byte_counter; // no i2c response
     int i00_byte_counter; // poe data buffer empty
 
-    char    i2c_device[64]; // I2C device path for bus recovery (e.g. "/dev/i2c-0")
-    uint8_t i2c_addr;       // I2C slave address for bus recovery
+    // Transport to the PoE controller, kept so it can be reopened after a failure. The path
+    // is an I2C device node (e.g. "/dev/i2c-0"), or the IPC socket of the controller
+    // process when the controller is embedded.
+    char    adapter_path[64];
+    uint8_t i2c_addr; // I2C slave address, unused for an embedded controller
 
-    int i2c_consecutive_tx_errors; // consecutive write failures; recovery triggers at 10
+    int         adapter_consecutive_errors; // consecutive transport errors, both directions
+    mesa_bool_t adapter_unreachable;        // set once the controller stopped answering
 } poe_driver_private_t;
 
 uint8_t prod_class_error_selection[4][2] = {
@@ -779,18 +783,51 @@ int meba_pd_i2c_adapter_open(const meba_poe_ctrl_inst_t *const inst,
  * \brief Open a socket for communication with the PoE controller
  *
  * \param filename       [IN] Filename for the socket
+ * \param max_attempts   [IN] Number of connect attempts, 5 seconds apart. Zero means keep
+ *                            trying forever, which is what the board initialization wants:
+ *                            the controller process may not have created the socket yet.
+ *                            A reconnect after a failure passes a bound instead, so that it
+ *                            cannot block the PoE thread.
  *
- * \return File descriptor for I2C driver
+ * \return File descriptor for the socket, or -1 if it could not be connected
  */
-int meba_pd_socket_adapter_open(const meba_poe_ctrl_inst_t *const inst, const char *filename)
+int meba_pd_socket_adapter_open(const meba_poe_ctrl_inst_t *const inst,
+                                const char                       *filename,
+                                uint32_t                          max_attempts)
 {
     struct sockaddr_un remote;
+
+    if ((filename == NULL) || (filename[0] == 0)) {
+        DEBUG(inst, MEBA_TRACE_LVL_ERROR, "No socket path for PoE controller");
+        return -1;
+    }
+
+    memset(&remote, 0, sizeof(remote));
     remote.sun_family = AF_UNIX;
     strncpy(remote.sun_path, filename, sizeof(remote.sun_path) - 1);
+
     int s = socket(AF_UNIX, SOCK_STREAM, 0); // create socket
-    while (connect(s, (struct sockaddr *)&remote, sizeof(remote)) < 0) {
-        DEBUG(inst, MEBA_TRACE_LVL_ERROR, "Cannot open socket to PoE controller: %s",
+    if (s < 0) {
+        DEBUG(inst, MEBA_TRACE_LVL_ERROR, "Cannot create socket for PoE controller: %s",
               strerror(errno));
+        return -1;
+    }
+
+    for (uint32_t attempt = 1; connect(s, (struct sockaddr *)&remote, sizeof(remote)) < 0;
+         attempt++) {
+        if ((max_attempts != 0) && (attempt >= max_attempts)) {
+            DEBUG(inst, MEBA_TRACE_LVL_WARNING,
+                  "Cannot open socket to PoE controller after %u attempt(s): %s", attempt,
+                  strerror(errno));
+            close(s);
+            return -1;
+        }
+
+        // Only the first attempt is reported as an error: an error level trace costs a
+        // syslog flash write, a crash file write and a thread backtrace, so repeating it
+        // every 5 seconds would be worse than the condition it reports.
+        DEBUG(inst, (attempt == 1) ? MEBA_TRACE_LVL_ERROR : MEBA_TRACE_LVL_DEBUG,
+              "Cannot open socket to PoE controller: %s", strerror(errno));
         sleep(5);
     }
 
@@ -802,21 +839,150 @@ int meba_pd_socket_adapter_open(const meba_poe_ctrl_inst_t *const inst, const ch
     return s;
 }
 
+// Number of connect attempts when reconnecting to an embedded PoE controller. The
+// application polls the controller every few seconds, so there is no reason to wait here:
+// if the controller process is restarting, the next poll reconnects.
+#define POE_ADAPTER_RECONNECT_ATTEMPTS 1
+
+// Number of consecutive transport errors before the transport is reopened. A single
+// transient error does not justify a reset which disrupts all ongoing PoE traffic.
+#define POE_ADAPTER_RECOVERY_THRESHOLD 10
+
+// Reopen the transport to the PoE controller, using the same kind of adapter the controller
+// was created with: the IPC socket of the controller process when it is embedded, the I2C
+// device node otherwise.
+//
+// returns: the new file descriptor, or -1 when the transport could not be reopened.
+static int poe_adapter_reopen(const meba_poe_ctrl_inst_t *const inst)
+{
+    poe_driver_private_t *private_data = (poe_driver_private_t *)(inst->private_data);
+    int                   new_fd;
+
+    if (inst->adapter_fd >= 0) {
+        close(inst->adapter_fd);
+    }
+
+    if (inst->capabilities & MEBA_POE_CTRL_EMBEDDED) {
+        new_fd = meba_pd_socket_adapter_open(inst, private_data->adapter_path,
+                                             POE_ADAPTER_RECONNECT_ATTEMPTS);
+    } else {
+        new_fd = meba_pd_i2c_adapter_open(inst, private_data->adapter_path, private_data->i2c_addr);
+    }
+
+    ((meba_poe_ctrl_inst_t *)inst)->adapter_fd = new_fd;
+    return new_fd;
+}
+
+// Report that the PoE controller cannot be reached. Only the transition into that state is
+// an error: the caller is reached on every poll, and an error level trace sets the front
+// error LED, writes the syslog to flash, writes the crash file and prints a thread
+// backtrace, so repeating it makes the switch unresponsive.
+static void poe_adapter_unreachable(const meba_poe_ctrl_inst_t *const inst, const char *reason)
+{
+    poe_driver_private_t *private_data = (poe_driver_private_t *)(inst->private_data);
+
+    if (private_data->adapter_unreachable) {
+        DEBUG(inst, MEBA_TRACE_LVL_DEBUG, "%s: still unreachable: %s", inst->adapter_name, reason);
+        return;
+    }
+
+    private_data->adapter_unreachable = true;
+    DEBUG(inst, MEBA_TRACE_LVL_ERROR, "%s: PoE controller unreachable: %s", inst->adapter_name,
+          reason);
+}
+
+// Note that the transport is working, clearing any failure state. Reported once, so that the
+// log says when the controller came back.
+static void poe_adapter_comm_ok(const meba_poe_ctrl_inst_t *const inst)
+{
+    poe_driver_private_t *private_data = (poe_driver_private_t *)(inst->private_data);
+
+    private_data->adapter_consecutive_errors = 0;
+
+    if (private_data->adapter_unreachable) {
+        private_data->adapter_unreachable = false;
+        DEBUG(inst, MEBA_TRACE_LVL_WARNING, "%s: PoE controller is answering again",
+              inst->adapter_name);
+    }
+}
+
+// Send a message to the PoE controller over whichever transport it uses.
+//
+// An embedded controller is reached through a socket, where MSG_NOSIGNAL matters: if its
+// process died, a plain write() raises SIGPIPE, whose default action terminates the
+// application before the transport can be reopened. With MSG_NOSIGNAL the same condition
+// arrives as EPIPE and can be recovered from. An I2C device node never raises it.
+//
+// returns: the number of bytes accepted, or -1 with errno set.
+static ssize_t poe_adapter_write(const meba_poe_ctrl_inst_t *const inst, uint8_t *data, char size)
+{
+    if (inst->capabilities & MEBA_POE_CTRL_EMBEDDED) {
+        return send(inst->adapter_fd, data, size, MSG_NOSIGNAL);
+    }
+
+    return write(inst->adapter_fd, data, size);
+}
+
+// Report which PoE configuration is in use, once per controller at startup. Which controller
+// family and which transport are in play is the first thing needed when reading a PoE report,
+// and afterwards it can only be guessed from the adapter name in each trace line.
+static void poe_log_running_configuration(const meba_poe_ctrl_inst_t *const inst)
+{
+    poe_driver_private_t *private_data = (poe_driver_private_t *)(inst->private_data);
+    const char           *firmware;
+
+    switch (private_data->tPoE_parameters.eMeba_poe_firmware_type) {
+    case MEBA_FIRMWARE_TYPE_PREBT:   firmware = "preBT"; break;
+    case MEBA_FIRMWARE_TYPE_GEN6_BT: firmware = "gen6 BT"; break;
+    case MEBA_FIRMWARE_TYPE_GEN7_BT: firmware = "gen7 BT"; break;
+    default:                         firmware = "unknown"; break;
+    }
+
+    if (inst->capabilities & MEBA_POE_CTRL_EMBEDDED) {
+        DEBUG(inst, MEBA_TRACE_LVL_INFO,
+              "PoE configuration: %s firmware, embedded controller, socket %s, %u ports, fd=%d",
+              firmware, private_data->adapter_path, inst->port_poe_length, inst->adapter_fd);
+    } else {
+        DEBUG(inst, MEBA_TRACE_LVL_INFO,
+              "PoE configuration: %s firmware, dedicated MCU, i2c %s addr 0x%02X, %u ports, fd=%d",
+              firmware, private_data->adapter_path, private_data->i2c_addr, inst->port_poe_length,
+              inst->adapter_fd);
+    }
+}
+
+// Trace level for a repeated transport failure: detailed while the controller is believed to
+// be alive, quiet once it has been reported as unreachable.
+static meba_trace_level_t poe_adapter_failure_lvl(const meba_poe_ctrl_inst_t *const inst)
+{
+    poe_driver_private_t *private_data = (poe_driver_private_t *)(inst->private_data);
+
+    return private_data->adapter_unreachable ? MEBA_TRACE_LVL_DEBUG : MEBA_TRACE_LVL_WARNING;
+}
+
 // Function for reading data from the MicroSemi micro-controller.
 // IN/OUT : Data - Pointer to where to put the read data
 // IN     : Size - Number of bytes to read.
 static mesa_rc pd_rd(const meba_poe_ctrl_inst_t *const inst, uint8_t *data, uint8_t size)
 {
-    char buf[size * 3 + 1];
+    char                  buf[size * 3 + 1];
+    poe_driver_private_t *private_data = (poe_driver_private_t *)(inst->private_data);
+
     memset(data, 0, size);
     int cnt = read(inst->adapter_fd, data, size);
     DEBUG(inst, MEBA_TRACE_LVL_NOISE, "%s: Read(%d/%d)  %s ", inst->adapter_name, size, cnt,
           print_as_hex_string(data, size, buf, sizeof(buf)));
 
     if (cnt == size) {
+        poe_adapter_comm_ok(inst);
         return MESA_RC_OK;
     } else {
-        DEBUG(inst, MEBA_TRACE_LVL_WARNING, "RX error, reuested=%d , actual =%d", size, cnt);
+        // Reads share the transport with writes, so let them count towards the failure
+        // streak. Reopening is left to pd_wr(): a read runs inside a retry loop, where
+        // replacing the file descriptor under the caller would be surprising.
+        private_data->adapter_consecutive_errors++;
+
+        DEBUG(inst, poe_adapter_failure_lvl(inst), "RX error, requested=%d , actual =%d", size,
+              cnt);
         return MESA_RC_ERROR;
     }
 }
@@ -857,90 +1023,103 @@ static mesa_rc pd_wr(const meba_poe_ctrl_inst_t *const inst,
                      char                              size,
                      char                             *data_description)
 {
-    char buf[size * 3 + 1];
-    int  cnt = write(inst->adapter_fd, data, size);
+    char                  buf[size * 3 + 1];
+    poe_driver_private_t *private_data = (poe_driver_private_t *)(inst->private_data);
+
+    // A previous failure left the transport closed. Reopening it here is what lets a
+    // controller that comes back be picked up on one of the following polls, instead of
+    // staying unreachable until the switch is restarted.
+    if (inst->adapter_fd < 0) {
+        if (poe_adapter_reopen(inst) < 0) {
+            poe_adapter_unreachable(inst, "the transport is closed and cannot be reopened");
+            return MESA_RC_ERROR;
+        }
+
+        DEBUG(inst, MEBA_TRACE_LVL_WARNING, "%s: transport to PoE controller reopened",
+              inst->adapter_name);
+    }
+
+    int cnt = poe_adapter_write(inst, data, size);
     DEBUG(inst, MEBA_TRACE_LVL_DEBUG, "%s: %s Wrote(%d/%d) %s ", inst->adapter_name,
           data_description, size, cnt, print_as_hex_string(data, size, buf, sizeof(buf)));
 
-    poe_driver_private_t *private_data = (poe_driver_private_t *)(inst->private_data);
-
     if (cnt == size) {
-        private_data->i2c_consecutive_tx_errors = 0; // success — reset streak
+        poe_adapter_comm_ok(inst);
         return MESA_RC_OK;
     }
 
-    // Write failed — capture errno before any other call clears it
+    // Write failed - capture errno before any other call clears it
     int write_errno = errno;
     private_data->status.global.i2c_tx_error_counter++;
-    private_data->i2c_consecutive_tx_errors++;
+    private_data->adapter_consecutive_errors++;
 
-#define I2C_RECOVERY_THRESHOLD 10
-
-    DEBUG(inst, MEBA_TRACE_LVL_WARNING,
+    DEBUG(inst, poe_adapter_failure_lvl(inst),
           "%s: %s write failed cnt=%d/%d errno=%d (%s) TxErrCnt=%u ConsecErr=%d/%d",
           inst->adapter_name, data_description, cnt, size, write_errno, strerror(write_errno),
-          private_data->status.global.i2c_tx_error_counter, private_data->i2c_consecutive_tx_errors,
-          I2C_RECOVERY_THRESHOLD);
+          private_data->status.global.i2c_tx_error_counter,
+          private_data->adapter_consecutive_errors, POE_ADAPTER_RECOVERY_THRESHOLD);
 
-    // Only attempt recovery after 10 consecutive failures — a single transient
-    // error does not justify a bus reset which disrupts all ongoing PoE traffic.
-    if (private_data->i2c_consecutive_tx_errors < I2C_RECOVERY_THRESHOLD) {
+    if (private_data->adapter_consecutive_errors < POE_ADAPTER_RECOVERY_THRESHOLD) {
         return MESA_RC_ERROR;
     }
 
-    DEBUG(inst, MEBA_TRACE_LVL_WARNING,
-          "%s: %d consecutive write failures reached — attempting I2C bus recovery",
-          inst->adapter_name, I2C_RECOVERY_THRESHOLD);
+    DEBUG(inst, poe_adapter_failure_lvl(inst),
+          "%s: %d consecutive transport errors reached - reopening the transport",
+          inst->adapter_name, POE_ADAPTER_RECOVERY_THRESHOLD);
 
-    private_data->i2c_consecutive_tx_errors = 0; // reset before recovery attempt
+    private_data->adapter_consecutive_errors = 0; // reset before recovery attempt
 
-    // Recover: close and reopen the I2C adapter to unstick a hung bus.
-    close(inst->adapter_fd);
-    int new_fd = meba_pd_i2c_adapter_open(inst, private_data->i2c_device, private_data->i2c_addr);
-    ((meba_poe_ctrl_inst_t *)inst)->adapter_fd = new_fd;
-
+    // Recover: reopen the transport, which unsticks a hung I2C bus or reconnects to the
+    // controller process.
+    int new_fd = poe_adapter_reopen(inst);
     if (new_fd < 0) {
-        DEBUG(inst, MEBA_TRACE_LVL_ERROR, "%s: I2C recovery reopen failed errno=%d (%s)",
-              inst->adapter_name, errno, strerror(errno));
+        poe_adapter_unreachable(inst, "reopening the transport failed");
         return MESA_RC_ERROR;
     }
 
     // Retry the write once after recovery
-    cnt = write(new_fd, data, size);
+    cnt = poe_adapter_write(inst, data, size);
     if (cnt == size) {
-        DEBUG(inst, MEBA_TRACE_LVL_WARNING, "%s: %s write succeeded after I2C bus recovery",
+        DEBUG(inst, MEBA_TRACE_LVL_WARNING, "%s: %s write succeeded after reopening the transport",
               inst->adapter_name, data_description);
+        poe_adapter_comm_ok(inst);
         return MESA_RC_OK;
     }
 
-    // Stage 2: soft I2C recovery was not enough — perform a hardware GPIO reset.
-    DEBUG(inst, MEBA_TRACE_LVL_ERROR,
-          "%s: %s write still failed after I2C recovery cnt=%d/%d errno=%d (%s) — attempting PoE MCU GPIO reset",
-          inst->adapter_name, data_description, cnt, size, errno, strerror(errno));
-
-    meba_poe_io_reset(inst); // asserts reset GPIO, waits 5s, releases — MCU is now rebooting
-
-    // Reopen the fd after the MCU has rebooted
-    close(((meba_poe_ctrl_inst_t *)inst)->adapter_fd);
-    new_fd = meba_pd_i2c_adapter_open(inst, private_data->i2c_device, private_data->i2c_addr);
-    ((meba_poe_ctrl_inst_t *)inst)->adapter_fd = new_fd;
-
-    if (new_fd < 0) {
-        DEBUG(inst, MEBA_TRACE_LVL_ERROR, "%s: I2C reopen after GPIO reset failed errno=%d (%s)",
-              inst->adapter_name, errno, strerror(errno));
+    // An embedded controller is reached through a process on this host, so there is no bus to
+    // unstick and no MCU of ours to reset. Its process is supervised separately, and the
+    // reconnect above is retried on the following polls.
+    if (inst->capabilities & MEBA_POE_CTRL_EMBEDDED) {
+        poe_adapter_unreachable(inst, "writing failed after reconnecting to the controller");
         return MESA_RC_ERROR;
     }
 
-    cnt = write(new_fd, data, size);
+    // Stage 2: soft I2C recovery was not enough - perform a hardware GPIO reset.
+    DEBUG(inst, poe_adapter_failure_lvl(inst),
+          "%s: %s write still failed after I2C recovery cnt=%d/%d errno=%d (%s) - attempting PoE MCU GPIO reset",
+          inst->adapter_name, data_description, cnt, size, errno, strerror(errno));
+
+    meba_poe_io_reset(inst); // asserts reset GPIO, waits 5s, releases - MCU is now rebooting
+
+    // Reopen the fd after the MCU has rebooted
+    new_fd = poe_adapter_reopen(inst);
+    if (new_fd < 0) {
+        poe_adapter_unreachable(inst, "reopening the transport after the GPIO reset failed");
+        return MESA_RC_ERROR;
+    }
+
+    cnt = poe_adapter_write(inst, data, size);
     if (cnt == size) {
         DEBUG(inst, MEBA_TRACE_LVL_WARNING, "%s: %s write succeeded after PoE MCU GPIO reset",
               inst->adapter_name, data_description);
+        poe_adapter_comm_ok(inst);
         return MESA_RC_OK;
     }
 
-    DEBUG(inst, MEBA_TRACE_LVL_ERROR,
+    DEBUG(inst, poe_adapter_failure_lvl(inst),
           "%s: %s write failed even after GPIO reset cnt=%d/%d errno=%d (%s)", inst->adapter_name,
           data_description, cnt, size, errno, strerror(errno));
+    poe_adapter_unreachable(inst, "writing failed even after the PoE MCU GPIO reset");
     return MESA_RC_ERROR;
 }
 
@@ -6797,7 +6976,7 @@ uint8_t find_bt_pse_port_power_index(uint8_t port_mode_value, BOOL is_4p)
 void meba_pd69200_driver_init(meba_poe_ctrl_inst_t       *inst,
                               char const                 *adapter_name,
                               int                         adapter_fd,
-                              const char                 *i2c_device,
+                              const char                 *adapter_path,
                               uint8_t                     i2c_addr,
                               meba_poe_ctrl_cap_t         capabilities,
                               meba_poe_port_properties_t *port_map,
@@ -6845,8 +7024,8 @@ void meba_pd69200_driver_init(meba_poe_ctrl_inst_t       *inst,
     private_data->is_bt = false;
     private_data->debug = debug;
     private_data->tPoE_parameters = tMeba_poe_parameters;
-    snprintf(private_data->i2c_device, sizeof(private_data->i2c_device), "%s",
-             i2c_device ? i2c_device : "");
+    snprintf(private_data->adapter_path, sizeof(private_data->adapter_path), "%s",
+             adapter_path ? adapter_path : "");
     private_data->i2c_addr = i2c_addr;
     private_data->cfg.ports = malloc(sizeof(meba_poe_port_cfg_t) * port_map_length);
     private_data->cfg_POEMCU.ports = malloc(sizeof(meba_poe_port_cfg_t) * port_map_length);
@@ -6888,6 +7067,7 @@ void meba_pd69200_driver_init(meba_poe_ctrl_inst_t       *inst,
     inst->port_map_length = port_map_length;
     inst->psu_map = psu_map;
     inst->psu_map_length = psu_map_length;
+    poe_log_running_configuration(inst);
     DEBUG(inst, MEBA_TRACE_LVL_DEBUG, "%s Done", __FUNCTION__);
     return;
 }
@@ -7736,9 +7916,9 @@ char *get_bt_port_internal_status_description(uint8_t bt_port_status)
     case BT_0x47_OFF_Forced_power_crash_error:   return "0x47: Forced power crash_error";
     case BT_0x48_OFF_recovery_UDL:               return "0x48: recovery UDL";
     case BT_0x49_OFF_recovery_PG:                return "0x49: recovery PG";
-    case BT_0x4A_OFF_recovery_OVL:               return "0x43: recovery OVL";
-    case BT_0x4B_OFF_recovery_SC:                return "0x43: recovery SC";
-    case BT_0x4C_OFF_recovery_voltage_injection: return "0x43: recovery voltage injection";
+    case BT_0x4A_OFF_recovery_OVL:               return "0x4A: recovery OVL";
+    case BT_0x4B_OFF_recovery_SC:                return "0x4B: recovery SC";
+    case BT_0x4C_OFF_recovery_voltage_injection: return "0x4C: recovery voltage injection";
     case BT_0x80_ON_2P_Port_delivering_non_IEEE: return "0x80: 2P None IEEE";
     case BT_0x81_ON_2P_Port_delivering_IEEE:     return "0x81: 2P IEEE";
     case BT_0x82_ON_4P_Port_that_deliver_only_2_Pair_non_IEEE:
@@ -9058,7 +9238,7 @@ mesa_rc meba_poe_ctrl_pd_bt_chip_initialization(const meba_poe_ctrl_inst_t *cons
 void meba_pd_bt_driver_init(meba_poe_ctrl_inst_t       *inst,
                             char const                 *adapter_name,
                             int                         adapter_fd,
-                            const char                 *i2c_device,
+                            const char                 *adapter_path,
                             uint8_t                     i2c_addr,
                             meba_poe_ctrl_cap_t         capabilities,
                             meba_poe_port_properties_t *port_map,
@@ -9133,8 +9313,8 @@ void meba_pd_bt_driver_init(meba_poe_ctrl_inst_t       *inst,
     private_data->is_bt = true;
     private_data->debug = debug;
     private_data->tPoE_parameters = tMeba_poe_parameters;
-    snprintf(private_data->i2c_device, sizeof(private_data->i2c_device), "%s",
-             i2c_device ? i2c_device : "");
+    snprintf(private_data->adapter_path, sizeof(private_data->adapter_path), "%s",
+             adapter_path ? adapter_path : "");
     private_data->i2c_addr = i2c_addr;
     private_data->status.global.chip_state = MEBA_POE_CHIPSET_DETECTION;
 
@@ -9156,6 +9336,7 @@ void meba_pd_bt_driver_init(meba_poe_ctrl_inst_t       *inst,
     inst->port_map_length = port_map_length;
     inst->psu_map = psu_map;
     inst->psu_map_length = psu_map_length;
+    poe_log_running_configuration(inst);
     DEBUG(inst, MEBA_TRACE_LVL_DEBUG, "%s Done", __FUNCTION__);
 
     memset(poe_controller, 0, sizeof(poe_controller));
