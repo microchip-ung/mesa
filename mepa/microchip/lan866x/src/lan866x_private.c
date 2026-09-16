@@ -6,6 +6,7 @@
 
 #include <mepa_driver.h>
 #include <lan866x_registers.h>
+#include <lan8679_registers.h>
 #include <lan866x_private.h>
 
 // Private APIs
@@ -94,6 +95,29 @@ mepa_rc lan866x_mmd_reg_write(mepa_device_t *const dev, uint8_t const devaddr, u
         // misra_c_2023_rule_15_6_violation
         // taken care by > rc = MEPA_RC_ERROR;
     }
+
+error:
+    return rc;
+}
+
+mepa_rc lan866x_xrcv_clause22_read(struct mepa_device *dev, uint32_t address, uint16_t *const value)
+{
+    return lan866x_mmd_reg_read(dev, PHY_VENDOR, XRCV_OFST(address), value);
+}
+
+mepa_rc lan866x_xrcv_clause22_write(struct mepa_device *dev, uint32_t address, uint16_t const value)
+{
+    return lan866x_mmd_reg_write(dev, PHY_VENDOR, XRCV_OFST(address), value);
+}
+
+mepa_rc lan866x_xrcv_clause22_rmw(struct mepa_device *dev, uint32_t address, uint16_t const mask, uint16_t const value)
+{
+    mepa_rc rc;
+    uint16_t val;
+
+    MEPA_RC_GOTO(rc, lan866x_mmd_reg_read(dev, PHY_VENDOR, XRCV_OFST(address), &val));
+    val = ((val & ~mask) | value);
+    rc = lan866x_mmd_reg_write(dev, PHY_VENDOR, XRCV_OFST(address), val);
 
 error:
     return rc;
@@ -217,4 +241,221 @@ mepa_rc lan866x_phy_sqi_read(mepa_device_t *dev, uint32_t *const value)
 
 error:
     return rc;
+}
+
+static mepa_rc lan866x_xrcv_cable_diag_config1(mepa_device_t *dev)
+{
+    mepa_rc rc;
+
+    /* Keep bit 15, set bits 14:0 to 0x6000 */
+    MEPA_RC_GOTO(rc, lan866x_xrcv_clause22_rmw(dev, LAN8679_XCVR_ANALOG_SET_7_REG, 0x7FFFU, 0x6000U));
+
+    /* txd_init_ph = 2 in XCVR_CTRL_STS (bits 13:11) */
+    MEPA_RC_GOTO(rc, lan866x_xrcv_clause22_rmw(dev, LAN8679_XCVR_CTRL_STS_REG, 0x3800U, (2 << 11U)));
+
+    /* ed_seld = 2 in XCVR_ANALOG_SET_4 (bits 14:13) */
+    MEPA_RC_GOTO(rc, lan866x_xrcv_clause22_rmw(dev, LAN8679_XCVR_ANALOG_SET_4_REG, 0x6000U, (2 << 13U)));
+
+    /* sig_det_idad_tx = 2 in XCVR_ANALOG_SET_2 (bits 1:0) */
+    MEPA_RC_GOTO(rc, lan866x_xrcv_clause22_rmw(dev, LAN8679_XCVR_ANALOG_SET_2_REG, 0x0003U, 0x0002U));
+
+    /* thld_default_1 = 46 in XCVR_ANALOG_SET_6 (bits 5:0) */
+    rc = lan866x_xrcv_clause22_rmw(dev, LAN8679_XCVR_ANALOG_SET_6_REG, 0x003FU, 46U);
+
+error:
+    return rc;
+}
+
+static mepa_rc lan866x_xrcv_cable_diag_config2(mepa_device_t *dev)
+{
+    mepa_rc rc;
+
+    /* Configure sig_det_idad_tx = 0 in XCVR_ANALOG_SET_2 (bits 1:0) */
+    MEPA_RC_GOTO(rc, lan866x_xrcv_clause22_rmw(dev, LAN8679_XCVR_ANALOG_SET_2_REG, LAN8679_SIG_DET_IDAD_TX_MASK, 0U));
+
+    /* Configure thld_default_1 = 56 in XCVR_ANALOG_SET_6 (bits 5:0) */
+    rc = lan866x_xrcv_clause22_rmw(dev, LAN8679_XCVR_ANALOG_SET_6_REG, LAN8679_THLD_DEFAULT_1_MASK, (56 & LAN8679_THLD_DEFAULT_1_MASK));
+
+error:
+    return rc;
+}
+
+static mepa_rc lan866x_phy_diags_result_update(mepa_device_t *dev)
+{
+    mepa_rc rc;
+    uint16_t val;
+    mepa_status_t link;
+    phy_data_t *data = (phy_data_t *)dev->data;
+    mepa_cable_diag_result_t *result = &data->cdiags_result;
+
+    MEPA_RC_GOTO(rc, lan866x_mmd_reg_read(dev, PHY_VENDOR, LAN866X_HDD_REG, &val));
+
+    MEPA_RC_GOTO(rc, lan866x_get_link_status(dev, &link));
+
+    result->link = link.link;
+
+    /* Extract short/open status */
+    switch (LAN866X_HDD_SHORT_OPEN_ST(val)) {
+        case LAN866X_HDD_STATUS_OK:
+            result->status[0] = MEPA_CABLE_DIAG_STATUS_OK;
+            break;
+
+        case LAN866X_HDD_STATUS_OPEN:
+            result->status[0] = MEPA_CABLE_DIAG_STATUS_OPEN;
+            break;
+
+        case LAN866X_HDD_STATUS_SHORT:
+            result->status[0] = MEPA_CABLE_DIAG_STATUS_SHORT;
+            break;
+
+        case LAN866X_HDD_STATUS_UNKNOWN:
+        default:
+            result->status[0] = MEPA_CABLE_DIAG_STATUS_UNKNOWN;
+            break;
+    }
+
+    /* Length not available mark as '0' */
+    result->length[0] = 0;
+
+    /* T1S is single pair, mark other pairs as not available */
+    result->status[1] = MEPA_CABLE_DIAG_STATUS_UNKNOWN;
+    result->status[2] = MEPA_CABLE_DIAG_STATUS_UNKNOWN;
+    result->status[3] = MEPA_CABLE_DIAG_STATUS_UNKNOWN;
+
+error:
+    return rc;
+}
+
+mepa_rc lan866x_phy_cable_diag_stop_async(mepa_device_t *dev)
+{
+    phy_data_t *data = (phy_data_t *)dev->data;
+
+    data->cdiags_state = LAN866X_CDIAGS_IDLE;
+    data->cdiags_pcnt = 0U;
+
+    return lan866x_mmd_reg_write(dev, PHY_VENDOR, LAN866X_HDD_REG, 0U);
+}
+
+mepa_rc lan866x_phy_cable_diag_poll(mepa_device_t *dev)
+{
+    mepa_rc rc;
+    uint16_t val;
+    phy_data_t *data = (phy_data_t *)dev->data;
+
+    switch(data->cdiags_state) {
+        case LAN866X_CDIAGS_INIT:
+            MEPA_RC_GOTO(rc, lan866x_mmd_reg_read(dev, PHY_VENDOR, LAN866X_HDD_REG, &val));
+            // Check for HDD Ready
+            if ((val & LAN866X_HDD_READY) != 0U) {
+                // XRCV config phase 1
+                MEPA_RC_GOTO(rc, lan866x_xrcv_cable_diag_config1(dev));
+                // Start Phase1 Diags
+                val |= LAN866X_HDD_START_CTRL;
+                MEPA_RC_GOTO(rc, lan866x_mmd_reg_write(dev, PHY_VENDOR, LAN866X_HDD_REG, val));
+                // Switch State
+                data->cdiags_pcnt = 0U;
+                data->cdiags_state = LAN866X_CDIAGS_START;
+            }
+            break;
+        case LAN866X_CDIAGS_START:
+            MEPA_RC_GOTO(rc, lan866x_mmd_reg_read(dev, PHY_VENDOR, LAN866X_HDD_REG, &val));
+            /* Check progress */
+            if ((val & LAN866X_HDD_START_CTRL) == 0U) {
+                /* Check VALID is not set */
+                if ((val & LAN866X_HDD_VALID) != 0U) {
+                    rc = MEPA_RC_ERROR;
+                    goto error;
+                }
+                // XRCV config phase 2
+                MEPA_RC_GOTO(rc, lan866x_xrcv_cable_diag_config2(dev));
+                // Start Phase2 Diags
+                val |= LAN866X_HDD_START_CTRL;
+                rc = lan866x_mmd_reg_write(dev, PHY_VENDOR, LAN866X_HDD_REG, val);
+                // Switch State
+                data->cdiags_pcnt = 0U;
+                data->cdiags_state = LAN866X_CDIAGS_RESULT;
+            }
+            break;
+        case LAN866X_CDIAGS_RESULT:
+            MEPA_RC_GOTO(rc, lan866x_mmd_reg_read(dev, PHY_VENDOR, LAN866X_HDD_REG, &val));
+            /* Check progress */
+            if ((val & LAN866X_HDD_START_CTRL) == 0U) {
+                /* Check VALID is set */
+                if ((val & LAN866X_HDD_VALID) == 0U) {
+                    rc = MEPA_RC_ERROR;
+                    goto error;
+                }
+                MEPA_RC_GOTO(rc, lan866x_phy_diags_result_update(dev));
+                return lan866x_phy_cable_diag_stop_async(dev);
+            }
+            break;
+        default:
+            return MEPA_RC_OK;
+    }
+
+    if (++data->cdiags_pcnt > 100U) {
+        rc = MEPA_RC_ERROR;
+        goto error;
+    }
+    return MEPA_RC_OK;
+
+error:
+    data->cdiags_result.status[0] = MEPA_CABLE_DIAG_STATUS_UNKNOWN;
+    (void)lan866x_phy_cable_diag_stop_async(dev);
+    return rc;
+}
+
+mepa_rc lan866x_phy_cable_diag_start(mepa_device_t *dev, int32_t mode, mepa_bool_t async)
+{
+    mepa_rc rc;
+    mepa_status_t link;
+    uint16_t val;
+    phy_data_t *data = (phy_data_t *)dev->data;
+
+    MEPA_RC_GOTO(rc, lan866x_get_link_status(dev, &link));
+
+    if (link.link) {
+        T_W(MEPA_TRACE_GRP_GEN, "Link is up, Cable diagnostics can't be performed.");
+        return MEPA_RC_ERROR;
+    }
+
+    memset(&data->cdiags_result, 0, sizeof(mepa_cable_diag_result_t));
+
+    data->cdiags_result.link = link.link;
+    data->cdiags_result.status[0] = MEPA_CABLE_DIAG_STATUS_RUNNING;
+    data->cdiags_result.status[1] = MEPA_CABLE_DIAG_STATUS_UNKNOWN;
+    data->cdiags_result.status[2] = MEPA_CABLE_DIAG_STATUS_UNKNOWN;
+    data->cdiags_result.status[3] = MEPA_CABLE_DIAG_STATUS_UNKNOWN;
+
+    /* Clear first to start fresh */
+    MEPA_RC_GOTO(rc, lan866x_mmd_reg_write(dev, PHY_VENDOR, LAN866X_HDD_REG, 0));
+
+    /* Start HDD */
+    val = LAN866X_HDD_CTRL;
+    MEPA_RC_GOTO(rc, lan866x_mmd_reg_write(dev, PHY_VENDOR, LAN866X_HDD_REG, val));
+
+    data->cdiags_state = LAN866X_CDIAGS_INIT;
+    data->cdiags_pcnt = 0U;
+
+    if (async) {
+        return MEPA_RC_OK;
+    }
+
+    /* Wait for Diags Complete */
+    do {
+        MEPA_RC_GOTO(rc, lan866x_phy_cable_diag_poll(dev));
+        MEPA_MSLEEP(1);
+    } while (data->cdiags_state != LAN866X_CDIAGS_IDLE);
+
+error:
+    return rc;
+}
+
+mepa_rc lan866x_phy_cable_diag_get(mepa_device_t *dev, mepa_cable_diag_result_t *result)
+{
+    phy_data_t *data = (phy_data_t *)dev->data;
+
+    memcpy(result, &data->cdiags_result, sizeof(mepa_cable_diag_result_t));
+
+    return MEPA_RC_OK;
 }

@@ -75,6 +75,18 @@
 
 
 /* Vendor Registers */
+#define LAN866X_HDD_REG                                 (uint16_t)0xCC01U
+#define LAN866X_HDD_CTRL                                BIT(15)
+#define LAN866X_HDD_READY                               BIT(14)
+#define LAN866X_HDD_START_CTRL                          BIT(13)
+#define LAN866X_HDD_VALID                               BIT(2)
+#define LAN866X_HDD_SHORT_OPEN_ST_MASK                  (0x03U)
+#define LAN866X_HDD_SHORT_OPEN_ST(x)                    ((x) & LAN866X_HDD_SHORT_OPEN_ST_MASK)
+#define LAN866X_HDD_STATUS_OK                           (0x00U)
+#define LAN866X_HDD_STATUS_OPEN                         (0x01U)
+#define LAN866X_HDD_STATUS_SHORT                        (0x02U)
+#define LAN866X_HDD_STATUS_UNKNOWN                      (0x03U)
+
 #define LAN866X_DCQ_SQI_REG                             (uint16_t)0xCC03U
 #define LAN866X_DCQ_SQI_UPDATE                          BIT(15)
 #define LAN866X_DCQ_SQI_MASK                            (0x07U)

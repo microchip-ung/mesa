@@ -20,6 +20,11 @@
 #define MAX_LAN866X_PHY 1U
 #endif
 
+#define LAN866X_CDIAGS_IDLE     0U
+#define LAN866X_CDIAGS_INIT     1U
+#define LAN866X_CDIAGS_START    2U
+#define LAN866X_CDIAGS_RESULT   3U
+
 typedef struct phy_t1s_config_t {
     mepa_t1s_plca_cfg_t plca_cfg;
 } phy_t1s_cfg_t;
@@ -31,6 +36,9 @@ typedef struct {
     mepa_media_interface_t  media_intf;
     mepa_conf_t             conf;
     mepa_phy_info_t         dev;
+    mepa_cable_diag_result_t cdiags_result;
+    uint8_t                 cdiags_state;
+    uint16_t                cdiags_pcnt;
     mepa_bool_t             ctx_status;
     phy_t1s_cfg_t           t1s_cfg;
 } phy_data_t;
@@ -41,9 +49,16 @@ mepa_rc lan866x_miim_reg_read(mepa_device_t *const dev, uint8_t const offset, ui
 mepa_rc lan866x_miim_reg_write(mepa_device_t *const dev, uint8_t const offset, uint16_t const value);
 mepa_rc lan866x_mmd_reg_read(mepa_device_t *const dev, uint8_t const devaddr, uint16_t const offset, uint16_t *const value);
 mepa_rc lan866x_mmd_reg_write(mepa_device_t *const dev, uint8_t const devaddr, uint16_t const offset, uint16_t const value);
+mepa_rc lan866x_xrcv_clause22_read(struct mepa_device *dev, uint32_t address, uint16_t *const value);
+mepa_rc lan866x_xrcv_clause22_write(struct mepa_device *dev, uint32_t address, uint16_t const value);
+mepa_rc lan866x_xrcv_clause22_rmw(struct mepa_device *dev, uint32_t address, uint16_t const mask, uint16_t const value);
 mepa_rc lan866x_phy_conf_set(mepa_device_t *dev, const mepa_conf_t *config);
 mepa_rc lan866x_get_link_status(mepa_device_t *const dev, mepa_status_t *const status);
 mepa_rc lan866x_phy_t1s_set_plca_config(struct mepa_device *dev, const mepa_t1s_plca_cfg_t cfg);
 mepa_rc lan866x_phy_sqi_read(mepa_device_t *dev, uint32_t *const value);
+mepa_rc lan866x_phy_cable_diag_start(mepa_device_t *dev, int32_t mode, mepa_bool_t async);
+mepa_rc lan866x_phy_cable_diag_get(mepa_device_t *dev, mepa_cable_diag_result_t *result);
+mepa_rc lan866x_phy_cable_diag_stop_async(mepa_device_t *dev);
+mepa_rc lan866x_phy_cable_diag_poll(mepa_device_t *dev);
 
 #endif //LAN866X_PRIVATE_H

@@ -87,11 +87,6 @@ static mepa_rc lan866x_delete(mepa_device_t *dev)
     return rc;
 }
 
-static mepa_rc lan866x_xrcv_clause22_read(struct mepa_device *dev, uint32_t address, uint16_t *const value)
-{
-    return lan866x_mmd_reg_read(dev, PHY_VENDOR, XRCV_OFST(address), value);
-}
-
 static mepa_device_t *lan866x_probe(mepa_driver_t *drv,
                                     const mepa_callout_t    MEPA_SHARED_PTR *callout,
                                     struct mepa_callout_ctx MEPA_SHARED_PTR *callout_ctx,
@@ -147,6 +142,10 @@ static mepa_device_t *lan866x_probe(mepa_driver_t *drv,
     pdata->t1s_cfg.plca_cfg.max_burst_cnt = 0;
     pdata->t1s_cfg.plca_cfg.burst_timer = 128;
     pdata->ctx_status = true;
+    pdata->cdiags_result.status[0] = MEPA_CABLE_DIAG_STATUS_UNKNOWN;
+    pdata->cdiags_result.status[1] = MEPA_CABLE_DIAG_STATUS_UNKNOWN;
+    pdata->cdiags_result.status[2] = MEPA_CABLE_DIAG_STATUS_UNKNOWN;
+    pdata->cdiags_result.status[3] = MEPA_CABLE_DIAG_STATUS_UNKNOWN;
 
     MEPA_RC_GOTO(rc, lan866x_miim_reg_read(pdev, LAN866X_PHY_ID1_REG, (uint16_t *)&val2));
 
@@ -356,6 +355,71 @@ mepa_rc lan866x_sqi_read(mepa_device_t *dev, uint32_t *const value)
     return rc;
 }
 
+static mepa_rc lan866x_cable_diag_start(mepa_device_t *dev, int32_t mode)
+{
+    mepa_rc rc;
+
+    MEPA_ENTER(dev);
+
+    rc = lan866x_phy_cable_diag_start(dev, mode, false);
+
+    MEPA_EXIT(dev);
+
+    return rc;
+}
+
+static mepa_rc lan866x_cable_diag_get(mepa_device_t *dev, mepa_cable_diag_result_t *result)
+{
+    mepa_rc rc;
+
+    MEPA_ENTER(dev);
+
+    rc = lan866x_phy_cable_diag_get(dev, result);
+
+    MEPA_EXIT(dev);
+
+    return rc;
+}
+
+static mepa_rc lan866x_cable_diag_start_async(mepa_device_t *dev, int32_t mode)
+{
+    mepa_rc rc;
+
+    MEPA_ENTER(dev);
+
+    rc = lan866x_phy_cable_diag_start(dev, mode, true);
+
+    MEPA_EXIT(dev);
+
+    return rc;
+}
+
+static mepa_rc lan866x_cable_diag_stop_async(mepa_device_t *dev)
+{
+    mepa_rc rc;
+
+    MEPA_ENTER(dev);
+
+    rc = lan866x_phy_cable_diag_stop_async(dev);
+
+    MEPA_EXIT(dev);
+
+    return rc;
+}
+
+static mepa_rc lan866x_cable_diag_poll(mepa_device_t *dev)
+{
+    mepa_rc rc;
+
+    MEPA_ENTER(dev);
+
+    rc = lan866x_phy_cable_diag_poll(dev);
+
+    MEPA_EXIT(dev);
+
+    return rc;
+}
+
 mepa_drivers_t mepa_lan866x_driver_init(void)
 {
     mepa_drivers_t result;
@@ -382,6 +446,11 @@ mepa_drivers_t mepa_lan866x_driver_init(void)
             .mepa_driver_phy_info_get       = lan866x_info_get,
             .mepa_driver_debug_info_dump    = lan866x_debug_info,
             .mepa_driver_sqi_read           = lan866x_sqi_read,
+            .mepa_driver_cable_diag_start   = lan866x_cable_diag_start,
+            .mepa_driver_cable_diag_get     = lan866x_cable_diag_get,
+            .mepa_driver_cable_diag_start_async = &lan866x_cable_diag_start_async,
+            .mepa_driver_cable_diag_stop_async  = &lan866x_cable_diag_stop_async,
+            .mepa_driver_cable_diag_poll    = &lan866x_cable_diag_poll,
             .mepa_t1s                       = &lan866x_t1s_driver,
         },
     };
