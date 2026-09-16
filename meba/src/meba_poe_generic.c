@@ -14,9 +14,7 @@
         }                                                                                          \
     }
 
-mesa_rc meba_poe_generic_chip_initialization(const meba_inst_t inst,
-                                             mesa_bool_t       interruptible_power,
-                                             int16_t           restart_cause)
+mesa_rc meba_poe_generic_chip_initialization(const meba_inst_t inst, int16_t restart_cause)
 {
     meba_poe_system_t *system;
     int                i;
@@ -31,7 +29,6 @@ mesa_rc meba_poe_generic_chip_initialization(const meba_inst_t inst,
 
     for (i = 0; i < system->controller_count; ++i) {
         (void)system->controllers[i].api->meba_poe_ctrl_chip_initialization(&system->controllers[i],
-                                                                            interruptible_power,
                                                                             restart_cause);
     }
 

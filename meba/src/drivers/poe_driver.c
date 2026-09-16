@@ -5476,8 +5476,7 @@ mesa_rc meba_poe_ctrl_pd_gen7_do_detection(const meba_poe_ctrl_inst_t *const ins
 }
 
 mesa_rc meba_poe_ctrl_pd69200_prebt_chip_initialization(const meba_poe_ctrl_inst_t *const inst,
-                                                        mesa_bool_t interruptible_power,
-                                                        int16_t     restart_cause)
+                                                        int16_t restart_cause)
 {
     mesa_bool_t bChangedFlag = false;
     mesa_bool_t bMatrixUpdatedFlag = false;
@@ -5692,11 +5691,6 @@ mesa_rc meba_poe_ctrl_pd69200_prebt_chip_initialization(const meba_poe_ctrl_inst
     {
         MESA_RC(meba_poe_ctrl_pd_save_command(inst));
         DEBUG(inst, MEBA_TRACE_LVL_INFO, "Save PoE settings");
-    }
-
-    if (interruptible_power) {
-        meba_poe_ctrl_pd_do_reset(inst);
-        VTSS_MSLEEP(3000);
     }
 
     return MESA_RC_OK;
@@ -8957,8 +8951,7 @@ mesa_rc pd77010_bt_get_program_global_matrix_status(const meba_poe_ctrl_inst_t *
 }
 
 mesa_rc meba_poe_ctrl_pd_bt_chip_initialization(const meba_poe_ctrl_inst_t *const inst,
-                                                mesa_bool_t interruptible_power,
-                                                int16_t     restart_cause)
+                                                int16_t                           restart_cause)
 {
     DEBUG(inst, MEBA_TRACE_LVL_INFO, "%s enter", __FUNCTION__);
 
@@ -9225,11 +9218,6 @@ mesa_rc meba_poe_ctrl_pd_bt_chip_initialization(const meba_poe_ctrl_inst_t *cons
     if (bMatrixUpdatedFlag || (/*(restart_cause == 0) &&*/ (bChangedFlag == true))) {
         MESA_RC(meba_poe_ctrl_pd_save_command(inst));
         DEBUG(inst, MEBA_TRACE_LVL_INFO, "Save PoE settings");
-    }
-
-    if (interruptible_power) {
-        meba_poe_ctrl_pd_do_reset(inst);
-        VTSS_MSLEEP(3000);
     }
 
     return MESA_RC_OK;

@@ -954,8 +954,7 @@ typedef mesa_rc (*meba_poe_ctrl_do_detection_t)(const meba_poe_ctrl_inst_t *cons
 // This function perform initialization of the controller chip
 // and setting the operatinal mode to default.
 typedef mesa_rc (*meba_poe_ctrl_chip_initialization_t)(const meba_poe_ctrl_inst_t *const inst,
-                                                       mesa_bool_t interruptible_power,
-                                                       int16_t     restart_cause);
+                                                       int16_t restart_cause);
 
 // This function will perform synchronization of the communication
 // between the application and the PoE controller. It is used during the

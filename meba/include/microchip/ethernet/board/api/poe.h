@@ -90,9 +90,7 @@ typedef mesa_rc (*meba_poe_system_initialize_t)(struct meba_inst       *inst,
 typedef mesa_rc (*meba_poe_do_detection_t)(struct meba_inst *inst);
 
 // Perform chip initialization.
-typedef mesa_rc (*meba_poe_chip_initialization_t)(struct meba_inst *inst,
-                                                  mesa_bool_t       interruptible_power,
-                                                  int16_t           restart_cause);
+typedef mesa_rc (*meba_poe_chip_initialization_t)(struct meba_inst *inst, int16_t restart_cause);
 
 // Perform chip synchronization
 typedef mesa_rc (*meba_poe_sync_t)(struct meba_inst *inst);

@@ -27,9 +27,7 @@
 #define MEBA_POE_GEN6_PD69220_CONTROLLER_TYPE                3
 #define MEBA_POE_GEN6_PD69200M_CONTROLLER_TYPE               4
 
-mesa_rc meba_poe_generic_chip_initialization(const meba_inst_t inst,
-                                             mesa_bool_t       interruptible_power,
-                                             int16_t           restart_cause);
+mesa_rc meba_poe_generic_chip_initialization(const meba_inst_t inst, int16_t restart_cause);
 
 mesa_rc meba_poe_generic_sync(const meba_inst_t inst);
 
