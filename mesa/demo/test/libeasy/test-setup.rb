@@ -1286,6 +1286,10 @@ class Mesa_Pc_b2b
       elsif conf["power_control"].include?("gpio")
         t_i "Power cycle board (usb/gpio)"
         @pc.run conf["power_control"]
+      elsif conf["external_controller"]
+        t_i "Power cycle board from external controller"
+        @pc.run conf["power_control"]
+        return
       else
         trigger_reboot_dut conf
       end
