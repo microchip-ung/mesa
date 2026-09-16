@@ -1603,10 +1603,8 @@ static vtss_rc fa_clm_entry_add(vtss_state_t     *vtss_state,
     BOOL                    sipv6_copy = FALSE, filter;
     vtss_vcap_bit_t         first;
     vtss_port_no_t          port_no;
-#if !VTSS_OPT_LIGHT
-    BOOL            ip = 0;
-    vtss_vcap_bit_t y1731 = VTSS_VCAP_BIT_ANY;
-#endif
+    BOOL                    ip = FALSE;
+    vtss_vcap_bit_t         y1731 = VTSS_VCAP_BIT_ANY;
 
     VTSS_MEMSET(data, 0, sizeof(*data));
     data->vcap_type = type;
@@ -1650,9 +1648,7 @@ static vtss_rc fa_clm_entry_add(vtss_state_t     *vtss_state,
         if (etype->etype.value[0] == 0x89U && etype->etype.value[1] == 0x02U &&
             etype->etype.mask[0] == 0xffU && etype->etype.mask[1] == 0xffU) {
             /* Match OAM frame */
-#if !VTSS_OPT_LIGHT
             y1731 = VTSS_VCAP_BIT_1;
-#endif
             info.tcp_udp = VTSS_VCAP_BIT_1; /* This must be set to indicate Y.1731 frame */
             info.sport.value[1] = etype->mel.value;
             info.sport.mask[1] = etype->mel.mask;
@@ -1684,9 +1680,7 @@ static vtss_rc fa_clm_entry_add(vtss_state_t     *vtss_state,
         break;
     case VTSS_IS1_TYPE_IPV4:
     case VTSS_IS1_TYPE_IPV6:
-#if !VTSS_OPT_LIGHT
-        ip = 1;
-#endif
+        ip = TRUE;
         if (key->key_type == VTSS_VCAP_KEY_TYPE_IP_ADDR) {
             x6_type = CLM_X6_TYPE_NORMAL_5TUPLE_IP4;
         }
@@ -1781,6 +1775,7 @@ static vtss_rc fa_clm_entry_add(vtss_state_t     *vtss_state,
         }
         FA_BIT_SET(CLM, SGL_MLBS_SBIT0, key->frame.mlbs.s_bit);
         FA_BIT_SET(CLM, SGL_MLBS_TTL0_EXPIRY, key->frame.mlbs.ttl_expiry);
+#endif // !VTSS_OPT_LIGHT
     } else if (data->tg == FA_VCAP_TG_X2) {
         /* X2 key: TRI_VID */
         FA_KEY_SET(CLM, X2_TYPE, CLM_X2_TYPE_TRI_VID, fa_u32_mask(CLM_KL_X2_TYPE));
@@ -1817,6 +1812,7 @@ static vtss_rc fa_clm_entry_add(vtss_state_t     *vtss_state,
         FA_BIT_SET(CLM, TRI_VID_OAM_Y1731, y1731);
         FA_KEY_SET(CLM, TRI_VID_OAM_MEL_FLAGS, etype->mel.value, etype->mel.mask);
     } else if (data->tg == FA_VCAP_TG_X3) {
+#if !VTSS_OPT_LIGHT
         /* X3 key: MLL */
         FA_KEY_SET(CLM, X3_TYPE, CLM_X3_TYPE_MLL, fa_u32_mask(CLM_KL_X3_TYPE));
         FA_BIT_SET(CLM, X3_FIRST, first);
@@ -1857,7 +1853,6 @@ static vtss_rc fa_clm_entry_add(vtss_state_t     *vtss_state,
             }
         }
         // For LIGHT builds, the entry may be X6 if the port list is empty
-#if !VTSS_OPT_LIGHT
         FA_BIT_SET(CLM, X6_L2_MC, key->mac.dmac_mc);
         FA_BIT_SET(CLM, X6_L2_BC, key->mac.dmac_bc);
 
@@ -1878,9 +1873,9 @@ static vtss_rc fa_clm_entry_add(vtss_state_t     *vtss_state,
         FA_BIT_SET(CLM, X6_DEI1, tag->dei);
         FA_KEY_SET(CLM, X6_VID1, tag->vid.vr.v.value, tag->vid.vr.v.mask);
 
-        if (x6_mask == 0) {
+        if (x6_mask == 0U) {
             /* Match any frame */
-        } else if (x6_type == CLM_X6_TYPE_NORMAL) {
+        } else if (x6_type == (u32)CLM_X6_TYPE_NORMAL) {
             /* Match source or destination addresses */
             FA_BIT_SET(CLM, NORMAL_DST_ENTRY, key->dmac_dip ? VTSS_VCAP_BIT_1 : VTSS_VCAP_BIT_0);
             fa_vcap_key_u48_set(data, CLM_KO_NORMAL_L2_SMAC_0,
@@ -1912,7 +1907,6 @@ static vtss_rc fa_clm_entry_add(vtss_state_t     *vtss_state,
             FA_BIT_SET(CLM, NORMAL_5TUPLE_IP4_TCP, info.tcp);
             fa_vcap_key_u8_set(data, CLM_KO_NORMAL_5TUPLE_IP4_L4_RNG, &info.range);
         }
-#endif // !VTSS_OPT_LIGHT
     } else {
         /* X12 key */
         mask = fa_u32_mask(CLM_KL_X12_TYPE);
@@ -2001,6 +1995,7 @@ static vtss_rc fa_clm_entry_add(vtss_state_t     *vtss_state,
 #if !VTSS_OPT_LIGHT
         /* X1 action: MLBS_REDUCED */
         /* TBD_MPLS */
+#endif // !VTSS_OPT_LIGHT
     } else if (data->type == FA_VCAP_TG_X2) {
         /* X2 action: CLASSIFICATION */
         FA_ACT_SET(CLM, X2_TYPE, CLM_X2_TYPE_CLASSIFICATION);
@@ -2015,7 +2010,7 @@ static vtss_rc fa_clm_entry_add(vtss_state_t     *vtss_state,
         FA_ACT_SET(CLM, CLASSIFICATION_VLAN_POP_CNT_ENA, action->pop_enable);
         FA_ACT_SET(CLM, CLASSIFICATION_VLAN_POP_CNT, action->pop);
         FA_ACT_SET(CLM, CLASSIFICATION_ISDX_ADD_REPLACE_SEL, action->isdx_enable);
-        FA_ACT_SET(CLM, CLASSIFICATION_ISDX_VAL, action->isdx_enable ? action->isdx : 0);
+        FA_ACT_SET(CLM, CLASSIFICATION_ISDX_VAL, action->isdx_enable ? action->isdx : 0U);
         FA_ACT_SET(CLM, CLASSIFICATION_RT_SEL, action->rt_sel);
         FA_ACT_SET(CLM, CLASSIFICATION_FWD_DIS, filter);
         FA_ACT_SET(CLM, CLASSIFICATION_CPU_ENA, action->cpu ? 1 : 0);
@@ -2033,7 +2028,6 @@ static vtss_rc fa_clm_entry_add(vtss_state_t     *vtss_state,
         FA_ACT_SET(CLM, CLASSIFICATION_NXT_KEY_TYPE, action->nxt_key_type);
         FA_ACT_SET(CLM, CLASSIFICATION_NXT_IDX_CTRL, nxt_idx_ctrl);
         FA_ACT_SET(CLM, CLASSIFICATION_NXT_IDX, action->gkey);
-#endif // !VTSS_OPT_LIGHT
     } else {
         /* X3 action: FULL */
         FA_ACT_ENA_SET(CLM, FULL_DSCP, action->dscp_enable, action->dscp);
