@@ -4949,7 +4949,7 @@ mepa_rc lan80xx_macsec_secy_conf_update_priv(mepa_device_t *dev, const mepa_macs
     phy25g_phy_state_t *data = (phy25g_phy_state_t *)dev->data;
     mepa_rc rc = MEPA_RC_ERROR;
     phy25g_macsec_internal_secy_t *secy;
-    u32 secy_id = 0, sc = 0, sa = 0;
+    u32 secy_id = 0, sc = 0;
     u32 max_sc_rx;
     T_I(MEPA_TRACE_GRP_GEN, "Port: %u/%u/%u. TxMAC:"MACADDRESS_FMT, LAN80XX_MACSEC_PORT_ARG(&port), MACADDRESS_ARG(conf->mac_addr));
     T_I(MEPA_TRACE_GRP_GEN, "SecY prm: RP:%d RW:%d Prt frms:%d incl_sci:%d use_es:%d use_scb:%d cipher:%s%s confidentiality offset:%d",
@@ -4972,19 +4972,6 @@ mepa_rc lan80xx_macsec_secy_conf_update_priv(mepa_device_t *dev, const mepa_macs
 
         max_sc_rx = lan80xx_phy_capability_priv(dev, MEPA_CAP_MACSEC_MAX_SC);
 
-        /* Delete the SA configuration because Secy configuration has changed */
-        for (sa = 0; sa < MEPA_MACSEC_SA_PER_SC; sa++) {
-            if (secy->tx_sc.sa[sa] != NULL) {
-                if (lan80xx_macsec_tx_sa_disable_(dev, secy_id, port, sa)) {
-                    T_E(MEPA_TRACE_GRP_GEN, "Could not disable sa:%u", sa);
-                    return dbg_counter_incr(dev, port.port_no, MEPA_RC_ERR_MACSEC_COULD_NOT_DISABLE_SA);
-                }
-                if (lan80xx_macsec_tx_sa_del_(dev, secy_id, port, sa)) {
-                    T_E(MEPA_TRACE_GRP_GEN, "Could not delete tx sa:%u, port_no:%d port_id:%d, secy_id:%d", sa, port.port_no, port.port_id, secy_id);
-                    return dbg_counter_incr(dev, port.port_no, MEPA_RC_ERR_MACSEC_COULD_NOT_DEL_TX_SA);
-                }
-            }
-        }
         for (sc = 0; sc < max_sc_rx; sc++) {
             if (secy->rx_sc[sc] == NULL || !secy->rx_sc[sc]->in_use || (rc = lan80xx_is_sci_valid(dev, &secy->sci)) != MEPA_RC_OK) {
                 continue;
@@ -4993,21 +4980,6 @@ mepa_rc lan80xx_macsec_secy_conf_update_priv(mepa_device_t *dev, const mepa_macs
             secy->rx_sc[sc]->conf.replay_protect = conf->replay_protect;
             secy->rx_sc[sc]->conf.replay_window = conf->replay_window;
             secy->rx_sc[sc]->conf.confidentiality_offset = conf->confidentiality_offset;
-
-            for (sa = 0; sa < MEPA_MACSEC_SA_PER_SC; sa++) {
-                if (secy->rx_sc[sc]->sa[sa] != NULL) {
-                    if (secy->rx_sc[sc]->sa[sa]->status.in_use) {
-                        if (lan80xx_macsec_rx_sa_disable_(dev, secy_id, port, &secy->rx_sc[sc]->sci, sa) != MEPA_RC_OK) {
-                            T_E(MEPA_TRACE_GRP_GEN, "Could not disable sa:%u, port_no:%d, port_id:%d, secy_id:%d", sa, port.port_no, port.port_id, secy_id);
-                            return dbg_counter_incr(dev, port.port_no, MEPA_RC_ERR_MACSEC_COULD_NOT_DISABLE_SA);
-                        }
-                    }
-                    if (lan80xx_macsec_rx_sa_del_(dev, secy_id, port, &secy->rx_sc[sc]->sci, sa)) {
-                        T_E(MEPA_TRACE_GRP_GEN, "Could not delete rx sa:%u, port_no:%d, port_id:%d, secy_id:%d", sa, port.port_no, port.port_id, secy_id);
-                        return dbg_counter_incr(dev, port.port_no, MEPA_RC_ERR_MACSEC_COULD_NOT_DEL_RX_SA);
-                    }
-                }
-            }
         }
     }
     return rc;
