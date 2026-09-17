@@ -210,8 +210,16 @@ macro(IMG_TARGET)
     endforeach()
 
     set(cmd ${cmd} -l $<TARGET_FILE_NAME:${A_APP}>@/usr/bin/mesa-demo)
-    set(cmd ${cmd} -l ../tmp/resolv.conf.dhclient@/etc/resolv.conf.dhclient)
-    set(cmd ${cmd} -l ../mnt/dropbear@/etc/dropbear)
+
+    # Redirecting these two into /tmp and /mnt is a fixup of the read-only BSP
+    # rootfs, not part of the demo payload. A tar.gz is unpacked on a target
+    # which is already set up, so leave them out of it: /etc/dropbear is a
+    # directory there as soon as the running dropbear has created its host
+    # keys, and tar cannot replace a directory with a symlink.
+    if (NOT ${A_TYPE} STREQUAL "tar.gz")
+        set(cmd ${cmd} -l ../tmp/resolv.conf.dhclient@/etc/resolv.conf.dhclient)
+        set(cmd ${cmd} -l ../mnt/dropbear@/etc/dropbear)
+    endif()
 
     # Add overlays
     set(cmd ${cmd} -i ${CMAKE_CURRENT_SOURCE_DIR}/overlay)

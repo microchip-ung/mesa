@@ -560,7 +560,11 @@ def basic_rootfs install_dir
 
     $o[:symlink].each do |l|
         if l =~ /(.*)@(.*)/
-            sys "ln -sf #{$1} #{install_dir}/#{$2}"
+            # -n: the BSP rootfs ships some of these as symlinks to a directory
+            # already (/etc/dropbear -> /var/run/dropbear). Replace the link,
+            # rather than following it and creating the new one inside whatever
+            # it happens to point at on the build host.
+            sys "ln -sfn #{$1} #{install_dir}/#{$2}"
         end
     end
 end
@@ -576,7 +580,7 @@ def overlay_rootfs install_dir
     $o[:symlink].each do |l|
         if l =~ /(.*)@(.*)/
             sys "mkdir -p #{install_dir}/#{File.dirname($2)}"
-            sys "ln -sf #{$1} #{install_dir}/#{$2}"
+            sys "ln -sfn #{$1} #{install_dir}/#{$2}"
         end
     end
 end
