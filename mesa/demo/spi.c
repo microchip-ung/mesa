@@ -169,6 +169,7 @@ mesa_bool_t spi_is_init(spi_user_t user)
 mesa_rc spi_io_init(spi_user_t user, const char *device, int freq, int padding)
 {
     spi_conf_t *conf;
+    uint32_t    speed = freq;
     int         fd, ret, mode = 0;
 
     if (user >= SPI_USER_CNT) {
@@ -198,6 +199,16 @@ mesa_rc spi_io_init(spi_user_t user, const char *device, int freq, int padding)
     ret = ioctl(fd, SPI_IOC_RD_MODE, &mode);
     if (ret < 0) {
         T_E("Error setting spi wr-mode");
+        close(fd);
+        return MESA_RC_ERROR;
+    }
+
+    // Set the speed for the device and not only per transfer: a controller whose
+    // clock serves the whole bus, such as the Atmel QSPI, only programs it in
+    // its ->setup() callback, and this ioctl is what reaches it.
+    ret = ioctl(fd, SPI_IOC_WR_MAX_SPEED_HZ, &speed);
+    if (ret < 0) {
+        T_E("Error setting spi max speed to %u Hz: %s", speed, strerror(errno));
         close(fd);
         return MESA_RC_ERROR;
     }
