@@ -35,6 +35,7 @@ typedef struct {
     mepa_port_interface_t   mac_if;
     mepa_media_interface_t  media_intf;
     mepa_conf_t             conf;
+    mepa_loopback_t         loopback;
     mepa_phy_info_t         dev;
     mepa_cable_diag_result_t cdiags_result;
     uint8_t                 cdiags_state;
@@ -60,5 +61,6 @@ mepa_rc lan866x_phy_cable_diag_start(mepa_device_t *dev, int32_t mode, mepa_bool
 mepa_rc lan866x_phy_cable_diag_get(mepa_device_t *dev, mepa_cable_diag_result_t *result);
 mepa_rc lan866x_phy_cable_diag_stop_async(mepa_device_t *dev);
 mepa_rc lan866x_phy_cable_diag_poll(mepa_device_t *dev);
+mepa_rc lan866x_phy_loopback_set(mepa_device_t *dev, const mepa_loopback_t *loopback);
 
 #endif //LAN866X_PRIVATE_H

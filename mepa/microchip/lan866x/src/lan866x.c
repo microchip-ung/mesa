@@ -420,6 +420,32 @@ static mepa_rc lan866x_cable_diag_poll(mepa_device_t *dev)
     return rc;
 }
 
+static mepa_rc lan866x_loopback_set(mepa_device_t *dev, const mepa_loopback_t *loopback)
+{
+    mepa_rc rc;
+
+    MEPA_ENTER(dev);
+
+    rc = lan866x_phy_loopback_set(dev, loopback);
+
+    MEPA_EXIT(dev);
+
+    return rc;
+}
+
+static mepa_rc lan866x_loopback_get(mepa_device_t *dev, mepa_loopback_t *loopback)
+{
+    phy_data_t *data = (phy_data_t *)dev->data;
+
+    MEPA_ENTER(dev);
+
+    (void)memcpy(loopback, &data->loopback, sizeof(mepa_loopback_t));
+
+    MEPA_EXIT(dev);
+
+    return MEPA_RC_OK;
+}
+
 mepa_drivers_t mepa_lan866x_driver_init(void)
 {
     mepa_drivers_t result;
@@ -451,6 +477,8 @@ mepa_drivers_t mepa_lan866x_driver_init(void)
             .mepa_driver_cable_diag_start_async = &lan866x_cable_diag_start_async,
             .mepa_driver_cable_diag_stop_async  = &lan866x_cable_diag_stop_async,
             .mepa_driver_cable_diag_poll    = &lan866x_cable_diag_poll,
+            .mepa_driver_loopback_set       = lan866x_loopback_set,
+            .mepa_driver_loopback_get       = lan866x_loopback_get,
             .mepa_t1s                       = &lan866x_t1s_driver,
         },
     };

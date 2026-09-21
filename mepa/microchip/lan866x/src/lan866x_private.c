@@ -48,6 +48,19 @@ mepa_rc lan866x_miim_reg_write(mepa_device_t *const dev, uint8_t const addr, uin
     return rc;
 }
 
+static mepa_rc lan866x_miim_reg_rmw(mepa_device_t *const dev, uint8_t const addr, uint16_t const mask, uint16_t const value)
+{
+    mepa_rc rc;
+    uint16_t val;
+
+    MEPA_RC_GOTO(rc, lan866x_miim_reg_read(dev, addr, &val));
+    val = ((val & ~mask) | value);
+    rc = lan866x_miim_reg_write(dev, addr, val);
+
+error:
+    return rc;
+}
+
 mepa_rc lan866x_mmd_reg_read(mepa_device_t *const dev, uint8_t const devaddr, uint16_t const addr, uint16_t *const value)
 {
     mepa_rc rc = MEPA_RC_ERROR;
@@ -185,6 +198,32 @@ mepa_rc lan866x_phy_t1s_set_plca_config(struct mepa_device *dev,
     MEPA_RC_GOTO(rc, lan866x_mmd_reg_write(dev, PHY_VENDOR, PHY_VENDOR_PLCA_BURST_MODE_REG, val));
 
     (void)memcpy(&data->t1s_cfg.plca_cfg, &cfg, sizeof(mepa_t1s_plca_cfg_t));
+
+error:
+    return rc;
+}
+
+mepa_rc lan866x_phy_loopback_set(mepa_device_t *dev, const mepa_loopback_t *loopback)
+{
+    mepa_rc rc;
+    phy_data_t *data = (phy_data_t *)dev->data;
+
+    if (loopback->far_end_ena || loopback->connector_ena || loopback->mac_serdes_input_ena ||
+        loopback->mac_serdes_facility_ena || loopback->mac_serdes_equip_ena || loopback->media_serdes_input_ena ||
+        loopback->media_serdes_facility_ena || loopback->media_serdes_equip_ena || loopback->qsgmii_pcs_tbi_ena ||
+        loopback->qsgmii_pcs_gmii_ena || loopback->qsgmii_serdes_ena)
+    {
+        return MEPA_RC_ERROR;
+    }
+
+    if (loopback->near_end_ena) {
+        MEPA_RC_GOTO(rc, lan866x_miim_reg_rmw(dev, LAN866X_BASIC_CONTROL_REG, LAN866X_BASIC_CONTROL_LOOBPACK,
+                                                LAN866X_BASIC_CONTROL_LOOBPACK));
+        data->loopback.near_end_ena = true;
+    } else {
+        MEPA_RC_GOTO(rc, lan866x_miim_reg_rmw(dev, LAN866X_BASIC_CONTROL_REG, LAN866X_BASIC_CONTROL_LOOBPACK, 0));
+        data->loopback.near_end_ena = false;
+    }
 
 error:
     return rc;
