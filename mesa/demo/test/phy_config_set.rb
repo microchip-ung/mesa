@@ -18,6 +18,9 @@ check_capabilities do
     end
 end
 
+# Stop the application from overwriting the port config this test writes
+$ts.dut.run("mesa-cmd deb port polling disable")
+
 def fail_send_traffic(idx)
     frame_smac = "00:00:00:00:0#{idx}:01"
 
@@ -81,16 +84,36 @@ def send_traffic(idx)
     $ts.pc.try cmd
 end
 
-# Wait for the PHY to link up and for the application to have acted on it. The application enables
-# forwarding from its own poll loop, so traffic is dropped until it has seen the link-up event.
-def wait_for_link(idx, timeout = 30)
+# Wait for the link to drop after a config change.
+def wait_for_link_down(idx, timeout = 5)
     ts_begin = Time.now
-    loop do
-      status = $ts.dut.call "mscc_appl_port_status_get", $ts.dut.p[idx]
-      return status if status["link"] == true
-      assert((Time.now - ts_begin) < timeout, "Port #{idx} link did not come up within #{timeout}s")
-      sleep 1
+    while (Time.now - ts_begin) < timeout
+        return true if $ts.dut.call("meba_phy_status_poll", $ts.dut.p[idx])["link"] != true
+        sleep(0.2)
     end
+    return false
+end
+
+# Wait for the link to come up, optionally at an expected speed and duplex.
+def wait_for_link(idx, speed = nil, fdx = nil, timeout = 30)
+    ts_begin = Time.now
+    status = nil
+    while (Time.now - ts_begin) < timeout
+        status = $ts.dut.call("meba_phy_status_poll", $ts.dut.p[idx])
+        if status["link"] == true && (speed == nil || status["speed"] == speed) && (fdx == nil || status["fdx"] == fdx)
+            return status
+        end
+        sleep(0.2)
+    end
+
+    t_e("Port #{idx} did not link up#{speed ? " at #{speed}/fdx=#{fdx}" : ""} within #{timeout}s, " +
+        "PHY reports link=#{status["link"]} #{status["speed"]}/fdx=#{status["fdx"]}")
+    return status
+end
+
+# Enable or disable forwarding, which the application would normally do on a link event
+def port_forward(idx, enable)
+    $ts.dut.call("mesa_port_state_set", $ts.dut.p[idx], enable)
 end
 
 test "admin.enable" do
@@ -100,14 +123,19 @@ test "admin.enable" do
         conf["admin"]["enable"] = false
         $ts.dut.call "meba_phy_conf_set", $ts.dut.p[idx], conf
 
+        wait_for_link_down(idx)
+        port_forward(idx, false)
+
         fail_send_traffic(idx)
 
         conf["admin"]["enable"] = true
         $ts.dut.call "meba_phy_conf_set", $ts.dut.p[idx], conf
 
         wait_for_link(idx)
+        port_forward(idx, true)
+        # The PC renegotiates too, and the DUT PHY linking up says nothing about the far end
+        $ts.pc.run("poll_interface_state.rb -u -t 30 #{$ts.pc.p[idx]}")
 
-        sleep 1
         send_traffic(idx)
     end
 end
@@ -125,14 +153,15 @@ test "force speed and duplex" do
             conf["fdx"] = spd_entry[:dpx]
             $ts.dut.call "meba_phy_conf_set", $ts.dut.p[idx], conf
 
-            wait_for_link(idx)
+            wait_for_link_down(idx)
+            wait_for_link(idx, spd_entry[:speed], spd_entry[:dpx])
 
             conf = $ts.dut.call "mesa_port_conf_get", $ts.dut.p[idx]
             conf["speed"] = spd_entry[:speed]
             conf["fdx"] = spd_entry[:dpx]
             $ts.dut.call "mesa_port_conf_set", $ts.dut.p[idx], conf
 
-            sleep 1
+            port_forward(idx, true)
 
             send_traffic(idx)
         end
@@ -148,16 +177,16 @@ test "restore the speed to default" do
         conf["adv_dis"] = 0
         $ts.dut.call "meba_phy_conf_set", $ts.dut.p[idx], conf
 
-        status = wait_for_link(idx)
-        assert(status["speed"] == "MESA_SPEED_1G" && status["fdx"] == true,
-               "Port #{idx} negotiated #{status["speed"]}/fdx=#{status["fdx"]}, expected 1G fdx")
+        wait_for_link_down(idx)
+        wait_for_link(idx, "MESA_SPEED_1G", true)
 
         conf = $ts.dut.call "mesa_port_conf_get", $ts.dut.p[idx]
         conf["speed"] = "MESA_SPEED_1G"
         conf["fdx"] = true
         $ts.dut.call "mesa_port_conf_set", $ts.dut.p[idx], conf
 
-        sleep 1
+        port_forward(idx, true)
+
         send_traffic(idx)
     end
 end
@@ -178,14 +207,15 @@ test "aneg speed" do
             conf["adv_dis"] = spd_entry[:adv_dis]
             $ts.dut.call "meba_phy_conf_set", $ts.dut.p[idx], conf
 
-            wait_for_link(idx)
+            wait_for_link_down(idx)
+            wait_for_link(idx, spd_entry[:speed], spd_entry[:dpx])
 
             conf = $ts.dut.call "mesa_port_conf_get", $ts.dut.p[idx]
             conf["speed"] = spd_entry[:speed]
             conf["fdx"] = spd_entry[:dpx]
             $ts.dut.call "mesa_port_conf_set", $ts.dut.p[idx], conf
 
-            sleep 1
+            port_forward(idx, true)
 
             send_traffic(idx)
         end
@@ -200,12 +230,15 @@ test "restore the aneg advertisement to default" do
         conf["adv_dis"] = 0
         $ts.dut.call "meba_phy_conf_set", $ts.dut.p[idx], conf
 
-        wait_for_link(idx)
+        wait_for_link_down(idx)
+        wait_for_link(idx, "MESA_SPEED_1G", true)
 
         conf = $ts.dut.call "mesa_port_conf_get", $ts.dut.p[idx]
         conf["speed"] = "MESA_SPEED_1G"
         conf["fdx"] = true
         $ts.dut.call "mesa_port_conf_set", $ts.dut.p[idx], conf
+
+        port_forward(idx, true)
     end
 end
 
