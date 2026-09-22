@@ -397,6 +397,13 @@ typedef struct {
     vtss_policer_ext_t policer_ext_port[VTSS_PORT_POLICERS]; /**< Ingress port policers
                                                                 extensions */
 
+    BOOL policer_line_rate; /**< Ingress port policers use line rate, i.e. the
+                               policed frame size includes preamble and IFG.
+                               FALSE selects data rate (L2). Default is TRUE.
+                               This applies to all the port policers of the
+                               port, as the hardware has one rate mode per
+                               port */
+
     vtss_policer_t policer_queue[VTSS_QUEUE_ARRAY_SIZE]; /**< Ingress queue policers */
 
     vtss_shaper_t shaper_port; /**< Egress port shaper */

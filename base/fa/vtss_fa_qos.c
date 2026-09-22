@@ -1013,6 +1013,24 @@ static u32 fa_calc_policer_level(u32 level, u32 rate, BOOL frame_rate)
     }
 }
 
+/* Port policer rate mode. This is one register per port, shared by all the port
+   policers of that port, so it is configured per port and not per policer.
+   GAP_VALUE = 20 : line rate, the policed frame size includes the 12 bytes IFG
+                    and the 8 bytes preamble.
+   GAP_VALUE = 0  : data rate (L2), excluding both. */
+static vtss_rc fa_port_policer_gap_set(vtss_state_t *vtss_state, u32 chip_port, BOOL line_rate)
+{
+    VTSS_D("Enter - chip port %u, line_rate %u", chip_port, line_rate);
+
+    /* Preserve PORT_PIPELINE_PT, which shares this register */
+    REG_WRM(VTSS_ANA_AC_POL_POL_PORT_CTRL_POL_PORT_GAP(chip_port),
+            VTSS_F_ANA_AC_POL_POL_PORT_CTRL_POL_PORT_GAP_GAP_VALUE(line_rate ? 20U : 0U),
+            VTSS_M_ANA_AC_POL_POL_PORT_CTRL_POL_PORT_GAP_GAP_VALUE);
+
+    VTSS_D("Exit");
+    return VTSS_RC_OK;
+}
+
 static vtss_rc fa_port_policer_set(vtss_state_t       *vtss_state,
                                    u32                 chip_port,
                                    u32                 idx,
@@ -1033,11 +1051,6 @@ static vtss_rc fa_port_policer_set(vtss_state_t       *vtss_state,
            conf_ext->flow_control ? 1U : 0U);
     REG_WR(VTSS_ANA_AC_POL_POL_PORT_CFG_POL_PORT_RATE_CFG(pol_idx),
            fa_calc_policer_rate(conf->rate, conf_ext->frame_rate));
-
-    // Policer GAP_VALUE = 20 : Use line-rate measurement.
-    REG_WRM(VTSS_ANA_AC_POL_POL_PORT_CTRL_POL_PORT_GAP(chip_port),
-            VTSS_F_ANA_AC_POL_POL_PORT_CTRL_POL_PORT_GAP_GAP_VALUE(20),
-            VTSS_M_ANA_AC_POL_POL_PORT_CTRL_POL_PORT_GAP_GAP_VALUE);
 
     /* CPU queue mask */
     for (q = 0U; q < 8U; q++) {
@@ -1962,6 +1975,8 @@ vtss_rc vtss_cil_qos_port_conf_update(struct vtss_state_s *vtss_state, const vts
 #endif
 
     // Port policing configuration.
+    // The rate mode is per port, the rest is per policer.
+    VTSS_RC(fa_port_policer_gap_set(vtss_state, chip_port, conf->policer_line_rate));
     for (policer = 0U; policer < VTSS_PORT_POLICERS; policer++) {
         VTSS_RC(fa_port_policer_set(vtss_state, chip_port, policer, &conf->policer_port[policer],
                                     &conf->policer_ext_port[policer]));

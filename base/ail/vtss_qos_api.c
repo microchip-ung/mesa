@@ -1326,6 +1326,7 @@ vtss_rc vtss_qos_inst_create(struct vtss_state_s *vtss_state)
             qos->policer_ext_port[i].flow_control = FALSE;
             qos->policer_ext_port[i].service_bypass = TRUE;
         }
+        qos->policer_line_rate = TRUE;
 
         for (i = VTSS_QUEUE_START; i < VTSS_QUEUE_END; i++) {
             qos->policer_queue[i].level = level;
@@ -2311,7 +2312,7 @@ void vtss_qos_debug_print(struct vtss_state_s           *vtss_state,
     pr("\n");
 
     pr("QoS Port Ingress Policer Config:\n\n");
-    pr("Port Policer Burst      Rate       FC");
+    pr("Port LR Policer Burst      Rate       FC SB");
     pr("\n");
     for (port_no = VTSS_PORT_NO_START; port_no < vtss_state->port_count; port_no++) {
         vtss_qos_port_conf_t *port_conf = &vtss_state->qos.port_conf[port_no];
@@ -2319,11 +2320,12 @@ void vtss_qos_debug_print(struct vtss_state_s           *vtss_state,
         if (info->port_list[port_no] == 0) {
             continue;
         }
-        pr("%4u ", port_no);
+        pr("%4u %2d ", port_no, port_conf->policer_line_rate);
         for (policer = 0; policer < VTSS_PORT_POLICERS; policer++) {
-            pr("%7d 0x%08x 0x%08x %d\n     ", policer, port_conf->policer_port[policer].level,
-               port_conf->policer_port[policer].rate,
-               port_conf->policer_ext_port[policer].flow_control);
+            pr("%7d 0x%08x 0x%08x %2d %2d\n        ", policer,
+               port_conf->policer_port[policer].level, port_conf->policer_port[policer].rate,
+               port_conf->policer_ext_port[policer].flow_control,
+               port_conf->policer_ext_port[policer].service_bypass);
         }
         pr("\r");
     }

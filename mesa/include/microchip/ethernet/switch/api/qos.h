@@ -369,6 +369,11 @@ typedef struct {
 
     mesa_shaper_t ot_shaper CAP(QOS_OT); // Egress OT traffic shapers
     mesa_shaper_t it_shaper CAP(QOS_OT); // Egress IT traffic shapers
+
+    // Ingress port policers use line rate, i.e. the policed frame size includes
+    // the preamble and the IFG. FALSE selects data rate (L2) policing, which
+    // excludes both. Default is TRUE.
+    mesa_bool_t policer_line_rate;
 } mesa_qos_port_conf_t;
 
 // Get QoS configuration for port.

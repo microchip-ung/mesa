@@ -130,6 +130,9 @@ mesa_rc mesa_conv2_vtss_qos_port_conf_t_to_mesa_qos_port_conf_t(const vtss_qos_p
     mesa_conv_vtss_shaper_t_to_mesa_shaper_t(&in->it_shaper, &out->it_shaper);
 #endif /* VTSS_FEATURE_QOS_OT */
 
+    // Port policer rate mode (one per port)
+    out->policer_line_rate = in->policer_line_rate;
+
     return VTSS_RC_OK;
 }
 
@@ -192,6 +195,9 @@ mesa_rc mesa_conv2_mesa_qos_port_conf_t_to_vtss_qos_port_conf_t(const mesa_qos_p
     mesa_conv_mesa_shaper_t_to_vtss_shaper_t(&in->ot_shaper, &out->ot_shaper);
     mesa_conv_mesa_shaper_t_to_vtss_shaper_t(&in->it_shaper, &out->it_shaper);
 #endif /* VTSS_FEATURE_QOS_OT */
+
+    // Port policer rate mode (one per port)
+    out->policer_line_rate = in->policer_line_rate;
 
     return VTSS_RC_OK;
 }
