@@ -164,6 +164,9 @@ typedef struct {
 #define VLAN_FLAGS_FILTER   0x40U
 #define VLAN_FLAGS_OT       0x80U
 
+/* No router leg, out of range for every target (VTSS_RLEG_CNT is at most 128) */
+#define VTSS_RL_ID_NONE 0xFFFFU
+
 /* VLAN entry */
 typedef struct {
     u8 flags;
@@ -178,7 +181,7 @@ typedef struct {
     vtss_erps_counter_t erps_discard_cnt[VTSS_PORT_ARRAY_SIZE]; /* ERPS discard counter */
 #endif
 #if defined(VTSS_FEATURE_L2_MSTP)
-    vtss_msti_t msti; /* MSTP instance */
+    u8 msti; /* MSTP instance */
 #endif
 #if defined(VTSS_ARCH_LUTON26)
     BOOL ipmc_used; /* In use for SSM */
@@ -191,8 +194,7 @@ typedef struct {
     BOOL              mgmt;        /* VLAN management flag */
 #endif
 #if defined(VTSS_FEATURE_LAYER3)
-    BOOL rl_enable; /* RL enable */
-    u16  rl_id;     /* RL ID */
+    u16 rl_id; /* RL ID, VTSS_RL_ID_NONE if no router leg */
 #endif
 #if defined(VTSS_FEATURE_VLAN_SVL)
     vtss_vid_t fid;
@@ -204,7 +206,8 @@ typedef struct {
 
 /* MSTP entry */
 typedef struct {
-    vtss_stp_state_t state[VTSS_PORT_ARRAY_SIZE]; /* MSTP state */
+    u8 fwd[VTSS_PORT_BF_SIZE]; /* Forwarding ports */
+    u8 lrn[VTSS_PORT_BF_SIZE]; /* Learning ports */
 } vtss_mstp_entry_t;
 
 /* ERPS entry */

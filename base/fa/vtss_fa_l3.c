@@ -203,8 +203,7 @@ vtss_rc vtss_cil_l3_vlan_set(struct vtss_state_s    *vtss_state,
 {
     vtss_vlan_entry_t *vlan_entry = &vtss_state->l2.vlan_table[vid];
 
-    vlan_entry->rl_enable = enable;
-    vlan_entry->rl_id = (u16)rleg;
+    vlan_entry->rl_id = (enable ? (u16)rleg : VTSS_RL_ID_NONE);
     return vtss_fa_vlan_update(vtss_state, vid);
 }
 

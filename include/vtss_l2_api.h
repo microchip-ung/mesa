@@ -383,8 +383,8 @@ vtss_rc vtss_stp_port_state_set(const vtss_inst_t      inst,
 /** \brief MSTP instance number */
 typedef u32 vtss_msti_t;
 
-#define VTSS_MSTIS           (65)                           /**<  Number of MSTP instances */
-#define VTSS_MSTI_START      (0)                            /**< MSTI start number */
+#define VTSS_MSTIS           (65U)                          /**<  Number of MSTP instances */
+#define VTSS_MSTI_START      (0U)                           /**< MSTI start number */
 #define VTSS_MSTI_END        (VTSS_MSTI_START + VTSS_MSTIS) /**< MSTI end number */
 #define VTSS_MSTI_ARRAY_SIZE VTSS_MSTI_END                  /**< MSTI array size */
 

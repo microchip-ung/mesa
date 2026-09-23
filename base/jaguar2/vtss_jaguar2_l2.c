@@ -115,7 +115,7 @@ vtss_rc vtss_cil_l2_learn_state_set(vtss_state_t *vtss_state,
 
     for (port = 0; port < vtss_state->port_count; port++) {
         // Include MSTP instance 0 state
-        lrn[port] = (member[port] && mstp->state[port] != VTSS_STP_STATE_DISCARDING);
+        lrn[port] = (member[port] && VTSS_PORT_BF_GET(mstp->lrn, port));
     }
 
     /* Setup learn mask */
@@ -129,15 +129,14 @@ vtss_rc vtss_cil_l2_mstp_state_set(vtss_state_t        *vtss_state,
                                    const vtss_port_no_t port_no,
                                    const vtss_msti_t    msti)
 {
-    BOOL             fwd[VTSS_PORTS], lrn[VTSS_PORTS];
-    vtss_port_no_t   port;
-    vtss_stp_state_t state;
-    u64              pmask;
+    BOOL               fwd[VTSS_PORTS], lrn[VTSS_PORTS];
+    vtss_port_no_t     port;
+    u64                pmask;
+    vtss_mstp_entry_t *e = &vtss_state->l2.mstp_table[msti];
 
     for (port = 0; port < vtss_state->port_count; port++) {
-        state = vtss_state->l2.mstp_table[msti].state[port];
-        fwd[port] = (state == VTSS_STP_STATE_FORWARDING ? 1 : 0);
-        lrn[port] = (state == VTSS_STP_STATE_DISCARDING ? 0 : 1);
+        fwd[port] = VTSS_PORT_BF_GET(e->fwd, port);
+        lrn[port] = VTSS_PORT_BF_GET(e->lrn, port);
         if (msti == 0 && vtss_state->l2.learn[port] == 0) {
             // Include port learn state for MSTI 0
             lrn[port] = 0;
@@ -559,13 +558,15 @@ vtss_rc vtss_jr2_vlan_update(vtss_state_t *vtss_state, vtss_vid_t vid)
 {
     vtss_vlan_entry_t *e = &vtss_state->l2.vlan_table[vid];
     u32                value, mask, vmid_cfg, vlan_idx;
+    BOOL               rl_enable = (e->rl_id != VTSS_RL_ID_NONE);
+    u32                rl_id = (rl_enable ? e->rl_id : 0);
 
     value = (VTSS_F_ANA_L3_VLAN_VLAN_CFG_VLAN_MSTP_PTR(e->msti) |
              VTSS_F_ANA_L3_VLAN_VLAN_CFG_VLAN_FID(e->fid == 0 ? vid : e->fid) |
              VTSS_F_ANA_L3_VLAN_VLAN_CFG_VLAN_IGR_FILTER_ENA(e->flags & VLAN_FLAGS_FILTER ? 1 : 0) |
              VTSS_F_ANA_L3_VLAN_VLAN_CFG_VLAN_FLOOD_DIS(e->flags & VLAN_FLAGS_FLOOD ? 0 : 1) |
              VTSS_F_ANA_L3_VLAN_VLAN_CFG_VLAN_LRN_DIS(e->flags & VLAN_FLAGS_LEARN ? 0 : 1) |
-             VTSS_F_ANA_L3_VLAN_VLAN_CFG_VLAN_RLEG_ENA(e->rl_enable) |
+             VTSS_F_ANA_L3_VLAN_VLAN_CFG_VLAN_RLEG_ENA(rl_enable) |
              VTSS_F_ANA_L3_VLAN_VLAN_CFG_VLAN_PRIVATE_ENA(e->flags & VLAN_FLAGS_ISOLATED ? 1 : 0) |
              VTSS_F_ANA_L3_VLAN_VLAN_CFG_VLAN_MIRROR_ENA(e->flags & VLAN_FLAGS_MIRROR ? 1 : 0));
     mask =
@@ -574,7 +575,7 @@ vtss_rc vtss_jr2_vlan_update(vtss_state_t *vtss_state, vtss_vid_t vid)
          VTSS_M_ANA_L3_VLAN_VLAN_CFG_VLAN_FLOOD_DIS | VTSS_M_ANA_L3_VLAN_VLAN_CFG_VLAN_LRN_DIS |
          VTSS_M_ANA_L3_VLAN_VLAN_CFG_VLAN_RLEG_ENA | VTSS_M_ANA_L3_VLAN_VLAN_CFG_VLAN_PRIVATE_ENA |
          VTSS_M_ANA_L3_VLAN_VLAN_CFG_VLAN_MIRROR_ENA);
-    vmid_cfg = VTSS_F_ANA_L3_VLAN_VMID_CFG_VMID(e->rl_id);
+    vmid_cfg = VTSS_F_ANA_L3_VLAN_VMID_CFG_VMID(rl_id);
 
     /* Setup VID entry */
     JR2_WRM(VTSS_ANA_L3_VLAN_VLAN_CFG(vid), value, mask);

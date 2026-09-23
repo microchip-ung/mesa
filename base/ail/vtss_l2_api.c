@@ -1608,8 +1608,9 @@ vtss_rc vtss_mstp_vlan_msti_get(const vtss_inst_t  inst,
 
     VTSS_RC(vtss_vid_check(vid));
     VTSS_ENTER();
-    if ((rc = vtss_inst_check(inst, &vtss_state)) == VTSS_RC_OK)
+    if ((rc = vtss_inst_check(inst, &vtss_state)) == VTSS_RC_OK) {
         *msti = vtss_state->l2.vlan_table[vid].msti;
+    }
     VTSS_EXIT();
     return rc;
 }
@@ -1636,7 +1637,7 @@ vtss_rc vtss_mstp_vlan_msti_set(const vtss_inst_t inst,
     VTSS_RC(vtss_msti_check(msti));
     VTSS_ENTER();
     if ((rc = vtss_inst_check(inst, &vtss_state)) == VTSS_RC_OK) {
-        vtss_state->l2.vlan_table[vid].msti = msti;
+        vtss_state->l2.vlan_table[vid].msti = (u8)msti;
         rc = VTSS_RC_COLD(vtss_cmn_vlan_members_set(vtss_state, vid));
     }
     VTSS_EXIT();
@@ -1653,8 +1654,13 @@ vtss_rc vtss_mstp_port_msti_state_get(const vtss_inst_t       inst,
 
     VTSS_RC(vtss_msti_check(msti));
     VTSS_ENTER();
-    if ((rc = vtss_inst_port_no_check(inst, &vtss_state, port_no)) == VTSS_RC_OK)
-        *state = vtss_state->l2.mstp_table[msti].state[port_no - VTSS_PORT_NO_START];
+    if ((rc = vtss_inst_port_no_check(inst, &vtss_state, port_no)) == VTSS_RC_OK) {
+        vtss_mstp_entry_t *e = &vtss_state->l2.mstp_table[msti];
+
+        *state = (VTSS_PORT_BF_GET(e->fwd, port_no)   ? VTSS_STP_STATE_FORWARDING
+                  : VTSS_PORT_BF_GET(e->lrn, port_no) ? VTSS_STP_STATE_LEARNING
+                                                      : VTSS_STP_STATE_DISCARDING);
+    }
     VTSS_EXIT();
     return rc;
 }
@@ -1675,7 +1681,10 @@ vtss_rc vtss_mstp_port_msti_state_set(const vtss_inst_t      inst,
     VTSS_RC(vtss_msti_check(msti));
     VTSS_ENTER();
     if ((rc = vtss_inst_port_no_check(inst, &vtss_state, port_no)) == VTSS_RC_OK) {
-        vtss_state->l2.mstp_table[msti].state[port_no - VTSS_PORT_NO_START] = state;
+        vtss_mstp_entry_t *e = &vtss_state->l2.mstp_table[msti];
+
+        VTSS_PORT_BF_SET(e->fwd, port_no, state == VTSS_STP_STATE_FORWARDING);
+        VTSS_PORT_BF_SET(e->lrn, port_no, state != VTSS_STP_STATE_DISCARDING);
         rc = VTSS_RC_COLD(vtss_cil_l2_mstp_state_set(vtss_state, port_no, msti));
     }
     VTSS_EXIT();
@@ -5658,6 +5667,9 @@ vtss_rc vtss_l2_inst_create(struct vtss_state_s *vtss_state)
 #if defined(VTSS_FEATURE_VLAN_SVL)
         vlan_entry->fid = vid;
 #endif /* VTSS_FEATURE_VLAN_SVL */
+#if defined(VTSS_FEATURE_LAYER3)
+        vlan_entry->rl_id = VTSS_RL_ID_NONE;
+#endif
 #if defined(VTSS_FEATURE_HQOS)
         vlan_entry->hqos_id = VTSS_HQOS_ID_NONE;
 #endif
@@ -5676,8 +5688,10 @@ vtss_rc vtss_l2_inst_create(struct vtss_state_s *vtss_state)
         vtss_mstp_entry_t *mstp_entry;
 
         mstp_entry = &vtss_state->l2.mstp_table[VTSS_MSTI_START];
-        for (port_no = VTSS_PORT_NO_START; port_no < VTSS_PORT_NO_END; port_no++)
-            mstp_entry->state[port_no] = VTSS_STP_STATE_FORWARDING;
+        for (port_no = VTSS_PORT_NO_START; port_no < VTSS_PORT_NO_END; port_no++) {
+            VTSS_PORT_BF_SET(mstp_entry->fwd, port_no, TRUE);
+            VTSS_PORT_BF_SET(mstp_entry->lrn, port_no, TRUE);
+        }
     }
 #endif
     vtss_state->l2.aggr_mode.smac_enable = TRUE;
@@ -5822,7 +5836,7 @@ vtss_rc vtss_cmn_vlan_members_get(struct vtss_state_s *state,
             VTSS_PORT_BF_GET(vlan_entry->member, port_no) &&
         /* Exclude MSTP/ERPS discarding port */
 #if defined(VTSS_FEATURE_L2_MSTP)
-            mstp_entry->state[port_no] == VTSS_STP_STATE_FORWARDING &&
+            VTSS_PORT_BF_GET(mstp_entry->fwd, port_no) &&
 #endif
 #if defined(VTSS_FEATURE_L2_ERPS)
             vlan_entry->erps_discard_cnt[port_no] == 0 &&
@@ -6065,7 +6079,7 @@ vtss_rc vtss_cmn_vlan_update_all(struct vtss_state_s *vtss_state)
 }
 
 #if defined(VTSS_FEATURE_L2_MSTP)
-vtss_rc vtss_cmn_mstp_state_set(vtss_state_t        *vtss_state,
+vtss_rc vtss_cmn_mstp_state_set(struct vtss_state_s *vtss_state,
                                 const vtss_port_no_t port_no,
                                 const vtss_msti_t    msti)
 {
@@ -9530,10 +9544,19 @@ static void vtss_debug_print_stp(vtss_state_t                  *vtss_state,
     {
         vtss_msti_t msti;
 
-        vtss_debug_print_port_header(vtss_state, ss, "MSTI  ", 0, 1);
+        vtss_debug_print_port_header(vtss_state, ss, "MSTI  ", 0, TRUE);
         for (msti = VTSS_MSTI_START; msti < VTSS_MSTI_END; msti++) {
+            vtss_mstp_entry_t *e = &vtss_state->l2.mstp_table[msti];
+            vtss_stp_state_t   state[VTSS_PORT_ARRAY_SIZE];
+            vtss_port_no_t     port_no;
+
+            for (port_no = VTSS_PORT_NO_START; port_no < vtss_state->port_count; port_no++) {
+                state[port_no] = (VTSS_PORT_BF_GET(e->fwd, port_no)   ? VTSS_STP_STATE_FORWARDING
+                                  : VTSS_PORT_BF_GET(e->lrn, port_no) ? VTSS_STP_STATE_LEARNING
+                                                                      : VTSS_STP_STATE_DISCARDING);
+            }
             pr("%-4u  ", msti);
-            vtss_debug_print_stp_state(vtss_state, ss, vtss_state->l2.mstp_table[msti].state);
+            vtss_debug_print_stp_state(vtss_state, ss, state);
         }
         pr("\n");
     }

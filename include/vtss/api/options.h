@@ -870,8 +870,10 @@
 
 #define VTSS_FEATURE_WARM_START /**< Warm start */
 
-#if defined(VTSS_FEATURE_LAYER2) && !VTSS_OPT_LIGHT
+#if defined(VTSS_FEATURE_LAYER2)
+#if !VTSS_OPT_LIGHT
 #define VTSS_FEATURE_L2_ERPS /**< ERPS */
+#endif
 #define VTSS_FEATURE_L2_MSTP /**< MSTP */
 #endif
 

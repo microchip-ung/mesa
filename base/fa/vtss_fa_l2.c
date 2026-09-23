@@ -110,7 +110,7 @@ vtss_rc vtss_cil_l2_learn_state_set(struct vtss_state_s *vtss_state, const BOOL 
         // Include MSTP instance 0 state
         lrn[port] = (member[port]
 #if defined(VTSS_FEATURE_L2_MSTP)
-                     && mstp->state[port] != VTSS_STP_STATE_DISCARDING
+                     && VTSS_PORT_BF_GET(mstp->lrn, port)
 #endif
         );
     }
@@ -121,22 +121,21 @@ vtss_rc vtss_cil_l2_learn_state_set(struct vtss_state_s *vtss_state, const BOOL 
 }
 
 #if defined(VTSS_FEATURE_L2_MSTP)
-vtss_rc vtss_cil_l2_mstp_state_set(vtss_state_t        *vtss_state,
+vtss_rc vtss_cil_l2_mstp_state_set(struct vtss_state_s *vtss_state,
                                    const vtss_port_no_t port_no,
                                    const vtss_msti_t    msti)
 {
-    BOOL             fwd[VTSS_PORTS], lrn[VTSS_PORTS];
-    vtss_port_no_t   port;
-    vtss_stp_state_t state;
-    vtss_port_mask_t pmask;
+    BOOL               fwd[VTSS_PORTS], lrn[VTSS_PORTS];
+    vtss_port_no_t     port;
+    vtss_port_mask_t   pmask;
+    vtss_mstp_entry_t *e = &vtss_state->l2.mstp_table[msti];
 
     for (port = 0; port < vtss_state->port_count; port++) {
-        state = vtss_state->l2.mstp_table[msti].state[port];
-        fwd[port] = (state == VTSS_STP_STATE_FORWARDING ? 1 : 0);
-        lrn[port] = (state == VTSS_STP_STATE_DISCARDING ? 0 : 1);
-        if (msti == 0 && vtss_state->l2.learn[port] == 0) {
+        fwd[port] = VTSS_PORT_BF_GET(e->fwd, port);
+        lrn[port] = VTSS_PORT_BF_GET(e->lrn, port);
+        if (msti == 0U && !vtss_state->l2.learn[port]) {
             // Include port learn state for MSTI 0
-            lrn[port] = 0;
+            lrn[port] = FALSE;
         }
     }
     vtss_port_mask_get(vtss_state, fwd, &pmask);
@@ -638,8 +637,10 @@ vtss_rc vtss_fa_vlan_update(vtss_state_t *vtss_state, vtss_vid_t vid)
     fid = e->fid;
 #endif
 #if defined(VTSS_FEATURE_LAYER3)
-    rl_enable = e->rl_enable;
-    rl_id = e->rl_id;
+    if (e->rl_id != VTSS_RL_ID_NONE) {
+        rl_enable = TRUE;
+        rl_id = e->rl_id;
+    }
 #endif
     REG_WR(VTSS_ANA_L3_VLAN_CFG(vid),
            VTSS_F_ANA_L3_VLAN_CFG_VLAN_MSTP_PTR(msti) |
