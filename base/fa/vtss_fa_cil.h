@@ -151,6 +151,8 @@
 #define RT_ALT_PPS_PIN               3U
 #define RT_TOD_ACC_PIN                                                                             \
     4U // The last PTP pin is not connected to GPIO but can be used for TOD access
+#define RT_XQS_QMAP_VPORT_VAL  13U
+#define RT_ANA_L2_QGRP_IDX_VAL 10U
 #else
 #define RT_CHIP_PORTS                 30U
 #define RT_SERDES_10G_START           0U
@@ -205,6 +207,12 @@
 #define RT_CHIP_PORT_VD1   (RT_CHIP_PORT_CPU + 3U) /* VD1/Port used for AFI/OAM */
 #define RT_CHIP_PORT_VD2   (RT_CHIP_PORT_CPU + 4U) /* VD2/Port used for IPinIP*/
 #define RT_CHIP_PORTS_ALL  (RT_CHIP_PORT_CPU + 5U) /* Total number of ports */
+
+#define RT_HSCH_QMAP_VPORT_WIDTH (RT_XQS_QMAP_VPORT_VAL)
+#define RT_HSCH_QGRP_CNT_WIDTH   (RT_ANA_L2_QGRP_IDX_VAL)
+#if defined(VTSS_ARCH_SPARX5)
+#define SE_PERIOD 8U
+#endif
 
 // TAS constants
 #define RT_TAS_NUMBER_OF_ENTRIES_PER_BLOCK 32U
