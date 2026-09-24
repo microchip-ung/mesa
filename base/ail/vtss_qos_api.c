@@ -1552,6 +1552,15 @@ static uint32_t gcd_calc(uint32_t x, uint32_t y)
 {
     // Calculate the Greatest Common Factor using Basic Euclidean Algorithm
     uint32_t r, val1, val2;
+
+    // Handle edge cases where one or both inputs are zero
+    if (x == 0U) {
+        return y;
+    }
+    if (y == 0U) {
+        return x;
+    }
+
     r = y;
     val2 = x;
     do {
@@ -1614,7 +1623,6 @@ vtss_rc vtss_cmn_qos_weight2cost(const vtss_pct_t *weight, u8 *cost, u32 num, u8
     }
 
     // Calculate the Greatest Common Factor using Basic Euclidean Algorithm
-    // Look it up at Google :-)
     gcd = c[0U];
     for (i = 1U; i < num; ++i) {
         next = c[i];
@@ -1623,7 +1631,9 @@ vtss_rc vtss_cmn_qos_weight2cost(const vtss_pct_t *weight, u8 *cost, u32 num, u8
 
     // Divide all cost with the calculated GCD
     for (i = 0U; i < num; ++i) {
-        c[i] = c[i] / gcd;
+        if (gcd != 0U) {
+            c[i] = c[i] / gcd;
+        }
     }
 
     // Now the cost is the lowest possible value that is a reciprocal of weight.
