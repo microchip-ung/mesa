@@ -892,7 +892,7 @@ static mepa_rc lan887x_phy_reset(mepa_device_t *dev, mepa_bool_t hard_reset)
         while (done == PHY_FALSE && timeout == PHY_FALSE) {
             uint16_t tmp = 0;
 
-            timeout = (MEPA_MTIMER_TIMEOUT(&timer) != PHY_FALSE);
+            timeout = (MEPA_MTIMER_TIMEOUT(&timer) != 0);
             (void) phy_reg_rd(dev, MII_BMCR, &tmp);
             if (!((tmp & BMCR_RESET) == BMCR_RESET)) {
                 done = PHY_TRUE;
@@ -1421,7 +1421,7 @@ static mepa_rc lan887x_phy_cable_diag_start(mepa_device_t *dev, mepa_bool_t is_h
         while (PHY_TRUE) {
             uint16_t tmp = 0;
 
-            if (MEPA_MTIMER_TIMEOUT(&timer)) {
+            if (MEPA_MTIMER_TIMEOUT(&timer) != 0) {
                 break;
             }
             (void) phy_mmd_reg_rd(dev, MDIO_MMD_VEND1, LAN887X_DSP_REGS_START_CBL_DIAG_100, &tmp);
