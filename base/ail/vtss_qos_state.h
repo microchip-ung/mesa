@@ -368,6 +368,24 @@ vtss_rc vtss_cmn_qos_map_del(struct vtss_state_s *vtss_state,
 #define VTSS_HSCH_L3_QSHPS (VTSS_HSCH_L0_SES * 2U) /**< Number of queue shapers in layer 3 */
 #endif                                             /* defined(VTSS_ARCH_SERVAL_T) */
 
+// Number of inputs in layers
+#define VTSS_LEGACY_L0_INPUT_CNT 72
+#define VTSS_LEGACY_L1_INPUT_CNT 64
+#define VTSS_LEGACY_L2_INPUT_CNT 16
+#define VTSS_LEGACY_QSHP_CNT     6800
+
+#define VTSS_HSCH_L0_INPUT_CNT (VTSS_LEGACY_L0_INPUT_CNT)
+#define VTSS_HSCH_L1_INPUT_CNT (VTSS_LEGACY_L1_INPUT_CNT)
+#define VTSS_HSCH_L2_INPUT_CNT (VTSS_LEGACY_L2_INPUT_CNT)
+#define VTSS_HSCH_QSHP_CNT     (VTSS_LEGACY_QSHP_CNT)
+
+// Configuration of scheduler elements
+#if defined(VTSS_ARCH_SPARX5)
+#define VTSS_HSCH_LARGE_CFG_RATIO  8U
+#define VTSS_HSCH_SE_PORT_CFG_BITS 4U
+#define VTSS_HSCH_SE_MASK          0x0FF
+#endif
+
 #define VTSS_HSCH_LEAK_LISTS 4U /**< Number of leak list groups per layer */
 
 /* The bit rates below must be defined in increasing order */
