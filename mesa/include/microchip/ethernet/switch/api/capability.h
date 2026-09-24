@@ -351,6 +351,8 @@ typedef enum {
     MESA_CAP_HQOS_STAT_CNT_SERVICE, /**< Not in use*/
     MESA_CAP_HQOS_SHAPER_RT,        /**< Not in use */
 
+    MESA_CAP_HQOS_L0_INPUT_CNT, /**< Number of inputs in Layer 0 */
+
     // OAM
     MESA_CAP_VOP = 1200,               /**< OAM/VOE support */
     MESA_CAP_VOP_CFM,                  /**< OAM/VOE supporting full 802.1 CFM implementation */

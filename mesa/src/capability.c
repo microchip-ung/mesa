@@ -1490,6 +1490,12 @@ uint32_t mesa_capability(mesa_inst_t inst, mesa_cap_t cap)
 
     case MESA_CAP_HQOS_SHAPER_RT: break;
 
+    case MESA_CAP_HQOS_L0_INPUT_CNT:
+#if defined(VTSS_FEATURE_HQOS)
+        c = VTSS_HSCH_L0_INPUT_CNT;
+#endif
+        break;
+
     // VOP
     case MESA_CAP_VOP:
 #if defined(VTSS_FEATURE_VOP)
