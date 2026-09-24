@@ -6,7 +6,7 @@
 
 #if defined(VTSS_FEATURE_HQOS)
 
-/*
+/*  *** THIS DOCUMENTATION WAS SPECIFICALLY WRITTEN FOR FIREANT (SPARX5) ***
     A port can be configured to be in Normal mode or HQoS mode.
     Default the port is in Normal mode.
 
@@ -146,25 +146,26 @@
     There are 6800 Queue Shapers.
     It requires up to 8 Queue Shapers to implement HQOS element with shaping on all queues.
     That gives a maximum of 850 HQOS elements
-*/
+    *** THIS DOCUMENTATION WAS SPECIFICALLY WRITTEN FOR FIREANT (SPARX5) ***  */
 
-#define VTSS_PORT_CNT            70
-#define VTSS_FRONT_PORT_CNT      65
-#define VTSS_HQOS_L0_CE_CNT      5040
-#define VTSS_HQOS_PORT_L0_SE_CNT 72
-#define VTSS_HQOS_CHIP_L0_SE_CNT (VTSS_PORT_CNT * VTSS_HQOS_PORT_L0_SE_CNT)
-#define VTSS_HQOS_CHIP_L1_SE_CNT 64
-// There are 16 inputs on L2.
-// Input 0 is used for Unknown.
-// Input 1-4 is normal services
-// Input 15 (highest) in used for priority services (strict)
-#define VTSS_HQOS_L2_INPUT_CNT   16
-#define VTSS_HQOS_PORT_L1_SE_CNT (VTSS_HQOS_L2_INPUT_CNT - 2)
-#define VTSS_HQOS_PORT_VPORT_CNT 8
-#define VTSS_HQOS_CHIP_VPORT_CNT 8191
-#define VTSS_HQOS_CHIP_QSHP_CNT  6800
+#define ALL_PORT_CNT       (RT_CHIP_PORTS_ALL)
+#define FRONT_PORT_CNT     (RT_CHIP_PORT_CPU)
+#define FRONT_CPU_PORT_CNT (FRONT_PORT_CNT + 2)
+#define HQOS_QGRP_CNT      (1U << RT_HSCH_QGRP_CNT_WIDTH)
 
-#define L1_ENTRY_COUNT (hier->entry_count / 64 + ((hier->entry_count % 64) != 0) ? 1 : 0)
+#define HQOS_L0_INPUT_CNT (VTSS_HSCH_L0_INPUT_CNT)
+#define HQOS_L1_INPUT_CNT (VTSS_HSCH_L1_INPUT_CNT)
+#define HQOS_L2_INPUT_CNT (VTSS_HSCH_L2_INPUT_CNT)
+
+#define HQOS_CHIP_L0_SE_CNT (RT_HSCH_L0_SES)
+#define HQOS_L1_SE_CNT      (u32) VTSS_HSCH_L1_SES
+#define HQOS_NON_PRIO_L1_INPUT_CNT                                                                 \
+    (HQOS_L2_INPUT_CNT - 2) // L2 lowest input is unknown, highest input is for priority services.
+
+#define HQOS_CHIP_VPORT_CNT ((1U << RT_HSCH_QMAP_VPORT_WIDTH) - 1U)
+#define HQOS_QSHP_CNT       (VTSS_HSCH_QSHP_CNT)
+
+#define L1_ENTRY_COUNT ((hier->entry_count + (VTSS_HSCH_L1_INPUT_CNT - 1)) / VTSS_HSCH_L1_INPUT_CNT)
 
 static vtss_hqos_sch_mode_t sch_port_mode_get(vtss_state_t        *vtss_state,
                                               const vtss_port_no_t port_no)
@@ -197,11 +198,11 @@ static vtss_hqos_sch_mode_t sch_port_mode_get(vtss_state_t        *vtss_state,
 // For now queue shaper is not implemented due to chip restrictions
 #if 0
 // A BF list of all the used Queue Shapers.
-static u32 qshp_used[(VTSS_HQOS_CHIP_VPORT_CNT / 32) + 1] = {};
+static u32 qshp_used[(HQOS_CHIP_VPORT_CNT / 32) + 1] = {};
 static vtss_rc qshp_unused_find(u32 *qshp)
 {
     // Find unused QSHP
-    for (*qshp = 0; *qshp < VTSS_HQOS_CHIP_QSHP_CNT; (*qshp)++) {
+    for (*qshp = 0; *qshp < HQOS_QSHP_CNT; (*qshp)++) {
         if (L0_USED_BF_GET(qshp_used, *qshp) == 0) {
             return VTSS_RC_OK;
         }
@@ -215,11 +216,11 @@ static vtss_rc qshp_unused_find(u32 *qshp)
 // A BF list of all the used VPORTs. This is initialized so all VPORTs used for
 // Normal Mode hierarchy on active Chip Port are marked as used.
 // Also the CPU and device ports are marked as used.
-static u32     vport_used[(VTSS_HQOS_CHIP_VPORT_CNT / 32) + 1] = {};
+static u32     vport_used[(HQOS_CHIP_VPORT_CNT / 32) + 1] = {};
 static vtss_rc vport_unused_find(u32 *vport)
 {
     // Find unused VPORT among unused chip ports
-    for (*vport = 0; *vport < VTSS_HQOS_CHIP_VPORT_CNT; (*vport)++) {
+    for (*vport = 0; *vport < HQOS_CHIP_VPORT_CNT; (*vport)++) {
         if (L0_USED_BF_GET(vport_used, *vport) == 0) {
             return VTSS_RC_OK;
         }
@@ -232,16 +233,16 @@ static vtss_rc vport_used_set(vtss_state_t *vtss_state, u32 chip_port)
 {
     u32 i, qgrp, vport, value;
 
-    if (chip_port < VTSS_FRONT_PORT_CNT) {
-        // A Front Chip port in Normal Mode used 8 VPORTs.
+    if (chip_port < FRONT_CPU_PORT_CNT) {
+        // A Front Chip port or CPU port in Normal Mode uses 8 VPORTs.
         for (i = 0; i < 8; i++) {
             vport = (chip_port * 8) + i;
             L0_USED_BF_SET(vport_used, vport, 1);
         }
     } else {
-        // The CPU and Device port uses unknown VPORTs - have to read the from registers
+        // The Device ports use unknown VPORTs - have to read them from registers
         vport = 0;
-        for (qgrp = 0; qgrp < VTSS_HQOS_QGRP_CNT; ++qgrp) {
+        for (qgrp = 0; qgrp < HQOS_QGRP_CNT; ++qgrp) {
             REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(qgrp));
             REG_RD(VTSS_XQS_QMAP_VPORT_TBL(0, chip_port), &value);
             vport = VTSS_X_XQS_QMAP_VPORT_TBL_QMAP_VPORT_VAL(value);
@@ -254,12 +255,12 @@ static vtss_rc vport_used_set(vtss_state_t *vtss_state, u32 chip_port)
 // A BF list of all the used L0 SEs. This is initialized so all SEs used for
 // Normal Mode hierarchy on active Chip Port are marked as used.
 // Also the CPU and device ports are marked as used.
-static u32     l0_used[(VTSS_HQOS_CHIP_L0_SE_CNT / 32) + 1] = {};
+static u32     l0_used[(HQOS_CHIP_L0_SE_CNT / 32) + 1] = {};
 static vtss_rc l0_unused_find(u32 *se)
 {
 
     // Find unused L0 SE among unused chip ports
-    for (*se = 0; *se < VTSS_HQOS_CHIP_L0_SE_CNT; (*se)++) {
+    for (*se = 0; *se < HQOS_CHIP_L0_SE_CNT; (*se)++) {
         if (L0_USED_BF_GET(l0_used, *se) == 0) {
             return VTSS_RC_OK;
         }
@@ -270,18 +271,21 @@ static vtss_rc l0_unused_find(u32 *se)
 }
 static vtss_rc l0_used_set(vtss_state_t *vtss_state, u32 chip_port)
 {
-    u32 i, se;
+    u32 i = 0U;
+    u32 se = 0U;
 
-    // A Chip port has 72 CEs. The first 64 is in the range 0 - 4479.
-    // The last 8 in the range 4480 - 5039
-    for (i = 0; i < 64; i++) {
-        se = 0 + (chip_port * 64) + i;
+// A Chip port has 72 CEs. The first 64 is in the range 0 - 4479.
+// The last 8 in the range 4480 - 5039
+#if defined(VTSS_ARCH_SPARX5)
+    for (i = 0; i < (FRONT_PORT_CNT - 1); i++) {
+        se = 0 + (chip_port * (FRONT_PORT_CNT - 1)) + i;
         L0_USED_BF_SET(l0_used, se, 1);
     }
     for (i = 0; i < 8; i++) {
         se = 4480 + (chip_port * 8) + i;
         L0_USED_BF_SET(l0_used, se, 1);
     }
+#endif
     return VTSS_RC_OK;
 }
 
@@ -320,11 +324,12 @@ static vtss_rc find_free_l0_se(vtss_state_t *vtss_state, vtss_port_no_t port_no,
     u32                    chip_port = VTSS_CHIP_PORT(port_no);
     u32                    i;
 
-    // Try find free SE on this Chip Port
-    // A Chip port has 72 CEs. The first 64 is in the range 0 - 4479.
-    // The last 8 in the range 4480 - 5039
-    for (i = 0; i < 64; i++) {
-        *se = 0 + (chip_port * 64) + i;
+// Try find free SE on this Chip Port
+// A Chip port has 72 CEs. The first 64 is in the range 0 - 4479.
+// The last 8 in the range 4480 - 5039
+#if defined(VTSS_ARCH_SPARX5)
+    for (i = 0; i < (FRONT_PORT_CNT - 1); i++) {
+        *se = 0 + (chip_port * (FRONT_PORT_CNT - 1)) + i;
         // Check if this SE is in use
         if (!l0_ce_used(hier, *se)) {
             return VTSS_RC_OK;
@@ -337,6 +342,7 @@ static vtss_rc find_free_l0_se(vtss_state_t *vtss_state, vtss_port_no_t port_no,
             return VTSS_RC_OK;
         }
     }
+#endif
     // Find unused SE among unused Chip Port's
     return l0_unused_find(se);
 }
@@ -345,11 +351,12 @@ static vtss_rc free_l0_se(vtss_state_t *vtss_state, u32 chip_port, u32 se)
 {
     u32 se_start;
 
-    // First check if the SE is a Normal Mode SE for this port
-    // The Normal mode SEs must NOT be marked as unused in l0_used
+// First check if the SE is a Normal Mode SE for this port
+// The Normal mode SEs must NOT be marked as unused in l0_used
+#if defined(VTSS_ARCH_SPARX5)
     // In the range 0 - 4479.
-    se_start = (chip_port * 64);
-    if ((se >= se_start) && (se <= (se_start + 63))) {
+    se_start = (chip_port * (FRONT_PORT_CNT - 1));
+    if ((se >= se_start) && (se <= (se_start + (FRONT_PORT_CNT - 2)))) {
         return VTSS_RC_OK;
     }
     // In the range 4480 - 5039.
@@ -357,6 +364,7 @@ static vtss_rc free_l0_se(vtss_state_t *vtss_state, u32 chip_port, u32 se)
     if ((se >= se_start) && (se <= (se_start + 8))) {
         return VTSS_RC_OK;
     }
+#endif
     // This is a L0 SE from a unused Chip Port - mark as not used
     L0_USED_BF_SET(l0_used, se, 0);
 
@@ -396,25 +404,25 @@ static vtss_rc find_free_l1_se(vtss_state_t *vtss_state, u32 *l1_se)
 {
     vtss_hqos_state_t     *hqos = &vtss_state->hqos;
     vtss_hqos_hier_port_t *hier;
-    BOOL                   l1_used[VTSS_HQOS_CHIP_L1_SE_CNT] = {};
+    BOOL                   l1_used[HQOS_L1_SE_CNT] = {};
     u32                    port, l1;
 
     for (port = VTSS_PORT_NO_START; port < vtss_state->port_count; port++) {
         if (hqos->port_conf[port].sch_mode != VTSS_HQOS_SCH_MODE_HIERARCHICAL) {
-            /* This port is not hierarchical mode */
             continue;
         }
+
         hier = &hqos->hier_conf[port];
         for (l1 = 0; l1 < VTSS_HQOS_PORT_L1_MAX; ++l1) {
-            if (hier->l1_ses[l1].se != VTSS_HQOS_SE_NONE) {
+            if (hier->l1_ses[l1].se != VTSS_HQOS_SE_NONE && hier->l1_ses[l1].se < HQOS_L1_SE_CNT) {
                 l1_used[hier->l1_ses[l1].se] = TRUE;
             }
         }
-        if (hier->priority_l1_se != VTSS_HQOS_SE_NONE) {
+        if (hier->priority_l1_se != VTSS_HQOS_SE_NONE && hier->priority_l1_se < HQOS_L1_SE_CNT) {
             l1_used[hier->priority_l1_se] = TRUE;
         }
     }
-    for (*l1_se = 0; *l1_se < VTSS_HQOS_CHIP_L1_SE_CNT; (*l1_se)++) {
+    for (*l1_se = 0; *l1_se < HQOS_L1_SE_CNT; (*l1_se)++) {
         if (l1_used[*l1_se] == FALSE) {
             /* This L1 is not used */
             return VTSS_RC_OK;
@@ -426,7 +434,7 @@ static vtss_rc find_free_l1_se(vtss_state_t *vtss_state, u32 *l1_se)
     return VTSS_RC_ERROR;
 }
 
-static void free_l1_se(vtss_hqos_hier_port_t *hier, u32 se)
+static vtss_rc free_l1_se(vtss_state_t *vtss_state, vtss_hqos_hier_port_t *hier, u32 se)
 {
     u32 l0, l1_index;
 
@@ -441,6 +449,7 @@ static void free_l1_se(vtss_hqos_hier_port_t *hier, u32 se)
         l1_index = find_l1_index(hier, se);
         hier->l1_ses[l1_index].se = VTSS_HQOS_SE_NONE;
     }
+    return VTSS_RC_OK;
 }
 
 static vtss_rc find_free_vport(vtss_state_t *vtss_state, vtss_port_no_t port_no, u32 *vport)
@@ -502,16 +511,15 @@ static u32 find_free_l1_index(vtss_hqos_hier_port_t *hier)
 static BOOL find_free_priority_l1_input(vtss_hqos_hier_port_t *hier, u32 *l1_input)
 {
     u32  i, l0;
-    BOOL used_input[64]; // L1 has 64 inputs
+    BOOL used_input[HQOS_L1_INPUT_CNT] = {0};
 
-    memset(used_input, 0, sizeof(used_input));
     for (l0 = 0; l0 < VTSS_HQOS_PORT_L0_MAX; ++l0) {
         if (hier->l0_ses[l0].l1_se == hier->priority_l1_se) {
             // This L0 SE is connected to the Priority L1 SE
             used_input[hier->l0_ses[l0].l1_input] = TRUE;
         }
     }
-    for (i = 0; i < 64; ++i) {
+    for (i = 0; i < HQOS_L1_INPUT_CNT; ++i) {
         if (used_input[i] == FALSE) {
             *l1_input = i;
             return TRUE;
@@ -523,7 +531,7 @@ static BOOL find_free_priority_l1_input(vtss_hqos_hier_port_t *hier, u32 *l1_inp
 static BOOL find_free_l1_input(vtss_hqos_hier_port_t *hier, u32 *l1_se, u32 *l1_input)
 {
     u32  i, l1, l0;
-    BOOL used_input[64]; // L1 has 64 inputs
+    BOOL used_input[HQOS_L1_INPUT_CNT];
 
     for (l1 = 0; l1 < VTSS_HQOS_PORT_L1_MAX; ++l1) {
         if (hier->l1_ses[l1].se == VTSS_HQOS_SE_NONE) {
@@ -536,7 +544,7 @@ static BOOL find_free_l1_input(vtss_hqos_hier_port_t *hier, u32 *l1_se, u32 *l1_
                 used_input[hier->l0_ses[l0].l1_input] = TRUE;
             }
         }
-        for (i = 0; i < 64; ++i) {
+        for (i = 0; i < HQOS_L1_INPUT_CNT; ++i) {
             if (used_input[i] == FALSE) {
                 *l1_se = hier->l1_ses[l1].se;
                 *l1_input = i;
@@ -550,16 +558,16 @@ static BOOL find_free_l1_input(vtss_hqos_hier_port_t *hier, u32 *l1_se, u32 *l1_
 static u32 find_free_l2_input(vtss_hqos_hier_port_t *hier)
 {
     u32  l1, i;
-    BOOL used_input[16] = {};
+    BOOL used_input[HQOS_L2_INPUT_CNT] = {};
 
-    used_input[0] = TRUE;  // Used for Unknown QGRP
-    used_input[15] = TRUE; // Used for Priority services - strict
+    used_input[0] = TRUE;                     // Used for Unknown QGRP
+    used_input[HQOS_L2_INPUT_CNT - 1] = TRUE; // Used for Priority services - strict
     for (l1 = 0; l1 < VTSS_HQOS_PORT_L1_MAX; ++l1) {
         if (hier->l1_ses[l1].se != VTSS_HQOS_SE_NONE) {
             used_input[hier->l1_ses[l1].l2_input] = TRUE;
         }
     }
-    for (i = 0; i < 16; ++i) {
+    for (i = 0; i < HQOS_L2_INPUT_CNT; ++i) {
         if (used_input[i] == FALSE) {
             return i;
         }
@@ -574,16 +582,14 @@ static vtss_rc fa_l1_l2_dwrr_configure(vtss_state_t          *vtss_state,
 {
     u32 i, l0, l1, total, permille, highest_input, input_cnt;
 
-    // There are 15 DWRR inputs on the L2 SE. Input 15 is used for priority services (strict)
-    // There are 64 DWRR inputs on the L1 SE.
-    u32        min_rate[64] = {};
-    vtss_pct_t ip[64] = {};
+    u32        min_rate[HQOS_L1_INPUT_CNT] = {};
+    vtss_pct_t ip[HQOS_L1_INPUT_CNT] = {};
 
     // Configure the L1 DWRR
     // -----------------------
 
     // Set the minimum rate for all L1 input to one kbps
-    for (i = 0; i < 64; ++i) {
+    for (i = 0; i < HQOS_L1_INPUT_CNT; ++i) {
         min_rate[i] = 1;
     }
 
@@ -608,24 +614,6 @@ static vtss_rc fa_l1_l2_dwrr_configure(vtss_state_t          *vtss_state,
         permille = (min_rate[i] * 1000) / total;
         ip[i] = MAX(1, ((permille / 10) + (((permille % 10) >= 5) ? 1 : 0)));
     }
-    // VTSS_E("min_rate %u-%u-%u-%u-%u-%u-%u-%u-%u-%u", min_rate[0], min_rate[1], min_rate[2],
-    // min_rate[3], min_rate[4], min_rate[59], min_rate[60], min_rate[61], min_rate[62],
-    // min_rate[63]); VTSS_E("Layer 1 l1_se %u  total_rate %u  dwrr_cnt %u", l1_se, total,
-    // input_cnt); VTSS_E("input_pct "
-    //         "%u-%u-%u-%u-%u-%u-%u-%u-%u-%u",
-    //        ip[0], ip[1], ip[2], ip[3], ip[4], ip[5], ip[6], ip[7], ip[8], ip[9]);
-    // VTSS_E("%u-%u-%u-%u-%u-%u-%u-%u-%u-%u",
-    //        ip[10], ip[11], ip[12], ip[13], ip[14], ip[15], ip[16], ip[17], ip[18], ip[19]);
-    // VTSS_E("%u-%u-%u-%u-%u-%u-%u-%u-%u-%u",
-    //        ip[20], ip[21], ip[22], ip[23], ip[24], ip[25], ip[26], ip[27], ip[28], ip[29]);
-    // VTSS_E("%u-%u-%u-%u-%u-%u-%u-%u-%u-%u",
-    //        ip[30], ip[31], ip[32], ip[33], ip[34], ip[35], ip[36], ip[37], ip[38], ip[39]);
-    // VTSS_E("%u-%u-%u-%u-%u-%u-%u-%u-%u-%u",
-    //        ip[40], ip[41], ip[42], ip[43], ip[44], ip[45], ip[46], ip[47], ip[48], ip[49]);
-    // VTSS_E("%u-%u-%u-%u-%u-%u-%u-%u-%u-%u",
-    //        ip[50], ip[51], ip[52], ip[53], ip[54], ip[55], ip[56], ip[57], ip[58], ip[59]);
-    // VTSS_E("%u-%u-%u-%u",
-    //        ip[60], ip[61], ip[62], ip[63]);
 
     if (VTSS_RC_OK !=
         fa_qos_dwrr_conf_set(vtss_state, l1_se, 1, TRUE, VTSS_DWWR_MODE_LINE, input_cnt, ip)) {
@@ -642,7 +630,7 @@ static vtss_rc fa_l1_l2_dwrr_configure(vtss_state_t          *vtss_state,
     // -----------------------
 
     // Set the minimum rate for all L2 input to one kbps
-    for (i = 0; i < 15; ++i) {
+    for (i = 0; i < (HQOS_L2_INPUT_CNT - 1); ++i) {
         min_rate[i] = 1;
         ip[i] = 0;
     }
@@ -681,20 +669,26 @@ static vtss_rc fa_l1_l2_dwrr_configure(vtss_state_t          *vtss_state,
         permille = (min_rate[i] * 1000) / total;
         ip[i] = MAX(1, ((permille / 10) + (((permille % 10) >= 5) ? 1 : 0)));
     }
-    // VTSS_E("min_rate %u-%u-%u-%u-%u-%u-%u-%u-%u-%u-%u-%u-%u-%u-%u", min_rate[0], min_rate[1],
-    // min_rate[2], min_rate[3], min_rate[4], min_rate[5], min_rate[6], min_rate[7], min_rate[8],
-    // min_rate[9], min_rate[10], min_rate[11], min_rate[12], min_rate[13], min_rate[14]);
-    // VTSS_E("min_rate %u-%u-%u-%u-%u-%u-%u-%u-%u-%u-%u-%u-%u-%u-%u", min_rate[0], min_rate[1],
-    // min_rate[2], min_rate[3], min_rate[4], min_rate[5], min_rate[6], min_rate[7], min_rate[8],
-    // min_rate[9], min_rate[10], min_rate[11], min_rate[12], min_rate[13], min_rate[14]);
-    // VTSS_E("Layer 2 se %u total_rate %u dwrr_cnt %u", chip_port, total, input_cnt);
-    // VTSS_E("input_pct %u-%u-%u-%u-%u-%u-%u-%u-%u-%u-%u-%u-%u-%u-%u", ip[0], ip[1], ip[2], ip[3],
-    // ip[4], ip[5], ip[6], ip[7], ip[8], ip[9], ip[10], ip[11], ip[12], ip[13], ip[14]);
+
     if (VTSS_RC_OK !=
         fa_qos_dwrr_conf_set(vtss_state, chip_port, 2, TRUE, VTSS_DWWR_MODE_LINE, input_cnt, ip)) {
-        VTSS_E("L2 DWRR configuration failed");
+        VTSS_E("Port SE DWRR configuration failed (layer 2)");
         return VTSS_RC_ERROR;
     }
+
+    return VTSS_RC_OK;
+}
+
+static vtss_rc small_to_large_se(vtss_state_t *vtss_state,
+                                 uint32_t      chip_port,
+                                 uint8_t       se_mask,
+                                 uint8_t       group_size,
+                                 uint8_t       large_cfg_ratio,
+                                 bool          isValueZero)
+{
+    uint32_t large_mask = se_mask << ((chip_port % group_size) * large_cfg_ratio);
+    REG_WRM(VTSS_HSCH_HSCH_LARGE_ENA(chip_port / group_size), (isValueZero ? 0 : large_mask),
+            large_mask);
 
     return VTSS_RC_OK;
 }
@@ -704,7 +698,7 @@ static vtss_rc sch_port_mode_normal(vtss_state_t *vtss_state, const vtss_port_no
     vtss_hqos_state_t     *hqos = &vtss_state->hqos;
     vtss_hqos_hier_port_t *hier = &hqos->hier_conf[port_no];
     u32                    chip_port = VTSS_CHIP_PORT(port_no);
-    u32                    l0_se, i, qgrp, large_mask, l0_se_start, vport_start;
+    u32                    l0_se, i, qgrp, l0_se_start, vport_start;
 
     /* Set the SERVICE frame port mode to normal */
     REG_WRM(VTSS_XQS_QMAP_PORT_MODE(chip_port), VTSS_F_XQS_QMAP_PORT_MODE_QMAP_MODE_SERVICE(0),
@@ -713,28 +707,28 @@ static vtss_rc sch_port_mode_normal(vtss_state_t *vtss_state, const vtss_port_no
     // Configure Normal hierarchy
     // --------------------------
 
-    // Make all Normal hierarchy L0 SEs big
-    // A Normal hierarchy port uses 8 large L0 SEs
-    // In every register replication there are large SE configuration bits for 4 ports (8 * 4 = 32)
-    // The 8 large SEs give a mask = 0xFF
-    large_mask = 0x0FF << ((chip_port % 4) * 8);
-    REG_WRM(VTSS_HSCH_HSCH_LARGE_ENA(chip_port / 4), large_mask, large_mask);
+    small_to_large_se(vtss_state, chip_port, VTSS_HSCH_SE_MASK, VTSS_HSCH_SE_PORT_CFG_BITS,
+                      VTSS_HSCH_LARGE_CFG_RATIO, FALSE);
 
     // Configure L0 SE
-    // Each port in Normal Mode is using 64 L0 SE with this start number
-    l0_se_start = chip_port * 64;
-    for (i = 0; i < 64; ++i) {
+    // Each port in Normal Mode is using L0 SEs with this start number
+    l0_se_start = chip_port * (8 * SE_PERIOD);
+    for (i = 0; i < (8 * SE_PERIOD); ++i) {
         l0_se = l0_se_start + i;
-        // Link L0 SE to L2 SE
+
+        // Link L0 SE to next layer SE
+        // FA normal mode uses L0 -> L2 hierarchy (skip L1). DWRR is on L2.
         REG_WR(VTSS_HSCH_HSCH_L0_CFG(l0_se), VTSS_F_HSCH_HSCH_L0_CFG_NEXT_LAYER(1) |
                                                  VTSS_F_HSCH_HSCH_L0_CFG_NEXT_IDX(chip_port) |
-                                                 VTSS_F_HSCH_HSCH_L0_CFG_NEXT_INP(i / 8));
+                                                 VTSS_F_HSCH_HSCH_L0_CFG_NEXT_INP(i / SE_PERIOD));
 
         // L0 SE Default configuration
         REG_WR(VTSS_HSCH_SE_CFG(l0_se), 0);
         REG_WR(VTSS_HSCH_CIR_CFG(l0_se), 0);
         REG_WR(VTSS_HSCH_EIR_CFG(l0_se), 0);
     }
+
+#if defined(VTSS_ARCH_SPARX5)
     // This has no practical relevance as in normal mode (Large SE) the
     // configuration SE in range 4480 - 5039 is not used
     for (i = 0; i < 8; ++i) {
@@ -744,12 +738,13 @@ static vtss_rc sch_port_mode_normal(vtss_state_t *vtss_state, const vtss_port_no
                                                  VTSS_F_HSCH_HSCH_L0_CFG_NEXT_IDX(70) |
                                                  VTSS_F_HSCH_HSCH_L0_CFG_NEXT_INP(0));
     }
+#endif
 
     // Each port in Normal Mode is using 8 VPORT numbers with this start number
     vport_start = chip_port * 8;
 
     // Configure all QGRP on this port to Normal Mode. They all generate same VPORT
-    for (qgrp = 0; qgrp < VTSS_HQOS_QGRP_CNT; ++qgrp) {
+    for (qgrp = 0; qgrp < HQOS_QGRP_CNT; ++qgrp) {
         REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(qgrp));
         REG_WR(VTSS_XQS_QMAP_VPORT_TBL(0, chip_port),
                VTSS_F_XQS_QMAP_VPORT_TBL_QMAP_VPORT_VAL(vport_start));
@@ -758,7 +753,7 @@ static vtss_rc sch_port_mode_normal(vtss_state_t *vtss_state, const vtss_port_no
     // Configure the SE Table to Normal Mode
     for (i = 0; i < 8; ++i) {
         REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(vport_start + i));
-        l0_se = l0_se_start + (i * 8);
+        l0_se = l0_se_start + (i * SE_PERIOD);
         REG_WR(VTSS_XQS_QMAP_SE_TBL(0), VTSS_F_XQS_QMAP_SE_TBL_QMAP_SE_VAL(l0_se));
     }
 
@@ -781,6 +776,7 @@ static vtss_rc sch_port_mode_normal(vtss_state_t *vtss_state, const vtss_port_no
     hier->priority_l1_se = VTSS_HQOS_SE_NONE;
     hier->unknown_vport = VTSS_HQOS_VPORT_NONE;
     hier->entry_count = 0;
+    hier->priority_count = 0;
 
     return VTSS_RC_OK;
 }
@@ -791,7 +787,7 @@ static vtss_rc sch_port_mode_hier(vtss_state_t *vtss_state, const vtss_port_no_t
     vtss_hqos_hier_port_t *hier = &hqos->hier_conf[port_no];
     vtss_shaper_t          shaper = {};
     u32                    chip_port = VTSS_CHIP_PORT(port_no);
-    u32                    qgrp, large_mask, priority_l1_se, unknown_l0_se, unknown_vport;
+    u32                    qgrp, priority_l1_se, unknown_l0_se, unknown_vport;
 
     // Set both NON-SERVICE and SERVICE frame port mode to hierarchical
     REG_WRM(VTSS_XQS_QMAP_PORT_MODE(chip_port), VTSS_F_XQS_QMAP_PORT_MODE_QMAP_MODE_NONSERVICE(1),
@@ -813,21 +809,19 @@ static vtss_rc sch_port_mode_hier(vtss_state_t *vtss_state, const vtss_port_no_t
         VTSS_E("No free Priority L1 SE was found");
         return VTSS_RC_ERROR;
     }
+    hier->priority_l1_se = priority_l1_se; // Store before next alloc so it's seen as used
 
-    // All required resources are found
-    L0_USED_BF_SET(l0_used, unknown_l0_se, 1);    // Mark L0 SE as used
-    L0_USED_BF_SET(vport_used, unknown_vport, 1); // VPORT as used
+    L0_USED_BF_SET(l0_used, unknown_l0_se, 1);
+    L0_USED_BF_SET(vport_used, unknown_vport, 1);
     hier->unknown_l0_se = unknown_l0_se;
-    hier->priority_l1_se = priority_l1_se;
     hier->unknown_vport = unknown_vport;
     hier->entry_count = 0;
+    hier->priority_count = 0;
 
-    // link the Unknown L0 to input in L2 SE - the first one
-    // Input 0 is chosen as Unknown input. This will be configured with "low" bandwidth in L2 DWRR
-    // Next layer is L2
-    REG_WRM(VTSS_HSCH_HSCH_L0_CFG(unknown_l0_se),
-            VTSS_F_HSCH_HSCH_L0_CFG_NEXT_IDX(chip_port) | VTSS_F_HSCH_HSCH_L0_CFG_NEXT_LAYER(1),
-            VTSS_F_HSCH_HSCH_L0_CFG_NEXT_INP(0));
+    // FireAnt L0 connects directly to L2 (FA hierarchy supports L0->L2 direct)
+    REG_WR(VTSS_HSCH_HSCH_L0_CFG(unknown_l0_se), VTSS_F_HSCH_HSCH_L0_CFG_NEXT_IDX(chip_port) |
+                                                     VTSS_F_HSCH_HSCH_L0_CFG_NEXT_LAYER(1) |
+                                                     VTSS_F_HSCH_HSCH_L0_CFG_NEXT_INP(0));
 
     // Link the Priority L1 SE to input in L2 SE - the last one
     // Input 15 is chosen as Priority input. This will not be part of the L2 DWRR - running strict
@@ -835,16 +829,12 @@ static vtss_rc sch_port_mode_hier(vtss_state_t *vtss_state, const vtss_port_no_t
     REG_WR(VTSS_HSCH_HSCH_L1_CFG(priority_l1_se),
            VTSS_F_HSCH_HSCH_L1_CFG_NEXT_IDX(chip_port) | VTSS_F_HSCH_HSCH_L1_CFG_NEXT_INP(15));
 
-    // Make all Normal hierarchy L0 SEs small
-    // A Normal hierarchy port uses 8 large L0 SEs
-    // In every replication there are large SE configuration bits for 4 ports (8 * 4 = 32)
-    // The 8 large SEs give a mask = 0xFF
-    large_mask = 0x0FF << ((chip_port % 4) * 8);
-    REG_WRM(VTSS_HSCH_HSCH_LARGE_ENA(chip_port / 4), 0, large_mask);
+    small_to_large_se(vtss_state, chip_port, VTSS_HSCH_SE_MASK, VTSS_HSCH_SE_PORT_CFG_BITS,
+                      VTSS_HSCH_LARGE_CFG_RATIO, TRUE);
 
     // Configure all QGRP on this port to point at the Unknown SE
     // All QGRP on this port generate Unknown VPORT
-    for (qgrp = 0; qgrp < VTSS_HQOS_QGRP_CNT; ++qgrp) {
+    for (qgrp = 0; qgrp < HQOS_QGRP_CNT; ++qgrp) {
         REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(qgrp));
         REG_WR(VTSS_XQS_QMAP_VPORT_TBL(0, chip_port),
                VTSS_F_XQS_QMAP_VPORT_TBL_QMAP_VPORT_VAL(unknown_vport));
@@ -1030,7 +1020,7 @@ vtss_rc vtss_cil_hqos_add(vtss_state_t                 *vtss_state,
             if (FALSE == find_free_l1_input(hier, &l1_se, &l1_input)) {
                 // NO free input was found on existing L1
                 // Check if the number of L1 limit is reached
-                if (L1_ENTRY_COUNT >= VTSS_HQOS_PORT_L1_SE_CNT) {
+                if (L1_ENTRY_COUNT >= HQOS_NON_PRIO_L1_INPUT_CNT) {
                     VTSS_E("The L1 limit is reached on this port");
                     return VTSS_RC_ERROR;
                 }
@@ -1119,10 +1109,14 @@ vtss_rc vtss_cil_hqos_add(vtss_state_t                 *vtss_state,
             VTSS_M_HSCH_SE_CFG_SE_AVB_ENA);
 
     // Configure the L0 SE DWRR
-    if (VTSS_RC_OK != fa_qos_dwrr_conf_set(vtss_state, hier_se->se, 0, (conf->dwrr_cnt != 0),
-                                           VTSS_DWWR_MODE_LINE, conf->dwrr_cnt, conf->input_pct)) {
-        VTSS_E("L0 DWRR configuration failed");
-        return VTSS_RC_ERROR;
+    {
+        u32               l0_dwrr_cnt = conf->dwrr_cnt;
+        const vtss_pct_t *l0_pct = conf->input_pct;
+        if (VTSS_RC_OK != fa_qos_dwrr_conf_set(vtss_state, hier_se->se, 0, (l0_dwrr_cnt != 0),
+                                               VTSS_DWWR_MODE_LINE, l0_dwrr_cnt, l0_pct)) {
+            VTSS_E("L0 DWRR configuration failed");
+            return VTSS_RC_ERROR;
+        }
     }
 
     // Configure the L1 and L2 SE DWRR
@@ -1188,7 +1182,7 @@ vtss_rc vtss_cil_hqos_del(vtss_state_t        *vtss_state,
         hier->priority_count -= 1;
     } else {
         // Not a priority entry - free the L1 SE
-        free_l1_se(hier, l1_se);
+        (void)free_l1_se(vtss_state, hier, l1_se);
     }
 
     // Configure the L1 and L2 SE DWRR
@@ -1477,16 +1471,15 @@ static vtss_rc fa_debug_hqos(vtss_state_t                  *vtss_state,
     if (!info->has_action || tables_act) { /* VPORT_TBL and SE_TBL configuration must be printed */
         u32 qtable_cnt = 5;
         u32 ctable_cnt = 8;
-        u32 qgrps[5] = {0, 2, (VTSS_HQOS_QGRP_CNT / 4), (VTSS_HQOS_QGRP_CNT / 2),
-                        (VTSS_HQOS_QGRP_CNT - 1)};
+        u32 qgrps[5] = {0, 2, (HQOS_QGRP_CNT / 4), (HQOS_QGRP_CNT / 2), (HQOS_QGRP_CNT - 1)};
         u32 cports[8] = {0,
                          2,
-                         (VTSS_PORT_CNT / 4),
-                         (VTSS_PORT_CNT - 5),
-                         (VTSS_PORT_CNT - 4),
-                         (VTSS_PORT_CNT - 3),
-                         (VTSS_PORT_CNT - 2),
-                         (VTSS_PORT_CNT - 1)};
+                         (ALL_PORT_CNT / 4),
+                         (ALL_PORT_CNT - 5),
+                         (ALL_PORT_CNT - 4),
+                         (ALL_PORT_CNT - 3),
+                         (ALL_PORT_CNT - 2),
+                         (ALL_PORT_CNT - 1)};
 
         pr("HQOS VPORT Table (Replication 0):\n");
         pr("----------------------------\n");
@@ -1570,8 +1563,9 @@ static vtss_rc fa_debug_hqos(vtss_state_t                  *vtss_state,
             REG_RD(VTSS_XQS_QMAP_PORT_MODE(cport), &value);
             mode = VTSS_X_XQS_QMAP_PORT_MODE_QMAP_MODE_SERVICE(value);
 
-            REG_RD(VTSS_HSCH_HSCH_LARGE_ENA(cport / 4), &value);
-            large_mask = 0x0FF << ((cport % 4) * 8);
+            REG_RD(VTSS_HSCH_HSCH_LARGE_ENA(cport / VTSS_HSCH_SE_PORT_CFG_BITS), &value);
+            large_mask = VTSS_HSCH_SE_MASK
+                         << ((cport % VTSS_HSCH_SE_PORT_CFG_BITS) * VTSS_HSCH_LARGE_CFG_RATIO);
             large = ((value & large_mask) == large_mask) ? TRUE : FALSE;
 
             pr("PORT %u  CHIP-PORT: %u  MODE: %s  LARGE: %s\n", port, cport,
@@ -1579,7 +1573,7 @@ static vtss_rc fa_debug_hqos(vtss_state_t                  *vtss_state,
 
             pr("L0 SE connected:\n");
 
-            for (l0 = 0; l0 < VTSS_HQOS_L0_CE_CNT; ++l0) {
+            for (l0 = 0; l0 < HQOS_CHIP_L0_SE_CNT; ++l0) {
                 (void)debug_print_l0_se(vtss_state, ss, cport, l0);
             }
         }
@@ -1588,7 +1582,7 @@ static vtss_rc fa_debug_hqos(vtss_state_t                  *vtss_state,
     if (!info->has_action || se_act) { /* QGRP/VPORT pointing to this SE must be printed*/
         pr("HQOS SE pointers:\n");
         pr("----------------------------\n");
-        for (i = 0; i < (VTSS_HQOS_CHIP_VPORT_CNT * 8); ++i) {
+        for (i = 0; i < (HQOS_CHIP_VPORT_CNT * 8); ++i) {
             REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(i));
             REG_RD(VTSS_XQS_QMAP_SE_TBL(0), &se);
             if (se == l0_se) {
@@ -1729,11 +1723,6 @@ static vtss_rc fa_hqos_init(vtss_state_t *vtss_state)
         hier = &hqos->hier_conf[port];
         for (i = 0; i < VTSS_HQOS_PORT_L0_MAX; ++i) {
             hier->l0_ses[i].conf.shaper.rate = VTSS_BITRATE_DISABLED;
-#if 0
-            for (prio = 0; prio < VTSS_QUEUE_ARRAY_SIZE; ++prio) {
-                hier->l0_ses[i].conf.shaper_queue[prio].rate = VTSS_BITRATE_DISABLED;
-            }
-#endif
             hier->l0_ses[i].se = VTSS_HQOS_SE_NONE;
             hier->l0_ses[i].l1_se = VTSS_HQOS_SE_NONE;
             hier->l0_ses[i].vport = VTSS_HQOS_VPORT_NONE;
@@ -1752,8 +1741,7 @@ static vtss_rc fa_hqos_init(vtss_state_t *vtss_state)
 vtss_rc vtss_fa_hqos_init(vtss_state_t *vtss_state, vtss_init_cmd_t cmd)
 {
     u32  port_no, chip_port;
-    u32  large_mask;
-    BOOL chip_port_used[VTSS_PORT_CNT] = {};
+    BOOL chip_port_used[ALL_PORT_CNT] = {};
 
     switch (cmd) {
     case VTSS_INIT_CMD_CREATE: break;
@@ -1765,30 +1753,28 @@ vtss_rc vtss_fa_hqos_init(vtss_state_t *vtss_state, vtss_init_cmd_t cmd)
     case VTSS_INIT_CMD_POLL: break;
     case VTSS_INIT_CMD_PORT_MAP:
         /* Calculate all Normal Mode used SEs */
-        // Chip port 0 - 64 are physical ports and are configured in the port map
+        // Mark configured ports as used
         for (port_no = VTSS_PORT_NO_START; port_no < vtss_state->port_count; port_no++) {
             chip_port = VTSS_CHIP_PORT(port_no);
             chip_port_used[chip_port] = TRUE;
             (void)l0_used_set(vtss_state, chip_port);
             (void)vport_used_set(vtss_state, chip_port);
         }
-        // Chip Port 65 - 69 are CPU and Device (internal) ports. These SEs cannot be used for HQOS.
-        for (chip_port = 65; chip_port < VTSS_PORT_CNT; chip_port++) {
+
+        // Device (internal) ports - these SEs cannot be used for HQOS
+        for (chip_port = FRONT_CPU_PORT_CNT; chip_port < ALL_PORT_CNT; chip_port++) {
             chip_port_used[chip_port] = TRUE;
             (void)l0_used_set(vtss_state, chip_port);
             (void)vport_used_set(vtss_state, chip_port);
         }
+
         // All unused chip port SE is configured as NOT large
-        for (chip_port = 0; chip_port < VTSS_PORT_CNT; chip_port++) {
+        for (chip_port = 0; chip_port < ALL_PORT_CNT; chip_port++) {
             if (chip_port_used[chip_port] == TRUE) {
                 continue;
             }
-            // Make all Normal hierarchy L0 SEs small
-            // A Normal hierarchy port uses 8 large L0 SEs
-            // In every replication there are large SE configuration bits for 4 ports (8 * 4 = 32)
-            // The 8 large SEs give a mask = 0xFF
-            large_mask = 0x0FF << ((chip_port % 4) * 8);
-            REG_WRM(VTSS_HSCH_HSCH_LARGE_ENA(chip_port / 4), 0, large_mask);
+            small_to_large_se(vtss_state, chip_port, VTSS_HSCH_SE_MASK, VTSS_HSCH_SE_PORT_CFG_BITS,
+                              VTSS_HSCH_LARGE_CFG_RATIO, TRUE);
         }
         break;
     default:
