@@ -1245,7 +1245,7 @@ vtss_rc fa_qos_dwrr_conf_set(vtss_state_t     *vtss_state,
                              u32               dwrr_cnt,
                              const vtss_pct_t *dwrr_pct)
 {
-    u8  dwrr_cost[64] = {0U};
+    u8  dwrr_cost[VTSS_HSCH_L1_INPUT_CNT] = {0U};
     u32 dwrr_num, dwrr_mode_value;
     u32 queue;
     u32 dwrr_cnt_max = 8U;
@@ -1260,7 +1260,7 @@ vtss_rc fa_qos_dwrr_conf_set(vtss_state_t     *vtss_state,
     // otherwise DWRR does not make sense and we run in strict mode.
 
 #if defined(VTSS_FEATURE_HQOS)
-    dwrr_cnt_max = 64U;
+    dwrr_cnt_max = VTSS_HSCH_L1_INPUT_CNT;
 #endif
 
     if (dwrr_enable) {
@@ -1911,7 +1911,7 @@ vtss_rc vtss_cil_qos_port_conf_update(struct vtss_state_s *vtss_state, const vts
 #endif
 #if defined(VTSS_FEATURE_HQOS)
     vtss_hqos_port_conf_t *hqos_conf = &vtss_state->hqos.port_conf[port_no];
-    BOOL hqos = (hqos_conf->sch_mode == VTSS_HQOS_SCH_MODE_HIERARCHICAL) ? TRUE : FALSE;
+    BOOL hqos_hier_mode = (hqos_conf->sch_mode == VTSS_HQOS_SCH_MODE_HIERARCHICAL) ? TRUE : FALSE;
 #endif
 
     VTSS_D("Enter - port_no: %u", port_no);
@@ -1968,7 +1968,7 @@ vtss_rc vtss_cil_qos_port_conf_update(struct vtss_state_s *vtss_state, const vts
     }
 
 #if defined(VTSS_FEATURE_HQOS)
-    if (!hqos)
+    if (!hqos_hier_mode)
 #endif
     {
         /* Queue policer configuration */
@@ -1987,28 +1987,27 @@ vtss_rc vtss_cil_qos_port_conf_update(struct vtss_state_s *vtss_state, const vts
     VTSS_RC(vtss_fa_port_policer_fc_set(vtss_state, port_no));
 
     // Port bandwidth distribution configuration (DWRR).
-    // Fireant and Laguna has two different default scheduler hierarchy.
-    // Laguna a OT/IT capable hierarchy wiht boyh layer 1 and layer 2
 #if defined(VTSS_ARCH_SPARX5)
-#if defined(VTSS_FEATURE_HQOS)
-    if (!hqos)
-#endif
-    {
-        VTSS_RC(fa_qos_dwrr_conf_set(vtss_state, chip_port, 2U, conf->dwrr_enable, conf->dwrr_mode,
-                                     conf->dwrr_cnt, conf->queue_pct));
-    }
+    u32 layer = 2U;
 #else
-    VTSS_RC(fa_qos_dwrr_conf_set(vtss_state, chip_port, 1U, conf->dwrr_enable, conf->dwrr_mode,
-                                 conf->dwrr_cnt, conf->queue_pct));
+    u32 layer = 1U;
 #endif
 
-    // Port shaper configuration. Use scheduler element in layer 2 indexed by
-    // chip_port.
+    // Skip DWRR when port is in HQOS mode to avoid overwriting HQOS DWRR config
+#if defined(VTSS_FEATURE_HQOS)
+    if (!hqos_hier_mode)
+#endif
+    {
+        VTSS_RC(fa_qos_dwrr_conf_set(vtss_state, chip_port, layer, conf->dwrr_enable,
+                                     conf->dwrr_mode, conf->dwrr_cnt, conf->queue_pct));
+    }
+
+    // Port shaper configuration. Use SE in layer 2 indexed by
     VTSS_RC(vtss_fa_qos_shaper_conf_set(vtss_state, &conf->shaper_port, 2, chip_port, chip_port,
                                         0U));
 
 #if defined(VTSS_FEATURE_HQOS)
-    if (!hqos)
+    if (!hqos_hier_mode)
 #endif
     {
         // Queue shaper configuration.
