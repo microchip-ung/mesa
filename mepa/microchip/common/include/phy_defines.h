@@ -6,7 +6,7 @@
 
 #define ZERO                (0U)
 #define ONE                 ((uint16_t)1U)
-#define ONE32               (1UL)
+#define ONE32               ((uint32_t)1U)
 
 #define BIT(x)                          ((ONE) << (x))
 #define BIT32(x)                        ((ONE32) << (x))
