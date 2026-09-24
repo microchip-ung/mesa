@@ -124,7 +124,7 @@ for build in $build_list; do
     if [ $clean == 1 ]; then
         dr make clean
     fi
-    dr make -j 10
+    dr make -j $(nproc)
     cd -
 done
 
