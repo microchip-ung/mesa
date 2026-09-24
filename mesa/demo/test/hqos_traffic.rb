@@ -6,6 +6,7 @@
 require_relative 'libeasy/et'
 
 $ts = get_test_setup("mesa_pc_b2b_4x")
+cap_check_exit("HQOS")
 
 #---------- Configuration -----------------------------------------------------
 
@@ -37,6 +38,7 @@ $norma1_se = {}
 
 MESA_HQOS_ID_NONE = 0xffff
 VCE_ID_LAST = 0
+HQOS_PORT_MAX_CNT = cap_get("HQOS_PORT_MAX")
 
 test "conf" do
     $ts.dut.run("mesa-cmd port flow control #{$ingress_port + 1} disable")
@@ -63,7 +65,7 @@ test "conf" do
     $vid = 1
     hqos_id = 0
     vlan = $ts.dut.call("mesa_vlan_vid_conf_get", $vid);
-    256.times do
+    HQOS_PORT_MAX_CNT.times do
         $ts.dut.call("mesa_vlan_port_members_set", $vid, port_idx_list_str($vid_members))
         vlan["fid"] = $vid
         vlan["hqos_id"] = hqos_id
@@ -129,13 +131,13 @@ test "conf" do
 
     status = []
     hqos_id = 0
-    256.times do
+    HQOS_PORT_MAX_CNT.times do
         status[hqos_id] = $ts.dut.call("mesa_hqos_status_get", $hier_port, hqos_id)
         hqos_id += 1
     end
 
     hqos_id = 0
-    256.times do
+    HQOS_PORT_MAX_CNT.times do
         t_i("HQOS-ID #{hqos_id}  ACT-RATE #{status[hqos_id]["min_rate"]}")
         hqos_id += 1
     end
