@@ -9,11 +9,7 @@ $ts = get_test_setup("mesa_pc_b2b_4x")
 
 #---------- Configuration -----------------------------------------------------
 
-check_capabilities do
-    $dpl_cnt = $ts.dut.call("mesa_capability", "MESA_CAP_QOS_DPL_CNT")
-    $hqos = $ts.dut.call("mesa_capability", "MESA_CAP_HQOS")
-    assert(($hqos == 1), "HQOS must be supported")
-end
+cap_check_exit("HQOS")
 
 # VLANs used in this test
 $port_list = $ts.dut.port_list
@@ -38,13 +34,17 @@ $priority_port = $ts.dut.p[$priority_idx]
 $hier_unknown_port = $ts.dut.p[$hier_unknown_idx]
 $hier_port = $ts.dut.p[$hier_idx]
 $hier_chip_port = $ts.port_map[$hier_port]["chip_port"]
+$ts.dut.run("mesa-cmd deb api cil hqos act 40#{$hier_port}")
 
 
-$norma1_vport = {}
-$norma1_se = {}
+$normal_vport = {}
+$normal_se = {}
 
 MESA_HQOS_ID_NONE = 0xffff
 VCE_ID_LAST = 0
+HQOS_PORT_MAX_CNT = cap_get("HQOS_PORT_MAX")
+HQOS_L1_INPUT_CNT = cap_get("HQOS_PORT_PRIORITY_MAX")
+HQOS_MIN_RATE = (1_000_000 / HQOS_PORT_MAX_CNT).to_i
 
 test "conf" do
     t_i("Set VLAN port configuration")
@@ -75,12 +75,12 @@ test "conf" do
         $ts.dut.call("mesa_qos_port_conf_set", port, conf)
 
         t_i("Configure egress prio and dpl mapping to 1:1")
-        dconf = $ts.dut.call("mesa_qos_port_dpl_conf_get", port, $dpl_cnt)
+        dconf = $ts.dut.call("mesa_qos_port_dpl_conf_get", port, cap_get("QOS_DPL_CNT"))
         dconf[0]["pcp"] = [0,1,2,3,4,5,6,7]
         dconf[0]["dei"] = [0,0,0,0,0,0,0,0]
         dconf[1]["pcp"] = [0,1,2,3,4,5,6,7]
         dconf[1]["dei"] = [1,1,1,1,1,1,1,1]
-        $ts.dut.call("mesa_qos_port_dpl_conf_set", port, $dpl_cnt, dconf)
+        $ts.dut.call("mesa_qos_port_dpl_conf_set", port, cap_get("QOS_DPL_CNT"), dconf)
     end
 
     sleep(5)
@@ -93,8 +93,8 @@ test "conf" do
 
     t_i("Save Normal Mode configuration")
     t_i("-------------------------")
-    $norma1_vport = $ts.dut.run("mesa-cmd deb api cil hqos act 20#{$hier_port}")
-    $norma1_se = $ts.dut.run("mesa-cmd deb api cil hqos act 40#{$hier_port}")
+    $normal_vport = $ts.dut.run("mesa-cmd deb api cil hqos act 20#{$hier_port}")
+    $normal_se = $ts.dut.run("mesa-cmd deb api cil hqos act 40#{$hier_port}")
     sleep 1
 end
 
@@ -103,28 +103,9 @@ test "Add and Delete" do
     hqos_id = 0
     conf = $ts.dut.call("mesa_hqos_get", $hier_port, hqos_id)
 
-    t_i("Fill up L1 number 0")
-    min_rate = 3906
-    conf["min_rate"] = min_rate
-    64.times do
-        $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
-        hqos_id += 1
-    end
-
-    t_i("Fill up L1 number 1")
-    64.times do
-        $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
-        hqos_id += 1
-    end
-
-    t_i("Fill up L1 number 2")
-    64.times do
-        $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
-        hqos_id += 1
-    end
-
-    t_i("L1 number 3")
-    64.times do
+    t_i("Fill up L1 with #{HQOS_PORT_MAX_CNT} entries")
+    conf["min_rate"] = HQOS_MIN_RATE
+    HQOS_PORT_MAX_CNT.times do
         $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
         hqos_id += 1
     end
@@ -175,13 +156,14 @@ test "Add and Delete" do
 
     t_i("Print DWRR configuration")
     t_i("------------------------")
+    $ts.dut.run("mesa-cmd deb api cil hqos act 30#{$hier_port}0")   #Port hier_port Layer 0
     $ts.dut.run("mesa-cmd deb api cil hqos act 30#{$hier_port}1")   #Port hier_port Layer 1
     $ts.dut.run("mesa-cmd deb api cil hqos act 30#{$hier_port}2")   #Port hier_port Layer 2
 
     t_i("Delete to empty L1 SE 1")
     t_i("------------------------")
-    hqos_id = 64
-    64.times do
+    hqos_id = HQOS_L1_INPUT_CNT
+    HQOS_L1_INPUT_CNT.times do
         $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
         hqos_id += 1
     end
@@ -211,8 +193,8 @@ test "Add and Delete" do
     t_i("Delete one HQOS-ID in L1 SE 0 + 2 + 3")
     t_i("------------------------")
     $ts.dut.call("mesa_hqos_del", $hier_port, 0   + 2)
-    $ts.dut.call("mesa_hqos_del", $hier_port, 128 + 2)
-    $ts.dut.call("mesa_hqos_del", $hier_port, 192 + 2)
+    $ts.dut.call("mesa_hqos_del", $hier_port, (HQOS_L1_INPUT_CNT*2) + 2)
+    $ts.dut.call("mesa_hqos_del", $hier_port, (HQOS_L1_INPUT_CNT*3) + 2)
 
     t_i("Print Internal structures")
     t_i("-------------------------")
@@ -220,15 +202,27 @@ test "Add and Delete" do
     sleep 1
 
     if ((res[:out].include? "IDX:   #{0 + 2}  HQOS-ID:   #{0 + 2}") ||
-        (res[:out].include? "IDX: #{0 + 128}  HQOS-ID: #{128 + 2}") ||
-        (res[:out].include? "IDX: #{0 + 192}  HQOS-ID: #{192 + 2}"))
+        (res[:out].include? "IDX: #{0 + (HQOS_L1_INPUT_CNT*2)}  HQOS-ID: #{(HQOS_L1_INPUT_CNT*2) + 2}") ||
+        (res[:out].include? "IDX: #{0 + (HQOS_L1_INPUT_CNT*3)}  HQOS-ID: #{(HQOS_L1_INPUT_CNT*3) + 2}"))
         t_e "Unexpected L0 SE after delete in L1 SE 0 + 2 + 3"
     end
 
-    t_i("Add all the deleted entries (64 + 3) but with a new HQOS-ID")
+    t_i("Add all the deleted entries but with a new HQOS-ID")
     hqos_id = 500
-    67.times do
+    (HQOS_L1_INPUT_CNT+3).times do
         $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
+        hqos_id += 1
+    end
+
+    t_i("Print Internal structures")
+    t_i("-------------------------")
+    res = $ts.dut.run("mesa-cmd deb api cil hqos act 10#{$hier_port}")
+    sleep 1
+
+    t_i("Delete all entries that were added with the new HQOS-ID")
+    hqos_id = 500
+    (HQOS_L1_INPUT_CNT+3).times do
+        $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
         hqos_id += 1
     end
 
@@ -264,17 +258,17 @@ test "Priority Add and Delete" do
     hqos_id = 0
     conf = $ts.dut.call("mesa_hqos_get", $hier_port, hqos_id)
 
-    t_i("Fill up L1 number 2") #note that L1 number 1 is used as Priority L1 SE on port $hier_unknown_port
-    min_rate = 3906
+    t_i("Fill up L1 number 2") #note that L1 number 1 is used as Priority L1 SE on port hier_unknown_port
+    min_rate = HQOS_MIN_RATE
     conf["min_rate"] = min_rate
-    64.times do
+    HQOS_L1_INPUT_CNT.times do
         $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
         hqos_id += 1
     end
 
     t_i("Fill up Priority L1 number 0")
     conf["priority_service"] = true
-    64.times do
+    HQOS_L1_INPUT_CNT.times do
         $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
         hqos_id += 1
     end
@@ -284,9 +278,9 @@ test "Priority Add and Delete" do
     $ts.dut.run("mesa-cmd deb api cil hqos act 30#{$hier_port}1")   #Port hier_port Layer 1
     $ts.dut.run("mesa-cmd deb api cil hqos act 30#{$hier_port}2")   #Port hier_port Layer 2
 
-    t_i("Fill up L1 number 3") #note that L1 number 1 is used as Priority L1 SE on port $hier_unknown_port
+    t_i("Fill up L1 number 3") #note that L1 number 1 is used as Priority L1 SE on port hier_unknown_port
     conf["priority_service"] = false
-    64.times do
+    HQOS_L1_INPUT_CNT.times do
         $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
         hqos_id += 1
     end
@@ -321,8 +315,8 @@ test "Priority Add and Delete" do
 
     t_i("Delete to empty Priority L1 number 0")
     t_i("------------------------")
-    hqos_id = 64
-    64.times do
+    hqos_id = HQOS_L1_INPUT_CNT
+    HQOS_L1_INPUT_CNT.times do
         $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
         hqos_id += 1
     end
@@ -347,10 +341,10 @@ test "Priority Add and Delete" do
         end
     end
 
-    t_i("Delete to empty L1 number 2") #note that L1 number 1 is used as Priority L1 SE on port $hier_unknown_port
+    t_i("Delete to empty L1 number 2") #note that L1 number 1 is used as Priority L1 SE on port hier_unknown_port
     t_i("------------------------")
     hqos_id = 0
-    64.times do
+    HQOS_L1_INPUT_CNT.times do
         $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
         hqos_id += 1
     end
@@ -375,10 +369,10 @@ test "Priority Add and Delete" do
         end
     end
 
-    t_i("Delete to empty L1 number 3") #note that L1 number 1 is used as Priority L1 SE on port $hier_unknown_port
+    t_i("Delete to empty L1 number 3") #note that L1 number 1 is used as Priority L1 SE on port hier_unknown_port
     t_i("------------------------")
-    hqos_id = 128
-    64.times do
+    hqos_id = HQOS_L1_INPUT_CNT*2
+    HQOS_L1_INPUT_CNT.times do
         $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
         hqos_id += 1
     end
@@ -398,7 +392,7 @@ test "Priority Add and Delete" do
 
     t_i("Fill up L1 number 2 again")
     hqos_id = 0
-    64.times do
+    HQOS_L1_INPUT_CNT.times do
         $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
         hqos_id += 1
     end
@@ -431,7 +425,7 @@ test "Priority Add and Delete" do
     t_i("Delete to clean up")
     t_i("------------------------")
     hqos_id = 0
-    64.times do
+    HQOS_L1_INPUT_CNT.times do
         $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
         hqos_id += 1
     end
@@ -442,18 +436,13 @@ def delete_all()
     t_i("Delete all entries")
     t_i("------------------------")
     hqos_id = 0
-    64.times do
-        $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
-        hqos_id += 1
-    end
-    hqos_id = 128
-    128.times do
+    HQOS_PORT_MAX_CNT.times do
         $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
         hqos_id += 1
     end
 
     hqos_id = 500
-    67.times do
+    (HQOS_L1_INPUT_CNT+3).times do
         $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
         hqos_id += 1
     end
@@ -469,15 +458,20 @@ test "Back to Normal Mode" do
 
     t_i("Get new Normal Mode configuration")
     t_i("-------------------------")
-    new_norma1_vport = $ts.dut.run("mesa-cmd deb api cil hqos act 20#{$hier_port}")
-    new_norma1_se = $ts.dut.run("mesa-cmd deb api cil hqos act 40#{$hier_port}")
+    t_i("hier_port = #{$hier_port}")
+    new_normal_vport = $ts.dut.run("mesa-cmd deb api cil hqos act 20#{$hier_port}")
+    new_normal_se = $ts.dut.run("mesa-cmd deb api cil hqos act 40#{$hier_port}")
     sleep 1
 
-    if (new_norma1_vport[:out] != $norma1_vport[:out])
-        t_e("Unexpected new_norma1_vport")
+    t_i("new_normal_vport = #{new_normal_vport[:out]}")
+    t_i("normal_vport = #{$normal_vport[:out]}")
+    if (new_normal_vport[:out] != $normal_vport[:out])
+        t_e("Unexpected new_normal_vport")
     end
-    if (new_norma1_se[:out] != $norma1_se[:out])
-        t_e("Unexpected new_norma1_se")
+    t_i("new_normal_se = #{new_normal_se[:out]}")
+    t_i("normal_se = #{$normal_se[:out]}")
+    if (new_normal_se[:out] != $normal_se[:out])
+        t_e("Unexpected new_normal_se")
     end
 end
 end
@@ -569,7 +563,7 @@ test "Priority vs Normal Test" do
     cos = 3
     erate = 1000000
    #measure(ig,                            eg,        size, sec=1, frame_rate=false, data_rate=false, erate=1000000000, tolerance=1, with_pre_tx=false, pcp=MEASURE_PCP_NONE)
-    measure([$ingress_idx, $priority_idx], $hier_idx, 1000, 1,     false,            false,           [0, 1000000000],  [260,3],     false,             [2,5])
+    measure([$ingress_idx, $priority_idx], $hier_idx, 1000, 1,     false,            false,           [0, 1000000000],  [260,3],     false,              [2,5])
 
     $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
     $ts.dut.call("mesa_hqos_del", $hier_port, prio_hqos_id)
@@ -585,6 +579,7 @@ test "DWRR on Normal Test" do
     t_i("Add Normal entry")
     hqos["min_rate"] = 1000000
     $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, hqos)
+    $ts.dut.run("mesa-cmd deb api cil hqos act 10#{$hier_port}")
 
     t_i("Make Normal VID generate Normal HQOS-ID")
     normal_vlan["hqos_id"] = hqos_id
@@ -628,28 +623,27 @@ test "Multiple L2 input" do
     t_i("Fill up L1 number 0")
     min_rate = 1000000
     conf["min_rate"] = min_rate
-    64.times do
+    HQOS_L1_INPUT_CNT.times do
         $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
         hqos_id += 1
     end
 
     t_i("Fill up L1 number 1")
-    64.times do
+    HQOS_L1_INPUT_CNT.times do
         $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
         hqos_id += 1
     end
 
     t_i("Fill up L1 number 2")
-    64.times do
+    HQOS_L1_INPUT_CNT.times do
         $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
         hqos_id += 1
     end
 
-
     t_i("Configure ports to generate HQOS-ID 0 - 64 - 128 - 192")
     $port_list.each_with_index do |port, idx|
         vid = 100 * (idx + 1)
-        hqos_id = 64 * idx
+        hqos_id = HQOS_L1_INPUT_CNT * idx
 
         vlan = $ts.dut.call("mesa_vlan_port_conf_get", port)
         vlan["pvid"] = vid
@@ -659,6 +653,8 @@ test "Multiple L2 input" do
         vlan["hqos_id"] = hqos_id
         $ts.dut.call("mesa_vlan_vid_conf_set", vid, vlan);
     end
+
+    $ts.dut.run("mesa-cmd deb api cil hqos act 10#{$hier_port}")
 
     t_i("Inject frames into all ingress ports")
     erate = 333333333
@@ -670,15 +666,15 @@ test "Multiple L2 input" do
     conf["shaper"]["rate"] = 1000
     conf["shaper"]["level"] = 10
     conf["shaper"]["mode"] = "MESA_SHAPER_MODE_LINE"
-    $ts.dut.call("mesa_hqos_add", $hier_port, 0, conf)
+    $ts.dut.call("mesa_hqos_add", $hier_port, HQOS_L1_INPUT_CNT * 0, conf)
     conf["min_rate"] = 10000
     conf["shaper"]["rate"] = 10000
     conf["shaper"]["level"] = 10
-    $ts.dut.call("mesa_hqos_add", $hier_port, 64, conf)
+    $ts.dut.call("mesa_hqos_add", $hier_port, HQOS_L1_INPUT_CNT * 1, conf)
     conf["min_rate"] = 100000
     conf["shaper"]["rate"] = 100000
     conf["shaper"]["level"] = 100
-    $ts.dut.call("mesa_hqos_add", $hier_port, 128, conf)
+    $ts.dut.call("mesa_hqos_add", $hier_port, HQOS_L1_INPUT_CNT * 2, conf)
 
     t_i("Inject frames into all ingress ports")
     erate2 = 1000000
@@ -688,7 +684,7 @@ test "Multiple L2 input" do
     measure([0,1,2], $hier_idx, 1000, 1,     false,            false,           [erate2,erate4,erate7], [3,3,3],     false,             [2,4,7])
 
     hqos_id = 0
-    192.times do
+    (HQOS_L1_INPUT_CNT * 3).times do
         $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
         hqos_id += 1
     end
@@ -915,7 +911,7 @@ test "The Test" do
     actual_min_rate()
 end
 
-test_summary
+test_summary()
 
 test "dump" do
     #$ts.dut.run("mesa-cmd deb api ai vx")
