@@ -175,6 +175,11 @@ static mepa_rc ksz_conf_set(mepa_device_t *dev, const mepa_conf_t *config)
                       (config->aneg.speed_10m_hdx ? ADVERTISE_10HALF : 0U) |
                       ADVERTISE_CSMA;
 
+            rc = phy_reg_wr(dev, MII_ADVERTISE, new_adv);
+            if (rc != MEPA_RC_OK) {
+                goto out;
+            }
+
             rc = phy_reg_modify(dev, MII_BMCR, BMCR_PDOWN | BMCR_ANENABLE, BMCR_ANENABLE);
             if (rc != MEPA_RC_OK) {
                 goto out;
