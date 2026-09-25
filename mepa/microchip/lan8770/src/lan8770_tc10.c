@@ -14,7 +14,7 @@ static mepa_rc lan8770_tc10_set_sleep_support(struct mepa_device        *dev,
 
     MEPA_ENTER(dev);
 
-    rc = phy_tc10_set_sleep_support(dev, enable);
+    rc = lan8770_tc10_set_sleep_support_priv(dev, enable);
 
     MEPA_EXIT(dev);
 
@@ -28,7 +28,7 @@ static mepa_rc lan8770_tc10_get_sleep_support(struct mepa_device    *dev,
 
     MEPA_ENTER(dev);
 
-    rc = phy_tc10_get_sleep_support(dev, enable);
+    rc = lan8770_tc10_get_sleep_support_priv(dev, enable);
 
     MEPA_EXIT(dev);
 
@@ -42,7 +42,7 @@ static mepa_rc lan8770_tc10_set_wakeup_support(struct mepa_device               
 
     MEPA_ENTER(dev);
 
-    rc = phy_tc10_set_wakeup_support(dev, mode);
+    rc = lan8770_tc10_set_wakeup_support_priv(dev, mode);
 
     MEPA_EXIT(dev);
 
@@ -56,7 +56,7 @@ static mepa_rc lan8770_tc10_get_wakeup_support(struct mepa_device           *dev
 
     MEPA_ENTER(dev);
 
-    rc = phy_tc10_get_wakeup_support(dev, mode);
+    rc = lan8770_tc10_get_wakeup_support_priv(dev, mode);
 
     MEPA_EXIT(dev);
 
@@ -70,7 +70,7 @@ static mepa_rc lan8770_tc10_set_wakeup_fwd_support(struct mepa_device           
 
     MEPA_ENTER(dev);
 
-    rc = phy_tc10_set_wakeup_fwd_support(dev, mode);
+    rc = lan8770_tc10_set_wakeup_fwd_support_priv(dev, mode);
 
     MEPA_EXIT(dev);
 
@@ -84,7 +84,7 @@ static mepa_rc lan8770_tc10_get_wakeup_fwd_support(struct mepa_device           
 
     MEPA_ENTER(dev);
 
-    rc = phy_tc10_get_wakeup_fwd_support(dev, mode);
+    rc = lan8770_tc10_get_wakeup_fwd_support_priv(dev, mode);
 
     MEPA_EXIT(dev);
 
@@ -99,7 +99,7 @@ static mepa_rc lan8770_tc10_set_wake_pin_polarity(struct mepa_device            
 
     MEPA_ENTER(dev);
 
-    rc = phy_tc10_set_wake_pin_polarity(dev, pin, polarity);
+    rc = lan8770_tc10_set_wake_pin_polarity_priv(dev, pin, polarity);
 
     MEPA_EXIT(dev);
 
@@ -114,7 +114,7 @@ static mepa_rc lan8770_tc10_get_wake_pin_polarity(struct mepa_device            
 
     MEPA_ENTER(dev);
 
-    rc = phy_tc10_get_wake_pin_polarity(dev, pin, polarity);
+    rc = lan8770_tc10_get_wake_pin_polarity_priv(dev, pin, polarity);
 
     MEPA_EXIT(dev);
 
@@ -129,7 +129,7 @@ static mepa_rc lan8770_tc10_set_pin_mode(struct mepa_device         *dev,
 
     MEPA_ENTER(dev);
 
-    rc = phy_tc10_set_pin_mode(dev, pin, mode);
+    rc = lan8770_tc10_set_pin_mode_priv(dev, pin, mode);
 
     MEPA_EXIT(dev);
 
@@ -144,7 +144,7 @@ static mepa_rc lan8770_tc10_get_pin_mode(struct mepa_device         *dev,
 
     MEPA_ENTER(dev);
 
-    rc = phy_tc10_get_pin_mode(dev, pin, mode);
+    rc = lan8770_tc10_get_pin_mode_priv(dev, pin, mode);
 
     MEPA_EXIT(dev);
 
@@ -158,7 +158,7 @@ static mepa_rc lan8770_tc10_send_sleep_request(struct mepa_device               
 
     MEPA_ENTER(dev);
 
-    rc = phy_tc10_send_sleep_request(dev, req);
+    rc = lan8770_tc10_send_sleep_request_priv(dev, req);
 
     MEPA_EXIT(dev);
 
@@ -175,7 +175,7 @@ static mepa_rc lan8770_tc10_get_state(struct mepa_device        *dev,
 
     //TC10 pending interrupts if any
     *indication = 0;
-    rc = phy_tc10_get_state(dev, state);
+    rc = lan8770_tc10_get_state_priv(dev, state);
 
     MEPA_EXIT(dev);
 
@@ -188,7 +188,7 @@ static mepa_rc lan8770_tc10_send_wake_request(struct mepa_device *dev)
 
     MEPA_ENTER(dev);
 
-    rc = phy_tc10_send_wake_request(dev);
+    rc = lan8770_tc10_send_wake_request_priv(dev);
 
     MEPA_EXIT(dev);
 
