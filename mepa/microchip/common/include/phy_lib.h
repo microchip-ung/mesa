@@ -10,9 +10,6 @@ struct phy_reg_dbg {
     const char *string;
     u8 mmd;
     u16 reg;
-    u8 bit_hi;
-    u8 bit_lo;
-    u8 is_32bit;
 };
 
 typedef struct {

@@ -48,113 +48,90 @@ static const struct phy_reg_map lan887x_onetime_setup[] = {
  */
 
 static const struct phy_reg_dbg lan887x_regs[] = {
-    { "Basic Control Register", 0, MII_BMCR, 0, 0, 0U},
-    { "Basic Status Register", 0, MII_BMSR, 0, 0, 0U},
-    { "Device Identifier 1 Register", 0, MII_PHYSID1, 0, 0, 0U},
-    { "Device Identifier 2 Register", 0, MII_PHYSID2, 0, 0, 0U},
-    { "MMD Access Control Register", 0, MII_MMD_CTRL, 0, 0, 0U},
-    { "MMD Access Address/Data Register", 0, MII_MMD_DATA, 0, 0, 0U},
-    {
-        "chiptop_regs:PMA_CONTROL_T1", MDIO_MMD_PMAPMD, MDIO_PMA_PMD_BT1_CTRL, 0,
-        0, 0U
-    },
+    { "Basic Control Register", 0, MII_BMCR},
+    { "Basic Status Register", 0, MII_BMSR},
+    { "Device Identifier 1 Register", 0, MII_PHYSID1},
+    { "Device Identifier 2 Register", 0, MII_PHYSID2},
+    { "MMD Access Control Register", 0, MII_MMD_CTRL},
+    { "MMD Access Address/Data Register", 0, MII_MMD_DATA},
+    { "chiptop_regs:PMA_CONTROL_T1", MDIO_MMD_PMAPMD, MDIO_PMA_PMD_BT1_CTRL},
     //SGMII or RGMII configuration
-    { "mis_regs:MIS_CFG_REG0", MDIO_MMD_VEND1, LAN887X_MIS_CFG_REG0, 0, 0, 0U},
+    { "mis_regs:MIS_CFG_REG0", MDIO_MMD_VEND1, LAN887X_MIS_CFG_REG0},
     {
         "mx_chip_top_regs:SGMII_CTL", MDIO_MMD_VEND1,
-        LAN887X_MX_CHIP_TOP_REG_SGMII_CTL, 0, 0, 0U
+        LAN887X_MX_CHIP_TOP_REG_SGMII_CTL
     },
-    { "mx_chip_top_regs:SGMII_MPLL_CTL", MDIO_MMD_VEND1, 0xF028, 0, 0, 0U},
-    { "mx_chip_top_regs:SGMII_CTL_STS", MDIO_MMD_VEND1, 0xF02B, 0, 0, 0U},
+    { "mx_chip_top_regs:SGMII_MPLL_CTL", MDIO_MMD_VEND1, 0xF028},
+    { "mx_chip_top_regs:SGMII_CTL_STS", MDIO_MMD_VEND1, 0xF02B},
     {
         "mx_chip_top_regs:SGMII_PCS_CFG", MDIO_MMD_VEND1,
-        LAN887X_MX_CHIP_TOP_SGMII_PCS_CFG, 0, 0, 0U
+        LAN887X_MX_CHIP_TOP_SGMII_PCS_CFG
     },
-    { "mx_chip_top_regs:PCS_ANEG_CFG", MDIO_MMD_VEND1, 0xF035, 0, 0, 0U},
+    { "mx_chip_top_regs:PCS_ANEG_CFG", MDIO_MMD_VEND1, 0xF035},
     {
         "mx_chip_top_regs:QSGMII_ANEG", MDIO_MMD_VEND1,
-        LAN887X_MX_CHIP_TOP_QSGMII_ANEG_REG, 0, 0, 0U
+        LAN887X_MX_CHIP_TOP_QSGMII_ANEG_REG
     },
     {
         "mx_chip_top_regs:SGMII_MPLL_CTL", MDIO_MMD_VEND1,
-        LAN887X_MX_CHIP_TOP_SGMII_MPLL_CTL, 0, 0, 0U
+        LAN887X_MX_CHIP_TOP_SGMII_MPLL_CTL
     },
     // start - SGMII debugging
-    { "mx_chip_top_regs:SKU_DBG_STS", MDIO_MMD_VEND1, 0xF041, 0, 0, 0U},
-    { "mx_chip_top_regs:EFUSE_READ_DAT9", MDIO_MMD_VEND1, 0xF209, 0, 0, 0U},
-    { "mx_uvov_regs:UVOV_CFG2_0", MDIO_MMD_VEND1, 0xF22C, 0, 0, 0U},
-    { "mx_uvov_regs:UVOV_CFG2_1", MDIO_MMD_VEND1, 0xF22D, 0, 0, 0U},
-    { "mx_uvov_regs:UVOV_CFG2_2", MDIO_MMD_VEND1, 0xF22E, 0, 0, 0U},
-    { "mx_uvov_regs:UVOV_CFG2_3", MDIO_MMD_VEND1, 0xF22F, 0, 0, 0U},
+    { "mx_chip_top_regs:SKU_DBG_STS", MDIO_MMD_VEND1, 0xF041},
+    { "mx_chip_top_regs:EFUSE_READ_DAT9", MDIO_MMD_VEND1, 0xF209},
+    { "mx_uvov_regs:UVOV_CFG2_0", MDIO_MMD_VEND1, 0xF22C},
+    { "mx_uvov_regs:UVOV_CFG2_1", MDIO_MMD_VEND1, 0xF22D},
+    { "mx_uvov_regs:UVOV_CFG2_2", MDIO_MMD_VEND1, 0xF22E},
+    { "mx_uvov_regs:UVOV_CFG2_3", MDIO_MMD_VEND1, 0xF22F},
     // end - SGMII debugging
     // start - Aneg debugging
-    {
-        "mis_regs:MIS_DLL_CFG_REG0", MDIO_MMD_VEND1, LAN887X_MIS_TX_DLL_CFG_REG0,
-        0, 0, 0U
-    },
-    {
-        "mis_regs:MIS_DLL_CFG_REG1", MDIO_MMD_VEND1, LAN887X_MIS_RX_DLL_CFG_REG1,
-        0, 0, 0U
-    },
-    { "aneg_regs:ANEG_CNTRL_REG1", MDIO_MMD_AN, 0x200, 0, 0, 0U},
-    { "aneg_regs:ANEG_STAT_REG1", MDIO_MMD_AN, 0x201, 0, 0, 0U},
-    { "aneg_regs:ANEG_ADV_REG1", MDIO_MMD_AN, 0x202, 0, 0, 0U},
-    { "aneg_regs:ANEG_ADV_REG2", MDIO_MMD_AN, 0x203, 0, 0, 0U},
-    { "aneg_regs:ANEG_ADV_REG3", MDIO_MMD_AN, 0x204, 0, 0, 0U},
-    { "aneg_regs:ANEG_LP_AB_REG1", MDIO_MMD_AN, 0x205, 0, 0, 0U},
-    { "aneg_regs:ANEG_LP_AB_REG2", MDIO_MMD_AN, 0x206, 0, 0, 0U},
-    { "aneg_regs:ANEG_LP_AB_REG3", MDIO_MMD_AN, 0x207, 0, 0, 0U},
-    { "aneg_regs:VEND_DBG_CTRL_STAT_REG", MDIO_MMD_AN, 0x8013, 0, 0, 0U},
+    { "mis_regs:MIS_DLL_CFG_REG0", MDIO_MMD_VEND1, LAN887X_MIS_TX_DLL_CFG_REG0},
+    { "mis_regs:MIS_DLL_CFG_REG1", MDIO_MMD_VEND1, LAN887X_MIS_RX_DLL_CFG_REG1},
+    { "aneg_regs:ANEG_CNTRL_REG1", MDIO_MMD_AN, 0x200},
+    { "aneg_regs:ANEG_STAT_REG1", MDIO_MMD_AN, 0x201},
+    { "aneg_regs:ANEG_ADV_REG1", MDIO_MMD_AN, 0x202},
+    { "aneg_regs:ANEG_ADV_REG2", MDIO_MMD_AN, 0x203},
+    { "aneg_regs:ANEG_ADV_REG3", MDIO_MMD_AN, 0x204},
+    { "aneg_regs:ANEG_LP_AB_REG1", MDIO_MMD_AN, 0x205},
+    { "aneg_regs:ANEG_LP_AB_REG2", MDIO_MMD_AN, 0x206},
+    { "aneg_regs:ANEG_LP_AB_REG3", MDIO_MMD_AN, 0x207},
+    { "aneg_regs:VEND_DBG_CTRL_STAT_REG", MDIO_MMD_AN, 0x8013},
     // end - Aneg debugging
-    {
-        "tc10_dev30_common:REG15", MDIO_MMD_VEND1,
-        LAN887X_DEV30_COMMON_TC10_REG_REG15, 0, 0, 0U
+    { "tc10_dev30_common:REG15", MDIO_MMD_VEND1,
+        LAN887X_DEV30_COMMON_TC10_REG_REG15
     },
     {
         "tc10_dev30_common:TC10_MISC33", MDIO_MMD_VEND1,
-        LAN887X_DEV30_COMMON_TC10_MISC33, 0, 0, 0U
+        LAN887X_DEV30_COMMON_TC10_MISC33
     },
     {
         "tc10_dev30_common:TC10_MISC32", MDIO_MMD_VEND1,
-        LAN887X_DEV30_COMMON_TC10_MISC32, 0, 0, 0U
+        LAN887X_DEV30_COMMON_TC10_MISC32
     },
     {
         "tc10_dev30_common:TC10_MISC46", MDIO_MMD_VEND1,
-        LAN887X_DEV30_COMMON_TC10_MISC46, 0, 0, 0U
+        LAN887X_DEV30_COMMON_TC10_MISC46
     },
     {
         "tc10_dev30_common:TC10_MISC36", MDIO_MMD_VEND1,
-        LAN887X_DEV30_COMMON_TC10_MISC36, 0, 0, 0U
+        LAN887X_DEV30_COMMON_TC10_MISC36
     },
     {
         "tc10_dev30_common:TC10_SENDZ_MINWAIT_TMR_CFG", MDIO_MMD_VEND1,
-        LAN887X_DEV30_COMMON_TC10_SENDZ_MINWAIT_TMR_CFG, 0, 0, 0U
+        LAN887X_DEV30_COMMON_TC10_SENDZ_MINWAIT_TMR_CFG
     },
-    { "misc_regs:REG16", MDIO_MMD_VEND1, LAN887X_MISC_REGS_REG16, 0, 0, 0U},
-    { "misc_regs:MISC37", MDIO_MMD_VEND1, LAN887X_MISC_REGS_MISC37, 0, 0, 0U},
-    {
-        "statistics:TX Good Count", MDIO_MMD_VEND1, LAN887X_MIS_PKT_STAT_REG0, 0,
-        0, 0U
+    { "misc_regs:REG16", MDIO_MMD_VEND1, LAN887X_MISC_REGS_REG16},
+    { "misc_regs:MISC37", MDIO_MMD_VEND1, LAN887X_MISC_REGS_MISC37},
+    { "statistics:TX Good Count", MDIO_MMD_VEND1, LAN887X_MIS_PKT_STAT_REG0},
+    { "statistics:RX Good Count", MDIO_MMD_VEND1, LAN887X_MIS_PKT_STAT_REG1},
+    { "statistics:RX ERR Count detected by PCS", MDIO_MMD_VEND1,
+        LAN887X_MIS_PKT_STAT_REG3
     },
-    {
-        "statistics:RX Good Count", MDIO_MMD_VEND1, LAN887X_MIS_PKT_STAT_REG1, 0,
-        0, 0U
-    },
-    {
-        "statistics:RX ERR Count detected by PCS", MDIO_MMD_VEND1,
-        LAN887X_MIS_PKT_STAT_REG3, 0, 0, 0U
-    },
-    {
-        "statistics:TX CRC ERR Count", MDIO_MMD_VEND1, LAN887X_MIS_PKT_STAT_REG4,
-        0, 0, 0U
-    },
-    {
-        "statistics:RX CRC ERR Count", MDIO_MMD_VEND1, LAN887X_MIS_PKT_STAT_REG5,
-        0, 0, 0U
-    },
+    { "statistics:TX CRC ERR Count", MDIO_MMD_VEND1, LAN887X_MIS_PKT_STAT_REG4},
+    { "statistics:RX CRC ERR Count", MDIO_MMD_VEND1, LAN887X_MIS_PKT_STAT_REG5},
     {
         "statistics:RX ERR Count for SGMII MII2GMII", MDIO_MMD_VEND1,
-        LAN887X_MIS_PKT_STAT_REG6, 0, 0, 0U
+        LAN887X_MIS_PKT_STAT_REG6
     },
 };
 
