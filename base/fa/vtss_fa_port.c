@@ -2957,6 +2957,27 @@ static vtss_rc fa_port_flush(vtss_state_t        *vtss_state,
     return VTSS_RC_OK;
 }
 
+// Only flush if the MAC/PCS must be quiesced (a flush disturbs other RedBox ports on LAN969x)
+static BOOL fa_port_flush_needed(vtss_state_t *vtss_state, const vtss_port_no_t port_no)
+{
+    vtss_port_conf_t *conf = &vtss_state->port.conf[port_no];
+
+    if (vtss_state->port.current_if_type[port_no] == VTSS_PORT_INTERFACE_NO_CONNECTION) {
+        // Already disabled
+        return FALSE;
+    }
+
+    if (vtss_state->port.current_pd[port_no]) {
+        // Powered down, so already quiesced
+        return FALSE;
+    }
+
+    // MAC/PCS/Serdes setup changes
+    return conf->if_type != vtss_state->port.current_if_type[port_no] ||
+           conf->speed != vtss_state->port.current_speed[port_no] ||
+           conf->serdes.media_type != vtss_state->port.current_mt[port_no];
+}
+
 // Power down serdes TX driver and set RX PCS in reset
 static vtss_rc fa_sd_power_save(vtss_state_t        *vtss_state,
                                 const vtss_port_no_t port_no,
@@ -3264,8 +3285,8 @@ static vtss_rc fa_port_conf_2g5_set(vtss_state_t *vtss_state, const vtss_port_no
         VTSS_RC(fa_serdes_set(vtss_state, port_no, serdes_mode));
     }
 
-    /* Port disable and flush procedure, skip if already disabled */
-    if (vtss_state->port.current_if_type[port_no] != VTSS_PORT_INTERFACE_NO_CONNECTION) {
+    /* Port disable and flush procedure, skip if not needed */
+    if (fa_port_flush_needed(vtss_state, port_no)) {
         VTSS_RC(fa_port_flush(vtss_state, port_no, FALSE));
     }
 
@@ -3588,8 +3609,8 @@ static vtss_rc fa_port_conf_high_set(vtss_state_t *vtss_state, const vtss_port_n
         /* Enable the Serdes if disabled (to get clock) */
         VTSS_RC(fa_serdes_set(vtss_state, port_no, serdes_mode));
     }
-    /* Port disable and flush procedure, skip if already disabled */
-    if (vtss_state->port.current_if_type[port_no] != VTSS_PORT_INTERFACE_NO_CONNECTION) {
+    /* Port disable and flush procedure, skip if not needed */
+    if (fa_port_flush_needed(vtss_state, port_no)) {
         VTSS_RC(fa_port_flush(vtss_state, port_no, TRUE));
     }
     /* Re-configure Serdes if needed */
@@ -3912,6 +3933,7 @@ vtss_rc vtss_cil_port_conf_set(struct vtss_state_s *vtss_state, const vtss_port_
     VTSS_RC(fa_sd_power_save(vtss_state, port_no, conf->power_down));
     if (conf->power_down) {
         // No more config needed when in power_down
+        vtss_state->port.current_pd[port_no] = TRUE;
         return VTSS_RC_OK;
     }
 
@@ -3938,6 +3960,7 @@ vtss_rc vtss_cil_port_conf_set(struct vtss_state_s *vtss_state, const vtss_port_
     vtss_state->port.current_speed[port_no] = vtss_state->port.conf[port_no].speed;
     vtss_state->port.current_if_type[port_no] = vtss_state->port.conf[port_no].if_type;
     vtss_state->port.current_mt[port_no] = vtss_state->port.conf[port_no].serdes.media_type;
+    vtss_state->port.current_pd[port_no] = FALSE;
 #if defined(VTSS_FEATURE_QOS_TAS)
     /* Time Aware Scheduling setup depends on link speed */
     VTSS_RC(vtss_fa_qos_tas_port_conf_update(vtss_state, port_no));
