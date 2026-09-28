@@ -191,6 +191,82 @@ test "restore the speed to default" do
     end
 end
 
+# Clause 22 register 4, auto-negotiation advertisement
+MII_ADVERTISE        = 4
+ADVERTISE_CSMA       = 0x0001
+ADVERTISE_10HALF     = 0x0020
+ADVERTISE_10FULL     = 0x0040
+ADVERTISE_100HALF    = 0x0080
+ADVERTISE_100FULL    = 0x0100
+ADVERTISE_PAUSE_CAP  = 0x0400
+ADVERTISE_PAUSE_ASYM = 0x0800
+ADVERTISE_MASK       = ADVERTISE_CSMA | ADVERTISE_10HALF | ADVERTISE_10FULL |
+                       ADVERTISE_100HALF | ADVERTISE_100FULL |
+                       ADVERTISE_PAUSE_CAP | ADVERTISE_PAUSE_ASYM
+
+test "aneg advertise register" do
+    $adv_list = [{ adv_dis: 0x00000010, fc: false, speed: "MESA_SPEED_100M", dpx: true,
+                   adv: ADVERTISE_10HALF | ADVERTISE_10FULL | ADVERTISE_100HALF | ADVERTISE_100FULL },
+                 { adv_dis: 0x00000011, fc: false, speed: "MESA_SPEED_100M", dpx: true,
+                   adv: ADVERTISE_10FULL | ADVERTISE_100FULL },
+                 { adv_dis: 0x00000012, fc: false, speed: "MESA_SPEED_100M", dpx: false,
+                   adv: ADVERTISE_10HALF | ADVERTISE_100HALF },
+                 { adv_dis: 0x00000050, fc: false, speed: "MESA_SPEED_10M", dpx: true,
+                   adv: ADVERTISE_10HALF | ADVERTISE_10FULL },
+                 { adv_dis: 0x00000051, fc: false, speed: "MESA_SPEED_10M", dpx: true,
+                   adv: ADVERTISE_10FULL },
+                 { adv_dis: 0x00000052, fc: false, speed: "MESA_SPEED_10M", dpx: false,
+                   adv: ADVERTISE_10HALF },
+                 { adv_dis: 0x00000010, fc: true, speed: "MESA_SPEED_100M", dpx: true,
+                   adv: ADVERTISE_10HALF | ADVERTISE_10FULL | ADVERTISE_100HALF | ADVERTISE_100FULL |
+                        ADVERTISE_PAUSE_CAP | ADVERTISE_PAUSE_ASYM }]
+
+    $ts.dut.p.each_index do |idx|
+        port = $ts.dut.p[idx]
+        orig = $ts.dut.call "meba_phy_conf_get", port
+
+        $adv_list.each do |entry|
+            conf = $ts.dut.call "meba_phy_conf_get", port
+            conf["speed"] = "MESA_SPEED_AUTO"
+            conf["adv_dis"] = entry[:adv_dis]
+            conf["flow_control"] = entry[:fc]
+            $ts.dut.call "meba_phy_conf_set", port, conf
+
+            # The advertisement must be written to the PHY, not only stored in the driver
+            exp = entry[:adv] | ADVERTISE_CSMA
+            val = $ts.dut.call "meba_phy_clause22_read", port, MII_ADVERTISE
+            assert((val & ADVERTISE_MASK) == exp,
+                   "adv_dis 0x%x fc %s: advertise reg 0x%04x, expected 0x%04x" %
+                   [entry[:adv_dis], entry[:fc], val & ADVERTISE_MASK, exp])
+
+            # The link partner advertises everything, so the link must come up
+            # on the best mode that was advertised by the DUT
+            status = nil
+            10.times do
+                sleep 1
+                status = $ts.dut.call "meba_phy_status_poll", port
+                break if status["link"] && status["speed"] == entry[:speed] &&
+                         status["fdx"] == entry[:dpx]
+            end
+            assert(status["link"] && status["speed"] == entry[:speed] &&
+                   status["fdx"] == entry[:dpx],
+                   "adv_dis 0x%x fc %s: link %s speed %s fdx %s, expected %s fdx %s" %
+                   [entry[:adv_dis], entry[:fc], status["link"], status["speed"], status["fdx"],
+                    entry[:speed], entry[:dpx]])
+        end
+
+        $ts.dut.call "meba_phy_conf_set", port, orig
+        wait_for_link(idx)
+
+        conf = $ts.dut.call "mesa_port_conf_get", port
+        conf["speed"] = "MESA_SPEED_1G"
+        $ts.dut.call "mesa_port_conf_set", port, conf
+
+        sleep 1
+        send_traffic(idx)
+    end
+end
+
 test "aneg speed" do
     $speed_list = [{ adv_dis: 0x00000010, speed: "MESA_SPEED_100M", dpx: true},
                    { adv_dis: 0x00000011, speed: "MESA_SPEED_100M", dpx: true},
