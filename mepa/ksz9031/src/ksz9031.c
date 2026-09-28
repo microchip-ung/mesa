@@ -426,6 +426,16 @@ static mepa_rc ksz_phy_info_get(mepa_device_t *dev, mepa_phy_info_t *const phy_i
     return MEPA_RC_OK;
 }
 
+static mepa_rc ksz_clause22_read(mepa_device_t *dev, uint32_t address, uint16_t *const value)
+{
+    return phy_reg_rd(dev, address, value);
+}
+
+static mepa_rc ksz_clause22_write(mepa_device_t *dev, uint32_t address, uint16_t value)
+{
+    return phy_reg_wr(dev, address, value);
+}
+
 mepa_drivers_t mepa_ksz9031_driver_init(void)
 {
     mepa_drivers_t res;
@@ -447,6 +457,8 @@ mepa_drivers_t mepa_ksz9031_driver_init(void)
     ksz_drivers[0].mepa_driver_aneg_status_get = ksz_status_1g_get;
     ksz_drivers[0].mepa_driver_capability = ksz_capability;
     ksz_drivers[0].mepa_driver_phy_info_get = ksz_phy_info_get;
+    ksz_drivers[0].mepa_driver_clause22_read = ksz_clause22_read;
+    ksz_drivers[0].mepa_driver_clause22_write = ksz_clause22_write;
 
     ksz_drivers[1].id = KSZ9131_PHY_CHIPID;
     ksz_drivers[1].mask = 0xfffffff0U;
@@ -465,6 +477,8 @@ mepa_drivers_t mepa_ksz9031_driver_init(void)
     ksz_drivers[1].mepa_driver_aneg_status_get = ksz_status_1g_get;
     ksz_drivers[1].mepa_driver_capability = ksz_capability;
     ksz_drivers[1].mepa_driver_phy_info_get = ksz_phy_info_get;
+    ksz_drivers[1].mepa_driver_clause22_read = ksz_clause22_read;
+    ksz_drivers[1].mepa_driver_clause22_write = ksz_clause22_write;
 
     res.phy_drv = ksz_drivers;
     res.count = 2;
