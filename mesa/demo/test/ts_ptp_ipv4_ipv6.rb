@@ -47,7 +47,10 @@ test_table =
     {
         txt: "ONE-STEP SYNC through switch correction field check (ipv4)",
         cfg: -> () { {ip: "ipv4"} },
-        chk: {max_corr: {default: 3160, chip_family_to_id("MESA_CHIP_FAMILY_LAN966X") => 3400}},
+        chk: {
+            max_corr: {default: 3160, chip_family_to_id("MESA_CHIP_FAMILY_LAN966X") => 3400},
+            max_corr_phy_offset: 740
+        },
         fun: -> (t) { c = t[:cfg].call; ptp_switch_one_step_test(c[:ip], t[:chk]) }
     },
     {
@@ -63,7 +66,10 @@ test_table =
     {
         txt: "ONE-STEP SYNC through switch correction field check (ipv6)",
         cfg: -> () { {ip: "ipv6"} },
-        chk: {max_corr: {default: 3160, chip_family_to_id("MESA_CHIP_FAMILY_LAN966X") => 3400}},
+        chk: {
+            max_corr: {default: 3160, chip_family_to_id("MESA_CHIP_FAMILY_LAN966X") => 3400},
+            max_corr_phy_offset: 940
+        },
         fun: -> (t) { c = t[:cfg].call; ptp_switch_one_step_test(c[:ip], t[:chk]) }
     },
 ]
@@ -173,6 +179,10 @@ test "test_conf" do
     # Set VLAN memberships
     port_list = "#{$ts.dut.port_list[$port0]},#{$ts.dut.port_list[$port1]}"
     $ts.dut.call("mesa_vlan_port_members_set", $vlan, port_list)
+
+    # Ports backed by a PHY add delay to the one-step correction
+    $phy_ports = [$port0, $port1].any? { |i| $ts.dut.try_ignore("meba_phy_status_poll", $ts.dut.port_list[i]) != nil }
+    t_i("phy_ports #{$phy_ports}")
 end
 
 def ptp_origin_timestamp_test(ip)
@@ -227,6 +237,8 @@ end
 def ptp_switch_one_step_test(ip, chk)
     max_corr_map = fld_get(chk, :max_corr, {default: 3160})
     max_corr = fld_get(max_corr_map, $cap_family, fld_get(max_corr_map, :default, 3160))
+    max_corr += fld_get(chk, :max_corr_phy_offset, 0) if $phy_ports
+    t_i("max_corr #{max_corr}")
 
     conf = $ts.dut.call("mesa_ace_init", (ip == "ipv4") ? "MESA_ACE_TYPE_IPV4" : "MESA_ACE_TYPE_IPV6")
     conf["id"] = $acl_id
@@ -238,7 +250,7 @@ def ptp_switch_one_step_test(ip, chk)
     lowest_corr_none,range = nano_corr_lowest_measure(ip: ip, port0: $port0, port1: $port1)
 
     if ((lowest_corr_none < 0) || (lowest_corr_none > max_corr))
-        t_e("Unexpected correction field including egress delay. lowest_corr_none = #{lowest_corr_none}")
+        t_e("Unexpected correction field including egress delay. lowest_corr_none = #{lowest_corr_none} max_corr = #{max_corr}")
     end
 end
 
