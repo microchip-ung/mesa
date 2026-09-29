@@ -124,6 +124,9 @@ class TestRun
 
         @ts_start = ts_start
         @ts_end = nil
+        @ts_last = ts_start
+        @unfinished = false
+        @timed_out = false
 
         @status = "passed"
         @param_buf = []
@@ -173,6 +176,7 @@ class TestRun
     end
 
     def sec_start name, ts_start
+        @ts_last = ts_start if ts_start > 0
         e = TestNode.new name, ts_start
 
         if @stack.size == 0 # Add to one of the root nodes
@@ -192,6 +196,7 @@ class TestRun
     def sec_end status, ts_stop
         #puts "#{@stack[-1].name} -> #{status}"
         check_status status
+        @ts_last = ts_stop if ts_stop > 0
         @stack[-1].status = status
         @stack[-1].stop = ts_stop
         @stack.pop
@@ -199,8 +204,23 @@ class TestRun
 
     def testrun_end status, ts_end
         check_status status
+        sec_end "broken", ts_end while @timed_out && @stack.size > 0
         @status = status
         @ts_end = ts_end
+    end
+
+    # Called for the SIGTERM trap's assert: steps still open at test_run_end get closed as broken
+    def mark_timed_out
+        @timed_out = true
+    end
+
+    # A run without test_run_end was killed (e.g. suite timeout): mark it and its open steps broken
+    def close_unfinished
+        return if @ts_end
+        sec_end "broken", @ts_last while @stack.size > 0
+        @status = "broken"
+        @ts_end = @ts_last
+        @unfinished = true
     end
 
     def status_update
@@ -240,6 +260,7 @@ class TestRun
     end
 
     def json_results
+        close_unfinished()
         status_update()
         o = { }
         o["description"] = "no description"
@@ -264,7 +285,11 @@ class TestRun
         o["start"] = @ts_start
         o["stop"] = @ts_end
         o["status"] = @status
-        #o["statusDetails"]
+        if @unfinished
+            o["statusDetails"] = {"message": "Test run did not finish (killed or timed out)"}
+        elsif @timed_out
+            o["statusDetails"] = {"message": "Suite timed out (terminated by SIGTERM)"}
+        end
         o["uuid"] = @labels["uuid"]
         o["steps"] = @steps.map{|x| x.to_allure}
 
@@ -379,6 +404,10 @@ class Sample < ::Ox::Sax
             $cur_test.sec_start "ASSERT: #{a[:msg]}", ts
             if a[:val] == "ok"
                 $cur_test.sec_end "passed", ts
+            elsif a[:msg].to_s.start_with?("SUITE TIMED OUT")
+                # Written by the SIGTERM trap in et.rb: the run was cut short, not failed
+                $cur_test.sec_end "broken", ts
+                $cur_test.mark_timed_out
             else
                 $cur_test.sec_end "failed", ts
             end
