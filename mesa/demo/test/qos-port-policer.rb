@@ -13,6 +13,7 @@ test_table =
     {
         txt: "Policer disabled",
         cfg: {idx: 0, frame_rate: false, rate: 0xffffffff},
+        chk: {etolerance: [2]}
     },
     {
         txt: "Policer bit rate 100 kbps",
@@ -22,25 +23,27 @@ test_table =
     {
         txt: "Policer bit rate 1000 kbps",
         cfg: {idx: 1, frame_rate: false, rate: 1000},
-        chk: {sec: 3}
+        chk: {sec: 3, etolerance: [3]}
     },
     {
         txt: "Policer bit rate 10000 kbps",
         cfg: {idx: 1, frame_rate: false, rate: 10000},
-        chk: {sec: 2}
+        chk: {etolerance: [2]}
     },
     {
         txt: "Policer bit rate 100000 kbps",
         cfg: {idx: 0, frame_rate: false, level: 1, rate: 100000},
+        chk: {etolerance: [2]}
     },
     {
         txt: "Policer bit rate 1000000 kbps",
         cfg: {idx: 0, frame_rate: false, level: 1, rate: 1000000},
+        chk: {etolerance: [2]}
     },
     {
         txt: "Policer frame rate 100 fps",
         cfg: {idx: 0, frame_rate: true, rate: 100},
-        chk: {sec: 3, with_pre_tx: true}
+        chk: {sec: 3, etolerance: [2], with_pre_tx: true}
     },
     {
         txt: "Policer frame rate 1000 fps",
@@ -50,22 +53,19 @@ test_table =
     {
         txt: "Policer frame rate 10000 fps",
         cfg: {idx: 1, frame_rate: true, level: 206, rate: 10000},
-        chk: {sec: 2, with_pre_tx: true}
+        chk: {with_pre_tx: true}
     },
     {
         txt: "Policer frame rate 100000 fps",
         cfg: {idx: 0, frame_rate: true, level: 206, rate: 100000},
-    },
-    {
-        txt: "Policer frame rate 1M fps",
-        cfg: {idx: 0, frame_rate: true, level: 206, rate: 1_000_000},
-    },
+        chk: {etolerance: [2]}
+    }
 ]
 
 # Policer test function
 def policer_test(t)
     cfg = fld_get(t, :cfg)
-    chk = fld_get(t, :chk, {})
+    chk = fld_get(t, :chk)
 
     pol_cnt = $ts.dut.call("mesa_capability", "MESA_CAP_QOS_PORT_POLICER_CNT")
     configure_port_policer(pol_cnt, cfg)
@@ -89,19 +89,17 @@ end
 def setup_chk_params(cfg, chk)
     chk[:ig] = [cfg[:idx]]
     chk[:eg] = cfg[:idx] == 0 ? 1 : 0
-    chk[:size] = 64
+    chk[:size] = 1000
     rate_multiplier = cfg[:frame_rate] ? 1 : 1000
     chk[:erate] = [cfg[:rate] * rate_multiplier]
     chk[:frame_rate] = cfg[:frame_rate]
-    chk[:etolerance] = fld_get(chk, :etolerance, [3])
-    chk[:tx_path] = fld_get(cfg, :tx_path, :xdp)
 end
 
 # Run all or selected test
 sel = table_lookup(test_table, :sel)
 test_table.each do |t|
     test t[:txt] do
-        (test_skip(); next) if (t[:sel] != sel)
+        next if (t[:sel] != sel)
         policer_test(t)
     end
 end

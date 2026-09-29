@@ -140,7 +140,6 @@ def setup_chk_params(cfg, chk)
     chk[:frame_rate] = cfg[:frame_rate]
     chk[:with_pre_tx] = fld_get(chk, :with_pre_tx, true)
     chk[:data_rate] = fld_get(cfg, :data_rate, false)
-    chk[:etolerance] = fld_get(chk, :etolerance, [3])
 end
 
 # Run all or selected test

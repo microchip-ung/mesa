@@ -1044,7 +1044,7 @@ def upload_utils conf
 
 end
 
-$easyframes_sha = "a803fc9b51d06e1cd69c18fbed4133e923899986"
+$easyframes_sha = "14c98e827fda79e0fe825976a549783bbe596141"
 
 UBOOT_PROMPTS = ["m => ", "ocelot # ", "luton # ", "jr2 # ", "servalt # ", "=> "]
 
