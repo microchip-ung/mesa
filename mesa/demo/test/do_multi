@@ -19,6 +19,7 @@ _multi_platform_info() {
         mr)     _M_IMG=armv7_lan9662.itb         ; _M_DIR=build-arm    ; _M_NAME=Maserati-4-port ;;
         mc)     _M_IMG=armv7_lan966x.itb         ; _M_DIR=build-arm    ; _M_NAME=Maserati-4-port ;;
         me|m8)  _M_IMG=armv7_lan966x.itb         ; _M_DIR=build-arm    ; _M_NAME=Maserati-8-port ;;
+        hb)     _M_IMG=armv7_lan932x_fpga.itb    ; _M_DIR=build-arm    ; _M_NAME=Hallberg-FPGA ;;
         fa)
             _M_IMG=arm64_vsc7558TSN.itb
             _M_DIR=build-arm64
@@ -264,7 +265,7 @@ run_multi() {
     local i=0 p t tag
     while (( i < ${#args[@]} )); do
         case "${args[$i]}" in
-            ca|ca1|ca2|oc|st|j2|mr|mc|m8|me|fa|la)
+            ca|ca1|ca2|oc|st|j2|mr|mc|m8|me|fa|la|hb)
                 p="${args[$i]}"
                 if (( i + 1 >= ${#args[@]} )); then
                     echo "Missing <ts> after platform $p"
