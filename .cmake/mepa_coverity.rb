@@ -58,6 +58,10 @@ end
 
 $opt_path = "#{$top}/build-#{$opt_target}"
 
+# The compiler configuration is generated into the build folder, as the
+# coverity installation is not writable when not running as root.
+$cov_config = "#{$opt_path}/cov_config/coverity_config.xml"
+
 def coverity_derive_config cmd
   conf = []
   skip_next = false
@@ -81,7 +85,7 @@ def coverity_derive_config cmd
     compiler = "arm-cortex_a8-linux-gnu-gcc"
     type = "gcc"
   end
-  "#{$cov_bin}/cov-configure --config /opt/coverity/analysis/config/coverity_config.xml --compiler #{conf[0]} --comptype #{type} -- #{conf.join(" ")} > config.log 2>&1"
+  "#{$cov_bin}/cov-configure --config #{$cov_config} --compiler #{conf[0]} --comptype #{type} -- #{conf.join(" ")} > config.log 2>&1"
 end
 
 def coverity_output_message r
@@ -125,12 +129,12 @@ $compile_command_records.each do |e|
 
   record = {:file => ff }
   $confs << coverity_derive_config(cmd)
-  record[:cmd] = "#{$cov_bin}/cov-translate --emit-complementary-info --config /opt/coverity/analysis/config/coverity_config.xml --dir #{$opt_path}/cov_output #{e[:command]}"
+  record[:cmd] = "#{$cov_bin}/cov-translate --emit-complementary-info --config #{$cov_config} --dir #{$opt_path}/cov_output #{e[:command]}"
   work_q.push record
 end
 
 $confs.uniq!
-run "rm -rf #{$opt_path}/cov_output"
+run "rm -rf #{$opt_path}/cov_output #{File.dirname($cov_config)}"
 
 $confs.each do |c|
   run c
@@ -189,7 +193,7 @@ coding_standards.each do |key, cfg|
   puts "Analyzing for #{key} coding standard....."
 
   # Run cov-analyze
-  system "/opt/coverity/analysis/bin/cov-analyze --config /opt/coverity/analysis/config/coverity_config.xml --dir #{$opt_path}/cov_output -s #{Dir.pwd} --coding-standard-config #{cfg[:config]}"
+  system "/opt/coverity/analysis/bin/cov-analyze --config #{$cov_config} --dir #{$opt_path}/cov_output -s #{Dir.pwd} --coding-standard-config #{cfg[:config]}"
 
   # Generate JSON report
   system "/opt/coverity/analysis/bin/cov-format-errors --dir #{$opt_path}/cov_output  --json-output-v10 #{cfg[:json]}"
