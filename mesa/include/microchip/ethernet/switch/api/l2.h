@@ -542,7 +542,7 @@ typedef struct {
     mesa_bool_t              mrp_enable;  // Enable MRP
     mesa_bool_t              prio_enable; // Enable priority classification
     mesa_prio_t              prio;        // Priority value
-    mesa_bool_t cosid_enable CAP(QOS_COSID_CLASSIFICATION);    // Enable COSID classification
+    mesa_bool_t cosid_enable CAP(QOS_COSID_CLASSIFICATION); // Enable COSID classification
     mesa_cosid_t cosid       CAP(QOS_COSID_CLASSIFICATION); // COSID value
     mesa_bool_t              dp_enable;                     // Enable DP classification
     mesa_dp_level_t          dp;                            // DP value
