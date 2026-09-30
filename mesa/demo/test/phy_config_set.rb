@@ -354,17 +354,9 @@ test "aneg no restart" do
 
         send_traffic(idx)
 
-        # Without the flag the PHY must renegotiate to 100M. The advertisement registers already
-        # hold the new value and the drivers only restart aneg when they change, so toggle admin
-        # to force a new aneg
-        conf = $ts.dut.call "meba_phy_conf_get", port
-        conf["admin"]["enable"] = false
-        $ts.dut.call "meba_phy_conf_set", port, conf
+        # Restarting aneg must apply the advertisement written above and renegotiate to 100M
+        $ts.dut.call "meba_phy_aneg_restart", port
         wait_for_link_down(idx)
-
-        conf["admin"]["enable"] = true
-        conf["adv_dis"] = MEPA_ADV_DIS_1G
-        $ts.dut.call "meba_phy_conf_set", port, conf
         wait_for_link(idx, "MESA_SPEED_100M", true)
 
         # Back to 1G
