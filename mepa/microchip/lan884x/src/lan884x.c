@@ -237,6 +237,23 @@ out:
     return rc;
 }
 
+static mepa_rc pfe_aneg_restart(mepa_device_t *dev)
+{
+    lan884x_data_t *data = (lan884x_data_t *)dev->data;
+    mepa_rc rc;
+
+    MEPA_ENTER(dev);
+    if (!data->conf.admin.enable ||
+        (data->conf.speed != MEPA_SPEED_AUTO && data->conf.speed != MEPA_SPEED_1G)) {
+        rc = MEPA_RC_ERR_PARM;
+    } else {
+        rc = phy_reg_modify(dev, MII_BMCR, BMCR_ANRESTART, BMCR_ANRESTART);
+    }
+    MEPA_EXIT(dev);
+
+    return rc;
+}
+
 static mesa_rc pfe_if_get(mepa_device_t *dev, mesa_port_speed_t speed,
                           mesa_port_interface_t *mac_if)
 {
@@ -654,6 +671,7 @@ mepa_drivers_t mepa_lan884x_driver_init(void)
             .mepa_driver_capability = pfe_capability,
             .mepa_driver_phy_info_get = pfe_info_get,
             .mepa_driver_debug_info_dump = pfe_debug_info_dump,
+            .mepa_driver_aneg_restart = pfe_aneg_restart,
         },
     };
 

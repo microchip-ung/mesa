@@ -334,6 +334,15 @@ mepa_rc as2xxxx_priv_set_line_config(as2xxxx_priv_data_t *const pd,
                                      const mepa_bool_t          flow_control);
 
 /**
+ * @brief Restarts the line side auto-negotiation, with the advertisement already configured by
+ *        as2xxxx_priv_set_line_config(). Only meaningful while auto-negotiation is enabled, as the
+ *        firmware drops a restart issued while it is disabled.
+ * @param[in] pd The device handle.
+ * @return mepa_rc MEPA_RC_OK on success, error code otherwise.
+ */
+mepa_rc as2xxxx_priv_restart_line_aneg(as2xxxx_priv_data_t *const pd);
+
+/**
  * @brief Gets the current operating speed and duplex for the line side.
  * @param[in] pd The device handle.
  * @param[out] speed Will be populated with the current line speed.

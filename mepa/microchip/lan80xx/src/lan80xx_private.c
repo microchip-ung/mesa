@@ -3217,6 +3217,40 @@ static mepa_rc lan80xx_mail_box_command_set(mepa_device_t *dev, uint8_t u8Packet
 
 }
 
+static mepa_rc lan80xx_kr_aneg_side_get(mepa_device_t *dev, mepa_port_no_t port_no,
+                                         mepa_adv_side_t side, u8 *const sides)
+{
+    phy25g_phy_state_t *data = (phy25g_phy_state_t *) dev->data;
+
+    switch (side) {
+    case MEPA_ADV_SIDE_LINE:
+        *sides = (1 << data->channel_id);
+        break;
+    case MEPA_ADV_SIDE_HOST:
+        *sides = (1 << (data->channel_id + 4));
+        break;
+    case MEPA_ADV_SIDE_HOST_LINE:
+        *sides = (1 << data->channel_id) | (1 << (data->channel_id + 4));
+        break;
+    default:
+        T_E(MEPA_TRACE_GRP_GEN, "\nAneg Ability Direction not selected on Port : %d\n", port_no);
+        return MEPA_RC_ERROR;
+    }
+    return MEPA_RC_OK;
+}
+
+mepa_rc lan80xx_kr_aneg_restart(mepa_device_t *dev, mepa_port_no_t port_no, mepa_adv_side_t side)
+{
+    u8 cmd_param[1] = { 0 };
+
+    MEPA_RC(lan80xx_kr_aneg_side_get(dev, port_no, side, &cmd_param[0]));
+    if (lan80xx_mail_box_command_set(dev, ePORT_RESTART_ANEG, 1, &cmd_param[0]) != MEPA_RC_OK) {
+        T_E(MEPA_TRACE_GRP_GEN, "Error in Restarting ANEG on Port %d\n", port_no);
+        return MEPA_RC_ERROR;
+    }
+    return MEPA_RC_OK;
+}
+
 /* Aneg Adevertisement command formate expected by Firware
  * BIT0  : 10G FEC Request
  * BIT1  : 10G FEC Ability
@@ -3235,7 +3269,6 @@ static mepa_rc lan80xx_mail_box_command_set(mepa_device_t *dev, uint8_t u8Packet
 */
 mepa_rc lan80xx_kr_aneg_enable(mepa_device_t *dev, mepa_port_no_t port_no, const mepa_conf_t *const config)
 {
-    phy25g_phy_state_t *data = (phy25g_phy_state_t *) dev->data;
     T_D(MEPA_TRACE_GRP_GEN, "Clause 73: Aneg KR Configuring on port : %d\n", port_no);
     u32 conf_info = 0;
     u8 cmd_param[7] = { 0 };
@@ -3256,20 +3289,7 @@ mepa_rc lan80xx_kr_aneg_enable(mepa_device_t *dev, mepa_port_no_t port_no, const
                  config->conf_25g.np_base_r_fec        << 12 |
                  !(config->conf_25g.kr_train_enable)   << 18) ;
 
-    switch (config->aneg.advertise_dir) {
-    case MEPA_ADV_SIDE_LINE:
-        cmd_param[0] = (1 << data->channel_id);
-        break;
-    case MEPA_ADV_SIDE_HOST:
-        cmd_param[0] = (1 << (data->channel_id + 4));
-        break;
-    case MEPA_ADV_SIDE_HOST_LINE:
-        cmd_param[0] = (1 << data->channel_id) | (1 << (data->channel_id + 4));
-        break;
-    default:
-        T_E(MEPA_TRACE_GRP_GEN, "\nAneg Ability Direction not selected on Port : %d\n", port_no);
-        return MEPA_RC_ERROR;
-    }
+    MEPA_RC(lan80xx_kr_aneg_side_get(dev, port_no, config->aneg.advertise_dir, &cmd_param[0]));
     cmd_param[1] = (conf_info) & 0xFF;
     cmd_param[2] = (conf_info >> 8) & 0xFF;
     cmd_param[3] = (conf_info >> 16) & 0xFF;
@@ -3289,10 +3309,8 @@ mepa_rc lan80xx_kr_aneg_enable(mepa_device_t *dev, mepa_port_no_t port_no, const
     if (config->aneg.no_restart_aneg) {
         return MEPA_RC_OK;
     }
-    if (lan80xx_mail_box_command_set(dev, ePORT_RESTART_ANEG, 1, &cmd_param[0]) != MEPA_RC_OK) {
-        T_E(MEPA_TRACE_GRP_GEN, "Error in Restarting ANEG on Port %d\n", port_no);
-        return MEPA_RC_OK;
-    }
+    // Errors are only traced, like the commands above
+    (void)lan80xx_kr_aneg_restart(dev, port_no, config->aneg.advertise_dir);
     return MEPA_RC_OK;
 }
 

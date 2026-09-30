@@ -2480,6 +2480,24 @@ static mepa_rc vsc8574_conf_set(mepa_device_t *dev,
     return vsc8574_phy_conf_set_priv(dev, &phy_config);
 }
 
+static mepa_rc vsc8574_aneg_restart(mepa_device_t *dev)
+{
+    vsc8574_data_t *data = (vsc8574_data_t *)dev->data;
+
+    // Power down and forced modes, including pass-through without in-band aneg, have
+    // nothing to negotiate
+    if (data->conf.mode != VTSS_PHY_MODE_ANEG) {
+        return MEPA_RC_ERR_PARM;
+    }
+
+    MEPA_RC(vsc8574_phy_page_std(dev));
+    return PHY_WR_MASKED_PAGE(dev, VTSS_PHY_MODE_CONTROL,
+                              VTSS_F_PHY_MODE_CONTROL_AUTO_NEG_ENA |
+                              VTSS_F_PHY_MODE_CONTROL_RESTART_AUTO_NEG,
+                              VTSS_F_PHY_MODE_CONTROL_AUTO_NEG_ENA |
+                              VTSS_F_PHY_MODE_CONTROL_RESTART_AUTO_NEG);
+}
+
 static mepa_rc vsc8574_conf_get(mepa_device_t *dev,
                                 mepa_conf_t *const conf)
 {
@@ -2665,6 +2683,7 @@ mepa_drivers_t mepa_vsc8574_driver_init(void)
             .mepa_driver_link_base_port = vsc8574_link_base_port,
             .mepa_driver_reset = vsc8574_reset,
             .mepa_driver_conf_set = vsc8574_conf_set,
+            .mepa_driver_aneg_restart = vsc8574_aneg_restart,
             .mepa_driver_conf_get = vsc8574_conf_get,
             .mepa_driver_poll = vsc8574_poll,
             .mepa_driver_chip_temp_get = vsc8574_chip_temp_get,

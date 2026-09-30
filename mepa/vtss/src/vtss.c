@@ -591,6 +591,27 @@ static mepa_rc mscc_1g_poll(mepa_device_t *dev,
     return MEPA_RC_OK;
 }
 
+static mepa_rc mscc_1g_aneg_restart(mepa_device_t *dev)
+{
+    phy_data_t *data = (phy_data_t *)dev->data;
+    vtss_phy_conf_t phy_config = {};
+
+    if (vtss_phy_conf_get(data->vtss_instance, data->port_no, &phy_config) != MESA_RC_OK) {
+        return MEPA_RC_ERROR;
+    }
+
+    // Power down and forced modes have nothing to negotiate
+    if (phy_config.mode != VTSS_PHY_MODE_ANEG) {
+        return MEPA_RC_ERR_PARM;
+    }
+
+    return vtss_phy_write_masked_page(data->vtss_instance, data->port_no, VTSS_PHY_MODE_CONTROL,
+                                      VTSS_F_PHY_MODE_CONTROL_AUTO_NEG_ENA |
+                                      VTSS_F_PHY_MODE_CONTROL_RESTART_AUTO_NEG,
+                                      VTSS_F_PHY_MODE_CONTROL_AUTO_NEG_ENA |
+                                      VTSS_F_PHY_MODE_CONTROL_RESTART_AUTO_NEG);
+}
+
 static mepa_rc mscc_1g_conf_set(mepa_device_t *dev, const mepa_conf_t *config)
 {
     phy_data_t *data = (phy_data_t *)dev->data;
@@ -2377,6 +2398,7 @@ mepa_drivers_t mepa_mscc_driver_init(void)
             .mepa_driver_reset = mscc_1g_reset,
             .mepa_driver_poll = mscc_1g_poll,
             .mepa_driver_conf_set = mscc_1g_conf_set,
+            .mepa_driver_aneg_restart = mscc_1g_aneg_restart,
             .mepa_driver_conf_get = phy_1g_conf_get,
             .mepa_driver_if_set = mscc_if_set,
             .mepa_driver_if_get = mscc_1g_if_get,
@@ -2411,6 +2433,7 @@ mepa_drivers_t mepa_mscc_driver_init(void)
             .mepa_driver_reset = mscc_1g_reset,
             .mepa_driver_poll = mscc_1g_poll,
             .mepa_driver_conf_set = mscc_1g_conf_set,
+            .mepa_driver_aneg_restart = mscc_1g_aneg_restart,
             .mepa_driver_conf_get = phy_1g_conf_get,
             .mepa_driver_if_set = mscc_if_set,
             .mepa_driver_if_get = mscc_1g_if_get,
@@ -2457,6 +2480,7 @@ mepa_drivers_t mepa_mscc_driver_init(void)
             .mepa_driver_reset = mscc_1g_reset,
             .mepa_driver_poll = mscc_1g_poll,
             .mepa_driver_conf_set = mscc_1g_conf_set,
+            .mepa_driver_aneg_restart = mscc_1g_aneg_restart,
             .mepa_driver_conf_get = phy_1g_conf_get,
             .mepa_driver_if_set = mscc_if_set,
             .mepa_driver_if_get = mscc_1g_if_get,
@@ -2506,6 +2530,7 @@ mepa_drivers_t mepa_mscc_driver_init(void)
             .mepa_driver_reset = mscc_1g_reset,
             .mepa_driver_poll = mscc_1g_poll,
             .mepa_driver_conf_set = mscc_1g_conf_set,
+            .mepa_driver_aneg_restart = mscc_1g_aneg_restart,
             .mepa_driver_conf_get = phy_1g_conf_get,
             .mepa_driver_if_set = mscc_if_set,
             .mepa_driver_if_get = mscc_1g_if_get,
@@ -2541,6 +2566,7 @@ mepa_drivers_t mepa_mscc_driver_init(void)
             .mepa_driver_reset = mscc_1g_reset,
             .mepa_driver_poll = mscc_1g_poll,
             .mepa_driver_conf_set = mscc_1g_conf_set,
+            .mepa_driver_aneg_restart = mscc_1g_aneg_restart,
             .mepa_driver_conf_get = phy_1g_conf_get,
             .mepa_driver_if_set = mscc_if_set,
             .mepa_driver_if_get = mscc_1g_if_get,
@@ -2659,6 +2685,7 @@ mepa_drivers_t mepa_default_phy_driver_init(void)
             .mepa_driver_reset = mscc_1g_reset,
             .mepa_driver_poll = mscc_1g_poll,
             .mepa_driver_conf_set = mscc_1g_conf_set,
+            .mepa_driver_aneg_restart = mscc_1g_aneg_restart,
             .mepa_driver_conf_get = phy_1g_conf_get,
             .mepa_driver_if_set = mscc_if_set,
             .mepa_driver_if_get = mscc_1g_if_get,

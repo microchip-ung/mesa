@@ -434,6 +434,7 @@ mepa_rc lan80xx_dic_config(const mepa_device_t *dev, mepa_port_no_t port_no);
 mepa_bool_t lan80xx_target_reg_width(uint16_t target, uint32_t addr);
 
 mepa_rc lan80xx_kr_aneg_enable(mepa_device_t *dev, mepa_port_no_t port_no, const mepa_conf_t *config);
+mepa_rc lan80xx_kr_aneg_restart(mepa_device_t *dev, mepa_port_no_t port_no, mepa_adv_side_t side);
 
 mepa_rc lan80xx_identify_phy(mepa_device_t *dev, mepa_port_no_t port_no);
 

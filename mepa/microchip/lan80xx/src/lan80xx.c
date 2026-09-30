@@ -151,6 +151,22 @@ static mepa_rc lan80xx_conf_set(struct mepa_device *dev, const mepa_conf_t *conf
     return rc;
 }
 
+static mepa_rc lan80xx_aneg_restart(mepa_device_t *dev)
+{
+    phy25g_phy_state_t *data = (phy25g_phy_state_t *) dev->data;
+    mepa_rc rc;
+
+    MEPA_ENTER(dev);
+    // KR aneg is only enabled with speed auto, and adv_dis == TRUE disables it
+    if (data->conf.speed != MESA_SPEED_AUTO || data->conf.adv_dis == TRUE) {
+        rc = MEPA_RC_ERR_PARM;
+    } else {
+        rc = lan80xx_kr_aneg_restart(dev, data->port_no, data->conf.aneg.advertise_dir);
+    }
+    MEPA_EXIT(dev);
+    return rc;
+}
+
 static mepa_rc lan80xx_poll(mepa_device_t *dev, mepa_status_t *status)
 {
     phy25g_phy_state_t *data = (phy25g_phy_state_t *) dev->data;
@@ -611,6 +627,7 @@ static void lan80xx_driver_create(uint32_t id, mepa_driver_t *drv)
     drv->mepa_driver_probe                = lan80xx_probe;
     drv->mepa_driver_conf_set             = lan80xx_conf_set;
     drv->mepa_driver_conf_get             = lan80xx_conf_get;
+    drv->mepa_driver_aneg_restart         = lan80xx_aneg_restart;
     drv->mepa_driver_if_get               = lan80xx_if_get;
     drv->mepa_driver_if_set               = lan80xx_if_set;
     drv->mepa_driver_power_set            = lan80xx_power_set;

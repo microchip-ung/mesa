@@ -296,6 +296,18 @@ static mesa_rc intl_conf_get(mepa_device_t *dev,
     return MEPA_RC_OK;
 }
 
+static mesa_rc intl_aneg_restart(mepa_device_t *dev)
+{
+    struct gpy211_device *phy = GPY211_DEVICE(dev);
+    INTL_priv_data_t *priv = dev->data;
+
+    if (!priv->conf.admin.enable || priv->conf.speed != MESA_SPEED_AUTO) {
+        return MEPA_RC_ERR_PARM;
+    }
+
+    return gpy2xx_restart_aneg(phy) < 0 ? MEPA_RC_ERROR : MEPA_RC_OK;
+}
+
 static mesa_rc intl_conf_set(mepa_device_t *dev,
                              const mepa_conf_t *config)
 {
@@ -582,6 +594,7 @@ mepa_drivers_t mepa_intel_driver_init(void)
     intl_drivers[0].mepa_driver_poll = intl_poll;
     intl_drivers[0].mepa_driver_conf_get = intl_conf_get;
     intl_drivers[0].mepa_driver_conf_set = intl_conf_set;
+    intl_drivers[0].mepa_driver_aneg_restart = intl_aneg_restart;
     intl_drivers[0].mepa_driver_if_get = intl_if_get;
     intl_drivers[0].mepa_driver_power_set = NULL;
     intl_drivers[0].mepa_driver_cable_diag_start = NULL;

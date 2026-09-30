@@ -207,6 +207,7 @@ static mepa_rc set_line_speed_cfg(as2xxxx_priv_data_t *const pd,
                                   mepa_bool_t                aneg_enable,
                                   mepa_bool_t                restart_aneg);
 static mepa_rc set_line_flow_control(as2xxxx_priv_data_t *const pd, mepa_bool_t enable);
+static mepa_rc restart_line_aneg(as2xxxx_priv_data_t *const pd);
 static mepa_rc set_aneg_enable(as2xxxx_priv_data_t *const pd, mepa_bool_t enable);
 static mepa_rc set_phy_enable(as2xxxx_priv_data_t *const pd, as2xxxx_phy_enable_t enable);
 static mepa_rc set_host_inband(as2xxxx_priv_data_t *const pd, as2xxxx_host_inband_t inband);
@@ -665,6 +666,11 @@ mepa_rc as2xxxx_priv_set_line_config(as2xxxx_priv_data_t *const pd,
     RC_LOG(set_line_speed_cfg(pd, target_speed, aneg_enable, restart_aneg),
            "Failed to apply the line speed configuration");
     return rc;
+}
+
+mepa_rc as2xxxx_priv_restart_line_aneg(as2xxxx_priv_data_t *const pd)
+{
+    return restart_line_aneg(pd);
 }
 
 mepa_rc as2xxxx_priv_get_speed_line(as2xxxx_priv_data_t *const pd,
@@ -1428,7 +1434,18 @@ static mepa_rc set_line_speed_cfg(as2xxxx_priv_data_t *const pd,
     }
 
     // Restart auto-negotiation. Kept last, which is also the order both vendor call sites use.
-    msg.io_data.len = 2; // Move data len to 2nd idx as first 2 remain unchanged
+    return restart_line_aneg(pd);
+}
+
+static mepa_rc restart_line_aneg(as2xxxx_priv_data_t *const pd)
+{
+    mepa_device_t *const dev = pd->dev;
+    ipc_msg_t            msg = {0};
+
+    msg.opcode = AS2XXXX_IPC_CMD_CFG_PARAM;
+    msg.get_response = false; // Don't care about the IPC msg response here
+    msg.io_data.buf[msg.io_data.len++] = AS2XXXX_IPC_CFG_PARAM_SUBCMD_DIRECT;
+    msg.io_data.buf[msg.io_data.len++] = AS2XXXX_IPC_CFG_PARAM_DIRECT_SUBCMD_CU_AN;
     msg.io_data.buf[msg.io_data.len++] = AS2XXXX_CFG_CU_AN_SUBCMD_RESTART;
 
     return ipc_send_msg(dev, &pd->ipc, &msg);

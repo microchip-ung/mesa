@@ -211,6 +211,26 @@ static mesa_rc aqr_conf_set(mepa_device_t *dev,
     return aqr_conf_set_private(dev, config, false);
 }
 
+static mesa_rc aqr_aneg_restart(mepa_device_t *dev)
+{
+    AQR_priv_data_t *priv = (AQR_priv_data_t *)dev->data;
+    AQ_Port *data = AQ_PORT(dev);
+    AQ_API_Port aq_port;
+    AQ_Retcode aq_rc;
+
+    // The PHY always negotiates, also a forced speed is an advertisement of that speed only
+    if (priv->phy_shutdown) {
+        return MEPA_RC_ERR_PARM;
+    }
+
+    aqr_port_id_init(data, &aq_port);
+    if ((aq_rc = AQ_API_RestartAutonegotiation(&aq_port)) != AQ_RET_OK) {
+        T_E(MEPA_TRACE_GRP_GEN, "Failed to restart autoneg, port_no:%d, rc:%d\n", data->dev->numeric_handle, aq_rc);
+    }
+
+    return AQR_2_MESA_RC(aq_rc);
+}
+
 static mesa_rc aqr_poll(mepa_device_t *dev, mepa_status_t *status)
 {
     AQ_Port *data = AQ_PORT(dev);
@@ -671,6 +691,7 @@ mepa_drivers_t mepa_aqr_driver_init(void)
     aqr_drivers[0].mepa_driver_delete = aqr_delete;
     aqr_drivers[0].mepa_driver_poll = aqr_poll;
     aqr_drivers[0].mepa_driver_conf_set = aqr_conf_set;
+    aqr_drivers[0].mepa_driver_aneg_restart = aqr_aneg_restart;
     aqr_drivers[0].mepa_driver_if_set = aqr_407_if_set;
     aqr_drivers[0].mepa_driver_if_get = aqr_if_get;
     aqr_drivers[0].mepa_driver_cable_diag_start = aqr_veriphy_start;
@@ -687,6 +708,7 @@ mepa_drivers_t mepa_aqr_driver_init(void)
     aqr_drivers[1].mepa_driver_delete = aqr_delete;
     aqr_drivers[1].mepa_driver_poll = aqr_poll;
     aqr_drivers[1].mepa_driver_conf_set = aqr_conf_set;
+    aqr_drivers[1].mepa_driver_aneg_restart = aqr_aneg_restart;
     aqr_drivers[1].mepa_driver_if_set = aqr_407_if_set;
     aqr_drivers[1].mepa_driver_if_get = aqr_if_get;
     aqr_drivers[1].mepa_driver_cable_diag_start = aqr_veriphy_start;
@@ -701,6 +723,7 @@ mepa_drivers_t mepa_aqr_driver_init(void)
     aqr_drivers[2].mepa_driver_delete = aqr_delete;
     aqr_drivers[2].mepa_driver_poll = aqr_poll;
     aqr_drivers[2].mepa_driver_conf_set = aqr_conf_set;
+    aqr_drivers[2].mepa_driver_aneg_restart = aqr_aneg_restart;
     aqr_drivers[2].mepa_driver_if_set = aqr_407_if_set;
     aqr_drivers[2].mepa_driver_if_get = aqr_if_get;
     aqr_drivers[2].mepa_driver_cable_diag_start = aqr_veriphy_start;
@@ -716,6 +739,7 @@ mepa_drivers_t mepa_aqr_driver_init(void)
     aqr_drivers[3].mepa_driver_delete = aqr_delete;
     aqr_drivers[3].mepa_driver_poll = aqr_poll;
     aqr_drivers[3].mepa_driver_conf_set = aqr_409_conf_set;
+    aqr_drivers[3].mepa_driver_aneg_restart = aqr_aneg_restart;
     aqr_drivers[3].mepa_driver_if_set = aqr_407_if_set;
     aqr_drivers[3].mepa_driver_if_get = aqr_409_if_get;
     aqr_drivers[3].mepa_driver_cable_diag_start = aqr_veriphy_start;
@@ -730,6 +754,7 @@ mepa_drivers_t mepa_aqr_driver_init(void)
     aqr_drivers[4].mepa_driver_delete = aqr_delete;
     aqr_drivers[4].mepa_driver_poll = aqr_poll;
     aqr_drivers[4].mepa_driver_conf_set = aqr_409_conf_set;
+    aqr_drivers[4].mepa_driver_aneg_restart = aqr_aneg_restart;
     aqr_drivers[4].mepa_driver_if_set = aqr_407_if_set;
     aqr_drivers[4].mepa_driver_if_get = aqr_409_if_get;
     aqr_drivers[4].mepa_driver_cable_diag_start = aqr_veriphy_start;
@@ -745,6 +770,7 @@ mepa_drivers_t mepa_aqr_driver_init(void)
     aqr_drivers[5].mepa_driver_delete = aqr_delete;
     aqr_drivers[5].mepa_driver_poll = aqr_poll;
     aqr_drivers[5].mepa_driver_conf_set = aqr_conf_set;
+    aqr_drivers[5].mepa_driver_aneg_restart = aqr_aneg_restart;
     aqr_drivers[5].mepa_driver_if_set = aqr_gen3a_if_set;
     aqr_drivers[5].mepa_driver_if_get = aqr_if_get;
     aqr_drivers[5].mepa_driver_cable_diag_start = aqr_veriphy_start;
@@ -759,6 +785,7 @@ mepa_drivers_t mepa_aqr_driver_init(void)
     aqr_drivers[6].mepa_driver_delete = aqr_delete;
     aqr_drivers[6].mepa_driver_poll = aqr_poll;
     aqr_drivers[6].mepa_driver_conf_set = aqr_conf_set;
+    aqr_drivers[6].mepa_driver_aneg_restart = aqr_aneg_restart;
     aqr_drivers[6].mepa_driver_if_set = aqr_gen3a_if_set;
     aqr_drivers[6].mepa_driver_if_get = aqr_if_get;
     aqr_drivers[6].mepa_driver_cable_diag_start = aqr_veriphy_start;
@@ -773,6 +800,7 @@ mepa_drivers_t mepa_aqr_driver_init(void)
     aqr_drivers[7].mepa_driver_delete = aqr_delete;
     aqr_drivers[7].mepa_driver_poll = aqr_poll;
     aqr_drivers[7].mepa_driver_conf_set = aqr_conf_set;
+    aqr_drivers[7].mepa_driver_aneg_restart = aqr_aneg_restart;
     aqr_drivers[7].mepa_driver_if_set = aqr_gen3b_if_set;
     aqr_drivers[7].mepa_driver_if_get = aqr_if_get;
     aqr_drivers[7].mepa_driver_cable_diag_start = aqr_veriphy_start;
@@ -788,6 +816,7 @@ mepa_drivers_t mepa_aqr_driver_init(void)
     aqr_drivers[8].mepa_driver_delete = aqr_delete;
     aqr_drivers[8].mepa_driver_poll = aqr_poll;
     aqr_drivers[8].mepa_driver_conf_set = aqr_conf_set;
+    aqr_drivers[8].mepa_driver_aneg_restart = aqr_aneg_restart;
     aqr_drivers[8].mepa_driver_if_set = aqr_gen3a_if_set;
     aqr_drivers[8].mepa_driver_if_get = aqr_if_get;
     aqr_drivers[8].mepa_driver_cable_diag_start = aqr_veriphy_start;
@@ -802,6 +831,7 @@ mepa_drivers_t mepa_aqr_driver_init(void)
     aqr_drivers[9].mepa_driver_delete = aqr_delete;
     aqr_drivers[9].mepa_driver_poll = aqr_poll;
     aqr_drivers[9].mepa_driver_conf_set = aqr_conf_set;
+    aqr_drivers[9].mepa_driver_aneg_restart = aqr_aneg_restart;
     aqr_drivers[9].mepa_driver_if_set = aqr_gen3a_if_set;
     aqr_drivers[9].mepa_driver_if_get = aqr_if_get;
     aqr_drivers[9].mepa_driver_cable_diag_start = aqr_veriphy_start;
@@ -816,6 +846,7 @@ mepa_drivers_t mepa_aqr_driver_init(void)
     aqr_drivers[10].mepa_driver_delete = aqr_delete;
     aqr_drivers[10].mepa_driver_poll = aqr_poll;
     aqr_drivers[10].mepa_driver_conf_set = aqr_conf_set;
+    aqr_drivers[10].mepa_driver_aneg_restart = aqr_aneg_restart;
     aqr_drivers[10].mepa_driver_if_set = aqr_gen3b_if_set;
     aqr_drivers[10].mepa_driver_if_get = aqr_if_get;
     aqr_drivers[10].mepa_driver_cable_diag_start = aqr_veriphy_start;

@@ -523,6 +523,21 @@ error:
     return rc;
 }
 
+static mepa_rc as2xxxx_aneg_restart(mepa_device_t *dev)
+{
+    as2xxxx_phy_data_t *pdata = (as2xxxx_phy_data_t *)dev->data;
+    mepa_rc             rc;
+
+    MEPA_ENTER(dev);
+    if (!pdata->mepa_conf.admin.enable || pdata->mepa_conf.speed != MESA_SPEED_AUTO) {
+        rc = MEPA_RC_ERR_PARM;
+    } else {
+        rc = as2xxxx_priv_restart_line_aneg(&pdata->priv);
+    }
+    MEPA_EXIT(dev);
+    return rc;
+}
+
 static mepa_rc as2xxxx_conf_get(mepa_device_t *dev, mepa_conf_t *const config)
 {
     as2xxxx_phy_data_t *pdata = (as2xxxx_phy_data_t *)dev->data;
@@ -1190,6 +1205,7 @@ mepa_drivers_t mepa_as2xxxx_driver_init()
     m_driver.mepa_driver_event_poll = as2xxxx_event_poll;
     m_driver.mepa_driver_conf_set = as2xxxx_conf_set;
     m_driver.mepa_driver_conf_get = as2xxxx_conf_get;
+    m_driver.mepa_driver_aneg_restart = as2xxxx_aneg_restart;
     m_driver.mepa_driver_if_set = as2xxxx_if_set;
     m_driver.mepa_driver_if_get = as2xxxx_if_get;
     m_driver.mepa_driver_media_get = as2xxxx_media_get;

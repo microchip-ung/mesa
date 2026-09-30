@@ -1998,6 +1998,27 @@ static mepa_rc lan8814_conf_set(mepa_device_t *dev, const mepa_conf_t *config)
     return rc;
 }
 
+static mepa_rc lan8814_aneg_restart(mepa_device_t *dev)
+{
+    lan8814_data_t *data = (lan8814_data_t *)dev->data;
+    mepa_rc rc = MEPA_RC_OK;
+
+    MEPA_ENTER(dev);
+    if (!data->conf.admin.enable ||
+        (data->conf.speed != MEPA_SPEED_AUTO && data->conf.speed != MEPA_SPEED_1G)) {
+        rc = MEPA_RC_ERR_PARM;
+    } else {
+        T_I(MEPA_TRACE_GRP_GEN, "Aneg restarted on port %d", data->port_no);
+        (void)WRM(dev, LAN8814_BASIC_CONTROL, LAN8814_F_BASIC_CTRL_RESTART_ANEG, LAN8814_F_BASIC_CTRL_RESTART_ANEG);
+        // Start the aneg state machine workaround again from the beginning
+        data->loop_cnt = 0;
+        data->aneg_flag = FALSE;
+    }
+    MEPA_EXIT(dev);
+
+    return rc;
+}
+
 static mepa_rc lan8814_conf_get(mepa_device_t *dev, mepa_conf_t *const config)
 {
     lan8814_data_t *data = (lan8814_data_t *)dev->data;
@@ -3348,6 +3369,7 @@ mepa_drivers_t mepa_lan8814_driver_init(void)
             .mepa_driver_if_get = lan8814_if_get,
             .mepa_driver_probe = lan8814_probe,
             .mepa_driver_aneg_status_get = lan8814_aneg_status_get,
+            .mepa_driver_aneg_restart = lan8814_aneg_restart,
             .mepa_driver_clause22_read = lan8814_direct_reg_read,
             .mepa_driver_clause22_write = lan8814_direct_reg_write,
             .mepa_driver_clause45_read  = lan8814_ext_mmd_reg_read,
@@ -3403,6 +3425,7 @@ mepa_drivers_t mepa_lan8814_driver_init(void)
             .mepa_driver_if_get = lan8814_if_get,
             .mepa_driver_probe = lan8814_probe,
             .mepa_driver_aneg_status_get = lan8814_aneg_status_get,
+            .mepa_driver_aneg_restart = lan8814_aneg_restart,
             .mepa_driver_clause22_read = lan8814_direct_reg_read,
             .mepa_driver_clause22_write = lan8814_direct_reg_write,
             .mepa_driver_clause45_read  = lan8814_ext_mmd_reg_read,
@@ -3456,6 +3479,7 @@ mepa_drivers_t mepa_lan8814_driver_init(void)
             .mepa_driver_if_get = mas_if_get,
             .mepa_driver_probe = lan8814_probe,
             .mepa_driver_aneg_status_get = lan8814_aneg_status_get,
+            .mepa_driver_aneg_restart = lan8814_aneg_restart,
             .mepa_driver_clause22_read = lan8814_direct_reg_read,
             .mepa_driver_clause22_write = lan8814_direct_reg_write,
             .mepa_driver_clause45_read  = lan8814_ext_mmd_reg_read,
@@ -3508,6 +3532,7 @@ mepa_drivers_t mepa_lan8814_driver_init(void)
             .mepa_driver_if_get = lan8842_if_get,
             .mepa_driver_probe = lan8814_probe,
             .mepa_driver_aneg_status_get = lan8814_aneg_status_get,
+            .mepa_driver_aneg_restart = lan8814_aneg_restart,
             .mepa_driver_clause22_read = lan8814_direct_reg_read,
             .mepa_driver_clause22_write = lan8814_direct_reg_write,
             .mepa_driver_clause45_read  = lan8814_ext_mmd_reg_read,
@@ -3561,6 +3586,7 @@ mepa_drivers_t mepa_lan8814_driver_init(void)
             .mepa_driver_if_get = lan8842_if_get,
             .mepa_driver_probe = lan8814_probe,
             .mepa_driver_aneg_status_get = lan8814_aneg_status_get,
+            .mepa_driver_aneg_restart = lan8814_aneg_restart,
             .mepa_driver_clause22_read = lan8814_direct_reg_read,
             .mepa_driver_clause22_write = lan8814_direct_reg_write,
             .mepa_driver_clause45_read  = lan8814_ext_mmd_reg_read,
