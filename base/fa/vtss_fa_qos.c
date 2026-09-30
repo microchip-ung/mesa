@@ -878,12 +878,12 @@ static vtss_rc fa_qos_lb_init(vtss_state_t *vtss_state)
     (void)lb_group_add(vtss_state, 50000000U, 8192U / 4U, 64U, 8U);    /*  50 M */
     (void)lb_group_add(vtss_state, 5000000U, 8192U / 8U, 64U, 9U);     /*  10 M */
 #elif defined(VTSS_ARCH_LAIKA)
-    (void)lb_group_add(vtss_state, 2500000000U, 8192U / 1U, 64U, 0U);  /* 2.5 G */
-    (void)lb_group_add(vtss_state, 1000000000U, 8192U / 2U, 64U, 1U);  /*   1 G */
-    (void)lb_group_add(vtss_state, 500000000U, 8192U / 2U, 64U, 2U);   /* 500 M */
-    (void)lb_group_add(vtss_state, 100000000U, 8192U / 4U, 64U, 3U);   /* 100 M */
-    (void)lb_group_add(vtss_state, 50000000U, 8192U / 4U, 64U, 4U);    /*  50 M */
-    (void)lb_group_add(vtss_state, 5000000U, 8192U / 8U, 64U, 5U);     /*  10 M */
+    (void)lb_group_add(vtss_state, 2500000000U, 8192U / 1U, 64U, 0U); /* 2.5 G */
+    (void)lb_group_add(vtss_state, 1000000000U, 8192U / 2U, 64U, 1U); /*   1 G */
+    (void)lb_group_add(vtss_state, 500000000U, 8192U / 2U, 64U, 2U);  /* 500 M */
+    (void)lb_group_add(vtss_state, 100000000U, 8192U / 4U, 64U, 3U);  /* 100 M */
+    (void)lb_group_add(vtss_state, 50000000U, 8192U / 4U, 64U, 4U);   /*  50 M */
+    (void)lb_group_add(vtss_state, 5000000U, 8192U / 8U, 64U, 5U);    /*  10 M */
 #else
     (void)lb_group_add(vtss_state, 1000000000U, 8192U / 2U, 64U, 0U); /*   1 G */
     (void)lb_group_add(vtss_state, 500000000U, 8192U / 2U, 64U, 1U);  /* 500 M */
