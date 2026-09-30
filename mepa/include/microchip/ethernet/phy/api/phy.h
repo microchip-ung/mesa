@@ -552,6 +552,25 @@ mepa_rc mepa_media_get(struct mepa_device *dev,
 mepa_rc mepa_aneg_status_get(struct mepa_device *dev,
                              mepa_aneg_status_t *status);
 
+/**
+ * \brief  Restart the copper PHY auto-negotiation.
+ *
+ * The auto-negotiation is restarted with the advertisement already configured
+ * by mepa_conf_set(), nothing else is changed. This is useful to apply an
+ * advertisement which was configured with aneg.no_restart_aneg set, or to force
+ * a new auto-negotiation with the link partner.
+ *
+ * \param dev [IN]  Driver instance.
+ *
+ * \return
+ *   MEPA_RC_NOT_IMPLEMENTED when not supported.\n
+ *   MEPA_RC_ERR_PARM when the auto-negotiation is not enabled, meaning the
+ *   port is administratively disabled or configured with a forced speed.\n
+ *   MEPA_RC_OK on success.\n
+ *   MEPA_RC_ERROR on error.
+ **/
+mepa_rc mepa_aneg_restart(struct mepa_device *dev);
+
 
 /**
  * \brief  PHY register read access using clause22 format for debugging

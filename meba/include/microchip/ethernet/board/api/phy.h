@@ -78,6 +78,9 @@ mepa_rc meba_phy_aneg_status_get(meba_inst_t         inst,
                                  mepa_port_no_t      port_no,
                                  mepa_aneg_status_t *status);
 
+// Restart the copper PHY auto negotiation, using the configured advertisement.
+mepa_rc meba_phy_aneg_restart(meba_inst_t inst, mepa_port_no_t port_no);
+
 // Set FEFI configuration
 mepa_rc meba_phy_fefi_set(meba_inst_t             inst,
                           mepa_port_no_t          port_no,

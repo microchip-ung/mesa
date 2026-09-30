@@ -65,6 +65,12 @@ selected as the operating mode.
 The API `mepa_aneg_status_get()` is used to get auto negotiation
 status of copper PHY using struct `mepa_aneg_status_t`.
 
+By default `mepa_conf_set()` restarts the auto negotiation only when the
+advertisement changed. When `aneg.no_restart_aneg` is set the new advertisement
+is written without restarting the auto negotiation, so the current link is
+kept. The API `mepa_aneg_restart()` restarts the auto negotiation with the
+advertisement already configured, without changing anything else.
+
 == Power Mode Configuration
 
 The API `mepa_power_set()` is used to configure power modes.
@@ -219,6 +225,7 @@ NOTE: PRBS CHECK DOES NOT RESTORE QSGMII SETTINGS AFTER OPERATION SO A CHIP RESE
 `mepa_phy_info_get()` +
 `mepa_if_get()` +
 `mepa_aneg_status_get()` +
+`mepa_aneg_restart()` +
 `mepa_power_set()` +
 `mepa_media_set()` +
 `mepa_media_get()` +

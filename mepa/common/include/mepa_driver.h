@@ -274,6 +274,20 @@ typedef mepa_rc (*mepa_driver_aneg_status_get_t)(
     struct mepa_device *dev, mepa_aneg_status_t *status);
 
 /**
+ * \brief  Restart the copper PHY auto-negotiation, using the advertisement
+ *         already configured by mepa_driver_conf_set.
+ *
+ * \param dev [IN]  Driver instance.
+ *
+ * \return
+ *   MEPA_RC_NOT_IMPLEMENTED when not supported.\n
+ *   MEPA_RC_ERR_PARM when the auto-negotiation is not enabled.\n
+ *   MEPA_RC_OK on success.\n
+ *   MEPA_RC_ERROR on error.
+ **/
+typedef mepa_rc (*mepa_driver_aneg_restart_t)(struct mepa_device *dev);
+
+/**
  * \brief  PHY register read access using clause22 format for debugging
  *         address : bits 0 - 4 : address within page
  *                        5 - 31: page number
@@ -971,6 +985,7 @@ typedef struct mepa_driver {
     mepa_driver_phy_qsgmii_sync_t        mepa_driver_phy_qsgmii_sync;
     mepa_driver_tunable_bulk_set_t       mepa_driver_tunable_bulk_set;
     mepa_driver_tunable_get_t            mepa_driver_tunable_get;
+    mepa_driver_aneg_restart_t           mepa_driver_aneg_restart;
     mepa_ts_driver_t                     *mepa_ts;
     mepa_macsec_driver_t                 *mepa_macsec;
     mepa_tc10_driver_t                   *mepa_tc10;

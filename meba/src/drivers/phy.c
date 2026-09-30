@@ -299,6 +299,16 @@ mepa_rc meba_phy_aneg_status_get(meba_inst_t         inst,
     return mepa_aneg_status_get(inst->phy_devices[port_no], status);
 }
 
+/* Restart the copper PHY auto negotiation, using the configured advertisement. */
+mepa_rc meba_phy_aneg_restart(meba_inst_t inst, mepa_port_no_t port_no)
+{
+    T_D(inst, "Called");
+    if ((port_no < 0) || (port_no >= inst->phy_device_cnt)) {
+        return MESA_RC_ERR_INV_PORT_BOARD;
+    }
+    return mepa_aneg_restart(inst->phy_devices[port_no]);
+}
+
 // Debug register read function using clause 22 access
 mepa_rc meba_phy_clause22_read(meba_inst_t     inst,
                                mepa_port_no_t  port_no,
