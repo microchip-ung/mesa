@@ -204,7 +204,8 @@ static mepa_rc set_mmd_reg_access_side(as2xxxx_priv_data_t *const pd, as2xxxx_si
 // Speed, link, aneg
 static mepa_rc set_line_speed_cfg(as2xxxx_priv_data_t *const pd,
                                   as2xxxx_mdi_speed_t        speed,
-                                  mepa_bool_t                aneg_enable);
+                                  mepa_bool_t                aneg_enable,
+                                  mepa_bool_t                restart_aneg);
 static mepa_rc set_line_flow_control(as2xxxx_priv_data_t *const pd, mepa_bool_t enable);
 static mepa_rc set_aneg_enable(as2xxxx_priv_data_t *const pd, mepa_bool_t enable);
 static mepa_rc set_phy_enable(as2xxxx_priv_data_t *const pd, as2xxxx_phy_enable_t enable);
@@ -614,6 +615,7 @@ mepa_rc as2xxxx_priv_set_line_config(as2xxxx_priv_data_t *const pd,
                                      const mesa_port_speed_t    speed,
                                      const mepa_bool_t          is_full_duplex,
                                      const mepa_bool_t          aneg_enable,
+                                     const mepa_bool_t          restart_aneg,
                                      const mepa_bool_t          flow_control)
 {
     mepa_rc             rc = MEPA_RC_OK;
@@ -660,7 +662,7 @@ mepa_rc as2xxxx_priv_set_line_config(as2xxxx_priv_data_t *const pd,
     RC_LOG(set_line_flow_control(pd, flow_control),
            "Failed to apply the flow control advertisement");
 
-    RC_LOG(set_line_speed_cfg(pd, target_speed, aneg_enable),
+    RC_LOG(set_line_speed_cfg(pd, target_speed, aneg_enable, restart_aneg),
            "Failed to apply the line speed configuration");
     return rc;
 }
@@ -1387,7 +1389,8 @@ static mepa_rc set_mmd_reg_access_side(as2xxxx_priv_data_t *const pd, as2xxxx_si
 
 static mepa_rc set_line_speed_cfg(as2xxxx_priv_data_t *const pd,
                                   as2xxxx_mdi_speed_t        speed,
-                                  mepa_bool_t                aneg_enable)
+                                  mepa_bool_t                aneg_enable,
+                                  mepa_bool_t                restart_aneg)
 {
     mepa_device_t *const dev = pd->dev;
     ipc_msg_t            msg = {0};
@@ -1415,6 +1418,12 @@ static mepa_rc set_line_speed_cfg(as2xxxx_priv_data_t *const pd,
         // A forced speed is complete here: the top speed is written, auto-negotiation is off, and
         // no restart is sent - there is nothing to negotiate, and restarting would only begin an
         // attempt the line then has to abandon.
+        return MEPA_RC_OK;
+    }
+
+    if (!restart_aneg) {
+        // The caller asked to keep the current link, the new top speed is only used at the next
+        // auto-negotiation
         return MEPA_RC_OK;
     }
 

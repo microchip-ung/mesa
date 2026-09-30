@@ -216,7 +216,7 @@ static mesa_rc pfe_conf_set(mepa_device_t      *dev,
                 goto out;
             }
 
-            if (restart_aneg) {
+            if (restart_aneg && !config->aneg.no_restart_aneg) {
                 rc = phy_reg_modify(dev, MII_BMCR, BMCR_ANRESTART, BMCR_ANRESTART);
             }
         } else {
@@ -231,6 +231,9 @@ static mesa_rc pfe_conf_set(mepa_device_t      *dev,
         }
     }
     data->conf = *config;
+    if (!config->aneg.no_restart_aneg) {
+        data->aneg_conf = *config;
+    }
 
 out:
     MEPA_EXIT(dev);
@@ -412,6 +415,10 @@ static mepa_rc pfe_poll(mepa_device_t *dev, mepa_status_t *status)
         } else {
             // aneg complete, no loopback
         }
+        if (!status->link) {
+            // The next link comes up with the new advertisement
+            data->aneg_conf = data->conf;
+        }
         if (!status->link || data->loopback.near_end_ena) {
             // No need to read aneg values when link is down or when near-end loopback enabled.
             goto end;
@@ -421,23 +428,23 @@ static mepa_rc pfe_poll(mepa_device_t *dev, mepa_status_t *status)
         (void)pfe_direct_reg_rd(dev, LAN8814_ANEG_MSTR_SLV_STATUS, &val2);
         // 1G half duplex is not supported. Refer direct register - 9
         if (((val2 & LAN8814_F_ANEG_MSTR_SLV_STATUS_1000_T_FULL_DUP) != 0U) &&
-            data->conf.aneg.speed_1g_fdx) {
+            data->aneg_conf.aneg.speed_1g_fdx) {
             status->speed = MEPA_SPEED_1G;
             status->fdx = true;
         } else if (((val & LAN8814_F_ANEG_LP_BASE_100_X_FULL_DUP) != 0U) &&
-                   data->conf.aneg.speed_100m_fdx) {
+                   data->aneg_conf.aneg.speed_100m_fdx) {
             status->speed = MEPA_SPEED_100M;
             status->fdx = true;
         } else if (((val & LAN8814_F_ANEG_LP_BASE_100_X_HALF_DUP) != 0U) &&
-                   data->conf.aneg.speed_100m_hdx) {
+                   data->aneg_conf.aneg.speed_100m_hdx) {
             status->speed = MEPA_SPEED_100M;
             status->fdx = false;
         } else if (((val & LAN8814_F_ANEG_LP_BASE_10_T_FULL_DUP) != 0U) &&
-                   data->conf.aneg.speed_10m_fdx) {
+                   data->aneg_conf.aneg.speed_10m_fdx) {
             status->speed = MEPA_SPEED_10M;
             status->fdx = true;
         } else if (((val & LAN8814_F_ANEG_LP_BASE_10_T_HALF_DUP) != 0U) &&
-                   data->conf.aneg.speed_10m_hdx) {
+                   data->aneg_conf.aneg.speed_10m_hdx) {
             status->speed = MEPA_SPEED_10M;
             status->fdx = false;
         } else {
@@ -446,8 +453,8 @@ static mepa_rc pfe_poll(mepa_device_t *dev, mepa_status_t *status)
         // Get flow control status
         lp_sym_pause = ((val & LAN8814_F_ANEG_LP_BASE_SYM_PAUSE) != 0U) ? 1U : 0U;
         lp_asym_pause = ((val & LAN8814_F_ANEG_LP_BASE_ASYM_PAUSE) != 0U) ? 1U : 0U;
-        status->aneg.obey_pause = data->conf.flow_control && ((lp_sym_pause != 0U) || (lp_asym_pause != 0U));
-        status->aneg.generate_pause = data->conf.flow_control && (lp_sym_pause != 0U);
+        status->aneg.obey_pause = data->aneg_conf.flow_control && ((lp_sym_pause != 0U) || (lp_asym_pause != 0U));
+        status->aneg.generate_pause = data->aneg_conf.flow_control && (lp_sym_pause != 0U);
     } else {
         uint8_t speed;
         uint8_t bit0;

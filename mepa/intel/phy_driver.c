@@ -401,7 +401,13 @@ static mesa_rc intl_conf_set(mepa_device_t *dev,
         phy->link.autoneg = 0;
     }
 
-    rc = gpy2xx_config_aneg(phy);
+    if (phy->link.autoneg && config->aneg.no_restart_aneg) {
+        // Only write the advertisement, it is used at the next aneg
+        rc = gpy2xx_config_advert(phy);
+        rc = (rc < 0) ? rc : 0;
+    } else {
+        rc = gpy2xx_config_aneg(phy);
+    }
 
     priv->conf = *config;
 

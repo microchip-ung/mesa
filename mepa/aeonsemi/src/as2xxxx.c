@@ -512,7 +512,7 @@ static mepa_rc as2xxxx_conf_set(mepa_device_t *dev, const mepa_conf_t *config)
 
     RC_GOTO(rc,
             as2xxxx_priv_set_line_config(&pdata->priv, line_speed, line_fdx, aneg_enable,
-                                         config->flow_control),
+                                         !config->aneg.no_restart_aneg, config->flow_control),
             "Failed to set the line configuration");
 
     // Store config

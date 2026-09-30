@@ -28,6 +28,9 @@ typedef struct {
 typedef struct {
     ksz_device_t  phydev;
     mepa_conf_t   conf;
+    // Configuration used by the last aneg. With no_restart_aneg the advertisement in conf is only
+    // used at the next aneg, so the link has to be resolved using this one
+    mepa_conf_t   aneg_conf;
     uint8_t       rev;
 } ksz_data_t;
 
@@ -38,9 +41,25 @@ static mepa_rc ksz_restart_aneg(mepa_device_t *dev)
                           BMCR_ANENABLE | BMCR_ANRESTART);
 }
 
-static mepa_rc ksz_center_flp_timing(mepa_device_t  *dev)
+static mepa_rc ksz_center_flp_timing(mepa_device_t  *dev, mepa_bool_t restart)
 {
+    uint16_t hi, lo;
     mepa_rc rc;
+
+    rc = phy_mmd_reg_rd(dev, 0, MII_KSZ9031RN_FLP_BURST_TX_HI, &hi);
+    if (rc != MEPA_RC_OK) {
+        return rc;
+    }
+
+    rc = phy_mmd_reg_rd(dev, 0, MII_KSZ9031RN_FLP_BURST_TX_LO, &lo);
+    if (rc != MEPA_RC_OK) {
+        return rc;
+    }
+
+    // Already centered, restarting aneg would only drop the link
+    if (hi == 0x0006U && lo == 0x1A80U) {
+        return MEPA_RC_OK;
+    }
 
     rc = phy_mmd_reg_wr(dev, 0, MII_KSZ9031RN_FLP_BURST_TX_HI, 0x0006);
     if (rc != MEPA_RC_OK) {
@@ -52,7 +71,7 @@ static mepa_rc ksz_center_flp_timing(mepa_device_t  *dev)
         return rc;
     }
 
-    return ksz_restart_aneg(dev);
+    return restart ? ksz_restart_aneg(dev) : MEPA_RC_OK;
 }
 
 static mepa_rc ksz_poll(mepa_device_t *dev, mepa_status_t *status)
@@ -78,6 +97,8 @@ static mepa_rc ksz_poll(mepa_device_t *dev, mepa_status_t *status)
         }
 
         if (!status->link) {
+            // The next link comes up with the new advertisement
+            data->aneg_conf = data->conf;
             // No need to read aneg values when link is down.
             goto end;
         }
@@ -95,23 +116,23 @@ static mepa_rc ksz_poll(mepa_device_t *dev, mepa_status_t *status)
 
         // 1G half duplex is not supported. Refer direct register - 9
         if (((val2 & STAT1000_1000FULL) != 0U) &&
-            data->conf.aneg.speed_1g_fdx) {
+            data->aneg_conf.aneg.speed_1g_fdx) {
             status->speed = MEPA_SPEED_1G;
             status->fdx = true;
         } else if (((val & LPA_100FULL) != 0U) &&
-                   data->conf.aneg.speed_100m_fdx) {
+                   data->aneg_conf.aneg.speed_100m_fdx) {
             status->speed = MEPA_SPEED_100M;
             status->fdx = true;
         } else if (((val & LPA_100HALF) != 0U) &&
-                   data->conf.aneg.speed_100m_hdx) {
+                   data->aneg_conf.aneg.speed_100m_hdx) {
             status->speed = MEPA_SPEED_100M;
             status->fdx = false;
         } else if (((val & LPA_10FULL) != 0U) &&
-                   data->conf.aneg.speed_10m_fdx) {
+                   data->aneg_conf.aneg.speed_10m_fdx) {
             status->speed = MEPA_SPEED_10M;
             status->fdx = true;
         } else if (((val & LPA_10HALF) != 0U) &&
-                   data->conf.aneg.speed_10m_hdx) {
+                   data->aneg_conf.aneg.speed_10m_hdx) {
             status->speed = MEPA_SPEED_10M;
             status->fdx = false;
         } else {
@@ -120,8 +141,8 @@ static mepa_rc ksz_poll(mepa_device_t *dev, mepa_status_t *status)
         // Get flow control status
         lp_sym_pause = ((val & LPA_PAUSE_CAP) != 0U) ? 1U : 0U;
         lp_asym_pause = ((val & LPA_PAUSE_ASYM) != 0U) ? 1U : 0U;
-        status->aneg.obey_pause = data->conf.flow_control && ((lp_sym_pause != 0U) || (lp_asym_pause != 0U));
-        status->aneg.generate_pause = data->conf.flow_control && (lp_sym_pause != 0U);
+        status->aneg.obey_pause = data->aneg_conf.flow_control && ((lp_sym_pause != 0U) || (lp_asym_pause != 0U));
+        status->aneg.generate_pause = data->aneg_conf.flow_control && (lp_sym_pause != 0U);
     } else {
         uint8_t speed;
         uint8_t bit0;
@@ -147,21 +168,48 @@ end:
 static mepa_rc ksz_conf_set(mepa_device_t *dev, const mepa_conf_t *config)
 {
     ksz_data_t *data = (ksz_data_t *)dev->data;
-    uint16_t new_adv;
+    uint16_t old_adv, new_adv;
     uint16_t val;
+    mepa_bool_t restart_aneg = false;
     mepa_rc rc = MEPA_RC_OK;
 
     if (!config->admin.enable) {
         rc = phy_reg_modify(dev, MII_BMCR, BMCR_PDOWN, BMCR_PDOWN);
     } else {
         if (config->speed == MEPA_SPEED_AUTO || config->speed == MEPA_SPEED_1G) {
+            /* Coming out of power down, isolate or forced mode needs a new aneg */
+            rc = phy_reg_rd(dev, MII_BMCR, &val);
+            if (rc != MEPA_RC_OK) {
+                goto out;
+            }
+
+            if ((val & (BMCR_PDOWN | BMCR_ISOLATE)) || !(val & BMCR_ANENABLE)) {
+                restart_aneg = true;
+            }
+
+            /* Check the 1000 advertise */
+            rc = phy_reg_rd(dev, MII_CTRL1000, &old_adv);
+            if (rc != MEPA_RC_OK) {
+                goto out;
+            }
+
             new_adv = config->aneg.speed_1g_fdx ? CTRL1000_1000FULL : 0U;
             if (config->man_neg != MEPA_MANUAL_NEG_DISABLED) {
                 new_adv |= (config->man_neg == MEPA_MANUAL_NEG_REF) ? CTRL1000_AS_MASTER : 0U;
                 new_adv |= CTRL1000_ENABLE_MASTER;
             }
 
-            rc = phy_reg_wr(dev, MII_CTRL1000, new_adv);
+            if (old_adv != new_adv) {
+                restart_aneg = true;
+
+                rc = phy_reg_wr(dev, MII_CTRL1000, new_adv);
+                if (rc != MEPA_RC_OK) {
+                    goto out;
+                }
+            }
+
+            /* Check the 10/100 advertise */
+            rc = phy_reg_rd(dev, MII_ADVERTISE, &old_adv);
             if (rc != MEPA_RC_OK) {
                 goto out;
             }
@@ -175,17 +223,24 @@ static mepa_rc ksz_conf_set(mepa_device_t *dev, const mepa_conf_t *config)
                       (config->aneg.speed_10m_hdx ? ADVERTISE_10HALF : 0U) |
                       ADVERTISE_CSMA;
 
-            rc = phy_reg_wr(dev, MII_ADVERTISE, new_adv);
+            if (old_adv != new_adv) {
+                restart_aneg = true;
+
+                rc = phy_reg_wr(dev, MII_ADVERTISE, new_adv);
+                if (rc != MEPA_RC_OK) {
+                    goto out;
+                }
+            }
+
+            rc = phy_reg_modify(dev, MII_BMCR, BMCR_PDOWN | BMCR_ISOLATE | BMCR_ANENABLE,
+                                BMCR_ANENABLE);
             if (rc != MEPA_RC_OK) {
                 goto out;
             }
 
-            rc = phy_reg_modify(dev, MII_BMCR, BMCR_PDOWN | BMCR_ANENABLE, BMCR_ANENABLE);
-            if (rc != MEPA_RC_OK) {
-                goto out;
+            if (restart_aneg && !config->aneg.no_restart_aneg) {
+                rc = phy_reg_modify(dev, MII_BMCR, BMCR_ANRESTART, BMCR_ANRESTART);
             }
-
-            rc = phy_reg_modify(dev, MII_BMCR, BMCR_ANRESTART, BMCR_ANRESTART);
         } else {
             if (config->speed == MEPA_SPEED_UNDEFINED) {
                 goto out;
@@ -199,6 +254,9 @@ static mepa_rc ksz_conf_set(mepa_device_t *dev, const mepa_conf_t *config)
     }
 
     data->conf = *config;
+    if (!config->aneg.no_restart_aneg) {
+        data->aneg_conf = *config;
+    }
 
 out:
     return rc;
@@ -210,7 +268,7 @@ static mepa_rc ksz9031_conf_set(mepa_device_t      *dev,
 {
     mepa_rc rc;
 
-    rc = ksz_center_flp_timing(dev);
+    rc = ksz_center_flp_timing(dev, !config->aneg.no_restart_aneg);
     if (rc != MEPA_RC_OK) {
         return rc;
     }

@@ -45,6 +45,9 @@ typedef struct {
 typedef struct {
     mepa_port_no_t           port_no;
     mepa_conf_t              conf;
+    // Configuration used by the last aneg. With no_restart_aneg the advertisement in conf is only
+    // used at the next aneg, so the link has to be resolved using this one
+    mepa_conf_t              aneg_conf;
     mepa_event_t             events;
     mepa_loopback_t          loopback;
     lan884x_dev_info_t       dev;

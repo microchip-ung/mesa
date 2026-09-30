@@ -188,6 +188,10 @@ static mesa_rc aqr_conf_set_private(mepa_device_t *dev,
         return AQR_2_MESA_RC(aq_rc);
     }
 
+    if (config->speed == MESA_SPEED_AUTO && config->aneg.no_restart_aneg) {
+        return AQR_2_MESA_RC(aq_rc);
+    }
+
     if ((aq_rc = AQ_API_RestartAutonegotiation(&aq_port)) != AQ_RET_OK) {
         T_E(MEPA_TRACE_GRP_GEN, "Failed to restart autoneg, port_no:%d, rc:%d\n", data->dev->numeric_handle, aq_rc);
     }

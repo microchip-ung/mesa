@@ -318,6 +318,9 @@ mepa_rc as2xxxx_priv_set_host_cfg(as2xxxx_priv_data_t *const  pd,
  * @param[in] is_full_duplex Must be true. The PHY runs full duplex only.
  * @param[in] aneg_enable Whether auto-negotiation is left running. Off means the speed above is
  *                        forced onto the line instead of negotiated.
+ * @param[in] restart_aneg Whether auto-negotiation is restarted so the new advertisement takes
+ *                         effect now. When false the current link is kept and the advertisement
+ *                         is only used at the next auto-negotiation. Ignored with aneg off.
  * @param[in] flow_control Whether symmetric pause is advertised. Applied before the speed, because
  *                         the base page has to carry it by the time auto-negotiation restarts.
  * @return mepa_rc MEPA_RC_OK on success, error code otherwise. MEPA_RC_ERR_PARM if half duplex or
@@ -327,6 +330,7 @@ mepa_rc as2xxxx_priv_set_line_config(as2xxxx_priv_data_t *const pd,
                                      const mesa_port_speed_t    speed,
                                      const mepa_bool_t          is_full_duplex,
                                      const mepa_bool_t          aneg_enable,
+                                     const mepa_bool_t          restart_aneg,
                                      const mepa_bool_t          flow_control);
 
 /**
