@@ -18,6 +18,13 @@
 #define MII_KSZ9031RN_FLP_BURST_TX_LO   3
 #define MII_KSZ9031RN_FLP_BURST_TX_HI   4
 
+/* PHY control register, with the speed and duplex resolved by the PHY */
+#define MII_KSZ_CTRL                    0x1FU
+#define KSZ_CTRL_SPEED_1000             0x0040U
+#define KSZ_CTRL_SPEED_100              0x0020U
+#define KSZ_CTRL_SPEED_10               0x0010U
+#define KSZ_CTRL_DUPLEX                 0x0008U
+
 typedef struct {
     /* The most recently read link state */
     mepa_bool_t       link;
@@ -28,9 +35,6 @@ typedef struct {
 typedef struct {
     ksz_device_t  phydev;
     mepa_conf_t   conf;
-    // Configuration used by the last aneg. With no_restart_aneg the advertisement in conf is only
-    // used at the next aneg, so the link has to be resolved using this one
-    mepa_conf_t   aneg_conf;
     uint8_t       rev;
 } ksz_data_t;
 
@@ -97,52 +101,38 @@ static mepa_rc ksz_poll(mepa_device_t *dev, mepa_status_t *status)
         }
 
         if (!status->link) {
-            // The next link comes up with the new advertisement
-            data->aneg_conf = data->conf;
             // No need to read aneg values when link is down.
             goto end;
         }
 
-        // Obtain speed and duplex from link partner's advertised capability.
+        // Obtain speed and duplex as resolved by the PHY. They can not be derived from the
+        // configured advertisement, as with no_restart_aneg the link may have been negotiated
+        // with a previous one.
+        rc = phy_reg_rd(dev, MII_KSZ_CTRL, &val2);
+        if (rc != MEPA_RC_OK) {
+            goto end;
+        }
+
+        if ((val2 & KSZ_CTRL_SPEED_1000) != 0U) {
+            status->speed = MEPA_SPEED_1G;
+        } else if ((val2 & KSZ_CTRL_SPEED_100) != 0U) {
+            status->speed = MEPA_SPEED_100M;
+        } else if ((val2 & KSZ_CTRL_SPEED_10) != 0U) {
+            status->speed = MEPA_SPEED_10M;
+        } else {
+            // speed not resolved
+        }
+        status->fdx = ((val2 & KSZ_CTRL_DUPLEX) != 0U);
+
         rc = phy_reg_rd(dev, MII_LPA, &val);
         if (rc != MEPA_RC_OK) {
             goto end;
         }
-
-        rc = phy_reg_rd(dev, MII_STAT1000, &val2);
-        if (rc != MEPA_RC_OK) {
-            goto end;
-        }
-
-        // 1G half duplex is not supported. Refer direct register - 9
-        if (((val2 & STAT1000_1000FULL) != 0U) &&
-            data->aneg_conf.aneg.speed_1g_fdx) {
-            status->speed = MEPA_SPEED_1G;
-            status->fdx = true;
-        } else if (((val & LPA_100FULL) != 0U) &&
-                   data->aneg_conf.aneg.speed_100m_fdx) {
-            status->speed = MEPA_SPEED_100M;
-            status->fdx = true;
-        } else if (((val & LPA_100HALF) != 0U) &&
-                   data->aneg_conf.aneg.speed_100m_hdx) {
-            status->speed = MEPA_SPEED_100M;
-            status->fdx = false;
-        } else if (((val & LPA_10FULL) != 0U) &&
-                   data->aneg_conf.aneg.speed_10m_fdx) {
-            status->speed = MEPA_SPEED_10M;
-            status->fdx = true;
-        } else if (((val & LPA_10HALF) != 0U) &&
-                   data->aneg_conf.aneg.speed_10m_hdx) {
-            status->speed = MEPA_SPEED_10M;
-            status->fdx = false;
-        } else {
-            // no matching link partner capability
-        }
         // Get flow control status
         lp_sym_pause = ((val & LPA_PAUSE_CAP) != 0U) ? 1U : 0U;
         lp_asym_pause = ((val & LPA_PAUSE_ASYM) != 0U) ? 1U : 0U;
-        status->aneg.obey_pause = data->aneg_conf.flow_control && ((lp_sym_pause != 0U) || (lp_asym_pause != 0U));
-        status->aneg.generate_pause = data->aneg_conf.flow_control && (lp_sym_pause != 0U);
+        status->aneg.obey_pause = data->conf.flow_control && ((lp_sym_pause != 0U) || (lp_asym_pause != 0U));
+        status->aneg.generate_pause = data->conf.flow_control && (lp_sym_pause != 0U);
     } else {
         uint8_t speed;
         uint8_t bit0;
@@ -254,9 +244,6 @@ static mepa_rc ksz_conf_set(mepa_device_t *dev, const mepa_conf_t *config)
     }
 
     data->conf = *config;
-    if (!config->aneg.no_restart_aneg) {
-        data->aneg_conf = *config;
-    }
 
 out:
     return rc;

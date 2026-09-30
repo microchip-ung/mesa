@@ -157,6 +157,9 @@
 #define LAN8814_CONTROL       31
 #define LAN8814_F_CONTROL_SOFT_RESET LAN8814_BIT(1)
 #define LAN8814_F_1000T_SPEED_STATUS LAN8814_BIT(6)
+#define LAN8814_F_100TX_SPEED_STATUS LAN8814_BIT(5)
+#define LAN8814_F_10BT_SPEED_STATUS  LAN8814_BIT(4)
+#define LAN8814_F_DUPLEX_STATUS      LAN8814_BIT(3)
 #define LAN8814_F_CONTROL_RESERVED LAN8814_BIT(14)
 
 //====================================================================================

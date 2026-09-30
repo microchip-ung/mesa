@@ -644,9 +644,6 @@ static mepa_rc lan8814_conf_set_(mepa_device_t *dev, const mepa_conf_t *config)
     T_D(MEPA_TRACE_GRP_GEN, "events during configuration 0x%x\n", new_value);
     data->conf = *config;
     data->conf.mac_if_aneg_ena = qsgmii_aneg;
-    if (!config->aneg.no_restart_aneg) {
-        data->aneg_conf = data->conf;
-    }
 
     // Enable events again.
     (void)lan8814_event_enable_set_(dev, data->events, TRUE);
@@ -725,8 +722,6 @@ static mepa_rc lan8814_reset_(mepa_device_t *dev, const mepa_reset_param_t *rst_
         T_I(MEPA_TRACE_GRP_GEN, "Reconfiguring the phy after reset");
         // Reconfigure the phy after reset
         (void)lan8814_conf_set_(dev, &data->conf); // Has its own sets of ENTER/EXIT
-        // The PHY was reset, so the next aneg uses the current advertisement
-        data->aneg_conf = data->conf;
         // EEE is Disabled on Power Up
         data->eee_conf.eee_mode = MEPA_EEE_REG_UPDATE;
 #if !defined MEPA_LAN8814_LIGHT
@@ -1778,7 +1773,6 @@ mepa_rc lan8814_poll_priv(mepa_device_t *dev, mepa_status_t *status)
     if (!data->conf.admin.enable) {
         T_D(MEPA_TRACE_GRP_GEN, "Polling cannot be done as Port %d is powered Down", data->port_no);
         (void)memset(status, 0, sizeof(mepa_status_t));
-        data->aneg_conf = data->conf;
         data->link_status = status->link;
         data->speed_status = status->speed;
         data->fdx_status   = status->fdx;
@@ -1859,21 +1853,19 @@ mepa_rc lan8814_poll_priv(mepa_device_t *dev, mepa_status_t *status)
             }
         }
 
-        if (!status->link) {
-            // The next link comes up with the new advertisement
-            data->aneg_conf = data->conf;
-        }
         if (!status->link || data->loopback.near_end_ena) {
             // No need to read aneg values when link is down or when near-end loopback enabled.
             goto end;
         }
 
-        // Obtain speed and duplex from link partner's advertised capability.
+        // Obtain speed and duplex as resolved by the PHY. They can not be derived from the
+        // configured advertisement, as with no_restart_aneg the link may have been negotiated
+        // with a previous one.
+        (void)RD(dev, LAN8814_CONTROL, &val3);
         (void)RD(dev, LAN8814_ANEG_LP_BASE, &val);
         (void)RD(dev, LAN8814_ANEG_MSTR_SLV_STATUS, &val2);
         // 1G half duplex is not supported. Refer direct register - 9
-        if ((((val2 & LAN8814_F_ANEG_MSTR_SLV_STATUS_1000_T_FULL_DUP) != 0U) &&
-             data->aneg_conf.aneg.speed_1g_fdx) && !data->dsh_complete) {
+        if ((val3 & LAN8814_F_1000T_SPEED_STATUS) != 0U) {
             // Work-around for CRC errors begin.
             if (data->crc_workaround) {
                 if ((((val2 & LAN8814_F_ANEG_MSTR_SLV_LOCAL_RCVR_STATUS) == 0U) ||
@@ -1901,31 +1893,21 @@ mepa_rc lan8814_poll_priv(mepa_device_t *dev, mepa_status_t *status)
                 status->speed = MEPA_SPEED_1G;
                 status->fdx = true;
             }
-        } else if (((val & LAN8814_F_ANEG_LP_BASE_100_X_FULL_DUP) != 0U) &&
-                   data->aneg_conf.aneg.speed_100m_fdx) {
+        } else if ((val3 & LAN8814_F_100TX_SPEED_STATUS) != 0U) {
             status->speed = MEPA_SPEED_100M;
-            status->fdx = true;
-        } else if (((val & LAN8814_F_ANEG_LP_BASE_100_X_HALF_DUP) != 0U) &&
-                   data->aneg_conf.aneg.speed_100m_hdx) {
-            status->speed = MEPA_SPEED_100M;
-            status->fdx = false;
-        } else if (((val & LAN8814_F_ANEG_LP_BASE_10_T_FULL_DUP) != 0U) &&
-                   data->aneg_conf.aneg.speed_10m_fdx) {
+            status->fdx = ((val3 & LAN8814_F_DUPLEX_STATUS) != 0U);
+        } else if ((val3 & LAN8814_F_10BT_SPEED_STATUS) != 0U) {
             status->speed = MEPA_SPEED_10M;
-            status->fdx = true;
-        } else if (((val & LAN8814_F_ANEG_LP_BASE_10_T_HALF_DUP) != 0U) &&
-                   data->aneg_conf.aneg.speed_10m_hdx) {
-            status->speed = MEPA_SPEED_10M;
-            status->fdx = false;
+            status->fdx = ((val3 & LAN8814_F_DUPLEX_STATUS) != 0U);
         } else {
-            // no matching link partner advertisement
+            // speed not resolved
         }
 
         // Get flow control status
         lp_sym_pause = ((val & LAN8814_F_ANEG_LP_BASE_SYM_PAUSE) != 0U) ? 1U : 0U;
         lp_asym_pause = ((val & LAN8814_F_ANEG_LP_BASE_ASYM_PAUSE) != 0U) ? 1U : 0U;
-        status->aneg.obey_pause = data->aneg_conf.flow_control && ((lp_sym_pause != 0U) || (lp_asym_pause != 0U));
-        status->aneg.generate_pause = data->aneg_conf.flow_control && (lp_sym_pause != 0U);
+        status->aneg.obey_pause = data->conf.flow_control && ((lp_sym_pause != 0U) || (lp_asym_pause != 0U));
+        status->aneg.generate_pause = data->conf.flow_control && (lp_sym_pause != 0U);
     } else {
         uint8_t bit0;
         uint8_t bit1;
