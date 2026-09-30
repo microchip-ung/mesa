@@ -298,6 +298,94 @@ test "aneg speed" do
     end
 end
 
+# Clause 22 register 9, 1000BASE-T control
+MII_CTRL1000         = 9
+ADVERTISE_1000FULL   = 0x0200
+MEPA_ADV_DIS_1G      = 0x00000010
+MEPA_ADV_DIS_RESTART_ANEG = 0x00000400
+
+# Check the link stays up at 1G, sampling it for a few seconds as a restarted aneg brings the link
+# down for at least a second
+def link_kept_1g(idx, secs = 5)
+    ts_begin = Time.now
+    while (Time.now - ts_begin) < secs
+        status = $ts.dut.call("meba_phy_status_poll", $ts.dut.p[idx])
+        return false if status["link"] != true || status["speed"] != "MESA_SPEED_1G"
+        sleep(0.2)
+    end
+    return true
+end
+
+test "aneg no restart" do
+    $ts.dut.p.each_index do |idx|
+        port = $ts.dut.p[idx]
+
+        # Start from 1G, advertising everything
+        conf = $ts.dut.call "meba_phy_conf_get", port
+        conf["speed"] = "MESA_SPEED_AUTO"
+        conf["adv_dis"] = 0
+        $ts.dut.call "meba_phy_conf_set", port, conf
+        wait_for_link(idx, "MESA_SPEED_1G", true)
+
+        conf = $ts.dut.call "mesa_port_conf_get", port
+        conf["speed"] = "MESA_SPEED_1G"
+        conf["fdx"] = true
+        $ts.dut.call "mesa_port_conf_set", port, conf
+        port_forward(idx, true)
+
+        # Applying the same config again must not restart aneg, even without the flag
+        conf = $ts.dut.call "meba_phy_conf_get", port
+        $ts.dut.call "meba_phy_conf_set", port, conf
+        assert(link_kept_1g(idx), "Port #{idx}: link was renegotiated by an unchanged config")
+
+        # Stop advertising 1G without restarting aneg, the link must stay at 1G
+        conf = $ts.dut.call "meba_phy_conf_get", port
+        conf["adv_dis"] = MEPA_ADV_DIS_1G | MEPA_ADV_DIS_RESTART_ANEG
+        $ts.dut.call "meba_phy_conf_set", port, conf
+
+        assert(link_kept_1g(idx), "Port #{idx}: link was renegotiated although no_restart_aneg was set")
+
+        # The new advertisement must still be written to the PHY
+        val = $ts.dut.try_ignore "meba_phy_clause22_read", port, MII_CTRL1000
+        if val != nil
+            assert((val & ADVERTISE_1000FULL) == 0,
+                   "Port #{idx}: 1000BASE-T control reg 0x%04x still advertises 1G" % val)
+        end
+
+        send_traffic(idx)
+
+        # Without the flag the PHY must renegotiate to 100M. The advertisement registers already
+        # hold the new value and the drivers only restart aneg when they change, so toggle admin
+        # to force a new aneg
+        conf = $ts.dut.call "meba_phy_conf_get", port
+        conf["admin"]["enable"] = false
+        $ts.dut.call "meba_phy_conf_set", port, conf
+        wait_for_link_down(idx)
+
+        conf["admin"]["enable"] = true
+        conf["adv_dis"] = MEPA_ADV_DIS_1G
+        $ts.dut.call "meba_phy_conf_set", port, conf
+        wait_for_link(idx, "MESA_SPEED_100M", true)
+
+        # Back to 1G
+        conf = $ts.dut.call "meba_phy_conf_get", port
+        conf["adv_dis"] = 0
+        $ts.dut.call "meba_phy_conf_set", port, conf
+
+        wait_for_link_down(idx)
+        wait_for_link(idx, "MESA_SPEED_1G", true)
+
+        conf = $ts.dut.call "mesa_port_conf_get", $ts.dut.p[idx]
+        conf["speed"] = "MESA_SPEED_1G"
+        conf["fdx"] = true
+        $ts.dut.call "mesa_port_conf_set", $ts.dut.p[idx], conf
+
+        port_forward(idx, true)
+
+        send_traffic(idx)
+    end
+end
+
 # Leave the ports advertising everything again, so the next test starts from the default
 # This was added to allow running the test suite in a loop
 test "restore the aneg advertisement to default" do
