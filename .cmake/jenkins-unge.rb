@@ -265,15 +265,19 @@ def unstash(pod_dir, name, label)
     log("Unstashed '#{name}'", label)
 end
 
-# Clone of this repo sharing its objects, so the snapshot commit (which is not
-# on any ref) can be checked out. `dr` mounts the shared object store so git
-# also works inside the container.
+# Clone of this repo with its own object store (hardlinked by a local clone).
+# It can not use --shared: `dr` only mounts the pod directory, so an
+# alternates file pointing into this repo is not valid inside the container.
+# The snapshot commit is not on any ref, so it is fetched by its sha.
 def clone(dir, label)
+    alternates = File.join(dir, ".git/objects/info/alternates")
+    FileUtils.rm_rf(dir) if File.exist?(alternates)  # Made by an older version of this script
     unless File.directory?(File.join(dir, ".git"))
         FileUtils.mkdir_p(File.dirname(dir))
-        git($work, "clone -q --shared --no-checkout '#{$top}' '#{dir}'", label)
+        git($work, "clone -q --no-checkout '#{$top}' '#{dir}'", label)
     end
-    git(dir, "fetch -q --tags --force '#{$top}'", label)
+    upload_pack = "git -c uploadpack.allowAnySHA1InWant=true upload-pack"
+    git(dir, "fetch -q --tags --force --upload-pack='#{upload_pack}' '#{$top}' #{$sha}", label)
 end
 
 # ---------------------------------------------------------------------------------------------------------------------
