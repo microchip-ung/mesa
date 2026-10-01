@@ -387,6 +387,18 @@ static mepa_rc lan8814_workaround_after_reset(mepa_device_t *dev)
     (void)WR(dev, LAN8814_BASIC_CONTROL, 0x1340);
     (void)WR(dev, LAN8814_ANEG_ADVERTISEMENT, 0x05e1);
 
+    // Force the channel A/B/C/D TX DAC amplifiers on, so that one channel
+    // entering software power down cannot disturb analog transmit bias that
+    // its quad siblings are still using. On rev D this is the default value so
+    // we can do this write for all the versions. The same address seems to be
+    // also on lan8842.
+    (void)EP_WR(dev, LAN8814_DAC_ICAS_AMP_POWER_DOWN, 0);
+
+    (void)EP_WR(dev, LAN8814_POWER_QBIAS, 0x00aa);
+    (void)EP_WR(dev, LAN8814_POWER_CH_C_D, 0xbfff);
+    (void)EP_WR(dev, LAN8814_POWER_CH_B, 0xabbf);
+    (void)EP_WR(dev, LAN8814_POWER_CH_A, 0xbd3f);
+
     return MEPA_RC_OK;
 }
 
@@ -695,6 +707,74 @@ static mepa_rc lan8814_eee_mode_conf_set_(mepa_device_t *dev, const mepa_phy_eee
 #endif
 
 
+// The QSGMII block is shared by all the ports in the package, so resetting it
+// disturbs the traffic on all of them. Therefore do the soft reset only once
+// every port linked to the base port has been reset. If the ports are not
+// linked, there is no way to know about the other ports, so reset it every time.
+static mepa_rc lan8814_qsgmii_soft_reset(mepa_device_t *dev)
+{
+    lan8814_data_t *data = (lan8814_data_t *)dev->data;
+    lan8814_data_t *base_data;
+    mepa_device_t  *port_dev;
+    uint8_t         i;
+
+    if (data->base_dev == NULL) {
+        return EP_WR(dev, LAN8814_QSGMII_SOFT_RESET, 0x1);
+    }
+
+    base_data = (lan8814_data_t *)data->base_dev->data;
+    base_data->qsgmii_rst_pending |= (uint8_t)(1U << (data->packet_idx % 4U));
+    if ((base_data->qsgmii_rst_pending & base_data->qsgmii_port_mask) != base_data->qsgmii_port_mask) {
+        T_I(MEPA_TRACE_GRP_GEN, "Port %d: defer qsgmii soft reset, pending 0x%x, ports 0x%x",
+            data->port_no, base_data->qsgmii_rst_pending, base_data->qsgmii_port_mask);
+        return MEPA_RC_OK;
+    }
+
+    T_I(MEPA_TRACE_GRP_GEN, "Port %d: qsgmii soft reset", data->port_no);
+    base_data->qsgmii_rst_pending = 0;
+    (void)EP_WR(dev, LAN8814_QSGMII_SOFT_RESET, 0x1);
+
+    // The other ports restarted aneg before the QSGMII soft reset, so restart
+    // it again on them, to avoid the qsgmii serdes and Gphy blocks settling in
+    // different speeds. The current port is restarted by the caller.
+    for (i = 0; i < 4U; i++) {
+        port_dev = base_data->qsgmii_ports[i];
+        if ((port_dev != NULL) && (port_dev != dev)) {
+            (void)WRM(port_dev, LAN8814_BASIC_CONTROL, LAN8814_F_BASIC_CTRL_RESTART_ANEG, LAN8814_F_BASIC_CTRL_RESTART_ANEG);
+        }
+    }
+
+    return MEPA_RC_OK;
+}
+
+// Soft reset the PHY port and reapply its configuration. Only per-port
+// registers are touched, the shared QSGMII block is left alone.
+static mepa_rc lan8814_port_reset_(mepa_device_t *dev)
+{
+    lan8814_data_t *data = (lan8814_data_t *) dev->data;
+
+    //Clear self-test if enabled before reset
+    (void)lan8814_selftest_stop(dev);
+    (void)WRM(dev, LAN8814_BASIC_CONTROL, LAN8814_F_BASIC_CTRL_SOFT_RESET, LAN8814_F_BASIC_CTRL_SOFT_RESET);
+    MEPA_MSLEEP(1);
+    // Some of the work-around registers get cleared after reset. So, they are called here
+    // after every reset.
+    (void)lan8814_workaround_after_reset(dev);
+    T_I(MEPA_TRACE_GRP_GEN, "Reconfiguring the phy after reset");
+    // Reconfigure the phy after reset
+    (void)lan8814_conf_set_(dev, &data->conf); // Has its own sets of ENTER/EXIT
+    // EEE is Disabled on Power Up
+    data->eee_conf.eee_mode = MEPA_EEE_REG_UPDATE;
+#if !defined MEPA_LAN8814_LIGHT
+    lan8814_eee_mode_conf_set_(dev, data->eee_conf);
+#endif
+    if (data->events != 0U) {
+        (void)lan8814_event_enable_set_(dev, data->events, TRUE);
+    }
+
+    return MEPA_RC_OK;
+}
+
 static mepa_rc lan8814_reset_(mepa_device_t *dev, const mepa_reset_param_t *rst_conf)
 {
     lan8814_data_t *data = (lan8814_data_t *) dev->data;
@@ -712,28 +792,11 @@ static mepa_rc lan8814_reset_(mepa_device_t *dev, const mepa_reset_param_t *rst_
                 data->aneg_after_link_up = FALSE;
             }
         }
-        //Clear self-test if enabled before reset
-        (void)lan8814_selftest_stop(dev);
-        (void)WRM(dev, LAN8814_BASIC_CONTROL, LAN8814_F_BASIC_CTRL_SOFT_RESET, LAN8814_F_BASIC_CTRL_SOFT_RESET);
-        MEPA_MSLEEP(1);
-        // Some of the work-around registers get cleared after reset. So, they are called here
-        // after every reset.
-        (void)lan8814_workaround_after_reset(dev);
-        T_I(MEPA_TRACE_GRP_GEN, "Reconfiguring the phy after reset");
-        // Reconfigure the phy after reset
-        (void)lan8814_conf_set_(dev, &data->conf); // Has its own sets of ENTER/EXIT
-        // EEE is Disabled on Power Up
-        data->eee_conf.eee_mode = MEPA_EEE_REG_UPDATE;
-#if !defined MEPA_LAN8814_LIGHT
-        lan8814_eee_mode_conf_set_(dev, data->eee_conf);
-#endif
-        if (data->events != 0U) {
-            (void)lan8814_event_enable_set_(dev, data->events, TRUE);
-        }
+        (void)lan8814_port_reset_(dev);
         // To avoid qsgmii serdes and Gphy blocks settling in different speeds, use qsgmii soft reset and restart aneg.
         // This must be applied after Mac serdes is configured
         if (lan8814_is_lan8814(dev)) {
-            (void)EP_WR(dev, LAN8814_QSGMII_SOFT_RESET, 0x1);
+            (void)lan8814_qsgmii_soft_reset(dev);
             (void)WRM(dev, LAN8814_BASIC_CONTROL, LAN8814_F_BASIC_CTRL_RESTART_ANEG, LAN8814_F_BASIC_CTRL_RESTART_ANEG);
             data->post_mac_rst = TRUE;
         }
@@ -1012,11 +1075,8 @@ static mepa_rc lan8814_cab_diag_enter_config(mepa_device_t *dev)
 // After exiting cable diagnostics/self-test , restore phy configuration.
 static mepa_rc lan8814_restore_config_(mepa_device_t *dev)
 {
-    mepa_reset_param_t rst_cfg = {};
-
-    rst_cfg.reset_point = MEPA_RESET_POINT_DEFAULT;
     // Restore configuration after cable diagnostics/self-test.
-    (void)lan8814_reset_(dev, &rst_cfg);
+    (void)lan8814_port_reset_(dev);
     return MEPA_RC_OK;
 }
 
@@ -1760,6 +1820,22 @@ static mepa_rc lan8814_reset(mepa_device_t *dev, const mepa_reset_param_t *rst_c
 
 static mepa_rc lan8814_delete(mepa_device_t *dev)
 {
+    lan8814_data_t *data = (lan8814_data_t *)dev->data;
+    lan8814_data_t *base_data;
+    uint8_t         idx;
+
+    // Unlink the port from the base port, so the base port does not access it
+    // after it is freed.
+    MEPA_ENTER(dev);
+    if ((data->base_dev != NULL) && (data->base_dev != dev)) {
+        base_data = (lan8814_data_t *)data->base_dev->data;
+        idx = data->packet_idx % 4U;
+        base_data->qsgmii_ports[idx] = NULL;
+        base_data->qsgmii_port_mask &= (uint8_t)~(1U << idx);
+        base_data->qsgmii_rst_pending &= (uint8_t)~(1U << idx);
+    }
+    MEPA_EXIT(dev);
+
     return mepa_delete_int(dev);
 }
 
@@ -2408,6 +2484,8 @@ static mepa_rc lan8814_link_base_port(mepa_device_t *dev, mepa_device_t *base_de
     MEPA_ENTER(dev);
     data->base_dev = base_dev;
     data->packet_idx = packet_idx;
+    base_data->qsgmii_port_mask |= (uint8_t)(1U << (packet_idx % 4U));
+    base_data->qsgmii_ports[packet_idx % 4U] = dev;
     T_I(MEPA_TRACE_GRP_GEN, "Linking port %d with base-port %d", data->port_no, base_data->port_no);
     MEPA_EXIT(dev);
     return MEPA_RC_OK;

@@ -151,6 +151,9 @@ typedef struct {
     mepa_bool_t              framepreempt_en; // Frame Preemption
     mepa_media_mode_t        mdi_mode;
     mepa_bool_t              post_mac_rst;
+    uint8_t                  qsgmii_port_mask;   // Ports in the package linked to this base port. Tracked on the base port.
+    uint8_t                  qsgmii_rst_pending; // Ports reset since the last QSGMII soft reset. Tracked on the base port.
+    mepa_device_t           *qsgmii_ports[4];    // Ports in the package linked to this base port. Tracked on the base port.
     mepa_bool_t              aneg_after_link_up;
     mepa_bool_t              crc_workaround;
     lan8814_ts_data_t           ts_state;
