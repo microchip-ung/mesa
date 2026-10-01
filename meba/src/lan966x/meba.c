@@ -1215,15 +1215,39 @@ static mesa_rc lan966x_event_enable(meba_inst_t inst, meba_event_t event_id, mes
     return rc;
 }
 
-const char *ev16r73a = "EV16R73A";
-const char *ev12n54a = "EV12N54A";
-const char *ev87s66a = "EV87S66A";
-const char *ev87x77a = "EV87X77A";
-const char *ev42y23a = "EV42Y23A";
-const char *ev58g16a = "EV58316A";
-const char *ev35h80a = "EV16T60A";
+typedef struct {
+    const char *name;
+    port_map_t *slot_a;
+    port_map_t *slot_b;
+    uint8_t     port_cnt;
+} lan966x_plugin_module_t;
 
-mesa_rc read_plugin_module(meba_inst_t inst, int address, const char **plugin_module)
+#define PLUGIN_MODULE(_name, _phy)                                                                 \
+    {_name, port_table_eds2_##_phy##_slot_a, port_table_eds2_##_phy##_slot_b,                      \
+     MEBA_ARRSZ(port_table_eds2_##_phy##_slot_a)}
+
+static const lan966x_plugin_module_t plugin_modules[] = {
+    PLUGIN_MODULE("EV16R73A", vsc8574), PLUGIN_MODULE("EV12N54A", lan8840),
+    PLUGIN_MODULE("EV87S66A", lan8814), PLUGIN_MODULE("EV87X77A", lan8814),
+    PLUGIN_MODULE("EV42Y23A", lan8870), PLUGIN_MODULE("EV58316A", lan8842),
+    PLUGIN_MODULE("EV16T60A", ksz9131),
+};
+
+static const lan966x_plugin_module_t *lan966x_plugin_module_find(const char *buf)
+{
+    size_t i;
+
+    for (i = 0; i < MEBA_ARRSZ(plugin_modules); i++) {
+        if (strstr(buf, plugin_modules[i].name)) {
+            return &plugin_modules[i];
+        }
+    }
+    return NULL;
+}
+
+static mesa_rc read_plugin_module(meba_inst_t                     inst,
+                                  int                             address,
+                                  const lan966x_plugin_module_t **plugin_module)
 {
     char  eeprom_name[128];
     char  eeprom[128];
@@ -1257,33 +1281,8 @@ mesa_rc read_plugin_module(meba_inst_t inst, int address, const char **plugin_mo
 
     char *p = eeprom;
     while (p < eeprom + sizeof(eeprom) - 1) {
-        if (strstr(p, ev16r73a)) {
-            T_I(inst, "Found plugin module %s in slot %s\n", ev16r73a, slot);
-            *plugin_module = ev16r73a;
-            return MESA_RC_OK;
-        } else if (strstr(p, ev12n54a)) {
-            T_I(inst, "Found plugin module %s in slot %s\n", ev12n54a, slot);
-            *plugin_module = ev12n54a;
-            return MESA_RC_OK;
-        } else if (strstr(p, ev87s66a)) {
-            T_I(inst, "Found plugin module %s in slot %s\n", ev87s66a, slot);
-            *plugin_module = ev87s66a;
-            return MESA_RC_OK;
-        } else if (strstr(p, ev87x77a)) {
-            T_I(inst, "Found plugin module %s in slot %s\n", ev87x77a, slot);
-            *plugin_module = ev87x77a;
-            return MESA_RC_OK;
-        } else if (strstr(p, ev42y23a)) {
-            T_I(inst, "Found plugin module %s in slot %s\n", ev42y23a, slot);
-            *plugin_module = ev42y23a;
-            return MESA_RC_OK;
-        } else if (strstr(p, ev58g16a)) {
-            T_I(inst, "Found plugin module %s in slot %s\n", ev58g16a, slot);
-            *plugin_module = ev58g16a;
-            return MESA_RC_OK;
-        } else if (strstr(p, ev35h80a)) {
-            T_I(inst, "Found plugin module %s in slot %s\n", ev35h80a, slot);
-            *plugin_module = ev35h80a;
+        if ((*plugin_module = lan966x_plugin_module_find(p)) != NULL) {
+            T_I(inst, "Found plugin module %s in slot %s\n", (*plugin_module)->name, slot);
             return MESA_RC_OK;
         }
         p += strlen(p) + 1;
@@ -1299,36 +1298,9 @@ use_uboot:
     }
 
     T_W(inst, "Unrecognized plugin module in slot %s\n", slot);
-    if (inst->iface.conf_get(uboot_env, buf, sizeof(buf), NULL) == MESA_RC_OK) {
-        if (strstr(buf, ev16r73a)) {
-            *plugin_module = ev16r73a;
-            T_W(inst, "Assume %s\n", *plugin_module);
-            return MESA_RC_OK;
-        } else if (strstr(buf, ev12n54a)) {
-            *plugin_module = ev12n54a;
-            T_W(inst, "Assume %s\n", *plugin_module);
-            return MESA_RC_OK;
-        } else if (strstr(buf, ev87s66a)) {
-            *plugin_module = ev87s66a;
-            T_W(inst, "Assume %s\n", *plugin_module);
-            return MESA_RC_OK;
-        } else if (strstr(buf, ev87x77a)) {
-            *plugin_module = ev87x77a;
-            T_W(inst, "Assume %s\n", *plugin_module);
-            return MESA_RC_OK;
-        } else if (strstr(buf, ev42y23a)) {
-            *plugin_module = ev42y23a;
-            T_W(inst, "Assume %s\n", *plugin_module);
-            return MESA_RC_OK;
-        } else if (strstr(buf, ev58g16a)) {
-            *plugin_module = ev58g16a;
-            T_W(inst, "Assume %s\n", *plugin_module);
-            return MESA_RC_OK;
-        } else if (strstr(buf, ev35h80a)) {
-            *plugin_module = ev35h80a;
-            T_W(inst, "Assume %s\n", *plugin_module);
-            return MESA_RC_OK;
-        }
+    if (inst->iface.conf_get(uboot_env, buf, sizeof(buf), NULL) == MESA_RC_OK &&
+        (*plugin_module = lan966x_plugin_module_find(buf)) != NULL) {
+        T_W(inst, "Assume %s\n", (*plugin_module)->name);
     }
     return MESA_RC_OK;
 }
@@ -1373,18 +1345,18 @@ static mesa_port_mux_mode_t lan966x_determine_mux_mode(meba_inst_t inst)
 
 meba_inst_t meba_initialize(size_t callouts_size, const meba_board_interface_t *callouts)
 {
-    meba_inst_t         inst;
-    meba_board_state_t *board;
-    int                 pcb;
-    uint32_t            type;
-    const char         *plugin_module;
-    const char         *plugin_module2;
-    uint8_t             port_cnt;
-    port_map_t         *port_map_slot_a = NULL;
-    port_map_t         *port_map_slot_b = NULL;
-    uint8_t             port_map_slot_a_cnt = 0;
-    uint8_t             port_map_slot_b_cnt = 0;
-    mesa_bool_t         add_internal_ports;
+    meba_inst_t                    inst;
+    meba_board_state_t            *board;
+    int                            pcb;
+    uint32_t                       type;
+    const lan966x_plugin_module_t *plugin_module;
+    const lan966x_plugin_module_t *plugin_module2;
+    uint8_t                        port_cnt;
+    port_map_t                    *port_map_slot_a = NULL;
+    port_map_t                    *port_map_slot_b = NULL;
+    uint8_t                        port_map_slot_a_cnt = 0;
+    uint8_t                        port_map_slot_b_cnt = 0;
+    mesa_bool_t                    add_internal_ports;
 
     if (callouts_size < sizeof(*callouts)) {
         fprintf(stderr, "Callouts size problem, expected %zd, got %zd\n", sizeof(*callouts),
@@ -1459,65 +1431,13 @@ meba_inst_t meba_initialize(size_t callouts_size, const meba_board_interface_t *
 
         port_cnt = 0;
         if (plugin_module != NULL) {
-            if (plugin_module == ev16r73a) {
-                port_map_slot_a = port_table_eds2_vsc8574_slot_a;
-                port_map_slot_a_cnt = 4;
-            }
-            if (plugin_module == ev12n54a) {
-                port_map_slot_a = port_table_eds2_lan8840_slot_a;
-                port_map_slot_a_cnt = 1;
-            }
-            if (plugin_module == ev87s66a) {
-                port_map_slot_a = port_table_eds2_lan8814_slot_a;
-                port_map_slot_a_cnt = 4;
-            }
-            if (plugin_module == ev87x77a) {
-                port_map_slot_a = port_table_eds2_lan8814_slot_a;
-                port_map_slot_a_cnt = 4;
-            }
-            if (plugin_module == ev42y23a) {
-                port_map_slot_a = port_table_eds2_lan8870_slot_a;
-                port_map_slot_a_cnt = 1;
-            }
-            if (plugin_module == ev58g16a) {
-                port_map_slot_a = port_table_eds2_lan8842_slot_a;
-                port_map_slot_a_cnt = 1;
-            }
-            if (plugin_module == ev35h80a) {
-                port_map_slot_a = port_table_eds2_ksz9131_slot_a;
-                port_map_slot_a_cnt = 1;
-            }
+            port_map_slot_a = plugin_module->slot_a;
+            port_map_slot_a_cnt = plugin_module->port_cnt;
         }
 
         if (plugin_module2 != NULL) {
-            if (plugin_module2 == ev16r73a) {
-                port_map_slot_b = port_table_eds2_vsc8574_slot_b;
-                port_map_slot_b_cnt = 4;
-            }
-            if (plugin_module2 == ev12n54a) {
-                port_map_slot_b = port_table_eds2_lan8840_slot_b;
-                port_map_slot_b_cnt = 1;
-            }
-            if (plugin_module2 == ev87s66a) {
-                port_map_slot_b = port_table_eds2_lan8814_slot_b;
-                port_map_slot_b_cnt = 4;
-            }
-            if (plugin_module2 == ev87x77a) {
-                port_map_slot_b = port_table_eds2_lan8814_slot_b;
-                port_map_slot_b_cnt = 4;
-            }
-            if (plugin_module2 == ev42y23a) {
-                port_map_slot_b = port_table_eds2_lan8870_slot_b;
-                port_map_slot_b_cnt = 1;
-            }
-            if (plugin_module2 == ev58g16a) {
-                port_map_slot_b = port_table_eds2_lan8842_slot_b;
-                port_map_slot_b_cnt = 1;
-            }
-            if (plugin_module2 == ev35h80a) {
-                port_map_slot_b = port_table_eds2_ksz9131_slot_b;
-                port_map_slot_b_cnt = 1;
-            }
+            port_map_slot_b = plugin_module2->slot_b;
+            port_map_slot_b_cnt = plugin_module2->port_cnt;
         }
 
         // Go through all the chip ports and if the chip port 0 and 1 are
