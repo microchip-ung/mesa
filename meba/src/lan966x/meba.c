@@ -233,6 +233,26 @@ static port_map_t port_table_eds2_lan8870_sgmii_slot_b[] = {
     {4, 0, MESA_MIIM_CONTROLLER_0, 22, MESA_PORT_INTERFACE_SGMII, MEBA_CAP_LAN8870, false, 1},
 };
 
+static port_map_t port_table_eds2_lan8870_rgmii_slot_a[] = {
+    //--------------------------------------------------------------------------------------------------------------------------
+    // Chip | MII-Controller           | MII |            MAC |              CAP
+    // | PoE    | PoE  |
+    // Port |                          | Addr|            INTERFACE | | Support|
+    // Port |
+    //--------------------------------------------------------------------------------------------------------------------------
+    {2, 0, MESA_MIIM_CONTROLLER_0, 31, MESA_PORT_INTERFACE_RGMII, MEBA_CAP_LAN8870, false, 1},
+};
+
+static port_map_t port_table_eds2_lan8870_rgmii_slot_b[] = {
+    //--------------------------------------------------------------------------------------------------------------------------
+    // Chip | MII-Controller           | MII |            MAC |              CAP
+    // | PoE    | PoE  |
+    // Port |                          | Addr|            INTERFACE | | Support|
+    // Port |
+    //--------------------------------------------------------------------------------------------------------------------------
+    {3, 0, MESA_MIIM_CONTROLLER_0, 30, MESA_PORT_INTERFACE_RGMII, MEBA_CAP_LAN8870, false, 1},
+};
+
 // When using QSGMII, the SERDES_TX_INVERT must be enabled for the EDS2 board
 #define MEBA_CAP_EDS2_LAN8814 (MEBA_PORT_CAP_TRI_SPEED_COPPER | MEBA_PORT_CAP_SERDES_TX_INVERT)
 static port_map_t port_table_eds2_lan8814_slot_a[] = {
@@ -1232,7 +1252,7 @@ static const lan966x_plugin_module_t plugin_modules[] = {
     PLUGIN_MODULE("EV16R73A", vsc8574),       PLUGIN_MODULE("EV12N54A", lan8840),
     PLUGIN_MODULE("EV87S66A", lan8814),       PLUGIN_MODULE("EV87X77A", lan8814),
     PLUGIN_MODULE("EV42Y23A", lan8870_sgmii), PLUGIN_MODULE("EV58316A", lan8842),
-    PLUGIN_MODULE("EV16T60A", ksz9131),
+    PLUGIN_MODULE("EV16T60A", ksz9131),       PLUGIN_MODULE("EV68K09A", lan8870_rgmii),
 };
 
 static const lan966x_plugin_module_t *lan966x_plugin_module_find(const char *buf)
