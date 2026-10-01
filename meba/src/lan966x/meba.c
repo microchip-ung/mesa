@@ -210,25 +210,27 @@ static port_map_t port_table_eds2_lan8842_slot_b[] = {
      false, 1},
 };
 
-#define MEBA_CAP_LAN8870 (MEBA_PORT_CAP_TRI_SPEED_COPPER & ~MEBA_PORT_CAP_AUTONEG)
-static port_map_t port_table_eds2_lan8870_slot_a[] = {
+#define MEBA_CAP_LAN8870                                                                           \
+    (MEBA_PORT_CAP_AUTONEG | MEBA_PORT_CAP_1G_FDX | MEBA_PORT_CAP_100M_FDX |                       \
+     MEBA_PORT_CAP_FLOW_CTRL | MEBA_PORT_CAP_COPPER)
+static port_map_t port_table_eds2_lan8870_sgmii_slot_a[] = {
     //--------------------------------------------------------------------------------------------------------------------------
     // Chip | MII-Controller           | MII |            MAC |              CAP
     // | PoE    | PoE  |
     // Port |                          | Addr|            INTERFACE | | Support|
     // Port |
     //--------------------------------------------------------------------------------------------------------------------------
-    {2, 0, MESA_MIIM_CONTROLLER_0, 3, MESA_PORT_INTERFACE_RGMII, MEBA_CAP_LAN8870, false, 1},
+    {3, 0, MESA_MIIM_CONTROLLER_0, 20, MESA_PORT_INTERFACE_SGMII, MEBA_CAP_LAN8870, false, 1},
 };
 
-static port_map_t port_table_eds2_lan8870_slot_b[] = {
+static port_map_t port_table_eds2_lan8870_sgmii_slot_b[] = {
     //--------------------------------------------------------------------------------------------------------------------------
     // Chip | MII-Controller           | MII |            MAC |              CAP
     // | PoE    | PoE  |
     // Port |                          | Addr|            INTERFACE | | Support|
     // Port |
     //--------------------------------------------------------------------------------------------------------------------------
-    {3, 0, MESA_MIIM_CONTROLLER_0, 20, MESA_PORT_INTERFACE_RGMII, MEBA_CAP_LAN8870, false, 1},
+    {4, 0, MESA_MIIM_CONTROLLER_0, 22, MESA_PORT_INTERFACE_SGMII, MEBA_CAP_LAN8870, false, 1},
 };
 
 // When using QSGMII, the SERDES_TX_INVERT must be enabled for the EDS2 board
@@ -1227,9 +1229,9 @@ typedef struct {
      MEBA_ARRSZ(port_table_eds2_##_phy##_slot_a)}
 
 static const lan966x_plugin_module_t plugin_modules[] = {
-    PLUGIN_MODULE("EV16R73A", vsc8574), PLUGIN_MODULE("EV12N54A", lan8840),
-    PLUGIN_MODULE("EV87S66A", lan8814), PLUGIN_MODULE("EV87X77A", lan8814),
-    PLUGIN_MODULE("EV42Y23A", lan8870), PLUGIN_MODULE("EV58316A", lan8842),
+    PLUGIN_MODULE("EV16R73A", vsc8574),       PLUGIN_MODULE("EV12N54A", lan8840),
+    PLUGIN_MODULE("EV87S66A", lan8814),       PLUGIN_MODULE("EV87X77A", lan8814),
+    PLUGIN_MODULE("EV42Y23A", lan8870_sgmii), PLUGIN_MODULE("EV58316A", lan8842),
     PLUGIN_MODULE("EV16T60A", ksz9131),
 };
 
