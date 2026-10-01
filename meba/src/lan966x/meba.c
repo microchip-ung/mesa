@@ -1218,6 +1218,7 @@ static mesa_rc lan966x_event_enable(meba_inst_t inst, meba_event_t event_id, mes
 const char *ev16r73a = "EV16R73A";
 const char *ev12n54a = "EV12N54A";
 const char *ev87s66a = "EV87S66A";
+const char *ev87x77a = "EV87X77A";
 const char *ev42y23a = "EV42Y23A";
 const char *ev58g16a = "EV58316A";
 const char *ev35h80a = "EV16T60A";
@@ -1268,6 +1269,10 @@ mesa_rc read_plugin_module(meba_inst_t inst, int address, const char **plugin_mo
             T_I(inst, "Found plugin module %s in slot %s\n", ev87s66a, slot);
             *plugin_module = ev87s66a;
             return MESA_RC_OK;
+        } else if (strstr(p, ev87x77a)) {
+            T_I(inst, "Found plugin module %s in slot %s\n", ev87x77a, slot);
+            *plugin_module = ev87x77a;
+            return MESA_RC_OK;
         } else if (strstr(p, ev42y23a)) {
             T_I(inst, "Found plugin module %s in slot %s\n", ev42y23a, slot);
             *plugin_module = ev42y23a;
@@ -1305,6 +1310,10 @@ use_uboot:
             return MESA_RC_OK;
         } else if (strstr(buf, ev87s66a)) {
             *plugin_module = ev87s66a;
+            T_W(inst, "Assume %s\n", *plugin_module);
+            return MESA_RC_OK;
+        } else if (strstr(buf, ev87x77a)) {
+            *plugin_module = ev87x77a;
             T_W(inst, "Assume %s\n", *plugin_module);
             return MESA_RC_OK;
         } else if (strstr(buf, ev42y23a)) {
@@ -1462,6 +1471,10 @@ meba_inst_t meba_initialize(size_t callouts_size, const meba_board_interface_t *
                 port_map_slot_a = port_table_eds2_lan8814_slot_a;
                 port_map_slot_a_cnt = 4;
             }
+            if (plugin_module == ev87x77a) {
+                port_map_slot_a = port_table_eds2_lan8814_slot_a;
+                port_map_slot_a_cnt = 4;
+            }
             if (plugin_module == ev42y23a) {
                 port_map_slot_a = port_table_eds2_lan8870_slot_a;
                 port_map_slot_a_cnt = 1;
@@ -1486,6 +1499,10 @@ meba_inst_t meba_initialize(size_t callouts_size, const meba_board_interface_t *
                 port_map_slot_b_cnt = 1;
             }
             if (plugin_module2 == ev87s66a) {
+                port_map_slot_b = port_table_eds2_lan8814_slot_b;
+                port_map_slot_b_cnt = 4;
+            }
+            if (plugin_module2 == ev87x77a) {
                 port_map_slot_b = port_table_eds2_lan8814_slot_b;
                 port_map_slot_b_cnt = 4;
             }
