@@ -5,7 +5,7 @@
     Start: Auto-generated content, do not edit.
 
     Generated using 'make c_header' in directory 'design/exb_vcap_lib'
-    @ 2026-05-29 13:33:35 UTC.
+    @ 2026-06-22 06:45:21 UTC.
  * ================================================================= */
 
 /* ================================================================= *

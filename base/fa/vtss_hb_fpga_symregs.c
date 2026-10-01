@@ -2383,33 +2383,33 @@ static const vtss_symreg_reg_t regs_within_MS_EBUF_MXBS[] = {
 };
 static const vtss_symreg_reg_t regs_within_MS_EBUF_MIBS[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
-    {"MIBS_CH_FIFO_CFG"                     , 0x00000000, 0x00000004, 0x00000001},
-    {"MIBS_PORT_CFG"                        , 0x00000004, 0x00000012, 0x00000001},
-    {"MIBS_ERR"                             , 0x00000016, 0x00000001, 0x00000001},
-    {"MIBS_CH_FIFO_FULL"                    , 0x00000017, 0x00000001, 0x00000001},
-    {"MIBS_MISC"                            , 0x00000019, 0x00000001, 0x00000001},
-    {"MIBS_CH_FLUSH"                        , 0x0000001a, 0x00000001, 0x00000001},
-    {"MIBSIN_DMAC_47_16"                    , 0x0000001b, 0x00000001, 0x00000001},
-    {"MIBSIN_DMAC_15_0"                     , 0x0000001c, 0x00000001, 0x00000001},
-    {"MIBSOUT_DMAC_47_16"                   , 0x0000001d, 0x00000001, 0x00000001},
-    {"MIBSOUT_DMAC_15_0"                    , 0x0000001e, 0x00000001, 0x00000001},
+    {"MIBS_CH_FIFO_CFG"                     , 0x00000000, 0x00000005, 0x00000001},
+    {"MIBS_PORT_CFG"                        , 0x00000005, 0x00000012, 0x00000001},
+    {"MIBS_ERR"                             , 0x00000017, 0x00000001, 0x00000001},
+    {"MIBS_CH_FIFO_FULL"                    , 0x00000018, 0x00000001, 0x00000001},
+    {"MIBS_MISC"                            , 0x0000001a, 0x00000001, 0x00000001},
+    {"MIBS_CH_FLUSH"                        , 0x0000001b, 0x00000001, 0x00000001},
+    {"MIBSIN_DMAC_47_16"                    , 0x0000001c, 0x00000001, 0x00000001},
+    {"MIBSIN_DMAC_15_0"                     , 0x0000001d, 0x00000001, 0x00000001},
+    {"MIBSOUT_DMAC_47_16"                   , 0x0000001e, 0x00000001, 0x00000001},
+    {"MIBSOUT_DMAC_15_0"                    , 0x0000001f, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
 static const vtss_symreg_reg_t regs_within_MS_EBUF_MOBS[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
-    {"MOBS_CH_FIFO_CFG"                     , 0x00000000, 0x00000004, 0x00000001},
-    {"MOBS_ERR"                             , 0x00000004, 0x00000001, 0x00000001},
-    {"MOBS_CH_FIFO_FULL"                    , 0x00000005, 0x00000001, 0x00000001},
-    {"MOBS_MISC"                            , 0x00000007, 0x00000001, 0x00000001},
-    {"MOBS_CH_MISC"                         , 0x00000008, 0x00000004, 0x00000001},
-    {"MOBS_CH_FLUSH"                        , 0x0000000c, 0x00000001, 0x00000001},
+    {"MOBS_CH_FIFO_CFG"                     , 0x00000000, 0x00000005, 0x00000001},
+    {"MOBS_ERR"                             , 0x00000005, 0x00000001, 0x00000001},
+    {"MOBS_CH_FIFO_FULL"                    , 0x00000006, 0x00000001, 0x00000001},
+    {"MOBS_MISC"                            , 0x00000008, 0x00000001, 0x00000001},
+    {"MOBS_CH_MISC"                         , 0x00000009, 0x00000005, 0x00000001},
+    {"MOBS_CH_FLUSH"                        , 0x0000000e, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
 static const vtss_symreg_reggrp_t reggrps_within_MS_EBUF[] = {
     //reggrp name                           , base_addr , repl_cnt  , repl_width, reg list
     {"MXBS"                                 , 0x00000000, 0x00000001, 0x00000017, regs_within_MS_EBUF_MXBS},
-    {"MIBS"                                 , 0x00000017, 0x00000001, 0x0000001f, regs_within_MS_EBUF_MIBS},
-    {"MOBS"                                 , 0x00000036, 0x00000001, 0x0000000d, regs_within_MS_EBUF_MOBS},
+    {"MIBS"                                 , 0x00000017, 0x00000001, 0x00000020, regs_within_MS_EBUF_MIBS},
+    {"MOBS"                                 , 0x00000037, 0x00000001, 0x0000000f, regs_within_MS_EBUF_MOBS},
     {NULL, 0, 0, 0, NULL}
 };
 static const vtss_symreg_reg_t regs_within_MS_ECPHR_TRANSFORM_RECORDS_PAGE0[] = {
@@ -2977,32 +2977,32 @@ static const vtss_symreg_reg_t regs_within_MS_IBUF_MXBS[] = {
 };
 static const vtss_symreg_reg_t regs_within_MS_IBUF_MIBS[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
-    {"MIBS_CH_FIFO_CFG"                     , 0x00000000, 0x00000004, 0x00000001},
-    {"MIBS_ERR"                             , 0x00000004, 0x00000001, 0x00000001},
-    {"MIBS_CH_FIFO_FULL"                    , 0x00000005, 0x00000001, 0x00000001},
-    {"MIBS_MISC"                            , 0x00000007, 0x00000001, 0x00000001},
-    {"MIBS_CH_FLUSH"                        , 0x00000008, 0x00000001, 0x00000001},
-    {"MIBSIN_DMAC_47_16"                    , 0x00000009, 0x00000001, 0x00000001},
-    {"MIBSIN_DMAC_15_0"                     , 0x0000000a, 0x00000001, 0x00000001},
-    {"MIBSOUT_DMAC_47_16"                   , 0x0000000b, 0x00000001, 0x00000001},
-    {"MIBSOUT_DMAC_15_0"                    , 0x0000000c, 0x00000001, 0x00000001},
+    {"MIBS_CH_FIFO_CFG"                     , 0x00000000, 0x00000005, 0x00000001},
+    {"MIBS_ERR"                             , 0x00000005, 0x00000001, 0x00000001},
+    {"MIBS_CH_FIFO_FULL"                    , 0x00000006, 0x00000001, 0x00000001},
+    {"MIBS_MISC"                            , 0x00000008, 0x00000001, 0x00000001},
+    {"MIBS_CH_FLUSH"                        , 0x00000009, 0x00000001, 0x00000001},
+    {"MIBSIN_DMAC_47_16"                    , 0x0000000a, 0x00000001, 0x00000001},
+    {"MIBSIN_DMAC_15_0"                     , 0x0000000b, 0x00000001, 0x00000001},
+    {"MIBSOUT_DMAC_47_16"                   , 0x0000000c, 0x00000001, 0x00000001},
+    {"MIBSOUT_DMAC_15_0"                    , 0x0000000d, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
 static const vtss_symreg_reg_t regs_within_MS_IBUF_MOBS[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
-    {"MOBS_CH_FIFO_CFG"                     , 0x00000000, 0x00000004, 0x00000001},
-    {"MOBS_ERR"                             , 0x00000004, 0x00000001, 0x00000001},
-    {"MOBS_CH_FIFO_FULL"                    , 0x00000005, 0x00000001, 0x00000001},
-    {"MOBS_MISC"                            , 0x00000007, 0x00000001, 0x00000001},
-    {"MOBS_CH_MISC"                         , 0x00000008, 0x00000004, 0x00000001},
-    {"MOBS_CH_FLUSH"                        , 0x0000000c, 0x00000001, 0x00000001},
+    {"MOBS_CH_FIFO_CFG"                     , 0x00000000, 0x00000005, 0x00000001},
+    {"MOBS_ERR"                             , 0x00000005, 0x00000001, 0x00000001},
+    {"MOBS_CH_FIFO_FULL"                    , 0x00000006, 0x00000001, 0x00000001},
+    {"MOBS_MISC"                            , 0x00000008, 0x00000001, 0x00000001},
+    {"MOBS_CH_MISC"                         , 0x00000009, 0x00000005, 0x00000001},
+    {"MOBS_CH_FLUSH"                        , 0x0000000e, 0x00000001, 0x00000001},
     {NULL, 0, 0, 0}
 };
 static const vtss_symreg_reggrp_t reggrps_within_MS_IBUF[] = {
     //reggrp name                           , base_addr , repl_cnt  , repl_width, reg list
     {"MXBS"                                 , 0x00000000, 0x00000001, 0x00000017, regs_within_MS_IBUF_MXBS},
-    {"MIBS"                                 , 0x00000017, 0x00000001, 0x0000000d, regs_within_MS_IBUF_MIBS},
-    {"MOBS"                                 , 0x00000024, 0x00000001, 0x0000000d, regs_within_MS_IBUF_MOBS},
+    {"MIBS"                                 , 0x00000017, 0x00000001, 0x0000000e, regs_within_MS_IBUF_MIBS},
+    {"MOBS"                                 , 0x00000025, 0x00000001, 0x0000000f, regs_within_MS_IBUF_MOBS},
     {NULL, 0, 0, 0, NULL}
 };
 static const vtss_symreg_reg_t regs_within_MS_ICL_TCAM_KEY_MASK_PAGE0[] = {
