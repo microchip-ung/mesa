@@ -2279,7 +2279,7 @@ static vtss_rc la_dsm_calc_calendar(vtss_state_t *vtss_state,
 {
     dev_per_speed_t dev_per_speed[DEV_IDX_CNT] = {}, *d;
     u32             dev, delay, required_bw, speed, idx, cal_idx, active_dev_cnt;
-    u32             cal_len, min_cal_len, bw_per_slot, slots_required;
+    u32             cal_len, min_cal_len, bw_per_slot, slots_required, spread;
     lmu_fmt_buf_t   buf;
     BOOL            interlink_active = FALSE, works;
 
@@ -2379,20 +2379,30 @@ static vtss_rc la_dsm_calc_calendar(vtss_state_t *vtss_state,
                 buf.s);
         }
 
-        for (cal_idx = 0U; cal_idx < cal_len; cal_idx++) {
-            calendar[cal_idx] = TAXI_SLOT_UNUSED;
-        }
-
         // Start by placing the interlink device and its associated unused slots.
+        // First try to place them slots_between_repeats apart. If the delay is
+        // a multiple of slots_between_repeats, an unused slot will hit another
+        // interlink slot, so as a fallback, spread the interlink slots evenly
+        // across the full calendar length instead.
         works = TRUE;
-        if (interlink_active) {
+        for (spread = 0U; spread < (interlink_active ? 2U : 1U); spread++) {
+            for (cal_idx = 0U; cal_idx < cal_len; cal_idx++) {
+                calendar[cal_idx] = TAXI_SLOT_UNUSED;
+            }
+
+            if (!interlink_active) {
+                break;
+            }
+
             // Figure out how many slots the interlink port requires.
             idx = SPEED2IDX(dev_speeds_from_port_map[interlink_dev]);
             d = &dev_per_speed[idx];
 
+            works = TRUE;
             for (slots_required = 0U; slots_required < d->slots_required; slots_required++) {
                 // Space them evenly.
-                cal_idx = slots_required * d->slots_between_repeats;
+                cal_idx = spread == 0U ? slots_required * d->slots_between_repeats
+                                       : (slots_required * cal_len) / d->slots_required;
                 if (la_dsm_cal_idx_set(vtss_state, taxi_bus, calendar, cal_len, cal_idx,
                                        interlink_dev) != VTSS_RC_OK) {
                     works = FALSE;
@@ -2406,6 +2416,10 @@ static vtss_rc la_dsm_calc_calendar(vtss_state_t *vtss_state,
                     works = FALSE;
                     break;
                 }
+            }
+
+            if (works) {
+                break;
             }
         }
 
