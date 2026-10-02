@@ -240,7 +240,7 @@ Following are the arguments of structure `mepa_macsec_port_t`
 
 Following are the arguments of structure `mepa_macsec_secy_conf_t` and its description
 
-[cols="1,1,1", options="header"]
+[cols="1,1", options="header"]
 |===
 | Arguments	           | Description
 | mac_addr	           | Mac address of the Tx SecY (SCI = mac_addr + port_id)
@@ -508,7 +508,7 @@ the value obtained from API to get the actual value. Updating parameters like Re
 
 Following table provides the short description about the each arguments of API `mepa_macsec_rx_sa_set()` or `mepa_macsec_rx_seca_set()`
 
-[cols="1,1,1", options="header"]
+[cols="1,1", options="header"]
 |===
 | Argument           | Description
 | dev                | Port Instance
@@ -563,7 +563,7 @@ This SA is not in use until `mepa_macsec_tx_sa_activate()` is performed.
 
 Following table provides the short description about the each arguments of API `mepa_macsec_tx_sa_set()` or `mepa_macsec_tx_seca_set()`
 
-[cols="1,1,1", options="header"]
+[cols="1,1", options="header"]
 |===
 | Argument           | Description
 | dev                | Port Instance
