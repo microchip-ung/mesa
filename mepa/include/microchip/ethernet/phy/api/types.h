@@ -56,7 +56,8 @@ typedef uint16_t mepa_etype_t;
 
 /** \brief ABP Register Access index */
 typedef enum {
-    MEPA_REGACC_APB_PORT_BASE_ADDR_IDX = 0,
+    MEPA_REGACC_APB_PORT_BASE_ADDR_IDX = 0,     /**< PHY APB offset */
+    MEPA_REGACC_APB_PORT_BASE_ADDR_TC10_PORT,   /**< TC10 port offset */
     MEPA_REGACC_APB_BASE_ADDR_IDX_MAX
 } mepa_regacc_apb_idx_t;
 
