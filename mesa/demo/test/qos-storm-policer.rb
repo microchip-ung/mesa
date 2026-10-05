@@ -25,6 +25,9 @@ NO_STICKY_FAMILIES = [
 ]
 $has_active_sticky = !NO_STICKY_FAMILIES.include?(cap_get("MISC_CHIP_FAMILY"))
 
+STORM_READ_DELAY = 1                  # Wait before each status read during the ongoing storm
+STORM_SECS = 2 * STORM_READ_DELAY + 3 # Covers both reads, plus margin for ef start-up and slow calls on a shared PC
+
 ################################################
 # Test Tables
 ################################################
@@ -173,15 +176,18 @@ def send_frames(type, tx_cnt)
 end
 
 def start_storm_bg(type)
-    cmd = "sudo ef name f1 eth dmac #{dmac_for(type)} smac 00:00:00:00:00:0a data pattern cnt 40 "
+    cmd = "sudo timeout #{STORM_SECS} ef name f1 eth dmac #{dmac_for(type)} smac 00:00:00:00:00:0a data pattern cnt 40 "
     cmd += "tx #{$ts.pc.p[$ig_port]} rep 10000000 name f1"
     $ts.pc.bg("#{type}-storm", cmd)
 end
 
-def stop_storm_bg(pid)
-    $ts.pc.run("sudo pkill -f 'ef name f1' || true")
-    sleep(1)
-    $ts.pc.bg_exitstatus(pid)
+# The storm ends by itself through timeout, since pkill could hit the storm of another DUT sharing the PC
+def wait_storm_bg(pid)
+    (STORM_SECS * 4).times do
+        return if ($ts.pc.bg_exitstatus(pid) != nil)
+        sleep(0.5)
+    end
+    t_e("Storm did not stop within #{STORM_SECS * 2}s")
 end
 
 def basic_storm_policer_disabled_test(cfg)
@@ -285,19 +291,19 @@ def ongoing_storm_test(cfg)
 
     ti_mod("Start a continuous #{type.upcase} storm in the background")
     pid = start_storm_bg(type)
-    sleep(1) # let drops accumulate
+    sleep(STORM_READ_DELAY) # let drops accumulate
 
     ti_mod("Get status during ongoing storm (clears storm, reports storm active)")
     storm = $ts.dut.call("mesa_qos_status_get")["storm"]
     t_e("During storm: expected storm = 1, got #{storm}") if (storm != 1)
 
     ti_mod("Get status 'without clearing': Storm is still ongoing, so bits are set again")
-    sleep(1)
+    sleep(STORM_READ_DELAY)
     storm = $ts.dut.call("mesa_qos_status_get")["storm"]
     t_e("Still-ongoing storm: expected storm = 1, got #{storm}") if (storm != 1)
 
-    ti_mod("Stop the storm")
-    stop_storm_bg(pid)
+    ti_mod("Wait for the storm to end")
+    wait_storm_bg(pid)
 
     ti_mod("Drain residual drops")
     sleep(1)
