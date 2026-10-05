@@ -5,6 +5,7 @@
 ## setup sources
 ##
 set(src_lan8x8x         ../common/src/phy_lib.c
+                        src/lan8x8x_tc10.c
                         src/lan8x8x.c)
 set(inc_mepa            ../../../me/include
                         ../../include

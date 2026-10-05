@@ -6,6 +6,7 @@
 
 #include <phy_lib.h>
 #include "lan8x8x_registers.h"
+#include "lan8x8x_tc10.h"
 
 static inline void LAN8X8X_NSLEEP(uint32_t ns)
 {
@@ -104,6 +105,7 @@ typedef struct {
     mepa_bool_t             ctx_status;
     mepa_cable_diag_result_t cd_res;
     lan8x8x_cd_state_t      cd_state;
+    lan8x8x_tc10_data_t     tc10_cfg;
     mepa_gpio_conf_t        led_conf[4];
 } lan8x8x_data_t;
 

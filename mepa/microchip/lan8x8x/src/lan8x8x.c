@@ -1438,6 +1438,11 @@ static mepa_rc lan8x8x_phy_setup(mepa_device_t *const dev)
         return rc;
     }
 
+    rc = lan8x8x_phy_tc10_set_config(dev, &data->tc10_cfg);
+    if (rc != MEPA_RC_OK) {
+        return rc;
+    }
+
     if (data->conf.speed == MESA_SPEED_AUTO) {
         rc = lan8x8x_pma_baset1_setup_aneg(dev);
         if (rc != MEPA_RC_OK) {
@@ -1695,6 +1700,18 @@ static mepa_rc lan8x8x_fill_probe_data(mepa_driver_t *drv,
     data->led_conf[MEPA_LED2].mode = MEPA_GPIO_MODE_LED_MASTER_SLAVE_MODE;
     data->led_conf[MEPA_LED3].led_num = MEPA_LED3;
     data->led_conf[MEPA_LED3].mode = MEPA_GPIO_MODE_LED_PCS_RX_ERR_STATUS;
+
+    //Default TC10 settings
+    if (IS_LAN932X(dev->drv->id) == ONE) {
+        data->tc10_cfg.com_offset = 0x0U;
+        data->tc10_cfg.port_offset = T1_APB_TC10_PORT_REG;
+    } else {
+        data->tc10_cfg.com_offset = TC10_COM_REG_OFFSET;
+        data->tc10_cfg.port_offset = TC10_PORT_REG_OFFSET;
+    }
+    data->tc10_cfg.sleep_enable = PHY_TRUE;
+    data->tc10_cfg.wakeup_mode = MEPA_TC10_WAKEUP_WUP_WAKEIN_ENABLE;
+    data->tc10_cfg.wakeup_fwd_mode = MEPA_TC10_WAKEUP_FWD_WUP_WAKEOUT_ENABLE;
 
     //Cable diag data reset
     data->cd_res.link = PHY_LINKDOWN;
@@ -3277,6 +3294,7 @@ static void fill_driver_info(uint32_t id, uint32_t mask, mepa_driver_t *drv_inst
     drv_inst->mepa_driver_cable_diag_start_async = &lan8x8x_cable_diag_start_async;
     drv_inst->mepa_driver_cable_diag_stop_async  = &lan8x8x_cable_diag_stop_async;
     drv_inst->mepa_driver_cable_diag_poll        = &lan8x8x_cable_diag_poll;
+    drv_inst->mepa_tc10                          = &lan8x8x_tc10_drivers;
 }
 
 #ifdef MEPA_HAS_LAN8X8X_INTPHY
@@ -3304,6 +3322,7 @@ static void fill_int_driver_info(uint32_t id, uint32_t mask, mepa_driver_t *drv_
     drv_inst->mepa_driver_event_enable_set   = &lan8x8x_event_enable_set;
     drv_inst->mepa_driver_event_enable_get   = &lan8x8x_event_enable_get;
     drv_inst->mepa_driver_event_poll         = &lan8x8x_event_status_poll;
+    drv_inst->mepa_tc10                      = &lan8x8x_tc10_drivers;
 }
 #endif
 

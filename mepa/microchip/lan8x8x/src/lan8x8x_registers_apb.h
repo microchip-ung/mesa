@@ -53,4 +53,13 @@
 
 #define T1_APB_AUTONEG_STATUS                   (uint16_t)(0x1C01U)
 
+#define T1_APB_TC10_PORT_REG                    (uint16_t)(0x1AU)
+
+#define T1_APB_TC10_WKP_PORT_CTL0               (uint16_t)(0x0000U)
+#define TC10_APB_PORT_CTL0_SLEEP_AUTO_ABORT     BIT(5)
+#define TC10_APB_PORT_CTL0_WUP_AUTO_FWD_EN      BIT(2)
+
+#define T1_APB_TC10_WKP_PORT_CTL3               (uint16_t)(0x0003U)
+#define T1_APB_TC10_WKP_PORT_INT_STS            (uint16_t)(0x0005U)
+
 #endif //PHY_DEFINES_APB_H
