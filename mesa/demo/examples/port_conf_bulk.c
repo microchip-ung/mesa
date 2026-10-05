@@ -33,8 +33,7 @@ static int port_bulk_init(int argc, const char *argv[])
     for (port_no = port_from; port_no <= port_to; port_no++) {
         RC(mesa_port_conf_get(NULL, port_no, &conf));
         store[port_no] = conf;
-        conf.speed = MESA_SPEED_100M;
-        conf.if_type = MESA_PORT_INTERFACE_100FX;
+        conf.max_frame_length++;
         (void)mesa_port_conf_set(NULL, port_no, &conf);
     }
 
