@@ -21,7 +21,7 @@ static mepa_rc lan8x8x_tc10_reg_wr(mepa_device_t *const dev,
 
     if ((IS_LAN932X(dev->drv->id) == ONE) &&
         (apb_idx < MEPA_REGACC_APB_BASE_ADDR_IDX_MAX)) {
-        rc = phy_apb_reg_wr(dev, apb_idx, apb_offset, value);
+        rc = phy_apb_reg_wr(dev, apb_idx, APB_BYTE_OFST(apb_offset), value);
     } else {
         rc = phy_mmd_reg_wr(dev, mmd, mmd_offset, (uint16_t)value);
     }
@@ -40,7 +40,7 @@ static mepa_rc lan8x8x_tc10_reg_rd(mepa_device_t *const dev,
 
     if ((IS_LAN932X(dev->drv->id) == ONE) &&
         (apb_idx < MEPA_REGACC_APB_BASE_ADDR_IDX_MAX)) {
-        rc = phy_apb_reg_rd(dev, apb_idx, apb_offset, value);
+        rc = phy_apb_reg_rd(dev, apb_idx, APB_BYTE_OFST(apb_offset), value);
     } else {
         uint16_t val = 0;
 

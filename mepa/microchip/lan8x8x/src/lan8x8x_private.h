@@ -57,6 +57,11 @@ static inline uint8_t IS_LAN932X(uint32_t id)
 {
     return (IS_LAN878X_I(id) | IS_LAN888X_I(id));
 }
+
+/* The APB register defines are 32-bit word offsets while the APB callouts
+ * take byte offsets */
+#define APB_BYTE_OFST(x) ((uint32_t)(x) * 4U)
+
 #define PHY_LINKUP                  (PHY_TRUE)
 #define PHY_LINKDOWN                (PHY_FALSE)
 
