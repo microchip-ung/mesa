@@ -235,7 +235,7 @@ static int ot_run(int argc, const char *argv[])
             (cycle_frames * 60 * frame_tx_time_nano) / 100; // number of nano for each interval
         cycle_time = time_interval_0 + time_interval_4 + time_interval_7; // GCL cycle time
 
-        gcl = malloc(gce_count);
+        gcl = malloc(gce_count * sizeof(*gcl));
         if (gcl == NULL) {
             cli_printf("GCL malloc failed\n");
             return 0;
