@@ -36,6 +36,9 @@
 #define T1_APB_1G_TOP_CTRL_CONFIG              (uint16_t)(T1_APB_1G_TOP_CTRL + 0x1U)
 #define T1_APB_1G_TOP_CTRL_TC10_EN_SLEEP_CAP   (uint16_t)(T1_APB_1G_TOP_CTRL + 0xAU)
 
+#define T1_APB_CD_CFG                          (uint16_t)(T1_APB_1G_TOP_CTRL + 0x18U)
+#define T1_APB_100T1_CABLE_DIAG                (uint16_t)(T1_APB_1G_TOP_CTRL + 0xCU)
+
 #define T1_APB_1G_IEEE_PCS                     (uint16_t)(0x800U)
 #define T1_APB_1G_E100T1_PCS                   (uint16_t)(0xC00U)
 

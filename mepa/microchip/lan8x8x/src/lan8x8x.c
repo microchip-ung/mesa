@@ -2865,7 +2865,7 @@ static mepa_rc lan8x8x_cable_test_report(mepa_device_t *dev,
 
     if ((status == LAN8X8X_CBL_OPEN) ||
         (status == LAN8X8X_CBL_SHORT)) {
-        if (IS_LAN888X(dev->drv->id) == ONE) {
+        if ((IS_LAN888X(dev->drv->id) == ONE) || (IS_LAN888X_I(dev->drv->id) == ONE)) {
             location = LAN888X_CD_LOC(cd_sts);
             res->length[LAN8X8X_PAIR_0] = lan888x_cd_len(location);
         } else {
@@ -2886,8 +2886,9 @@ static mepa_rc lan8x8x_cable_diag_async(mepa_device_t *dev)
     if ((data->init_done) && (data->conf.admin.enable)) {
         data->cd_res.status[LAN8X8X_PAIR_0] = MESA_VERIPHY_STATUS_ABNORM;
 
-        if (IS_LAN878X(dev->drv->id) == ONE) {
-            return phy_mmd_reg_mod32(dev, MDIO_MMD_PMAPMD, LAN878X_CD_CFG,
+        if ((IS_LAN878X(dev->drv->id) == ONE) || (IS_LAN878X_I(dev->drv->id) == ONE)) {
+            return lan8x8x_reg_mod32(dev, data->apb_idx, T1_APB_100T1_CABLE_DIAG,
+                                     MDIO_MMD_PMAPMD, LAN878X_CD_CFG,
                                      LAN878X_CD_EN, LAN878X_CD_EN);
         }
 
@@ -2897,13 +2898,15 @@ static mepa_rc lan8x8x_cable_diag_async(mepa_device_t *dev)
         }
 
         // DUT to master mode
-        rc = phy_mmd_reg_wr(dev, MDIO_MMD_PMAPMD, MDIO_PMA_PMD_BT1_CTRL,
+        rc = lan8x8x_reg_wr(dev, data->apb_idx, T1_APB_1G_IEEE_PMA_PMD_BT1_CTRL,
+                            MDIO_MMD_PMAPMD, MDIO_PMA_PMD_BT1_CTRL,
                             MDIO_PMA_PMD_BT1_CTRL_CFG_MST);
         if (rc != MEPA_RC_OK) {
             return rc;
         }
 
-        rc = phy_mmd_reg_wr32(dev, MDIO_MMD_PMAPMD, T1_1G_TOP_CTRL_CONFIG,
+        rc = lan8x8x_reg_wr32(dev, data->apb_idx, T1_APB_1G_TOP_CTRL_CONFIG,
+                              MDIO_MMD_PMAPMD, T1_1G_TOP_CTRL_CONFIG,
                               T1_1G_TOP_CTRL_CONFIG_DONE);
         if (rc != MEPA_RC_OK) {
             return rc;
@@ -2912,7 +2915,8 @@ static mepa_rc lan8x8x_cable_diag_async(mepa_device_t *dev)
         LAN8X8X_NSLEEP(10000U);
 
         // Enable CD
-        rc = phy_mmd_reg_mod32(dev, MDIO_MMD_PMAPMD, LAN8X8X_CD_STS,
+        rc = lan8x8x_reg_mod32(dev, data->apb_idx, T1_APB_CD_CFG,
+                               MDIO_MMD_PMAPMD, LAN8X8X_CD_STS,
                                LAN888X_CD_ACTIVE, LAN888X_CD_ENABLE);
         if (rc != MEPA_RC_OK) {
             return rc;
@@ -2929,11 +2933,13 @@ static mepa_rc lan8x8x_cable_diag_poll_int(mepa_device_t *dev)
     mepa_bool_t done;
     mepa_rc rc;
 
-    if (IS_LAN878X(dev->drv->id) == ONE) {
-        rc = phy_mmd_reg_rd32(dev, MDIO_MMD_PMAPMD, LAN878X_CD_CFG, &cd_sts);
+    if ((IS_LAN878X(dev->drv->id) == ONE) || (IS_LAN878X_I(dev->drv->id) == ONE)) {
+        rc = lan8x8x_reg_rd32(dev, data->apb_idx, T1_APB_100T1_CABLE_DIAG,
+                              MDIO_MMD_PMAPMD, LAN878X_CD_CFG, &cd_sts);
         done = ((cd_sts & LAN878X_CD_DONE) == LAN878X_CD_DONE);
     } else {
-        rc = phy_mmd_reg_rd32(dev, MDIO_MMD_PMAPMD, LAN8X8X_CD_STS, &cd_sts);
+        rc = lan8x8x_reg_rd32(dev, data->apb_idx, T1_APB_CD_CFG,
+                              MDIO_MMD_PMAPMD, LAN8X8X_CD_STS, &cd_sts);
         done = LAN8X8X_CD_TEST_DONE(cd_sts);
     }
 
@@ -2945,19 +2951,22 @@ static mepa_rc lan8x8x_cable_diag_poll_int(mepa_device_t *dev)
         return MEPA_RC_INCOMPLETE;
     }
 
-    if (IS_LAN878X(dev->drv->id) == ONE) {
-        rc = phy_mmd_reg_rd32(dev, MDIO_MMD_PMAPMD, LAN8X8X_CD_STS, &cd_sts);
+    if ((IS_LAN878X(dev->drv->id) == ONE) || (IS_LAN878X_I(dev->drv->id) == ONE)) {
+        rc = lan8x8x_reg_rd32(dev, data->apb_idx, T1_APB_CD_CFG,
+                              MDIO_MMD_PMAPMD, LAN8X8X_CD_STS, &cd_sts);
         if (rc != MEPA_RC_OK) {
             return rc;
         }
     }
 
     // Stop cable diag
-    if (IS_LAN878X(dev->drv->id) == ONE) {
-        (void) phy_mmd_reg_mod32(dev, MDIO_MMD_PMAPMD, LAN878X_CD_CFG,
+    if ((IS_LAN878X(dev->drv->id) == ONE) || (IS_LAN878X_I(dev->drv->id) == ONE)) {
+        (void) lan8x8x_reg_mod32(dev, data->apb_idx, T1_APB_100T1_CABLE_DIAG,
+                                 MDIO_MMD_PMAPMD, LAN878X_CD_CFG,
                                  LAN878X_CD_DIS, LAN878X_CD_DIS);
     } else {
-        (void) phy_mmd_reg_mod32(dev, MDIO_MMD_PMAPMD, LAN8X8X_CD_STS,
+        (void) lan8x8x_reg_mod32(dev, data->apb_idx, T1_APB_CD_CFG,
+                                 MDIO_MMD_PMAPMD, LAN8X8X_CD_STS,
                                  LAN888X_CD_ACTIVE, LAN888X_CD_DISABLE);
     }
 
@@ -2979,26 +2988,30 @@ static mepa_rc lan8x8x_phy_cable_diag_start(mepa_device_t *dev)
 
         res->status[0] = MESA_VERIPHY_STATUS_ABNORM;
 
-        if (IS_LAN878X(dev->drv->id) == ONE) {
-            rc = phy_mmd_reg_mod32(dev, MDIO_MMD_PMAPMD, LAN878X_CD_CFG,
+        if ((IS_LAN878X(dev->drv->id) == ONE) || (IS_LAN878X_I(dev->drv->id) == ONE)) {
+            rc = lan8x8x_reg_mod32(dev, data->apb_idx, T1_APB_100T1_CABLE_DIAG,
+                                   MDIO_MMD_PMAPMD, LAN878X_CD_CFG,
                                    LAN878X_CD_EN, LAN878X_CD_EN);
             if (rc != MEPA_RC_OK) {
                 return rc;
             }
 
-            rc = phy_mmd_reg_poll32(dev, MDIO_MMD_PMAPMD, LAN878X_CD_CFG,
+            rc = lan8x8x_reg_poll32(dev, data->apb_idx, T1_APB_100T1_CABLE_DIAG,
+                                    MDIO_MMD_PMAPMD, LAN878X_CD_CFG,
                                     LAN878X_CD_DONE, LAN878X_CD_DONE,
                                     1U, 4000U, &cd_sts);
             if (rc != MEPA_RC_OK) {
                 return rc;
             }
 
-            rc = phy_mmd_reg_rd32(dev, MDIO_MMD_PMAPMD, LAN8X8X_CD_STS, &cd_sts);
+            rc = lan8x8x_reg_rd32(dev, data->apb_idx, T1_APB_CD_CFG,
+                                  MDIO_MMD_PMAPMD, LAN8X8X_CD_STS, &cd_sts);
             if (rc != MEPA_RC_OK) {
                 return rc;
             }
 
-            rc = phy_mmd_reg_mod32(dev, MDIO_MMD_PMAPMD, LAN878X_CD_CFG,
+            rc = lan8x8x_reg_mod32(dev, data->apb_idx, T1_APB_100T1_CABLE_DIAG,
+                                   MDIO_MMD_PMAPMD, LAN878X_CD_CFG,
                                    LAN878X_CD_DIS, LAN878X_CD_DIS);
             if (rc != MEPA_RC_OK) {
                 return rc;
@@ -3011,14 +3024,16 @@ static mepa_rc lan8x8x_phy_cable_diag_start(mepa_device_t *dev)
             }
 
             // DUT to master mode
-            rc = phy_mmd_reg_wr(dev, MDIO_MMD_PMAPMD, MDIO_PMA_PMD_BT1_CTRL,
+            rc = lan8x8x_reg_wr(dev, data->apb_idx, T1_APB_1G_IEEE_PMA_PMD_BT1_CTRL,
+                                MDIO_MMD_PMAPMD, MDIO_PMA_PMD_BT1_CTRL,
                                 MDIO_PMA_PMD_BT1_CTRL_CFG_MST);
             if (rc != MEPA_RC_OK) {
                 return rc;
             }
 
             // Config done set
-            rc = phy_mmd_reg_wr32(dev, MDIO_MMD_PMAPMD, T1_1G_TOP_CTRL_CONFIG,
+            rc = lan8x8x_reg_wr32(dev, data->apb_idx, T1_APB_1G_TOP_CTRL_CONFIG,
+                                  MDIO_MMD_PMAPMD, T1_1G_TOP_CTRL_CONFIG,
                                   T1_1G_TOP_CTRL_CONFIG_DONE);
             if (rc != MEPA_RC_OK) {
                 return rc;
@@ -3027,14 +3042,16 @@ static mepa_rc lan8x8x_phy_cable_diag_start(mepa_device_t *dev)
             LAN8X8X_NSLEEP(10000U);
 
             // Enable CD
-            rc = phy_mmd_reg_mod32(dev, MDIO_MMD_PMAPMD, LAN8X8X_CD_STS,
+            rc = lan8x8x_reg_mod32(dev, data->apb_idx, T1_APB_CD_CFG,
+                                   MDIO_MMD_PMAPMD, LAN8X8X_CD_STS,
                                    LAN888X_CD_ACTIVE, LAN888X_CD_ENABLE);
             if (rc != MEPA_RC_OK) {
                 return rc;
             }
 
             // Poll until the TDR test is no longer active (test done)
-            rc = phy_mmd_reg_poll32(dev, MDIO_MMD_PMAPMD, LAN8X8X_CD_STS,
+            rc = lan8x8x_reg_poll32(dev, data->apb_idx, T1_APB_CD_CFG,
+                                    MDIO_MMD_PMAPMD, LAN8X8X_CD_STS,
                                     (LAN8X8X_TST_ACTIVE << 4), LAN8X8X_CD_STS_MASK,
                                     0U, 4000U, &cd_sts);
             if (rc != MEPA_RC_OK) {
@@ -3042,7 +3059,8 @@ static mepa_rc lan8x8x_phy_cable_diag_start(mepa_device_t *dev)
             }
 
             //Stop cable diag
-            rc = phy_mmd_reg_mod32(dev, MDIO_MMD_PMAPMD, LAN8X8X_CD_STS,
+            rc = lan8x8x_reg_mod32(dev, data->apb_idx, T1_APB_CD_CFG,
+                                   MDIO_MMD_PMAPMD, LAN8X8X_CD_STS,
                                    LAN888X_CD_ACTIVE, LAN888X_CD_DISABLE);
             if (rc != MEPA_RC_OK) {
                 return rc;
@@ -3183,11 +3201,13 @@ static mepa_rc lan8x8x_cable_diag_stop_async(mepa_device_t *dev)
             rc = MEPA_RC_OK;
         } else {
             // Stop cable diagnostic test
-            if (IS_LAN878X(dev->drv->id) == ONE) {
-                rc = phy_mmd_reg_mod32(dev, MDIO_MMD_PMAPMD, LAN878X_CD_CFG,
+            if ((IS_LAN878X(dev->drv->id) == ONE) || (IS_LAN878X_I(dev->drv->id) == ONE)) {
+                rc = lan8x8x_reg_mod32(dev, data->apb_idx, T1_APB_100T1_CABLE_DIAG,
+                                       MDIO_MMD_PMAPMD, LAN878X_CD_CFG,
                                        LAN878X_CD_DIS, LAN878X_CD_DIS);
             } else {
-                rc = phy_mmd_reg_mod32(dev, MDIO_MMD_PMAPMD, LAN8X8X_CD_STS,
+                rc = lan8x8x_reg_mod32(dev, data->apb_idx, T1_APB_CD_CFG,
+                                       MDIO_MMD_PMAPMD, LAN8X8X_CD_STS,
                                        LAN888X_CD_ACTIVE, LAN888X_CD_DISABLE);
             }
 
@@ -3323,6 +3343,11 @@ static void fill_int_driver_info(uint32_t id, uint32_t mask, mepa_driver_t *drv_
     drv_inst->mepa_driver_event_enable_get   = &lan8x8x_event_enable_get;
     drv_inst->mepa_driver_event_poll         = &lan8x8x_event_status_poll;
     drv_inst->mepa_tc10                      = &lan8x8x_tc10_drivers;
+    drv_inst->mepa_driver_cable_diag_start       = &lan8x8x_cable_diag_start;
+    drv_inst->mepa_driver_cable_diag_get         = &lan8x8x_cable_diag_get;
+    drv_inst->mepa_driver_cable_diag_start_async = &lan8x8x_cable_diag_start_async;
+    drv_inst->mepa_driver_cable_diag_stop_async  = &lan8x8x_cable_diag_stop_async;
+    drv_inst->mepa_driver_cable_diag_poll        = &lan8x8x_cable_diag_poll;
 }
 #endif
 
