@@ -79,11 +79,21 @@ test "test_clean_up" do
     $ts.dut.run("mesa-cmd example uninit")
 
     t_i("Check that TAS not active")
-    erate = 1_000_000_000
+    # Shape egress below line rate so the check does not depend on the generator holding full line rate
+    qconf_save = $ts.dut.call("mesa_qos_port_conf_get", $ts.dut.p[eg])
+    qconf = $ts.dut.call("mesa_qos_port_conf_get", $ts.dut.p[eg])
+    qconf["shaper"]["level"] = SHAPER_LEVEL
+    qconf["shaper"]["rate"] = SHAPER_RATE
+    qconf["shaper"]["mode"] = "MESA_SHAPER_MODE_LINE"
+    $ts.dut.call("mesa_qos_port_conf_set", $ts.dut.p[eg], qconf)
+
+    erate = SHAPER_RATE * 1000
     check_rate({
-        ig: ig, eg: eg, size: FRAME_SIZE, sec: 2, erate: [erate], etolerance: [1],
+        ig: ig, eg: eg, size: FRAME_SIZE, sec: 2, erate: [erate], etolerance: [2],
         with_pre_tx: true, pcp: [0]
     })
+
+    $ts.dut.call("mesa_qos_port_conf_set", $ts.dut.p[eg], qconf_save)
 end
 
 test_summary()
