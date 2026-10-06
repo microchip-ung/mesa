@@ -576,7 +576,7 @@ mesa_rc meba_poe_laguna_pcb8398_system_initialize(meba_inst_t             inst,
         T_I(inst, "poe firmware type default=%d", poe_default_parameters.eMeba_poe_firmware_type);
     }
 
-    set_laguna_default_parameters(tPoe_init_params->eMeba_poe_firmware_type);
+    set_laguna_default_parameters(poe_default_parameters.eMeba_poe_firmware_type);
 
     // overide tMeba_poe_init_params params if using H file parameters
     // overide meba power supply by appl init_params

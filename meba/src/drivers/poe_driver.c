@@ -2040,9 +2040,6 @@ static mesa_rc meba_poe_ctrl_pd_save_command(const meba_poe_ctrl_inst_t *const i
                                    DUMMY_BYTE,  DUMMY_BYTE,    DUMMY_BYTE, DUMMY_BYTE,
                                    DUMMY_BYTE,  DUMMY_BYTE,    DUMMY_BYTE};
 
-    if (inst->capabilities & MEBA_POE_CTRL_EMBEDDED) {
-        return MESA_RC_OK;
-    }
     char *fname = "SAVE COMMAND";
     MESA_RC(pd_tx_rx(inst, __FUNCTION__, __LINE__, buf, fname));
 
@@ -5361,8 +5358,11 @@ mesa_rc meba_poe_ctrl_pd_gen7_do_detection(const meba_poe_ctrl_inst_t *const ins
     poe_driver_private_t *private_data = (poe_driver_private_t *)(inst->private_data);
 
     // check for emerging system status
-    mesa_rc rc = get_15_bytes_comm_protocol_reply(inst, buf_rx, 255, &ePOE_BOOL_Is_system_status,
-                                                  &tBT_System_Status);
+    mesa_rc rc = MESA_RC_ERROR;
+    if (!(inst->capabilities & MEBA_POE_CTRL_EMBEDDED)) {
+        rc = get_15_bytes_comm_protocol_reply(inst, buf_rx, 255, &ePOE_BOOL_Is_system_status,
+                                              &tBT_System_Status);
+    }
 
     DEBUG(inst, MEBA_TRACE_LVL_INFO,
           "POE_BOOL_Is_system_status=%d ,Telemetry_gen7_bt_Boot_Up_Error=%d ,rc=%d",
@@ -7405,7 +7405,9 @@ mesa_rc meba_poe_ctrl_pd_bt_port_cfg_set(const meba_poe_ctrl_inst_t *const inst,
     if (!port_cfg->bInit) {
         // read parameters from PoE
         MESA_RC(meba_poe_pd_bt_get_BT_port_parameters(inst, handle, port_cfg_POEMCU));
+        uint8_t cable_length = port_cfg->cable_length;
         *port_cfg = *port_cfg_POEMCU;
+        port_cfg->cable_length = cable_length;
         port_cfg->bInit = TRUE;
     }
 
@@ -7420,7 +7422,7 @@ mesa_rc meba_poe_ctrl_pd_bt_port_cfg_set(const meba_poe_ctrl_inst_t *const inst,
                   "driver updating cable_length on CH=%d changed from %d to %d", handle,
                   port_cfg->cable_length, req_port_cfg->cable_length);
         else
-            DEBUG(inst, MEBA_TRACE_LVL_INFO, "driver cable_length on CH=%d is %d", handle,
+            DEBUG(inst, MEBA_TRACE_LVL_DEBUG, "driver cable_length on CH=%d is %d", handle,
                   req_port_cfg->cable_length);
 
         port_cfg->cable_length = req_port_cfg->cable_length;
@@ -8126,7 +8128,9 @@ mesa_rc meba_poe_ctrl_pd_bt_port_status_get(const meba_poe_ctrl_inst_t *const in
         (current_port_status->port_status.meba_poe_ieee_port_state !=
          MEBA_POE_IEEE_PORT_STATE_SEARCHING) &&
         (current_port_status->port_status.poe_internal_port_status !=
-         BT_0x25_OFF_Improper_Cap_Det_results_or_Det_val_indicating_short)) {
+         BT_0x25_OFF_Improper_Cap_Det_results_or_Det_val_indicating_short) &&
+        (current_port_status->port_status.poe_internal_port_status !=
+         BT_0xA7_OFF_Connection_Check_error)) {
         has_event = TRUE;
         DEBUG(inst, MEBA_TRACE_LVL_INFO,
               "%s port= %d, not in steady IEEE status, poe ieee port state=%s, poe internal status=%s",
