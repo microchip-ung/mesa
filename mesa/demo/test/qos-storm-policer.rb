@@ -176,18 +176,21 @@ def send_frames(type, tx_cnt)
 end
 
 def start_storm_bg(type)
+    lock = rate_lock_acquire()
+    return nil if (lock == nil)
     cmd = "sudo timeout #{STORM_SECS} ef name f1 eth dmac #{dmac_for(type)} smac 00:00:00:00:00:0a data pattern cnt 40 "
     cmd += "tx #{$ts.pc.p[$ig_port]} rep 10000000 name f1"
-    $ts.pc.bg("#{type}-storm", cmd)
+    return {:pid => $ts.pc.bg("#{type}-storm", cmd), :lock => lock}
 end
 
 # The storm ends by itself through timeout, since pkill could hit the storm of another DUT sharing the PC
-def wait_storm_bg(pid)
+def wait_storm_bg(storm_job)
     (STORM_SECS * 4).times do
-        return if ($ts.pc.bg_exitstatus(pid) != nil)
+        return if ($ts.pc.bg_exitstatus(storm_job[:pid]) != nil)
         sleep(0.5)
     end
     t_e("Storm did not stop within #{STORM_SECS * 2}s")
+ensure rate_lock_release(storm_job[:lock]) # Release the rate lock on every exit
 end
 
 def basic_storm_policer_disabled_test(cfg)
@@ -290,20 +293,23 @@ def ongoing_storm_test(cfg)
     $ts.dut.call("mesa_qos_status_get")
 
     ti_mod("Start a continuous #{type.upcase} storm in the background")
-    pid = start_storm_bg(type)
-    sleep(STORM_READ_DELAY) # let drops accumulate
+    storm_job = start_storm_bg(type)
+    return if (storm_job == nil)
+    begin
+        sleep(STORM_READ_DELAY) # let drops accumulate
 
-    ti_mod("Get status during ongoing storm (clears storm, reports storm active)")
-    storm = $ts.dut.call("mesa_qos_status_get")["storm"]
-    t_e("During storm: expected storm = 1, got #{storm}") if (storm != 1)
+        ti_mod("Get status during ongoing storm (clears storm, reports storm active)")
+        storm = $ts.dut.call("mesa_qos_status_get")["storm"]
+        t_e("During storm: expected storm = 1, got #{storm}") if (storm != 1)
 
-    ti_mod("Get status 'without clearing': Storm is still ongoing, so bits are set again")
-    sleep(STORM_READ_DELAY)
-    storm = $ts.dut.call("mesa_qos_status_get")["storm"]
-    t_e("Still-ongoing storm: expected storm = 1, got #{storm}") if (storm != 1)
-
-    ti_mod("Wait for the storm to end")
-    wait_storm_bg(pid)
+        ti_mod("Get status 'without clearing': Storm is still ongoing, so bits are set again")
+        sleep(STORM_READ_DELAY)
+        storm = $ts.dut.call("mesa_qos_status_get")["storm"]
+        t_e("Still-ongoing storm: expected storm = 1, got #{storm}") if (storm != 1)
+    ensure
+        ti_mod("Wait for the storm to end")
+        wait_storm_bg(storm_job)
+    end
 
     ti_mod("Drain residual drops")
     sleep(1)
