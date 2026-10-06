@@ -532,6 +532,8 @@ static mesa_rc board_conf_get(const char *tag, char *buf, size_t bufsize, size_t
         len = snprintf(buf, bufsize, "%u", type);
     } else if (strcmp(tag, "pcb_var") == 0 && board_port_cnt < 1000) {
         len = snprintf(buf, bufsize, "%u", board_port_cnt);
+    } else if (strcmp(tag, "lan932x_board") == 0 && get_uboot_env(tag, buf, bufsize)) {
+        len = strlen(buf);
     }
 
     if (len) {

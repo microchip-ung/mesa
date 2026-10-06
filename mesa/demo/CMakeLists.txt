@@ -401,7 +401,7 @@ elseif(CMAKE_SYSTEM_PROCESSOR STREQUAL "armv7l")
     IMG_TARGET(NAME armv7_vsc7558TSN_lan966x      TYPE fit     APP app_vsc7558TSN      MACHINE lan966x)
     IMG_TARGET(NAME armv7_lan932x                 TYPE fit     APP app_lan932x         MACHINE lan932x_on_lan966x)
     IMG_TARGET(NAME armv7_lan932x_fpga            TYPE fit     APP app_lan932x_fpga    MACHINE lan932x_on_lan966x)
-    IMG_TARGET(NAME armv7_lan932x_overlay         TYPE tar.gz  APP app_lan932x_fpga    MACHINE lan932x_on_lan966x)
+    IMG_TARGET(NAME armv7_lan932x_overlay         TYPE tar.gz  APP app_lan932x         MACHINE lan932x_on_lan966x)
 
 endif()
 
