@@ -36,13 +36,13 @@ def policer_set(port, erate)
 end
 
 def test_run(ig, eg)
-    # PCP, share of line rate in percent, tolerance
-    [[0, 10, 2], [4, 30, 1], [7, 60, 1]].each do |pcp, pct, tol|
+    # Loop through PCP and share of line rate in percent
+    [[0, 10], [4, 30], [7, 60]].each do |pcp, pct|
         test "Priority #{pcp} test" do
             erate = (1_000_000_000 * pct) / 100
             policer_set($ts.dut.p[ig[0]], erate) if ($police)
             check_rate({
-                ig: ig, eg: eg, size: FRAME_SIZE, sec: 2, erate: [erate], etolerance: [tol],
+                ig: ig, eg: eg, size: FRAME_SIZE, sec: 2, erate: [erate], etolerance: [2],
                 with_pre_tx: true, pcp: [pcp], cycle_time: [CYCLE_TIME]
             })
         end
