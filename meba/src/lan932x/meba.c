@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 #include <unistd.h>
 
 #include <microchip/ethernet/board/api.h>
@@ -24,6 +25,15 @@ typedef struct {
 // The PCB type
 typedef enum {
     BOARD_TYPE_LAN932X_FPGA,
+    BOARD_TYPE_LAN932X_SVB_SETUP1,
+    BOARD_TYPE_LAN932X_SVB_SETUP2,
+    BOARD_TYPE_LAN932X_SVB_SETUP3,
+    BOARD_TYPE_LAN932X_SVB_SETUP4,
+    BOARD_TYPE_LAN932X_SVB_SETUP5,
+    BOARD_TYPE_LAN932X_SVB_SETUP6,
+    BOARD_TYPE_LAN932X_EVB_NCS26017, // Traktor
+    BOARD_TYPE_LAN932X_EVB_NCS26004,
+    BOARD_TYPE_LAN932X_EVB_NCS26003,
 } board_type_t;
 
 typedef struct meba_board_state {
@@ -43,26 +53,199 @@ typedef struct {
     mesa_internal_bw_t     max_bw;
     uint8_t                sgpio_port;
     uint8_t                i2c_port;
+    uint32_t               apb_offsets[MEPA_REGACC_APB_BASE_ADDR_IDX_MAX];
+    mesa_port_pin_mux_t    pin_mux; // Pad group, if the port has more than one
 } port_map_t;
 
 static port_map_t *meba_port_map = NULL;
 
+#define LAN932X_CAP_10G_FDX                                                                        \
+    (MEBA_PORT_CAP_10G_FDX | MEBA_PORT_CAP_5G_FDX | MEBA_PORT_CAP_SFP_2_5G |                       \
+     MEBA_PORT_CAP_FLOW_CTRL | MEBA_PORT_CAP_SD_ENABLE | MEBA_PORT_CAP_SFP_DETECT |                \
+     MEBA_PORT_CAP_SFP_ONLY)
+
+#define LAN932x_CAP_100M                                                                           \
+    (MEBA_PORT_CAP_AUTONEG | MEBA_PORT_CAP_100M_FDX | MEBA_PORT_CAP_10M_FDX |                      \
+     MEBA_PORT_CAP_10M_HDX | MEBA_PORT_CAP_100M_HDX | MEBA_PORT_CAP_FLOW_CTRL |                    \
+     MEBA_PORT_CAP_COPPER)
+
+// Internal 100/1000BASE-T1 PHY (Etna): full duplex only, no flow control
+#define LAN932x_CAP_ETNA                                                                           \
+    (MEBA_PORT_CAP_AUTONEG | MEBA_PORT_CAP_1G_FDX | MEBA_PORT_CAP_100M_FDX | MEBA_PORT_CAP_COPPER)
+
+// Etna limited to 100BASE-T1 (PHY2/3 on LAN93220, PHY3 on LAN93221)
+#define LAN932x_CAP_ETNA_100M                                                                      \
+    (MEBA_PORT_CAP_AUTONEG | MEBA_PORT_CAP_100M_FDX | MEBA_PORT_CAP_COPPER)
+
+// Internal 100BASE-T1 PHY (Gramos): full duplex only, no flow control
+#define LAN932x_CAP_GRAMOS (MEBA_PORT_CAP_AUTONEG | MEBA_PORT_CAP_100M_FDX | MEBA_PORT_CAP_COPPER)
+
+#define LAN932x_CAP_10M                                                                            \
+    (MEBA_PORT_CAP_AUTONEG | MEBA_PORT_CAP_10M_FDX | MEBA_PORT_CAP_10M_HDX |                       \
+     MEBA_PORT_CAP_FLOW_CTRL | MEBA_PORT_CAP_COPPER)
+
+/* clang-format off */
 static port_map_t port_table_fpga[] = {
     {0, MESA_MIIM_CONTROLLER_0, 7,  MESA_PORT_INTERFACE_QSGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER,
-     MESA_BW_1G, 0, 0},
+     MESA_BW_1G, 0, 0, {0}},
     {1, MESA_MIIM_CONTROLLER_0, 8,  MESA_PORT_INTERFACE_QSGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER,
-     MESA_BW_1G, 0, 0},
+     MESA_BW_1G, 0, 0, {0}},
     {2, MESA_MIIM_CONTROLLER_0, 9,  MESA_PORT_INTERFACE_QSGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER,
-     MESA_BW_1G, 0, 0},
+     MESA_BW_1G, 0, 0, {0}},
     {3, MESA_MIIM_CONTROLLER_0, 10, MESA_PORT_INTERFACE_QSGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER,
-     MESA_BW_1G, 0, 0},
+     MESA_BW_1G, 0, 0, {0}},
 };
+
+static port_map_t port_table_svb_setup1[] = {
+    {0,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_SFI, LAN932X_CAP_10G_FDX, MESA_BW_10G, 0, 0, {0}},
+    {4,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_SFI, LAN932X_CAP_10G_FDX, MESA_BW_10G, 4, 0, {0}},
+
+    {8,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA, MESA_BW_1G, 0, 0, {0x02020000, 0x020e0000}}, // PHY0
+    {9,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA, MESA_BW_1G, 0, 0, {0x02030000, 0x020e0030}}, // PHY1
+    {10, MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA, MESA_BW_1G, 0, 0, {0x02040000, 0x020e0060}}, // PHY2
+
+    {12, MESA_MIIM_CONTROLLER_1,   29, MESA_PORT_INTERFACE_RGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER, MESA_BW_1G, 0, 0, {0}},
+    {13, MESA_MIIM_CONTROLLER_2,    1, MESA_PORT_INTERFACE_RGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER, MESA_BW_1G, 0, 0, {0}},
+    {14, MESA_MIIM_CONTROLLER_3,    1, MESA_PORT_INTERFACE_RGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER, MESA_BW_1G, 0, 0, {0}},
+
+    {16,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_GRAMOS, MESA_BW_1G, 0, 0, {0x02060000, 0x020e00c0}}, // PHY4
+    {17,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_GRAMOS, MESA_BW_1G, 0, 0, {0x02070000, 0x020e00f0}}, // PHY5
+};
+
+static port_map_t port_table_svb_setup2[] = {
+    {0,  MESA_MIIM_CONTROLLER_0,   7,  MESA_PORT_INTERFACE_QSGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER, MESA_BW_1G, 0, 0, {0}},
+    {1,  MESA_MIIM_CONTROLLER_0,   8,  MESA_PORT_INTERFACE_QSGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER, MESA_BW_1G, 0, 0, {0}},
+    {2,  MESA_MIIM_CONTROLLER_0,   9,  MESA_PORT_INTERFACE_QSGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER, MESA_BW_1G, 0, 0, {0}},
+    {3,  MESA_MIIM_CONTROLLER_0,   10, MESA_PORT_INTERFACE_QSGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER, MESA_BW_1G, 0, 0, {0}},
+
+    {4,  MESA_MIIM_CONTROLLER_0,   11, MESA_PORT_INTERFACE_QSGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER, MESA_BW_1G, 0, 0, {0}},
+    {5,  MESA_MIIM_CONTROLLER_0,   12, MESA_PORT_INTERFACE_QSGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER, MESA_BW_1G, 0, 0, {0}},
+    {6,  MESA_MIIM_CONTROLLER_0,   13, MESA_PORT_INTERFACE_QSGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER, MESA_BW_1G, 0, 0, {0}},
+    {7,  MESA_MIIM_CONTROLLER_0,   14, MESA_PORT_INTERFACE_QSGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER, MESA_BW_1G, 0, 0, {0}},
+
+    {8,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA, MESA_BW_1G, 0, 0, {0x02020000, 0x020e0000}}, // PHY0
+    {11, MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA, MESA_BW_1G, 0, 0, {0x02050000, 0x020e0090}}, // PHY3
+
+    {12, MESA_MIIM_CONTROLLER_1,    0, MESA_PORT_INTERFACE_RMII, LAN932x_CAP_100M, MESA_BW_1G, 0, 0, {0}},
+    {13, MESA_MIIM_CONTROLLER_2,    0, MESA_PORT_INTERFACE_RMII, LAN932x_CAP_100M, MESA_BW_1G, 0, 0, {0}},
+    {14, MESA_MIIM_CONTROLLER_4,    0, MESA_PORT_INTERFACE_RMII, LAN932x_CAP_100M, MESA_BW_1G, 0, 0, {0}},
+    {15, MESA_MIIM_CONTROLLER_3,    0, MESA_PORT_INTERFACE_RMII, LAN932x_CAP_100M, MESA_BW_1G, 0, 0, {0}},
+};
+
+static port_map_t port_table_svb_setup3[] = {
+    {9,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA, MESA_BW_1G, 0, 0, {0x02030000, 0x020e0030}}, // PHY1
+
+    {4,  MESA_MIIM_CONTROLLER_6,     1, MESA_PORT_INTERFACE_OA3P, LAN932x_CAP_10M, MESA_BW_1G, 0, 0, {0}}, // OA3P-0
+    {5,  MESA_MIIM_CONTROLLER_6,     2, MESA_PORT_INTERFACE_OA3P, LAN932x_CAP_10M, MESA_BW_1G, 0, 0, {0}}, // OA3P-1
+    {6,  MESA_MIIM_CONTROLLER_6,     3, MESA_PORT_INTERFACE_OA3P, LAN932x_CAP_10M, MESA_BW_1G, 0, 0, {0}, MESA_PORT_PIN_MUX_ALT1}, // OA3P-2
+    {7,  MESA_MIIM_CONTROLLER_6,     4, MESA_PORT_INTERFACE_OA3P, LAN932x_CAP_10M, MESA_BW_1G, 0, 0, {0}, MESA_PORT_PIN_MUX_ALT1}, // OA3P-3
+    {14, MESA_MIIM_CONTROLLER_6,     5, MESA_PORT_INTERFACE_OA3P, LAN932x_CAP_10M, MESA_BW_1G, 0, 0, {0}}, // OA3P-4
+    {15, MESA_MIIM_CONTROLLER_6,     6, MESA_PORT_INTERFACE_OA3P, LAN932x_CAP_10M, MESA_BW_1G, 0, 0, {0}}, // OA3P-5
+    {16, MESA_MIIM_CONTROLLER_6,     7, MESA_PORT_INTERFACE_OA3P, LAN932x_CAP_10M, MESA_BW_1G, 0, 0, {0}}, // OA3P-6
+    {17, MESA_MIIM_CONTROLLER_6,     8, MESA_PORT_INTERFACE_OA3P, LAN932x_CAP_10M, MESA_BW_1G, 0, 0, {0}}, // OA3P-7
+
+    {12, MESA_MIIM_CONTROLLER_1,     6, MESA_PORT_INTERFACE_RGMII, LAN932x_CAP_100M, MESA_BW_1G, 0, 0, {0}},
+};
+
+static port_map_t port_table_svb_setup4[] = {
+    {0,  MESA_MIIM_CONTROLLER_0,   20, MESA_PORT_INTERFACE_SGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER, MESA_BW_1G, 0, 0, {0}},
+    {4,  MESA_MIIM_CONTROLLER_0,   31, MESA_PORT_INTERFACE_SGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER, MESA_BW_1G, 0, 0, {0}},
+
+    {6,  MESA_MIIM_CONTROLLER_6,    3, MESA_PORT_INTERFACE_OA3P, LAN932x_CAP_10M, MESA_BW_1G, 0, 0, {0}, MESA_PORT_PIN_MUX_ALT5}, // OA3P-2
+    {7,  MESA_MIIM_CONTROLLER_6,    4, MESA_PORT_INTERFACE_OA3P, LAN932x_CAP_10M, MESA_BW_1G, 0, 0, {0}, MESA_PORT_PIN_MUX_ALT5}, // OA3P-3
+
+    {8,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA, MESA_BW_1G, 0, 0, {0x02020000, 0x020e0000}}, // PHY0
+    {9,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA, MESA_BW_1G, 0, 0, {0x02030000, 0x020e0030}}, // PHY1
+    {10, MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA, MESA_BW_1G, 0, 0, {0x02040000, 0x020e0060}}, // PHY2
+    {11, MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA, MESA_BW_1G, 0, 0, {0x02050000, 0x020e0090}}, // PHY3
+
+    {14, MESA_MIIM_CONTROLLER_6,    5, MESA_PORT_INTERFACE_OA3P, LAN932x_CAP_10M, MESA_BW_1G, 0, 0, {0}}, // OA3P-4
+    {15, MESA_MIIM_CONTROLLER_6,    6, MESA_PORT_INTERFACE_OA3P, LAN932x_CAP_10M, MESA_BW_1G, 0, 0, {0}}, // OA3P-5
+};
+
+static port_map_t port_table_svb_setup5[] = {
+    {0,  MESA_MIIM_CONTROLLER_0,    1,  MESA_PORT_INTERFACE_USXGMII, LAN932X_CAP_10G_FDX, MESA_BW_10G, 0, 0, {0}},
+    {4,  MESA_MIIM_CONTROLLER_0,    2,  MESA_PORT_INTERFACE_USXGMII, LAN932X_CAP_10G_FDX, MESA_BW_10G, 0, 0, {0}},
+
+    {13, MESA_MIIM_CONTROLLER_1,    0, MESA_PORT_INTERFACE_RMII, LAN932x_CAP_100M, MESA_BW_1G, 0, 0, {0}, MESA_PORT_PIN_MUX_ALT4},
+    {14, MESA_MIIM_CONTROLLER_3,    0, MESA_PORT_INTERFACE_RMII, LAN932x_CAP_100M, MESA_BW_1G, 0, 0, {0}, MESA_PORT_PIN_MUX_ALT4},
+
+    {16, MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_GRAMOS, MESA_BW_1G, 0, 0, {0x02060000, 0x020e00c0}}, // PHY4
+    {17, MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_GRAMOS, MESA_BW_1G, 0, 0, {0x02070000, 0x020e00f0}}, // PHY5
+};
+
+static port_map_t port_table_svb_setup6[] = {
+    {8,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA, MESA_BW_1G, 0, 0, {0x02020000, 0x020e0000}}, // PHY0
+    {9,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA, MESA_BW_1G, 0, 0, {0x02030000, 0x020e0030}}, // PHY1
+    {10, MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA, MESA_BW_1G, 0, 0, {0x02040000, 0x020e0060}}, // PHY2
+    {11, MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA, MESA_BW_1G, 0, 0, {0x02050000, 0x020e0090}}, // PHY3
+    {16, MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_GRAMOS, MESA_BW_1G, 0, 0, {0x02060000, 0x020e00c0}}, // PHY4
+    {17, MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_GRAMOS, MESA_BW_1G, 0, 0, {0x02070000, 0x020e00f0}}, // PHY5
+};
+
+static port_map_t port_table_evb_ncs26017[] = {
+    {0,   MESA_MIIM_CONTROLLER_1,    2, MESA_PORT_INTERFACE_SGMII,       MEBA_PORT_CAP_TRI_SPEED_COPPER, MESA_BW_1G,   0, 0, {0}},
+    {4,   MESA_MIIM_CONTROLLER_2,    3, MESA_PORT_INTERFACE_SGMII,       MEBA_PORT_CAP_TRI_SPEED_COPPER, MESA_BW_1G,   0, 0, {0}},
+
+    {8,   MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA,   MESA_BW_1G,   0, 0, {0x02020000, 0x020e0000}}, // PHY0
+    {9,   MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA,   MESA_BW_1G,   0, 0, {0x02030000, 0x020e0030}}, // PHY1
+    {10,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA,   MESA_BW_1G,   0, 0, {0x02040000, 0x020e0060}}, // PHY2
+    {11,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA,   MESA_BW_1G,   0, 0, {0x02050000, 0x020e0090}}, // PHY3
+    {16,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_GRAMOS, MESA_BW_1G, 0, 0, {0x02060000, 0x020e00c0}}, // PHY4
+    {17,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_GRAMOS, MESA_BW_1G, 0, 0, {0x02070000, 0x020e00f0}}, // PHY5
+
+    {12, MESA_MIIM_CONTROLLER_3,    2, MESA_PORT_INTERFACE_RMII, LAN932x_CAP_100M, MESA_BW_1G, 0, 0, {0}},
+    {13, MESA_MIIM_CONTROLLER_3,    3, MESA_PORT_INTERFACE_RMII, LAN932x_CAP_100M, MESA_BW_1G, 0, 0, {0}, MESA_PORT_PIN_MUX_ALT3},
+    {14, MESA_MIIM_CONTROLLER_4,    4, MESA_PORT_INTERFACE_RMII, LAN932x_CAP_100M, MESA_BW_1G, 0, 0, {0}, MESA_PORT_PIN_MUX_ALT3},
+    {15, MESA_MIIM_CONTROLLER_4,    5, MESA_PORT_INTERFACE_RMII, LAN932x_CAP_100M, MESA_BW_1G, 0, 0, {0}},
+
+    {6,  MESA_MIIM_CONTROLLER_6,    3, MESA_PORT_INTERFACE_OA3P, LAN932x_CAP_10M, MESA_BW_1G, 0, 0, {0}}, // OA3P-2
+};
+
+static port_map_t port_table_evb_ncs26004[] = {
+    {0,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_SFI, LAN932X_CAP_10G_FDX, MESA_BW_10G, 0, 0, {0}},
+    {4,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_SFI, LAN932X_CAP_10G_FDX, MESA_BW_10G, 4, 0, {0}},
+
+    {8,   MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA, MESA_BW_1G,   0, 0, {0x02020000, 0x020e0000}}, // PHY0
+    {9,   MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA, MESA_BW_1G,   0, 0, {0x02030000, 0x020e0030}}, // PHY1
+    {10,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA, MESA_BW_1G,   0, 0, {0x02040000, 0x020e0060}}, // PHY2
+    {11,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA, MESA_BW_1G,   0, 0, {0x02050000, 0x020e0090}}, // PHY3
+    {16,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_GRAMOS,               MESA_BW_1G, 0, 0, {0x02060000, 0x020e00c0}}, // PHY4
+    {17,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_GRAMOS,               MESA_BW_1G, 0, 0, {0x02070000, 0x020e00f0}}, // PHY5
+
+    {6,  MESA_MIIM_CONTROLLER_6,     3, MESA_PORT_INTERFACE_OA3P, LAN932x_CAP_10M, MESA_BW_1G, 0, 0, {0}}, // OA3P-2
+    {7,  MESA_MIIM_CONTROLLER_6,     4, MESA_PORT_INTERFACE_OA3P, LAN932x_CAP_10M, MESA_BW_1G, 0, 0, {0}}, // OA3P-3
+    {14, MESA_MIIM_CONTROLLER_6,     5, MESA_PORT_INTERFACE_OA3P, LAN932x_CAP_10M, MESA_BW_1G, 0, 0, {0}}, // OA3P-4
+    {15, MESA_MIIM_CONTROLLER_6,     6, MESA_PORT_INTERFACE_OA3P, LAN932x_CAP_10M, MESA_BW_1G, 0, 0, {0}}, // OA3P-5
+
+    {12, MESA_MIIM_CONTROLLER_1,    1, MESA_PORT_INTERFACE_RGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER, MESA_BW_1G, 0, 0, {0}},
+    {13, MESA_MIIM_CONTROLLER_0,    7, MESA_PORT_INTERFACE_RGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER, MESA_BW_1G, 0, 0, {0}},
+};
+
+static port_map_t port_table_evb_ncs26003[] = {
+    {0,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_SFI, LAN932X_CAP_10G_FDX, MESA_BW_10G, 0, 0, {0}},
+    {4,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_SFI, LAN932X_CAP_10G_FDX, MESA_BW_10G, 4, 0, {0}},
+
+    {8,   MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA, MESA_BW_1G,   0, 0, {0x02020000, 0x020e0000}}, // PHY0
+    {9,   MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA, MESA_BW_1G,   0, 0, {0x02030000, 0x020e0030}}, // PHY1
+    {10,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA_100M, MESA_BW_1G, 0, 0, {0x02040000, 0x020e0060}}, // PHY2
+    {11,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA_100M, MESA_BW_1G, 0, 0, {0x02050000, 0x020e0090}}, // PHY3
+
+    {6,  MESA_MIIM_CONTROLLER_6,     3, MESA_PORT_INTERFACE_OA3P, LAN932x_CAP_10M, MESA_BW_1G, 0, 0, {0}}, // OA3P-2
+    {7,  MESA_MIIM_CONTROLLER_6,     4, MESA_PORT_INTERFACE_OA3P, LAN932x_CAP_10M, MESA_BW_1G, 0, 0, {0}}, // OA3P-3
+    {14, MESA_MIIM_CONTROLLER_6,     5, MESA_PORT_INTERFACE_OA3P, LAN932x_CAP_10M, MESA_BW_1G, 0, 0, {0}}, // OA3P-4
+    {15, MESA_MIIM_CONTROLLER_6,     6, MESA_PORT_INTERFACE_OA3P, LAN932x_CAP_10M, MESA_BW_1G, 0, 0, {0}}, // OA3P-5
+
+    {13, MESA_MIIM_CONTROLLER_0,    7, MESA_PORT_INTERFACE_RGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER, MESA_BW_1G, 0, 0, {0}},
+};
+/* clang-format on */
 
 static void port_entry_map(meba_port_entry_t *entry, port_map_t *map)
 {
     entry->map.chip_port = map->chip_port;
     entry->map.miim_controller = map->miim_controller;
     entry->map.miim_addr = map->miim_addr;
+    entry->apb_offsets = map->apb_offsets;
     entry->mac_if = map->mac_if;
     entry->cap = map->cap;
     entry->map.max_bw = map->max_bw;
@@ -201,6 +384,163 @@ static mesa_rc lan932x_status_led_set(meba_inst_t      inst,
     return MESA_RC_OK;
 }
 
+// MDC/MDIO pins of a MIIM controller
+typedef struct {
+    mesa_miim_controller_t ctrl;
+    mesa_gpio_no_t         mdc;
+    mesa_gpio_mode_t       mdc_mode;
+    mesa_gpio_no_t         mdio;
+    mesa_gpio_mode_t       mdio_mode;
+} lan932x_miim_pins_t;
+
+static const lan932x_miim_pins_t lan932x_svb_miim_pins[] = {
+    {MESA_MIIM_CONTROLLER_0, 14, MESA_GPIO_ALT_3, 15, MESA_GPIO_ALT_3},
+    {MESA_MIIM_CONTROLLER_1, 16, MESA_GPIO_ALT_3, 17, MESA_GPIO_ALT_3},
+    {MESA_MIIM_CONTROLLER_2, 18, MESA_GPIO_ALT_3, 19, MESA_GPIO_ALT_4},
+    {MESA_MIIM_CONTROLLER_3, 20, MESA_GPIO_ALT_4, 21, MESA_GPIO_ALT_4},
+    {MESA_MIIM_CONTROLLER_4, 22, MESA_GPIO_ALT_4, 23, MESA_GPIO_ALT_4},
+};
+
+// SVB2 (TQFP) Setup-5, where GPIO18/21 do not exist
+static const lan932x_miim_pins_t lan932x_svb_setup5_miim_pins[] = {
+    {MESA_MIIM_CONTROLLER_0, 14, MESA_GPIO_ALT_3, 15, MESA_GPIO_ALT_3},
+    {MESA_MIIM_CONTROLLER_1, 16, MESA_GPIO_ALT_3, 17, MESA_GPIO_ALT_3},
+    {MESA_MIIM_CONTROLLER_3, 22, MESA_GPIO_ALT_3, 23, MESA_GPIO_ALT_3},
+};
+
+static const lan932x_miim_pins_t lan932x_ncs26017_miim_pins[] = {
+    {MESA_MIIM_CONTROLLER_1, 25, MESA_GPIO_ALT_2, 26, MESA_GPIO_ALT_2},
+    {MESA_MIIM_CONTROLLER_2, 38, MESA_GPIO_ALT_3, 39, MESA_GPIO_ALT_3},
+    {MESA_MIIM_CONTROLLER_3, 22, MESA_GPIO_ALT_3, 23, MESA_GPIO_ALT_3},
+    {MESA_MIIM_CONTROLLER_4, 27, MESA_GPIO_ALT_3, 28, MESA_GPIO_ALT_3},
+};
+
+static const lan932x_miim_pins_t lan932x_ncs26004_miim_pins[] = {
+    {MESA_MIIM_CONTROLLER_0, 14, MESA_GPIO_ALT_3, 15, MESA_GPIO_ALT_3},
+    {MESA_MIIM_CONTROLLER_1, 16, MESA_GPIO_ALT_3, 17, MESA_GPIO_ALT_3},
+};
+
+static const lan932x_miim_pins_t lan932x_ncs26003_miim_pins[] = {
+    {MESA_MIIM_CONTROLLER_0, 14, MESA_GPIO_ALT_3, 15, MESA_GPIO_ALT_3},
+};
+
+// Mux the MDC/MDIO pins of the MIIM controllers used by the port table
+static mesa_rc lan932x_miim_pins_set(meba_inst_t                inst,
+                                     const lan932x_miim_pins_t *pins,
+                                     uint32_t                   cnt)
+{
+    meba_board_state_t *board = INST2BOARD(inst);
+    mesa_port_no_t      port_no;
+    mesa_rc             rc = MESA_RC_OK;
+    uint32_t            i;
+
+    for (i = 0; i < cnt; i++) {
+        for (port_no = 0; port_no < board->port_cnt; port_no++) {
+            if (meba_port_map[port_no].miim_controller == pins[i].ctrl) {
+                break;
+            }
+        }
+        if (port_no == board->port_cnt) {
+            continue; // Controller not used by the port table
+        }
+        if (mesa_gpio_mode_set(NULL, 0, pins[i].mdc, pins[i].mdc_mode) != MESA_RC_OK ||
+            mesa_gpio_mode_set(NULL, 0, pins[i].mdio, pins[i].mdio_mode) != MESA_RC_OK) {
+            T_E(inst, "Could not mux GPIO %u/%u for MIIM %d", pins[i].mdc, pins[i].mdio,
+                pins[i].ctrl);
+            rc = MESA_RC_ERROR;
+        }
+    }
+
+    return rc;
+}
+
+#define LAN932X_MIIM_PINS_SET(inst, pins)                                                          \
+    lan932x_miim_pins_set(inst, pins, sizeof(pins) / sizeof(pins[0]))
+
+// NCS26017: nPHYRESET of the external PHYs is driven by GPIO13 (PROG_13)
+#define LAN932X_NCS26017_PHY_RESET_GPIO 13
+
+// Release the reset of the external PHYs by driving the reset GPIO high
+static mesa_rc lan932x_phy_reset_release(meba_inst_t inst, mesa_gpio_no_t gpio_no)
+{
+    // Set the output value before enabling the output, to avoid a glitch
+    if (mesa_gpio_write(NULL, 0, gpio_no, true) != MESA_RC_OK ||
+        mesa_gpio_mode_set(NULL, 0, gpio_no, MESA_GPIO_OUT) != MESA_RC_OK) {
+        T_E(inst, "Could not release the PHY reset on GPIO %u", gpio_no);
+        return MESA_RC_ERROR;
+    }
+
+    // Give the PHYs time to come out of reset before they are probed
+    usleep(100000);
+
+    return MESA_RC_OK;
+}
+
+static mesa_rc lan932x_board_init(meba_inst_t inst)
+{
+    meba_board_state_t *board = INST2BOARD(inst);
+    mesa_port_hw_conf_t hw_conf;
+    mesa_port_no_t      port_no;
+    mesa_rc             rc = MESA_RC_OK;
+
+    switch (board->type) {
+    case BOARD_TYPE_LAN932X_FPGA: break;
+    case BOARD_TYPE_LAN932X_SVB_SETUP1:
+        rc = LAN932X_MIIM_PINS_SET(inst, lan932x_svb_miim_pins);
+        break;
+    case BOARD_TYPE_LAN932X_SVB_SETUP2:
+        rc = LAN932X_MIIM_PINS_SET(inst, lan932x_svb_miim_pins);
+        break;
+    case BOARD_TYPE_LAN932X_SVB_SETUP3:
+        rc = LAN932X_MIIM_PINS_SET(inst, lan932x_svb_miim_pins);
+        break;
+    case BOARD_TYPE_LAN932X_SVB_SETUP4:
+        rc = LAN932X_MIIM_PINS_SET(inst, lan932x_svb_miim_pins);
+        break;
+    case BOARD_TYPE_LAN932X_SVB_SETUP5:
+        rc = LAN932X_MIIM_PINS_SET(inst, lan932x_svb_setup5_miim_pins);
+        break;
+    case BOARD_TYPE_LAN932X_SVB_SETUP6:
+        // In this setup there is no external PHY and the internal PHYs are all
+        // accessed over direct memory, therefore there is not needed any MDIO
+        // bus configuration
+        break;
+    case BOARD_TYPE_LAN932X_EVB_NCS26017:
+        rc = LAN932X_MIIM_PINS_SET(inst, lan932x_ncs26017_miim_pins);
+        if (lan932x_phy_reset_release(inst, LAN932X_NCS26017_PHY_RESET_GPIO) != MESA_RC_OK) {
+            rc = MESA_RC_ERROR;
+        }
+        break;
+    case BOARD_TYPE_LAN932X_EVB_NCS26004:
+        rc = LAN932X_MIIM_PINS_SET(inst, lan932x_ncs26004_miim_pins);
+        break;
+    case BOARD_TYPE_LAN932X_EVB_NCS26003:
+        rc = LAN932X_MIIM_PINS_SET(inst, lan932x_ncs26003_miim_pins);
+        break;
+    default: break;
+    }
+
+    // Select the pad group of the ports that can use more than one. This must
+    // be done before the port is configured.
+    for (port_no = 0; port_no < board->port_cnt; port_no++) {
+        if (meba_port_map[port_no].pin_mux == MESA_PORT_PIN_MUX_DEFAULT) {
+            continue;
+        }
+        if (mesa_port_hw_conf_get(NULL, port_no, &hw_conf) != MESA_RC_OK) {
+            T_E(inst, "Could not get hw conf for port %u", port_no);
+            rc = MESA_RC_ERROR;
+            continue;
+        }
+        hw_conf.pin_mux = meba_port_map[port_no].pin_mux;
+        if (mesa_port_hw_conf_set(NULL, port_no, &hw_conf) != MESA_RC_OK) {
+            T_E(inst, "Could not set pin mux %d for port %u", hw_conf.pin_mux, port_no);
+            rc = MESA_RC_ERROR;
+        }
+    }
+
+    return rc;
+}
+
 static mesa_rc lan932x_reset(meba_inst_t inst, meba_reset_point_t reset)
 {
     mesa_rc             rc = MESA_RC_OK;
@@ -209,7 +549,7 @@ static mesa_rc lan932x_reset(meba_inst_t inst, meba_reset_point_t reset)
     mepa_reset_param_t  rst_conf = {};
 
     switch (reset) {
-    case MEBA_BOARD_INITIALIZE: break;
+    case MEBA_BOARD_INITIALIZE: rc = lan932x_board_init(inst); break;
     case MEBA_PORT_RESET:
         rst_conf.media_intf = MESA_PHY_MEDIA_IF_CU;
         rst_conf.reset_point = MEPA_RESET_POINT_PRE;
@@ -289,6 +629,55 @@ static mesa_rc lan932x_sensor_get(meba_inst_t inst, meba_sensor_t type, int six,
 }
 
 // Public Initialize
+static const struct {
+    const char        *name;
+    board_type_t       type;
+    mesa_target_type_t target;
+} lan932x_boards[] = {
+    {"svb_setup1", BOARD_TYPE_LAN932X_SVB_SETUP1,   MESA_TARGET_LAN93240},
+    {"svb_setup2", BOARD_TYPE_LAN932X_SVB_SETUP2,   MESA_TARGET_LAN93240},
+    {"svb_setup3", BOARD_TYPE_LAN932X_SVB_SETUP3,   MESA_TARGET_LAN93240},
+    {"svb_setup4", BOARD_TYPE_LAN932X_SVB_SETUP4,   MESA_TARGET_LAN93241},
+    {"svb_setup5", BOARD_TYPE_LAN932X_SVB_SETUP5,   MESA_TARGET_LAN93241},
+    {"svb_setup6", BOARD_TYPE_LAN932X_SVB_SETUP6,   MESA_TARGET_LAN93240},
+    {"ncs26017",   BOARD_TYPE_LAN932X_EVB_NCS26017, MESA_TARGET_LAN93240},
+    {"ncs26004",   BOARD_TYPE_LAN932X_EVB_NCS26004, MESA_TARGET_LAN93240},
+    {"ncs26003",   BOARD_TYPE_LAN932X_EVB_NCS26003, MESA_TARGET_LAN93220},
+};
+
+// Detect the board, and from it the target, from the 'lan932x_board' u-boot
+// environment variable. Defaults to the FPGA if the variable is not present.
+static void lan932x_board_detect(meba_inst_t inst, meba_board_state_t *board)
+{
+    char   buf[32] = {};
+    size_t i, len;
+
+    board->type = BOARD_TYPE_LAN932X_FPGA;
+    inst->props.target = MESA_TARGET_LAN93240;
+
+    if (inst->iface.conf_get("lan932x_board", buf, sizeof(buf) - 1, NULL) != MESA_RC_OK) {
+        T_I(inst, "lan932x_board not set, assuming FPGA");
+        return;
+    }
+
+    // Strip the trailing newline from the u-boot environment value
+    len = strlen(buf);
+    while (len > 0 && (buf[len - 1] == '\n' || buf[len - 1] == '\r' || buf[len - 1] == ' ')) {
+        buf[--len] = '\0';
+    }
+
+    for (i = 0; i < sizeof(lan932x_boards) / sizeof(lan932x_boards[0]); i++) {
+        if (strcmp(buf, lan932x_boards[i].name) == 0) {
+            T_I(inst, "lan932x_board: %s", buf);
+            board->type = lan932x_boards[i].type;
+            inst->props.target = lan932x_boards[i].target;
+            return;
+        }
+    }
+
+    T_E(inst, "Unknown lan932x_board '%s', assuming FPGA", buf);
+}
+
 meba_inst_t meba_initialize(size_t callouts_size, const meba_board_interface_t *callouts)
 {
     meba_inst_t         inst;
@@ -313,9 +702,8 @@ meba_inst_t meba_initialize(size_t callouts_size, const meba_board_interface_t *
     MEBA_ASSERT(inst->private_data != NULL);
     board = INST2BOARD(inst);
 
-    board->type = BOARD_TYPE_LAN932X_FPGA;
+    lan932x_board_detect(inst, board);
     inst->props.board_type = board->type;
-    inst->props.target = MESA_TARGET_LAN93240;
     board->port = (lan932x_port_info_t *)calloc(18, sizeof(lan932x_port_info_t));
     if (board->port == NULL) {
         fprintf(stderr, "Port table malloc failure\n");
@@ -327,6 +715,51 @@ meba_inst_t meba_initialize(size_t callouts_size, const meba_board_interface_t *
         port_cnt = sizeof(port_table_fpga) / sizeof(port_map_t);
         lan932x_init_port_table(inst, port_cnt, port_table_fpga);
         meba_port_map = port_table_fpga;
+        break;
+    case BOARD_TYPE_LAN932X_SVB_SETUP1:
+        port_cnt = sizeof(port_table_svb_setup1) / sizeof(port_map_t);
+        lan932x_init_port_table(inst, port_cnt, port_table_svb_setup1);
+        meba_port_map = port_table_svb_setup1;
+        break;
+    case BOARD_TYPE_LAN932X_SVB_SETUP2:
+        port_cnt = sizeof(port_table_svb_setup2) / sizeof(port_map_t);
+        lan932x_init_port_table(inst, port_cnt, port_table_svb_setup2);
+        meba_port_map = port_table_svb_setup2;
+        break;
+    case BOARD_TYPE_LAN932X_SVB_SETUP3:
+        port_cnt = sizeof(port_table_svb_setup3) / sizeof(port_map_t);
+        lan932x_init_port_table(inst, port_cnt, port_table_svb_setup3);
+        meba_port_map = port_table_svb_setup3;
+        break;
+    case BOARD_TYPE_LAN932X_SVB_SETUP4:
+        port_cnt = sizeof(port_table_svb_setup4) / sizeof(port_map_t);
+        lan932x_init_port_table(inst, port_cnt, port_table_svb_setup4);
+        meba_port_map = port_table_svb_setup4;
+        break;
+    case BOARD_TYPE_LAN932X_SVB_SETUP5:
+        port_cnt = sizeof(port_table_svb_setup5) / sizeof(port_map_t);
+        lan932x_init_port_table(inst, port_cnt, port_table_svb_setup5);
+        meba_port_map = port_table_svb_setup5;
+        break;
+    case BOARD_TYPE_LAN932X_SVB_SETUP6:
+        port_cnt = sizeof(port_table_svb_setup6) / sizeof(port_map_t);
+        lan932x_init_port_table(inst, port_cnt, port_table_svb_setup6);
+        meba_port_map = port_table_svb_setup6;
+        break;
+    case BOARD_TYPE_LAN932X_EVB_NCS26017:
+        port_cnt = sizeof(port_table_evb_ncs26017) / sizeof(port_map_t);
+        lan932x_init_port_table(inst, port_cnt, port_table_evb_ncs26017);
+        meba_port_map = port_table_evb_ncs26017;
+        break;
+    case BOARD_TYPE_LAN932X_EVB_NCS26004:
+        port_cnt = sizeof(port_table_evb_ncs26004) / sizeof(port_map_t);
+        lan932x_init_port_table(inst, port_cnt, port_table_evb_ncs26004);
+        meba_port_map = port_table_evb_ncs26004;
+        break;
+    case BOARD_TYPE_LAN932X_EVB_NCS26003:
+        port_cnt = sizeof(port_table_evb_ncs26003) / sizeof(port_map_t);
+        lan932x_init_port_table(inst, port_cnt, port_table_evb_ncs26003);
+        meba_port_map = port_table_evb_ncs26003;
         break;
     default: break;
     }
