@@ -22,7 +22,11 @@ tagged frame with PCP 0 or 4 or 7. \n\
 On egress port it is observed that the three priorities are transmitted with\n\
 the percentage given by the interval percentage.\n\
 On egress port it is observed that there is cycle time gap in transmission of\n\
-frames.\n";
+frames.\n\
+Optionally a port shaper rate can be given for the egress port. The shaped\n\
+rate is then shared between the three priorities by the interval percentage.\n";
+
+#define TAS_SHAPER_LEVEL (9 * 4096)
 
 static struct {
     mesa_port_conf_t         port_conf[2];
@@ -98,7 +102,7 @@ static int tas_init(int argc, const char *argv[])
 {
     mesa_port_no_t             ing_port, eg_port;
     uint64_t                   cycle_frames;
-    uint32_t                   frame_size, offset_time, cycle_time, gce_cnt;
+    uint32_t                   frame_size, offset_time, cycle_time, gce_cnt, shaper_rate;
     uint32_t                   time_interval_0, time_interval_4, time_interval_7;
     uint32_t                   frame_tx_time_nano, gce_count, tas_support;
     mesa_qos_tas_gce_t        *gcl;
@@ -107,6 +111,7 @@ static int tas_init(int argc, const char *argv[])
     mesa_qos_tas_port_conf_t   tas_conf;
     mesa_qos_tas_port_status_t tas_status;
     mesa_port_list_t           port_list;
+    mesa_qos_port_conf_t       qos_conf;
 
     ing_port = ARGV_INT("ing-port", "Is the ingress port for frame injection.");
     eg_port = ARGV_INT("eg-port", "Is the egress port with configured GCL.");
@@ -115,6 +120,7 @@ static int tas_init(int argc, const char *argv[])
         "size",
         "Used as MAX PDU size in bytes for calculation of guard band time and cycle time calculation.");
     offset_time = ARGV_OPT_INT("start", "Is GCL start offset time in seconds.", 3);
+    shaper_rate = ARGV_OPT_INT("rate", "Is egress port shaper rate in kbps. Default 0 is disabled.", 0);
 
     EXAMPLE_BARRIER(argc);
 
@@ -156,6 +162,15 @@ static int tas_init(int argc, const char *argv[])
 
     RC(init_port_configuration(ing_port, 0))
     RC(init_port_configuration(eg_port, 1))
+
+    // Optional egress port shaper. The original configuration is restored by tas_clean()
+    if (shaper_rate != 0) {
+        RC(mesa_qos_port_conf_get(NULL, eg_port, &qos_conf));
+        qos_conf.shaper.level = TAS_SHAPER_LEVEL;
+        qos_conf.shaper.rate = shaper_rate;
+        qos_conf.shaper.mode = MESA_SHAPER_MODE_LINE;
+        RC(mesa_qos_port_conf_set(NULL, eg_port, &qos_conf));
+    }
 
     // snippet_begin ex-qos-tas-gcl-config
     // Create GCL

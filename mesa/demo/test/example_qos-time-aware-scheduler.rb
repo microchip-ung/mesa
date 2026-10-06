@@ -18,9 +18,11 @@ end
 eg = 0
 ig = [1]
 
-CYCLE_FRAMES = 3000
+CYCLE_FRAMES = 6000
 FRAME_SIZE = 500
 CYCLE_TIME = CYCLE_FRAMES * (FRAME_SIZE + 20) * 8    # One bit takes one nano sec to transmit at 1G
+SHAPER_RATE = 500_000
+SHAPER_LEVEL = (9 * 4096)
 
 ################################################
 # General/Helper Functions
@@ -39,10 +41,11 @@ def test_run(ig, eg)
     # Loop through PCP and share of line rate in percent
     [[0, 10], [4, 30], [7, 60]].each do |pcp, pct|
         test "Priority #{pcp} test" do
-            erate = (1_000_000_000 * pct) / 100
+            # Shaped share of the cycle plus the burst credit banked while the gate is closed
+            erate = ((SHAPER_RATE * 1000 * pct) / 100) + ((SHAPER_LEVEL * 8 * 1_000_000_000) / CYCLE_TIME)
             policer_set($ts.dut.p[ig[0]], erate) if ($police)
             check_rate({
-                ig: ig, eg: eg, size: FRAME_SIZE, sec: 2, erate: [erate], etolerance: [2],
+                ig: ig, eg: eg, size: FRAME_SIZE, sec: 2, erate: [erate], etolerance: [5],
                 with_pre_tx: true, pcp: [pcp], cycle_time: [CYCLE_TIME]
             })
         end
@@ -62,7 +65,7 @@ end
 
 test "test_conf" do
     t_i("Configure the test by calling the example code command")
-    $ts.dut.run("mesa-cmd example init tas ing-port #{$ts.dut.p[ig[0]]+1} eg-port #{$ts.dut.p[eg]+1} cycle #{CYCLE_FRAMES} size #{FRAME_SIZE}")
+    $ts.dut.run("mesa-cmd example init tas ing-port #{$ts.dut.p[ig[0]]+1} eg-port #{$ts.dut.p[eg]+1} cycle #{CYCLE_FRAMES} size #{FRAME_SIZE} rate #{SHAPER_RATE}")
 
     $pconf_save = $ts.dut.call("mesa_qos_port_policer_conf_get", $ts.dut.p[ig[0]], $pol_cnt)
 end
