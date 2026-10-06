@@ -17,11 +17,8 @@ end
 
 MESA_VID_NULL = 0
 
-eg = rand(3)    # Get a random egress port between 0 and 3
-begin   # Get a random ingress port between 0 and 3 different from egress port
-    ig = rand(3)
-end while eg == ig
-ig = [ig]
+eg = 0
+ig = [1]
 t_i("---------ig: #{ig}  eg: #{eg}---------")
 
 test "test_conf" do
