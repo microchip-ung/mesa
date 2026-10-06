@@ -17,4 +17,11 @@
 			};
 		};
 	};
+	/* Disable the appl switch driver, MESA extracts frames via QS registers */
+	fragment@1 {
+		target-path = "/soc/switch_vtss@0";
+		__overlay__ {
+			status = "disabled";
+		};
+	};
 };
