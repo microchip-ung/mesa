@@ -244,6 +244,50 @@ mepa_rc meba_miim_write(struct mepa_callout_ctx *ctx, const uint8_t addr, const 
                            value);
 }
 
+// APB offsets are byte addresses while mesa_reg_read/write take 32-bit word addresses
+static mepa_rc meba_apb_addr_get(struct mepa_callout_ctx *ctx,
+                                 mepa_regacc_apb_idx_t    idx,
+                                 const uint32_t           offset,
+                                 uint32_t                *addr)
+{
+    // A zero base address means the port has no PHY on the APB bus
+    if (idx >= MEPA_REGACC_APB_BASE_ADDR_IDX_MAX || ctx->apb_base_addr[idx] == 0) {
+        return MESA_RC_ERROR;
+    }
+    *addr = ctx->apb_base_addr[idx] + offset;
+    if ((*addr & 0x3) != 0) {
+        return MESA_RC_ERROR;
+    }
+    *addr >>= 2;
+    return MESA_RC_OK;
+}
+
+mepa_rc meba_apb_read(struct mepa_callout_ctx *ctx,
+                      mepa_regacc_apb_idx_t    idx,
+                      const uint32_t           offset,
+                      uint32_t *const          data)
+{
+    uint32_t addr;
+
+    if (meba_apb_addr_get(ctx, idx, offset, &addr) != MESA_RC_OK) {
+        return MESA_RC_ERROR;
+    }
+    return mesa_reg_read(ctx->inst, ctx->chip_no, addr, data);
+}
+
+mepa_rc meba_apb_write(struct mepa_callout_ctx *ctx,
+                       mepa_regacc_apb_idx_t    idx,
+                       const uint32_t           offset,
+                       const uint32_t           data)
+{
+    uint32_t addr;
+
+    if (meba_apb_addr_get(ctx, idx, offset, &addr) != MESA_RC_OK) {
+        return MESA_RC_ERROR;
+    }
+    return mesa_reg_write(ctx->inst, ctx->chip_no, addr, data);
+}
+
 mesa_rc meba_spi_read(struct mepa_callout_ctx *ctx,
                       mepa_port_no_t           port_no,
                       uint8_t                  dev,
@@ -283,12 +327,19 @@ static mepa_port_interface_t rgmii_id_convert(mepa_port_interface_t interface)
     }
 }
 
+// Same callouts as meba_inst->mepa_callout, but without APB access. Used for
+// the PHYs which have no APB base address, so that the PHY drivers access
+// them over MDIO.
+static mepa_callout_t meba_mdio_callout;
+
 void meba_phy_driver_init(meba_inst_t inst)
 {
-    mepa_rc           rc;
-    mesa_port_no_t    port_no;
-    meba_port_entry_t entry;
-    mepa_device_t    *phy_dev;
+    mepa_rc               rc;
+    mesa_port_no_t        port_no;
+    meba_port_entry_t     entry;
+    mepa_device_t        *phy_dev;
+    const mepa_callout_t *callout;
+    uint32_t              apb_base;
 
     inst->phy_device_ctx = calloc(inst->phy_device_cnt, sizeof(mepa_callout_ctx_t));
     inst->mepa_callout.mmd_read = meba_mmd_read;
@@ -296,12 +347,18 @@ void meba_phy_driver_init(meba_inst_t inst)
     inst->mepa_callout.mmd_write = meba_mmd_write;
     inst->mepa_callout.miim_read = meba_miim_read;
     inst->mepa_callout.miim_write = meba_miim_write;
+    inst->mepa_callout.apb_read = meba_apb_read;
+    inst->mepa_callout.apb_write = meba_apb_write;
     inst->mepa_callout.lock_enter = inst->iface.lock_enter;
     inst->mepa_callout.lock_exit = inst->iface.lock_exit;
     inst->mepa_callout.spi_read = inst->iface.spi_read ? meba_spi_read : NULL;
     inst->mepa_callout.spi_write = inst->iface.spi_write ? meba_spi_write : NULL;
     inst->mepa_callout.mem_alloc = mem_alloc;
     inst->mepa_callout.mem_free = mem_free;
+
+    meba_mdio_callout = inst->mepa_callout;
+    meba_mdio_callout.apb_read = NULL;
+    meba_mdio_callout.apb_write = NULL;
 
     MEPA_TRACE_FUNCTION = inst->iface.trace;
 
@@ -339,9 +396,18 @@ void meba_phy_driver_init(meba_inst_t inst)
             inst->phy_device_ctx[port_no].miim_controller = entry.map.miim_controller;
             inst->phy_device_ctx[port_no].miim_addr = entry.map.miim_addr;
             inst->phy_device_ctx[port_no].chip_no = entry.map.chip_no;
+            if (entry.apb_offsets != NULL) {
+                memcpy(inst->phy_device_ctx[port_no].apb_base_addr, entry.apb_offsets,
+                       sizeof(inst->phy_device_ctx[port_no].apb_base_addr));
+            }
+
+            // Only the PHYs with an APB base address are accessed over APB
+            apb_base =
+                inst->phy_device_ctx[port_no].apb_base_addr[MEPA_REGACC_APB_PORT_BASE_ADDR_IDX];
+            callout = (apb_base != 0) ? &inst->mepa_callout : &meba_mdio_callout;
 
             inst->phy_devices[port_no] =
-                mepa_create(&(inst->mepa_callout), &(inst->phy_device_ctx[port_no]), &board_conf);
+                mepa_create(callout, &(inst->phy_device_ctx[port_no]), &board_conf);
 
             if (inst->phy_devices[port_no]) {
                 T_I(inst, "Phy has been probed on port %d, MAC I/F = %d", port_no, mac_if);

@@ -541,6 +541,9 @@ typedef struct {
     // Chip port number (may be different than poe channel number)
     mesa_chip_no_t poe_port;
     mesa_bool_t    poe_support;
+    // APB base addresses for PHYs accessed over APB, indexed by
+    // mepa_regacc_apb_idx_t. NULL if the PHY is not on the APB bus.
+    uint32_t *apb_offsets;
 } meba_port_entry_t;
 
 // Yes, this is a MEPA type defined here. In MEPA it is "just" a pointer which
