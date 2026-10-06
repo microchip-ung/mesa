@@ -1215,22 +1215,6 @@ static vtss_rc jr2_serdes_cfg(vtss_state_t        *vtss_state,
     case JR2_SERDES_TYPE_10G:
         VTSS_RC(jr2_sd10g_xfi_mode(vtss_state, mode, port_no));
         VTSS_RC(jr2_sd10g_cfg(vtss_state, mode, conf->serdes.media_type, port));
-        /* Apply polarity inversion (must be after full setup, not hot-writable) */
-        JR2_WRM(VTSS_SD10G65_SD10G65_OB_SD10G65_OB_CFG0(VTSS_TO_10G_SRD_TGT(port)),
-                VTSS_F_SD10G65_SD10G65_OB_SD10G65_OB_CFG0_SER_INV(conf->serdes.tx_invert ? 1U : 0U),
-                VTSS_M_SD10G65_SD10G65_OB_SD10G65_OB_CFG0_SER_INV);
-        JR2_WRM(VTSS_SD10G65_SD10G65_DES_SD10G65_DES_CFG0(VTSS_TO_10G_SRD_TGT(port)),
-                VTSS_F_SD10G65_SD10G65_DES_SD10G65_DES_CFG0_DES_INV_H(conf->serdes.rx_invert ? 1U
-                                                                                             : 0U) |
-                    VTSS_F_SD10G65_SD10G65_DES_SD10G65_DES_CFG0_DES_INV_M(conf->serdes.rx_invert
-                                                                              ? 1U
-                                                                              : 0U) |
-                    VTSS_F_SD10G65_SD10G65_DES_SD10G65_DES_CFG0_DES_INV_L(conf->serdes.rx_invert
-                                                                              ? 1U
-                                                                              : 0U),
-                VTSS_M_SD10G65_SD10G65_DES_SD10G65_DES_CFG0_DES_INV_H |
-                    VTSS_M_SD10G65_SD10G65_DES_SD10G65_DES_CFG0_DES_INV_M |
-                    VTSS_M_SD10G65_SD10G65_DES_SD10G65_DES_CFG0_DES_INV_L);
         /* Change to 100FX after Serdes config */
         if (mode == VTSS_SERDES_MODE_100FX) {
             JR2_WRM(VTSS_XFI_SHELL_XFI_CONTROL_XFI_MODE(VTSS_TO_10G_XFI_TGT(port)),
