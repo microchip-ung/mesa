@@ -588,19 +588,20 @@ vtss_rc lk_pie_chnl_rx(vtss_state_t *vtss_state, void *data, const u32 buflen, u
                d->err_missing_eof || d->err_1clock_pkt || d->err_wrong_unused ||
                d->err_fifo_overflow || d->err_pkt_oversize) {
         lk_pie_chnl_rx_desc_printout(vtss_state, "error bit set", d, rxid);
+    } else if (d->pkt_len < (60U + VTSS_FA_RX_IFH_SIZE)) {
+        VTSS_E("short frame, %u bytes read", (uint32_t)d->pkt_len);
     } else {
         ret = VTSS_RC_OK;
         pkt = c->pc_rx_bmem + (rxid * c->pc_buff_sz);
-        *pktlen = d->pkt_len;
+        *pktlen = d->pkt_len - VTSS_FA_RX_IFH_SIZE;
         VTSS_I("Received packet, pkt_len=%i, block_len=%i", (uint32_t)d->pkt_len,
                (uint32_t)d->block_len);
         VTSS_I_HEX(pkt, d->pkt_len);
         VTSS_MEMCPY(ifh, pkt, VTSS_FA_RX_IFH_SIZE);
-        if (buflen < d->pkt_len) {
+        if (buflen < *pktlen) {
             VTSS_E("laika rx buffer too small %d", buflen);
         }
-        VTSS_MEMCPY(data, (pkt + VTSS_FA_RX_IFH_SIZE),
-                    MIN(buflen, d->pkt_len - VTSS_FA_RX_IFH_SIZE));
+        VTSS_MEMCPY(data, (pkt + VTSS_FA_RX_IFH_SIZE), MIN(buflen, *pktlen));
     }
 
     // Move on to the next descriptor and refill rx descs even if there was an error in the last
