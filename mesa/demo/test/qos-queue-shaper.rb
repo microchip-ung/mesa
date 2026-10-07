@@ -166,6 +166,7 @@ def setup_chk_params(cfg, chk, q)
     chk[:frame_rate] = cfg[:frame_rate]
     chk[:data_rate] = fld_get(cfg, :data_rate, false)
     chk[:pcp] = [default_cos2pcp(q)]
+    chk[:prio] = [q]
 end
 
 # Run all or selected test

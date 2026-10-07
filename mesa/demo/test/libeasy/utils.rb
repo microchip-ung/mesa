@@ -666,7 +666,7 @@ end
 
 # Confirms a pcap_analyze deficit against the DUT's own egress counters over the same window. Unlike
 # measure_offered_load_check this never fails the test itself, it only tells the caller whether the DUT's own view agrees
-def measure_egress_load_check(delta, eg, expected_fps, etolerance, pcp)
+def measure_egress_load_check(delta, eg, expected_fps, etolerance, pcp, prio)
     return true if (delta == nil)
     ok = true
     secs = delta[:secs][eg]
@@ -682,11 +682,11 @@ def measure_egress_load_check(delta, eg, expected_fps, etolerance, pcp)
     else
         pcp.each_with_index do |pcp_value, idx|
             exp = expected_fps[idx].to_i
-            next if (exp == 0)
+            next if ((exp == 0) || (prio[idx] == nil))
             min = (exp - ((exp * (etolerance[idx] || 0).to_f) / 100)).to_i
-            fps = (delta[:prio_tx][eg][pcp_value.to_i] / secs).to_i
+            fps = (delta[:prio_tx][eg][prio[idx].to_i] / secs).to_i
             next if (fps >= min)
-            t_i("Confirmation: egress port #{eg} pcp #{pcp_value} delivered #{fps} fps over this window, the #{exp} fps expected needs at least #{min} fps. The DUT's own counters show this deficit too")
+            t_i("Confirmation: egress port #{eg} pcp #{pcp_value} (prio #{prio[idx]}) delivered #{fps} fps over this window, the #{exp} fps expected needs at least #{min} fps. The DUT's own counters show this deficit too")
             ok = false
         end
     end
@@ -757,6 +757,7 @@ def check_rate(cfg)
     etolerance = fld_get(cfg, :etolerance, [1])
     with_pre_tx = fld_get(cfg, :with_pre_tx, false)
     pcp = fld_get(cfg, :pcp, [])
+    prio = fld_get(cfg, :prio, pcp)
     cycle_time = fld_get(cfg, :cycle_time, [])
     size_array = fld_get(cfg, :size_array, [])
     dmac = fld_get(cfg, :dmac, "00:00:00:00:01:01")
@@ -918,7 +919,7 @@ def check_rate(cfg)
         return counters
     end
     # A deficit the DUT's own egress counters confirm over this exact window is real, not worth retrying
-    egress_ok = measure_egress_load_check(counters_window, eg, expected_fps, etolerance, pcp)
+    egress_ok = measure_egress_load_check(counters_window, eg, expected_fps, etolerance, pcp, prio)
 
     t_i("Analyze pcap file")
     expected_count = ""
