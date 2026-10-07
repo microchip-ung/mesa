@@ -297,7 +297,12 @@
 extern vtss_rc (*vtss_fa_wr)(vtss_state_t *vtss_state, u32 addr, u32 value);
 extern vtss_rc (*vtss_fa_rd)(vtss_state_t *vtss_state, u32 addr, u32 *value);
 vtss_rc vtss_fa_wrm(vtss_state_t *vtss_state, u32 addr, u32 value, u32 mask);
-void    vtss_fa_reg_error(const char *file, int line, char *txt);
+#if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAN932X)
+/* Access a register outside the switch core through the VCore shared bus.
+ * @addr is the 32-bit (byte) address on that bus. */
+vtss_rc lag_reg_indirect_access(vtss_state_t *vtss_state, u32 addr, u32 *value, BOOL is_write);
+#endif
+void vtss_fa_reg_error(const char *file, int line, char *txt);
 
 // @param dsg - fa or la
 // @param t   - target base offset

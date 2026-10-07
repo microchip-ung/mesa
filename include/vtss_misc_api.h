@@ -549,11 +549,17 @@ vtss_rc vtss_mdio_conf_set(const vtss_inst_t             inst,
 #define VTSS_GPIOS 78U
 #endif /* VTSS_ARCH_LAN966X */
 
-#if defined(VTSS_ARCH_LAIKA) || defined(VTSS_ARCH_LAN932X)
+#if defined(VTSS_ARCH_LAIKA) || (defined(VTSS_ARCH_LAN932X) && defined(VTSS_OPT_FPGA))
 /** \brief Number of GPIOs */
 #undef VTSS_GPIOS
 #define VTSS_GPIOS 0U
 #endif /* VTSS_ARCH_LAIKA */
+
+#if defined(VTSS_ARCH_LAN932X) && !defined(VTSS_OPT_FPGA)
+/** \brief Number of GPIOs (GPIO4-39 are the application PIO lines) */
+#undef VTSS_GPIOS
+#define VTSS_GPIOS 40U
+#endif /* VTSS_ARCH_LAN932X */
 
 /** \brief GPIO number */
 typedef u32 vtss_gpio_no_t;

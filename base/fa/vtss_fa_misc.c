@@ -688,12 +688,89 @@ vtss_rc vtss_cil_misc_mdio_conf_set(struct vtss_state_s          *vtss_state,
  *  Miscellaneous - GPIO
  * =================================================================*/
 
+#if defined(VTSS_ARCH_LAN932X) && (VTSS_GPIOS != 0)
+/* On LAN932X the GPIOs are the lines of the application subsystem PIO4
+ * controller. GPIO4-35 are lines 0-31 of the first register group and
+ * GPIO36-39 are lines 0-3 of the second group. GPIO0-3 belong to the
+ * security subsystem PIO, which is not accessible.
+ * The PIO is outside the switch core, so it is accessed through the VCore
+ * shared bus at its CPU address. */
+#define HB_PIO_GPIO_FIRST 4U
+#define HB_APP_PIO4_BASE  0x50005000U
+#define HB_PIO_GRP_SIZE   0x40U /* Bytes between the two register groups */
+#define HB_PIO_MSKR       0x00U
+#define HB_PIO_CFGR       0x04U
+#define HB_PIO_PDSR       0x08U
+#define HB_PIO_SODR       0x10U
+#define HB_PIO_CODR       0x14U
+
+static vtss_rc hb_pio_line_get(const vtss_gpio_no_t gpio_no, u32 *group, u32 *mask)
+{
+    u32 line;
+
+    if (gpio_no < HB_PIO_GPIO_FIRST || gpio_no >= VTSS_GPIOS) {
+        VTSS_E("gpio_no %u not supported", gpio_no);
+        return VTSS_RC_ERROR;
+    }
+    line = gpio_no - HB_PIO_GPIO_FIRST;
+    *group = line / 32U;
+    *mask = VTSS_BIT(line % 32U);
+    return VTSS_RC_OK;
+}
+
+static vtss_rc hb_pio_rd(vtss_state_t *vtss_state, u32 group, u32 reg, u32 *value)
+{
+    return lag_reg_indirect_access(vtss_state, HB_APP_PIO4_BASE + group * HB_PIO_GRP_SIZE + reg,
+                                   value, FALSE);
+}
+
+static vtss_rc hb_pio_wr(vtss_state_t *vtss_state, u32 group, u32 reg, u32 value)
+{
+    return lag_reg_indirect_access(vtss_state, HB_APP_PIO4_BASE + group * HB_PIO_GRP_SIZE + reg,
+                                   &value, TRUE);
+}
+
+/* Select the line(s) in PIO_MSKR, then apply the configuration in PIO_CFGR.
+ * FUNC 0 is GPIO mode, FUNC 1-5 select the peripheral functions ALT1-5. */
+static vtss_rc hb_pio_cfg_set(vtss_state_t *vtss_state, u32 group, u32 mask, u32 val, u32 msk)
+{
+    u32 cfg;
+
+    VTSS_RC(hb_pio_wr(vtss_state, group, HB_PIO_MSKR, mask));
+    VTSS_RC(hb_pio_rd(vtss_state, group, HB_PIO_CFGR, &cfg));
+    cfg = (cfg & ~msk) | (val & msk);
+    return hb_pio_wr(vtss_state, group, HB_PIO_CFGR, cfg);
+}
+#endif
+
 vtss_rc vtss_fa_gpio_mode(vtss_state_t          *vtss_state,
                           const vtss_chip_no_t   chip_no,
                           const vtss_gpio_no_t   gpio_no,
                           const vtss_gpio_mode_t mode)
 {
-#if (VTSS_GPIOS != 0)
+#if defined(VTSS_ARCH_LAN932X) && (VTSS_GPIOS != 0)
+    u32 group, mask, func;
+
+    VTSS_RC(hb_pio_line_get(gpio_no, &group, &mask));
+    switch (mode) {
+    case VTSS_GPIO_ALT_0:
+    case VTSS_GPIO_IN:
+        return hb_pio_cfg_set(vtss_state, group, mask, VTSS_F_PIO4_N_PIO_CFGR_NPCFGR(0U),
+                              VTSS_M_PIO4_N_PIO_CFGR_NPCFGR | VTSS_M_PIO4_N_PIO_CFGR_NPDIR);
+    case VTSS_GPIO_OUT:
+        return hb_pio_cfg_set(vtss_state, group, mask,
+                              VTSS_F_PIO4_N_PIO_CFGR_NPCFGR(0U) | VTSS_M_PIO4_N_PIO_CFGR_NPDIR,
+                              VTSS_M_PIO4_N_PIO_CFGR_NPCFGR | VTSS_M_PIO4_N_PIO_CFGR_NPDIR);
+    case VTSS_GPIO_ALT_1: func = 1U; break;
+    case VTSS_GPIO_ALT_2: func = 2U; break;
+    case VTSS_GPIO_ALT_3: func = 3U; break;
+    case VTSS_GPIO_ALT_4: func = 4U; break;
+    case VTSS_GPIO_ALT_5: func = 5U; break;
+    default:              VTSS_E("illegal mode"); return VTSS_RC_ERROR;
+    }
+    return hb_pio_cfg_set(vtss_state, group, mask, VTSS_F_PIO4_N_PIO_CFGR_NPCFGR(func),
+                          VTSS_M_PIO4_N_PIO_CFGR_NPCFGR);
+#elif (VTSS_GPIOS != 0)
     vtss_rc rc = VTSS_RC_OK;
     u32     mask, alt_0 = 0U, alt_1 = 0U;
 #if defined(VTSS_ARCH_LAN969X)
@@ -799,7 +876,13 @@ vtss_rc vtss_cil_misc_gpio_read(struct vtss_state_s *vtss_state,
                                 const vtss_gpio_no_t gpio_no,
                                 BOOL *const          value)
 {
-#if (VTSS_GPIOS != 0)
+#if defined(VTSS_ARCH_LAN932X) && (VTSS_GPIOS != 0)
+    u32 val, group, mask;
+
+    VTSS_RC(hb_pio_line_get(gpio_no, &group, &mask));
+    VTSS_RC(hb_pio_rd(vtss_state, group, HB_PIO_PDSR, &val));
+    *value = VTSS_BOOL(val & mask);
+#elif (VTSS_GPIOS != 0)
     u32 val = 0U, mask = 0U;
 
     if (gpio_no >= 64U) {
@@ -825,7 +908,12 @@ vtss_rc vtss_cil_misc_gpio_write(struct vtss_state_s *vtss_state,
                                  const vtss_gpio_no_t gpio_no,
                                  const BOOL           value)
 {
-#if (VTSS_GPIOS != 0)
+#if defined(VTSS_ARCH_LAN932X) && (VTSS_GPIOS != 0)
+    u32 group, mask;
+
+    VTSS_RC(hb_pio_line_get(gpio_no, &group, &mask));
+    VTSS_RC(hb_pio_wr(vtss_state, group, value ? HB_PIO_SODR : HB_PIO_CODR, mask));
+#elif (VTSS_GPIOS != 0)
     u32 mask;
 
     if (gpio_no >= 64U) {
@@ -860,7 +948,9 @@ vtss_rc vtss_cil_misc_gpio_event_poll(struct vtss_state_s *vtss_state,
                                       const vtss_chip_no_t chip_no,
                                       BOOL *const          events)
 {
-#if (VTSS_GPIOS != 0)
+#if defined(VTSS_ARCH_LAN932X)
+    // GPIO interrupts are not supported on LAN932X
+#elif (VTSS_GPIOS != 0)
     u32 pending, mask, i;
 
     REG_RD(VTSS_DEVCPU_GCB_GPIO_INTR, &pending);
@@ -900,7 +990,10 @@ vtss_rc vtss_cil_misc_gpio_event_enable(struct vtss_state_s *vtss_state,
                                         const vtss_gpio_no_t gpio_no,
                                         const BOOL           enable)
 {
-#if (VTSS_GPIOS != 0)
+#if defined(VTSS_ARCH_LAN932X)
+    // GPIO interrupts are not supported on LAN932X
+    return VTSS_RC_ERROR;
+#elif (VTSS_GPIOS != 0)
     u32 mask;
 
     if (gpio_no >= 64U) {
@@ -1001,7 +1094,7 @@ static vtss_rc fa_sgpio_sd_map_set(vtss_state_t *vtss_state)
 /* Note the map functionality needs to be enabled through GPIO ALT mode */
 static vtss_rc fa_gpio_sd_map_set(vtss_state_t *vtss_state)
 {
-#if (VTSS_GPIOS != 0)
+#if (VTSS_GPIOS != 0) && !defined(VTSS_ARCH_LAN932X)
     vtss_port_no_t      port_no;
     vtss_gpio_sd_map_t *sd_map;
     u32                 port;
@@ -1306,7 +1399,7 @@ static vtss_rc fa_debug_misc(vtss_state_t                  *vtss_state,
     lmu_fmt_buf_t buf;
 
     pr("Name          Target\n");
-#if (VTSS_GPIOS != 0)
+#if (VTSS_GPIOS != 0) && !defined(VTSS_ARCH_LAN932X)
     vtss_fa_debug_reg_header(ss, "GPIOs");
     FA_DEBUG_GPIO(ss, OUT, "OUT");
     FA_DEBUG_GPIO(ss, OUT1, "OUT1");

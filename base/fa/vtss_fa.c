@@ -172,7 +172,7 @@ void vtss_fa_debug_cnt(lmu_ss_t            *ss,
 
 #if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAN932X)
 /* Read or write register indirectly */
-static vtss_rc lag_reg_indirect_access(vtss_state_t *vtss_state, u32 addr, u32 *value, BOOL is_write)
+vtss_rc lag_reg_indirect_access(vtss_state_t *vtss_state, u32 addr, u32 *value, BOOL is_write)
 {
     u32     ctrl;
     vtss_rc result;
