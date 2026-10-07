@@ -120,7 +120,8 @@ static int tas_init(int argc, const char *argv[])
         "size",
         "Used as MAX PDU size in bytes for calculation of guard band time and cycle time calculation.");
     offset_time = ARGV_OPT_INT("start", "Is GCL start offset time in seconds.", 3);
-    shaper_rate = ARGV_OPT_INT("rate", "Is egress port shaper rate in kbps. Default 0 is disabled.", 0);
+    shaper_rate =
+        ARGV_OPT_INT("rate", "Is egress port shaper rate in kbps. Default 0 is disabled.", 0);
 
     EXAMPLE_BARRIER(argc);
 
