@@ -1073,10 +1073,10 @@ mepa_drivers_t mepa_lan8814_driver_init(void);
 mepa_drivers_t mepa_lan8770_driver_init(void);
 #endif /* MEPA_HAS_LAN8770 */
 
-#if defined(MEPA_HAS_LAN884x)
+#if defined(MEPA_HAS_LAN884X)
 /** \brief Returns drivers for lan884x PHY */
 mepa_drivers_t mepa_lan884x_driver_init(void);
-#endif /* MEPA_HAS_LAN884x */
+#endif /* MEPA_HAS_LAN884X */
 
 #if defined(MEPA_HAS_LAN887X)
 /** \brief Returns drivers for lan887x PHY */

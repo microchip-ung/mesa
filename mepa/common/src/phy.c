@@ -275,7 +275,7 @@ static void mepa_initialize_libraries(void)
 #if defined(MEPA_HAS_LAN8770)
         MEPA_phy_lib[7] = mepa_lan8770_driver_init();
 #endif
-#if defined(MEPA_HAS_LAN884x)
+#if defined(MEPA_HAS_LAN884X)
         MEPA_phy_lib[8] = mepa_lan884x_driver_init();
 #endif
 #if defined(MEPA_HAS_LAN887X)
