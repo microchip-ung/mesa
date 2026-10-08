@@ -369,10 +369,8 @@
 
 // VTSS_ARCH_LAN932X specific features
 #if defined(VTSS_ARCH_LAN932X)
-#if defined(VTSS_OPT_FPGA)
 #define VTSS_FEATURE_MAC_SEC // IEEE 802.1AE MACsec
 #define VTSS_FEATURE_TC10    // Open Alliance TC10
-#endif
 #endif
 
 // VTSS_ARCH_SPARX5 specific features
