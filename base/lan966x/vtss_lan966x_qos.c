@@ -1216,7 +1216,7 @@ static void tas_gcl_state_update(vtss_state_t *vtss_state, const vtss_port_no_t 
         }
         if ((next_state == TAS_LIST_STATE_OPERATING) ||
             (next_state == TAS_LIST_STATE_ADMIN)) { /* Start next list is done or terminated */
-            printf("TAS port %u: gcl_update curr=%u next=%u state=%u stop=%u -> new_curr=%u\n",
+            VTSS_D("TAS port %u: gcl_update curr=%u next=%u state=%u stop=%u -> new_curr=%u\n",
                    port_no, gcl_state->curr_list_idx, gcl_state->next_list_idx, next_state,
                    gcl_state->stop_ongoing,
                    gcl_state->stop_ongoing ? TAS_LIST_IDX_NONE : gcl_state->next_list_idx);
@@ -1581,7 +1581,7 @@ vtss_rc vtss_cil_qos_tas_port_conf_set(vtss_state_t *vtss_state, const vtss_port
         /* Running list on port is enabled */
         if (new_port_conf->config_change) {
             /* Start new list */
-            printf("TAS port %u: enable config_change curr=%u next=%u sched=%u stop=%u\n",
+            VTSS_D("TAS port %u: enable config_change curr=%u next=%u sched=%u stop=%u\n",
                    port_no, gcl_state->curr_list_idx, gcl_state->next_list_idx,
                    gcl_state->new_list_scheduled, gcl_state->stop_ongoing);
 
@@ -1768,7 +1768,7 @@ vtss_rc vtss_cil_qos_tas_port_conf_set(vtss_state_t *vtss_state, const vtss_port
                     return VTSS_RC_ERROR;
                 }
             }
-            printf("TAS port %u: allocated list=%u trunk=%u obsolete=%u startup=%u base=%u.%09u\n",
+            VTSS_D("TAS port %u: allocated list=%u trunk=%u obsolete=%u startup=%u base=%u.%09u\n",
                    port_no, list_idx, trunk_list_idx, gcl_state->curr_list_idx,
                    new_startup_time,
                    new_port_conf->base_time.seconds, new_port_conf->base_time.nanoseconds);
