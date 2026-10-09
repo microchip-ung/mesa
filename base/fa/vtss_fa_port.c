@@ -1710,9 +1710,12 @@ vtss_rc vtss_cil_port_kr_conf_set(vtss_state_t *vtss_state, const vtss_port_no_t
     u32                  abil = 0;
     u32                  tgt = vtss_to_sd10g_kr(vtss_state, VTSS_CHIP_PORT(port_no));
     u32                  indx = vtss_fa_sd_lane_indx(vtss_state, port_no);
+    vtss_serdes_mode_t   mode = vtss_state->port.sd28_mode[indx];
 
     // Reset the serdes
-    VTSS_RC(fa_serdes_set(vtss_state, port_no, vtss_state->port.sd28_mode[indx]));
+    if (mode != VTSS_SERDES_MODE_DISABLE) {
+        VTSS_RC(fa_serdes_set(vtss_state, port_no, mode));
+    }
 
     // Reset aneg, training and IRQs
     REG_WRM(VTSS_IP_KRANEG_AN_CFG0(tgt), VTSS_F_IP_KRANEG_AN_CFG0_AN_ENABLE(0),

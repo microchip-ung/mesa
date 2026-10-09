@@ -51,7 +51,6 @@ end
 cap25 = ""
 speed = []
 speed_cap = []
-$cli_port = ""
 check_capabilities do
     assert((kr_ports.count > 0), "DAC based loop ports must be supported (#{kr_ports.count})")
 
@@ -81,19 +80,21 @@ cmd += "tx #{$ts.pc.p[$port_tx1]} rep #{$bulk_frames} name f#{$port_tx1} "
 cmd += "tx #{$ts.pc.p[$port_tx2]} rep #{$bulk_frames} name f#{$port_tx2} "
 
 ###### Create 2 VLANs for frame forwarding  ########
-# PC-p1 --> DUT-p1 --VLAN2--> cable-loop --> --VLAN3--> DUT-p2 -> PC-p2
-p1 = $ts.dut.p[0] + 1
-p2 = kr_ports[0] + 1
-vlan2p = p1.to_s + ',' + p2.to_s
-p1 = $ts.dut.p[1] + 1
-p2 = kr_ports[1] + 1
-vlan3p = p1.to_s + ',' + p2.to_s
-$ts.dut.run "mesa-cmd vlan add 2 #{vlan2p}"
-$ts.dut.run "mesa-cmd vlan add 3 #{vlan3p}"
-$ts.dut.run "mesa-cmd vlan pvid #{vlan2p} 2"
-$ts.dut.run "mesa-cmd vlan pvid #{vlan3p} 3"
-$ts.dut.run "mesa-cmd vlan uvid #{vlan2p} pvid"
-$ts.dut.run "mesa-cmd vlan uvid #{vlan3p} pvid"
+test "Config-vlan" do
+    # PC-p1 --> DUT-p1 --VLAN2--> cable-loop --> --VLAN3--> DUT-p2 -> PC-p2
+    p1 = $ts.dut.p[0] + 1
+    p2 = kr_ports[0] + 1
+    vlan2p = p1.to_s + ',' + p2.to_s
+    p1 = $ts.dut.p[1] + 1
+    p2 = kr_ports[1] + 1
+    vlan3p = p1.to_s + ',' + p2.to_s
+    $ts.dut.run "mesa-cmd vlan add 2 #{vlan2p}"
+    $ts.dut.run "mesa-cmd vlan add 3 #{vlan3p}"
+    $ts.dut.run "mesa-cmd vlan pvid #{vlan2p} 2"
+    $ts.dut.run "mesa-cmd vlan pvid #{vlan3p} 3"
+    $ts.dut.run "mesa-cmd vlan uvid #{vlan2p} pvid"
+    $ts.dut.run "mesa-cmd vlan uvid #{vlan3p} pvid"
+end
 
 ############ TRAINING ################
 spds = []
@@ -101,12 +102,10 @@ spds << "adv-10g"
 if cap25 != ""
     spds << "adv-25g"
 end
-cnt = 0
-test "Training" do
-    spds.each do |spd|
+spds.each do |spd|
+    test "Training - #{spd}" do
         kr_ports.each do |idx|
-            $cli_port = idx+1
-            $ts.dut.run "mesa-cmd port kr aneg #{$cli_port} #{spd} rfec rsfec train"
+            $ts.dut.run "mesa-cmd port kr aneg #{idx + 1} #{spd} rfec rsfec train"
             t_i("==============================================");
         end
         for i in 1..repeat_test do
@@ -120,34 +119,40 @@ test "Training" do
                     sleep 2
                     cnt += 1
                 end
-                if conf["train"]["complete"] != true
-                    t_e("Could not complete training for #{spd}");
-                    exit
-                else
+                str = "Training port #{idx} (#{spd}) "
+                if conf["train"]["complete"]
                     eye = $ts.dut.call "mesa_port_kr_eye_get", idx
-                    t_i("Training port #{idx} (#{spd}) completed with eye height:#{eye["height"]}");
-                end
-
-            end
-            test "Frame forwarding " do
-                sleep 2
-                $ts.dut.run "mesa-cmd port statis clear"
-                $ts.pc.try cmd
-
-                for p in 0..1 do
-                    cnt = $ts.dut.call "mesa_port_counters_get", $ts.dut.port_list[p]
-                    tx_frames = cnt['if_group']['ifOutUcastPkts']
-                    if (tx_frames != $bulk_frames)
-                        t_e("Unexpected framloss port #{$ts.dut.port_list[p]} Tx:#{$bulk_frames} Rx:#{tx_frames}")
-                    else
-                        t_i("Port #{$ts.dut.port_list[p]} at speed '#{spd}' Tx:#{$bulk_frames} Rx:#{tx_frames} - OK (round #{i})")
-                        t_i("============================================");
-                    end
+                    t_i(str + "completed with eye height:#{eye["height"]}");
+                else
+                    t_e(str + "incomplete")
                 end
             end
-            $ts.dut.run "mesa-cmd port state #{$cli_port} dis"
-            $ts.dut.run "mesa-cmd port state #{$cli_port} ena"
-            sleep 3
+
+            # Frame test
+            if !dut_port_state_up(kr_ports)
+                t_e("Port state is down")
+            end
+            $ts.dut.run "mesa-cmd port statis clear"
+            $ts.pc.try cmd
+
+            for p in 0..1 do
+                port = $ts.dut.port_list[p]
+                cnt = $ts.dut.call "mesa_port_counters_get", port
+                tx_frames = cnt['if_group']['ifOutUcastPkts']
+                str = "Port #{port} (#{spd}), round #{i}, Tx:#{$bulk_frames} Rx:#{tx_frames}, "
+                if (tx_frames != $bulk_frames)
+                    t_e(str + "frame loss")
+                else
+                    t_i(str + "OK")
+                    t_i("============================================");
+                end
+            end
+
+            # Toggle link
+            cli_port = (kr_ports[1] + 1)
+            $ts.dut.run "mesa-cmd port state #{cli_port} dis"
+            sleep(5)
+            $ts.dut.run "mesa-cmd port state #{cli_port} ena"
         end
     end
 end

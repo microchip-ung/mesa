@@ -31,6 +31,17 @@ def send_and_verify(tx, rx)
     $ts.pc.try cmd
 end
 
+# Poll the KR status every second until <grp>.complete is true or <timeout> seconds have passed.
+# Sleep before the first poll, so a stale status from the previous configuration is not used.
+def kr_status_poll(idx, grp, timeout)
+    t_end = Time.now + timeout
+    loop do
+        sleep 1
+        conf = $ts.dut.call "mesa_port_kr_status_get", idx
+        return conf if conf[grp]["complete"] == true || Time.now >= t_end
+    end
+end
+
 plist = []
 if $ts.dut.looped_port_list != nil && $ts.dut.looped_port_list_10g != nil
     plist = $ts.dut.looped_port_list + $ts.dut.looped_port_list_10g
@@ -71,46 +82,46 @@ check_capabilities do
 end
 
 ###### Create 2 VLANs for frame forwarding  ########
-# PC-p1 --> DUT-p1 --VLAN2--> cable-loop --> --VLAN3--> DUT-p2 -> PC-p2
-p1 = $ts.dut.p[0] + 1
-p2 = $kr_ports[0] + 1
-vlan2p = p1.to_s + ',' + p2.to_s
-p1 = $ts.dut.p[1] + 1
-p2 = $kr_ports[1] + 1
-vlan3p = p1.to_s + ',' + p2.to_s
-$ts.dut.run "mesa-cmd vlan add 2 #{vlan2p}"
-$ts.dut.run "mesa-cmd vlan add 3 #{vlan3p}"
-$ts.dut.run "mesa-cmd vlan pvid #{vlan2p} 2"
-$ts.dut.run "mesa-cmd vlan pvid #{vlan3p} 3"
-$ts.dut.run "mesa-cmd vlan uvid #{vlan2p} pvid"
-$ts.dut.run "mesa-cmd vlan uvid #{vlan3p} pvid"
+test "Config-vlan" do
+    # PC-p1 --> DUT-p1 --VLAN2--> cable-loop --> --VLAN3--> DUT-p2 -> PC-p2
+    p1 = $ts.dut.p[0] + 1
+    p2 = $kr_ports[0] + 1
+    vlan2p = p1.to_s + ',' + p2.to_s
+    p1 = $ts.dut.p[1] + 1
+    p2 = $kr_ports[1] + 1
+    vlan3p = p1.to_s + ',' + p2.to_s
+    $ts.dut.run "mesa-cmd vlan add 2 #{vlan2p}"
+    $ts.dut.run "mesa-cmd vlan add 3 #{vlan3p}"
+    $ts.dut.run "mesa-cmd vlan pvid #{vlan2p} 2"
+    $ts.dut.run "mesa-cmd vlan pvid #{vlan3p} 3"
+    $ts.dut.run "mesa-cmd vlan uvid #{vlan2p} pvid"
+    $ts.dut.run "mesa-cmd vlan uvid #{vlan3p} pvid"
+end
 
 ############ ANEG only ################
-test "Aneg" do
-    cli_port = $kr_ports[0]+1
-    #    $ts.dut.run "mesa-cmd port kr aneg #{cli_port} adv-1g adv-2g5 adv-5g adv-10g #{cap25}"
-    $ts.dut.run "mesa-cmd port kr aneg #{cli_port} adv-1g adv-2g5 adv-5g adv-10g #{cap25}"
-    speed_cap.each do |cap|
+speed_cap.each_with_index do |cap, i|
+    test "Aneg - #{cap}" do
+        if (i == 0)
+            cli_port = $kr_ports[0]+1
+            $ts.dut.run "mesa-cmd port kr aneg #{cli_port} adv-1g adv-2g5 adv-5g adv-10g #{cap25}"
+        end
         cli_port = $kr_ports[1]+1
         $ts.dut.run "mesa-cmd port kr aneg #{cli_port} #{cap}"
-        sleep 3
         [$kr_ports[0], $kr_ports[1]].each do |idx|
-            conf = $ts.dut.call "mesa_port_kr_status_get", idx
-            if conf["aneg"]["complete"] != true
-                t_e("Could not complete aneg for #{cap} got #{conf["aneg"]["complete"]}");
-                exit
-                break
+            conf = kr_status_poll(idx, "aneg", 6)
+            str = "Port #{idx} aneg to '#{cap}' "
+            if conf["aneg"]["complete"]
+                t_i(str + "complete")
+                t_i("=============================")
             else
-                t_i("Port #{idx} Aneg to '#{cap}' completed");
-                t_i("=============================");
+                t_e(str + "incomplete")
             end
         end
-        test "Frame forwarding with broadcast frames" do
-            send_and_verify(0, 1)
-            send_and_verify(1, 0)
-        end
+
+        # Frame test
+        send_and_verify(0, 1)
+        send_and_verify(1, 0)
     end
-    $ts.dut.run "mesa-cmd port kr aneg dis"
 end
 
 ############ TRAINING ################
@@ -119,21 +130,24 @@ spds << "adv-10g"
 if cap25 != ""
     spds << "adv-25g"
 end
-test "Training" do
-    spds.each do |spd|
+spds.each_with_index do |spd, i|
+    test "Training - #{spd}" do
+        if (i == 0)
+            $ts.dut.run "mesa-cmd port kr aneg dis"
+        end
         [$kr_ports[0], $kr_ports[1]].each do |idx|
             cli_port = idx+1
             $ts.dut.run "mesa-cmd port kr aneg #{cli_port} #{spd} rfec rsfec train"
         end
-        sleep 1
         [$kr_ports[0], $kr_ports[1]].each do |idx|
-            conf = $ts.dut.call "mesa_port_kr_status_get", idx
+            conf = kr_status_poll(idx, "train", 10)
             eye = $ts.dut.call "mesa_port_kr_eye_get", idx
-            if conf["train"]["complete"] != true
-                t_e("Could not complete aneg for #{spd} got #{conf["aneg"]["complete"]}");
+            str = "Port #{idx} training (#{spd}) "
+            if conf["train"]["complete"]
+                t_i(str + "complete, height:#{eye["height"]}")
+                t_i("=====================================================")
             else
-                t_i("Training port #{idx} (#{spd}) completed with eye height:#{eye["height"]}");
-                t_i("=====================================================");
+                t_e(str + "incomplete")
             end
 
             if eye["height"] < 10
@@ -148,36 +162,42 @@ test "Training" do
                     t_e("Base RS-FEC not enabled");
                 end
             end
-
-            test "Frame forwarding with broadcast frames" do
-                send_and_verify(0, 1)
-                send_and_verify(1, 0)
-            end
         end
+
+        # Frame test
+        send_and_verify(0, 1)
+        send_and_verify(1, 0)
     end
-    $ts.dut.run "mesa-cmd port kr aneg dis"
 end
 
 ############ PARALLEL DETECT ################
-test "Parallel detect" do
-    cli_port = $kr_ports[0]+1
-    $ts.dut.run "mesa-cmd port kr aneg #{cli_port} all"
-    speed.each do |cap|
+speed.each_with_index do |cap, i|
+    test "Parallel detect - #{cap}" do
+        if (i == 0)
+            $ts.dut.run "mesa-cmd port kr aneg dis"
+            cli_port = $kr_ports[0]+1
+            $ts.dut.run "mesa-cmd port kr aneg #{cli_port} all"
+        end
         cli_port = $kr_ports[1]+1
         $ts.dut.run "mesa-cmd port mode #{cli_port} #{cap}"
-        sleep 5
-        conf = $ts.dut.call "mesa_port_kr_status_get", $kr_ports[0]
-        if conf["aneg"]["complete"] != true
-            t_e("Could not complete aneg for #{cap} got #{conf["aneg"]["complete"]}");
+        idx = $kr_ports[0]
+        conf = kr_status_poll(idx, "aneg", 16)
+        str = "Port #{idx}, parallel detect aneg to '#{cap}' "
+        if conf["aneg"]["complete"]
+            t_i(str + "complete")
+            t_i("=================================")
         else
-            t_i("Parallel detect to '#{cap}' completed");
-            t_i("=================================");
+            t_e(str + "incomplete")
         end
 
-        test "Frame forwarding with broadcast frames" do
-            send_and_verify(0, 1)
-            send_and_verify(1, 0)
+        # Aneg complete does not mean forwarding, the forced port has no aneg
+        if !dut_port_state_up([$kr_ports[0], $kr_ports[1]])
+            t_e("Port state is down")
         end
+
+        # Frame test
+        send_and_verify(0, 1)
+        send_and_verify(1, 0)
     end
 end
 
@@ -185,17 +205,18 @@ test "Disable KR" do
     $ts.dut.run "mesa-cmd port kr aneg dis"
     [$kr_ports[0], $kr_ports[1]].each do |idx|
         status = $ts.dut.call "mesa_port_status_get", idx
-        if status["link"] != true
-            t_e("No link after KR disable");
+        str = "Port #{idx} after KR disable is "
+        if status["link"]
+            t_i(str + "up")
+            t_i("===========================")
         else
-            t_i("Link is up port #{idx} after KR disable");
-            t_i("===========================");
+            t_e(str + "down")
         end
     end
-    test "Frame forwarding with broadcast frames" do
-        send_and_verify(0, 1)
-        send_and_verify(1, 0)
-    end
+
+    # Frame
+    send_and_verify(0, 1)
+    send_and_verify(1, 0)
 end
 
 test_summary
