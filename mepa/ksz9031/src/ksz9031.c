@@ -12,6 +12,7 @@
 
 #define KSZ9031_PHY_CHIPID 0x00221622U
 #define KSZ9131_PHY_CHIPID 0x00221642U
+#define KSZ8061_PHY_CHIPID 0x00221570U
 
 #define AUTONEG_ENABLE      0x01U
 
@@ -281,6 +282,121 @@ static mepa_rc ksz_aneg_restart(mepa_device_t *dev)
     return phy_reg_modify(dev, MII_BMCR, BMCR_ANRESTART, BMCR_ANRESTART);
 }
 
+/* KSZ8061 is a 10/100 RMII PHY. The resolved speed and duplex, both for
+ * auto-negotiation and forced mode, are read from PHY Control 1. */
+static mepa_rc ksz8061_poll(mepa_device_t *dev, mepa_status_t *status)
+{
+    ksz_data_t *data = (ksz_data_t *)dev->data;
+    uint16_t    val, lpa;
+    mepa_rc     rc;
+
+    status->speed = MEPA_SPEED_UNDEFINED;
+    status->fdx = true;
+    status->aneg.obey_pause = false;
+    status->aneg.generate_pause = false;
+
+    rc = phy_reg_rd(dev, KSZ8061_PHY_CTRL1, &val);
+    if (rc != MEPA_RC_OK) {
+        return rc;
+    }
+
+    status->link = ((val & KSZ8061_PHY_CTRL1_LINK) != 0U);
+    if (!status->link) {
+        return MEPA_RC_OK;
+    }
+
+    switch (val & KSZ8061_PHY_CTRL1_OP_MODE_M) {
+    case KSZ8061_OP_MODE_10_HDX:
+        status->speed = MEPA_SPEED_10M;
+        status->fdx = false;
+        break;
+    case KSZ8061_OP_MODE_100_HDX:
+        status->speed = MEPA_SPEED_100M;
+        status->fdx = false;
+        break;
+    case KSZ8061_OP_MODE_10_FDX:
+        status->speed = MEPA_SPEED_10M;
+        break;
+    case KSZ8061_OP_MODE_100_FDX:
+        status->speed = MEPA_SPEED_100M;
+        break;
+    default:
+        // Still in auto-negotiation
+        status->link = false;
+        return MEPA_RC_OK;
+    }
+
+    if (data->conf.speed == MEPA_SPEED_AUTO && data->conf.flow_control) {
+        rc = phy_reg_rd(dev, MII_LPA, &lpa);
+        if (rc != MEPA_RC_OK) {
+            return rc;
+        }
+        status->aneg.obey_pause = ((lpa & (LPA_PAUSE_CAP | LPA_PAUSE_ASYM)) != 0U);
+        status->aneg.generate_pause = ((lpa & LPA_PAUSE_CAP) != 0U);
+    }
+
+    return MEPA_RC_OK;
+}
+
+static mepa_rc ksz8061_conf_set(mepa_device_t *dev, const mepa_conf_t *config)
+{
+    ksz_data_t *data = (ksz_data_t *)dev->data;
+    uint16_t    val;
+    mepa_rc     rc;
+
+    if (!config->admin.enable) {
+        rc = phy_reg_modify(dev, MII_BMCR, BMCR_PDOWN, BMCR_PDOWN);
+    } else if (config->speed == MEPA_SPEED_AUTO) {
+        val = (config->aneg.tx_remote_fault ? ADVERTISE_RFAULT : 0U) |
+              (config->flow_control ? ADVERTISE_PAUSE_ASYM : 0U) |
+              (config->flow_control ? ADVERTISE_PAUSE_CAP : 0U) |
+              (config->aneg.speed_100m_fdx ? ADVERTISE_100FULL : 0U) |
+              (config->aneg.speed_100m_hdx ? ADVERTISE_100HALF : 0U) |
+              (config->aneg.speed_10m_fdx ? ADVERTISE_10FULL : 0U) |
+              (config->aneg.speed_10m_hdx ? ADVERTISE_10HALF : 0U) |
+              ADVERTISE_CSMA;
+
+        rc = phy_reg_wr(dev, MII_ADVERTISE, val);
+        if (rc != MEPA_RC_OK) {
+            return rc;
+        }
+
+        rc = phy_reg_modify(dev, MII_BMCR, BMCR_PDOWN | BMCR_ISOLATE | BMCR_ANENABLE |
+                            BMCR_ANRESTART, BMCR_ANENABLE | BMCR_ANRESTART);
+    } else if (config->speed == MEPA_SPEED_100M || config->speed == MEPA_SPEED_10M) {
+        val = (config->speed == MEPA_SPEED_100M ? BMCR_SPEED100 : 0U) |
+              (config->fdx ? BMCR_FULLDPLX : 0U);
+        rc = phy_reg_modify(dev, MII_BMCR, BMCR_PDOWN | BMCR_ISOLATE | BMCR_ANENABLE |
+                            BMCR_SPEED100 | BMCR_FULLDPLX, val);
+    } else {
+        return MEPA_RC_ERR_PARM;
+    }
+
+    if (rc == MEPA_RC_OK) {
+        data->conf = *config;
+    }
+
+    return rc;
+}
+
+static mepa_rc ksz8061_if_get(mepa_device_t *dev, mesa_port_speed_t speed,
+                              mesa_port_interface_t *mac_if)
+{
+    *mac_if = MESA_PORT_INTERFACE_RMII;
+
+    return MEPA_RC_OK;
+}
+
+static mepa_rc ksz8061_if_set(mepa_device_t *dev, mepa_port_interface_t mac_if)
+{
+    return (mac_if == MESA_PORT_INTERFACE_RMII) ? MEPA_RC_OK : MEPA_RC_ERROR;
+}
+
+static uint32_t ksz8061_capability(mepa_device_t *dev, uint32_t capability)
+{
+    return (capability == (uint32_t)MEPA_CAP_TS_NONE) ? 1U : 0U;
+}
+
 static mepa_rc ksz_conf_get(mepa_device_t *dev,
                             mepa_conf_t *const config)
 {
@@ -469,13 +585,17 @@ static mepa_rc ksz_phy_info_get(mepa_device_t *dev, mepa_phy_info_t *const phy_i
         phy_info->part_number = 9131;
         phy_info->model_name = "KSZ9131";
     }
+    if (dev->drv->id == KSZ8061_PHY_CHIPID) {
+        phy_info->part_number = 8061;
+        phy_info->model_name = "KSZ8061";
+    }
 
     phy_info->revision = data->rev;
 
-    if (ksz_capability(dev, (uint32_t)MEPA_CAP_TS_NONE) != 0U) {
+    if (dev->drv->mepa_driver_capability(dev, (uint32_t)MEPA_CAP_TS_NONE) != 0U) {
         cap_value |= (uint32_t)MEPA_CAP_TS_MASK_NONE;
     }
-    if (ksz_capability(dev, (uint32_t)MEPA_CAP_SPEED_1G) != 0U) {
+    if (dev->drv->mepa_driver_capability(dev, (uint32_t)MEPA_CAP_SPEED_1G) != 0U) {
         cap_value |= (uint32_t)MEPA_CAP_SPEED_MASK_1G;
     }
     phy_info->cap = (mepa_phy_cap_t)cap_value;
@@ -496,7 +616,7 @@ static mepa_rc ksz_clause22_write(mepa_device_t *dev, uint32_t address, uint16_t
 mepa_drivers_t mepa_ksz9031_driver_init(void)
 {
     mepa_drivers_t res;
-    static mepa_driver_t ksz_drivers[2] = {};
+    static mepa_driver_t ksz_drivers[3] = {};
 
     ksz_drivers[0].id = KSZ9031_PHY_CHIPID;
     ksz_drivers[0].mask = 0xfffffff0U;
@@ -539,8 +659,26 @@ mepa_drivers_t mepa_ksz9031_driver_init(void)
     ksz_drivers[1].mepa_driver_clause22_write = ksz_clause22_write;
     ksz_drivers[1].mepa_driver_aneg_restart = ksz_aneg_restart;
 
+    ksz_drivers[2].id = KSZ8061_PHY_CHIPID;
+    ksz_drivers[2].mask = 0xfffffff0U;
+    ksz_drivers[2].mepa_driver_delete = ksz_delete;
+    ksz_drivers[2].mepa_driver_reset = NULL;
+    ksz_drivers[2].mepa_driver_poll = ksz8061_poll;
+    ksz_drivers[2].mepa_driver_conf_set = ksz8061_conf_set;
+    ksz_drivers[2].mepa_driver_conf_get = ksz_conf_get;
+    ksz_drivers[2].mepa_driver_if_set = ksz8061_if_set;
+    ksz_drivers[2].mepa_driver_if_get = ksz8061_if_get;
+    ksz_drivers[2].mepa_driver_power_set = NULL;
+    ksz_drivers[2].mepa_driver_cable_diag_start = NULL;
+    ksz_drivers[2].mepa_driver_cable_diag_get = NULL;
+    ksz_drivers[2].mepa_driver_media_set = NULL;
+    ksz_drivers[2].mepa_driver_probe = ksz_probe;
+    ksz_drivers[2].mepa_driver_aneg_status_get = ksz_status_1g_get;
+    ksz_drivers[2].mepa_driver_capability = ksz8061_capability;
+    ksz_drivers[2].mepa_driver_phy_info_get = ksz_phy_info_get;
+
     res.phy_drv = ksz_drivers;
-    res.count = 2;
+    res.count = 3;
 
     return res;
 }

@@ -13,4 +13,13 @@
 #define KSZ9131RN_DLL_ENABLE_DELAY      0U
 #define KSZ9131RN_DLL_MASK              BIT(12)
 
+/* KSZ8061 PHY Control 1 register */
+#define KSZ8061_PHY_CTRL1               0x1EU
+#define KSZ8061_PHY_CTRL1_LINK          BIT(8)
+#define KSZ8061_PHY_CTRL1_OP_MODE_M     0x7U
+#define KSZ8061_OP_MODE_10_HDX          0x1U
+#define KSZ8061_OP_MODE_100_HDX         0x2U
+#define KSZ8061_OP_MODE_10_FDX          0x5U
+#define KSZ8061_OP_MODE_100_FDX         0x6U
+
 #endif
