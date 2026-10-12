@@ -219,18 +219,6 @@ test "Add and Delete" do
     res = $ts.dut.run("mesa-cmd deb api cil hqos act 10#{$hier_port}")
     sleep 1
 
-    t_i("Delete all entries that were added with the new HQOS-ID")
-    hqos_id = 500
-    (HQOS_L1_INPUT_CNT+3).times do
-        $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
-        hqos_id += 1
-    end
-
-    t_i("Print Internal structures")
-    t_i("-------------------------")
-    res = $ts.dut.run("mesa-cmd deb api cil hqos act 10#{$hier_port}")
-    sleep 1
-
     if ($hier_chip_port == 15)
         # The following check of VPORT and SE numbers is only valid if chip port is 15.
         # That is the case on dk-t34-5
@@ -250,6 +238,18 @@ test "Add and Delete" do
             t_e "Unexpected L1 SE after add all the deleted entries"
         end
     end
+
+    t_i("Delete all entries that were added with the new HQOS-ID")
+    hqos_id = 500
+    (HQOS_L1_INPUT_CNT+3).times do
+        $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
+        hqos_id += 1
+    end
+
+    t_i("Print Internal structures")
+    t_i("-------------------------")
+    res = $ts.dut.run("mesa-cmd deb api cil hqos act 10#{$hier_port}")
+    sleep 1
 end
 end
 
