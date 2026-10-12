@@ -369,16 +369,21 @@ class MesaDut
             when /ER-M-(\d+)-(\d+\.\d+)-RUN\s+(.*)/
                 msg = {:type => :run, :pid => $1.to_i, :ts => ts, :data => $3}
 
-            when /ER-[LC]-(\d+)-(\d+\.\d+)-STDOUT\s+(.*)/
-                msg = {:type => :out, :pid => $1.to_i, :ts => ts, :data => $3}
+            when /ER-([LCT])-(\d+)-(\d+\.\d+)-STDOUT\s(.*)/
+                # T (timeout) and C (too long) chunks are continued by the next STDOUT line
+                @out_partial ||= {}
+                data = @out_partial[$2.to_i] ? $4 : $4.lstrip
+                @out_partial[$2.to_i] = ($1 != "L")
+                msg = {:type => :out, :pid => $2.to_i, :ts => ts, :data => data, :partial => ($1 != "L")}
 
-            when /ER-[LC]-(\d+)-(\d+\.\d+)-STDERR\s+(.*)/
+            when /ER-[LCT]-(\d+)-(\d+\.\d+)-STDERR\s+(.*)/
                 msg = {:type => :err, :pid => $1.to_i, :ts => ts, :data => $3}
 
-            when /ER-[LC]-(\d+)-(\d+\.\d+)-STDIN\s+(.*)/
+            when /ER-[LCT]-(\d+)-(\d+\.\d+)-STDIN\s+(.*)/
                 msg = {:type => :in, :pid => $1.to_i, :ts => ts, :data => $3}
 
             when /ER-M-(\d+)-(\d+\.\d+)-EXIT\s+(.*)/
+                @out_partial.delete($1.to_i) if @out_partial
                 msg = {:type => :res, :pid => $1.to_i, :ts => ts, :data => $3}
 
             else
@@ -522,7 +527,7 @@ class MesaDut
 
                 case l[:type]
                 when :out
-                    data = (l[:data] + "\n")
+                    data = l[:partial] ? l[:data] : (l[:data] + "\n")
                     xml_tag "#{method}_stdout", data, attrs
                     res_out += data
                 when :err
@@ -591,16 +596,21 @@ class TestPCRemote
             when /ER-M-(\d+)-(\d+\.\d+)-RUN\s+(.*)/
                 msg = {:type => :run, :pid => $1.to_i, :ts => ts, :data => $3}
 
-            when /ER-[LC]-(\d+)-(\d+\.\d+)-STDOUT\s+(.*)/
-                msg = {:type => :out, :pid => $1.to_i, :ts => ts, :data => $3}
+            when /ER-([LCT])-(\d+)-(\d+\.\d+)-STDOUT\s(.*)/
+                # T (timeout) and C (too long) chunks are continued by the next STDOUT line
+                @out_partial ||= {}
+                data = @out_partial[$2.to_i] ? $4 : $4.lstrip
+                @out_partial[$2.to_i] = ($1 != "L")
+                msg = {:type => :out, :pid => $2.to_i, :ts => ts, :data => data, :partial => ($1 != "L")}
 
-            when /ER-[LC]-(\d+)-(\d+\.\d+)-STDERR\s+(.*)/
+            when /ER-[LCT]-(\d+)-(\d+\.\d+)-STDERR\s+(.*)/
                 msg = {:type => :err, :pid => $1.to_i, :ts => ts, :data => $3}
 
-            when /ER-[LC]-(\d+)-(\d+\.\d+)-STDIN\s+(.*)/
+            when /ER-[LCT]-(\d+)-(\d+\.\d+)-STDIN\s+(.*)/
                 msg = {:type => :in, :pid => $1.to_i, :ts => ts, :data => $3}
 
             when /ER-M-(\d+)-(\d+\.\d+)-EXIT\s+(.*)/
+                @out_partial.delete($1.to_i) if @out_partial
                 msg = {:type => :res, :pid => $1.to_i, :ts => ts, :data => $3}
 
             else
@@ -753,7 +763,7 @@ class TestPCRemote
 
                 case l[:type]
                 when :out
-                    data = (l[:data] + "\n")
+                    data = l[:partial] ? l[:data] : (l[:data] + "\n")
                     xml_tag "#{method}_stdout", data, attrs
                     res_out += data
                 when :err
@@ -876,13 +886,13 @@ class TestPC
                     ll = {:type => :run, :pid => $1.to_i, :ts => $2.to_f, :data => $3}
                     pid = ll[:pid]
 
-                when /ER-[LC]-(\d+)-(\d+\.\d+)-STDOUT\s+(.*)/
+                when /ER-[LCT]-(\d+)-(\d+\.\d+)-STDOUT\s+(.*)/
                     ll = {:type => :out, :pid => $1.to_i, :ts => $2.to_f, :data => $3}
 
-                when /ER-[LC]-(\d+)-(\d+\.\d+)-STDERR\s+(.*)/
+                when /ER-[LCT]-(\d+)-(\d+\.\d+)-STDERR\s+(.*)/
                     ll = {:type => :err, :pid => $1.to_i, :ts => $2.to_f, :data => $3}
 
-                when /ER-[LC]-(\d+)-(\d+\.\d+)-STDIN\s+(.*)/
+                when /ER-[LCT]-(\d+)-(\d+\.\d+)-STDIN\s+(.*)/
                     ll = {:type => :in, :pid => $1.to_i, :ts => $2.to_f, :data => $3}
 
                 when /ER-M-(\d+)-(\d+\.\d+)-EXIT\s+(.*)/
