@@ -1488,6 +1488,19 @@ vtss_rc vtss_cil_port_kr_irq_get(vtss_state_t        *vtss_state,
             vtss_state->port.kr_store[port_no].base_page = TRUE;
         }
 
+        vtss_port_kr_temp_storage_t *s = &vtss_state->port.kr_store[port_no];
+        s->pcs_errors = 0;
+#if defined(VTSS_FEATURE_SD_25G)
+        if ((val & ANEG_KR_AN_GOOD) && vtss_state->port.current_speed[port_no] == VTSS_SPEED_25G &&
+            vtss_state->port.kr_fec[port_no].rs_fec) {
+            // The errored block count is cleared on read, so the second read only counts new errors
+            u32 sts, rs_fec = vtss_to_rsfec(vtss_state, VTSS_CHIP_PORT(port_no));
+            REG_RD(VTSS_PCS25G_RSFEC_BASER_STATUS2(rs_fec), &sts);
+            REG_RD(VTSS_PCS25G_RSFEC_BASER_STATUS2(rs_fec), &sts);
+            s->pcs_errors = VTSS_X_PCS25G_RSFEC_BASER_STATUS2_ERRORED_CNT(sts);
+        }
+#endif
+
         // Clear the IRQs
         REG_WR(VTSS_IP_KRANEG_IRQ_VEC(tgt), val);
     }

@@ -1299,6 +1299,7 @@ vtss_rc vtss_port_kr_conf_set(const vtss_inst_t                inst,
         vtss_state->port.kr_conf[port_no] = *conf;
 #if defined(VTSS_FEATURE_PORT_KR_IRQ)
         VTSS_MEMSET(&vtss_state->port.train_state[port_no], 0, sizeof(vtss_port_kr_state_t));
+        vtss_state->port.kr_store[port_no].pcs_retrain = 0;
 #endif
         rc = vtss_cil_port_kr_conf_set(vtss_state, port_no);
     }
@@ -2171,6 +2172,24 @@ static vtss_rc kr_irq_apply(vtss_state_t        *vtss_state,
         if (!ps.link) {
             VTSS_E("p:%d No port.status link after MW_DONE - Restart training\n", port_no);
             vtss_cil_port_kr_conf_set(vtss_state, port_no);
+        }
+    }
+
+    // The 25G RS-FEC receiver may come up locked but with the PCS only seeing errored blocks.
+    // A restart recovers it, a link that keeps failing is left up after 3 restarts
+    if ((irq & KR_AN_GOOD) && krs->current_state == VTSS_TR_SEND_DATA) {
+        vtss_port_kr_temp_storage_t *s = &vtss_state->port.kr_store[port_no];
+        if (s->pcs_errors == 0) {
+            s->pcs_retrain = 0;
+        } else if (s->pcs_retrain < 3) {
+            s->pcs_retrain++;
+            VTSS_I("port:%d, %u PCS errored blocks after AN_GOOD, restart training (%u)", port_no,
+                   s->pcs_errors, s->pcs_retrain);
+            vtss_cil_port_kr_conf_set(vtss_state, port_no);
+        } else {
+            VTSS_I("port:%d, %u PCS errored blocks after %u training restarts, giving up", port_no,
+                   s->pcs_errors, s->pcs_retrain);
+            s->pcs_retrain = 0;
         }
     }
 

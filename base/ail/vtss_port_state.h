@@ -434,6 +434,8 @@ typedef struct {
     u32  rs_fec_cc;
     u32  rs_fec_uc;
     BOOL sm_dis;
+    u32  pcs_errors;  // PCS errored blocks at AN_GOOD, read by vtss_cil_port_kr_irq_get()
+    u8   pcs_retrain; // Training restarts in a row due to PCS errored blocks after AN_GOOD
 } vtss_port_kr_temp_storage_t;
 
 #endif // defined(VTSS_FEATURE_PORT_KR_IRQ)
