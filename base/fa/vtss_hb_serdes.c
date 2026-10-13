@@ -5,6 +5,592 @@
 #include "vtss_fa_cil.h"
 
 #if defined(VTSS_ARCH_LAN932X)
+#if !defined(VTSS_OPT_FPGA)
+
+/* Hallberg SD10G SerDes driver.
+ *
+ * Hallberg has two SD10G SerDes. Each has two register targets:
+ *   SICR_SERDES_<n>  the SerDes macro itself: PLLs, datapath, power, reset
+ *   SD_LANE_<n>      the wrapper around it: lane width, FX100 sampler, SyncE
+ *
+ * SerDes 0 serves chip ports 0-3, SerDes 1 serves chip ports 4-7. In the
+ * single-lane modes (SGMII, 2G5, 100FX, SFI, USXGMII) only the first port of
+ * the group (0 or 4) is on the SerDes. The multi-channel modes (QSGMII,
+ * QXGMII, DXGMII) carry the whole group over the one SerDes.
+ *
+ * The lane setup follows the validation bring-up (fflSerDesSD10G22 in
+ * ffl_sd10g22.tcl, via fflMain::setup_all_serdes) register for register, so
+ * a register dump after MESA configures a port can be compared with one taken
+ * after d_init in the validation framework.
+ *
+ * Call flow:
+ *   fa_port_init()            -> vtss_fa_serdes_init()  FX100 bit filter
+ *   port conf -> fa_serdes_set()
+ *                             -> vtss_fa_sd_cfg()       per SerDes:
+ *                                hb_sd_mode_get()       MESA mode -> line rate, width
+ *                                hb_sd_lane_cfg()       ref clock, dividers, registers,
+ *                                                       PLL lock check
+ * The SerDes and PORT_CONF mux (SD_MODES, USXGMII_CFG, QSGMII_CFG) is set
+ * separately by hb_port_mux_set() in vtss_fa_port.c.
+ *
+ * Debugging a port that does not come up:
+ *   1. Enable debug trace for the port group: hb_sd_lane_cfg() prints the
+ *      reference clock and every divider it selected.
+ *   2. Check the PLL lock bits (both should read 1 after configuration):
+ *        SICR_SERDES_<n>:TXPLL_STATUS_0.TXPLL_LOCK
+ *        SICR_SERDES_<n>:RXA_FREQUENCY_DET_0.RXPLL_LOCKA
+ *      TX lock only needs the reference clock. RX lock also needs a signal
+ *      from the link partner, so RX unlocked with the cable out is normal.
+ *   3. Compare the divider registers with the expected values, e.g.
+ *      XFI10G / USXGMII from a 25 MHz reference:
+ *        TXPLL_DIVIDER_1 = 0x00000339 (fbdiv 825)
+ *        TXPLL_DIVIDER_2 = 0x04000000 (refdiv 4)
+ *        RXA_CDR_DIVIDERS_0 = 0x00020339 (refdiv 4, fbdiv 825, range 0)
+ *   4. Check the reference clock: CHIP_TOP:HW_STAT.REFCLK_SEL (strap,
+ *      0 = 25 MHz, 1 = 100 MHz) and CHIP_TOP:SD_REF_CLK_CFG.SD_REF_DIV2_ENA.
+ *      A wrong reference gives the right dividers for the wrong clock, so
+ *      the TX PLL may lock while the line rate is off.
+ *   5. Check SD_LANE_<n>:SICR_SD_CFG.LANE_40BIT: 0 in XFI modes, 1 otherwise.
+ */
+
+#define HB_SD_CNT        2U        /* Number of SD10G SerDes */
+#define HB_SD_LANE_NONE  HB_SD_CNT /* sd28_mode/ctle_done slot for ports without a SerDes */
+#define HB_SD_LOCK_POLLS 10U       /* PLL lock polls, 1 ms apart (validation uses 1 poll) */
+#define HB_FX_RX_CLK_LEN 3U        /* GUC_SD10G_FX100_FX_RX_CLK_CYCLE_LEN (reset default) */
+
+/* PLL limits from the SD10G hard macro datasheet. All frequencies in kHz. */
+#define HB_TXPLL_VCO_MIN    1250000U /* TX PLL VCO band 1.25-5.15625 GHz */
+#define HB_RXPLL_VCO_MIN    1250000U /* RX PLL VCO band 1.25-5.15625 GHz */
+#define HB_RXPLL_VCO_MAX    5156250U
+#define HB_RXPLL_REFDIV_MAX 7U /* RXPLL_REFDIVA values searched: 1..7 */
+
+/* What one MESA serdes mode needs from the SerDes (filled by hb_sd_mode_get) */
+typedef struct {
+    const char *name;     /* Mode name used in trace, same as the validation mode names */
+    u32         rate;     /* Line rate in kHz (Mb/s * 1000) */
+    u32         bit_mode; /* SERMODEA/DESMODEA: 1=10-bit, 3=20-bit, 4=32-bit */
+    BOOL        fx100;    /* Disable the RX phase detector and enable the FX100 sampler */
+    BOOL        xfi;      /* XFI uses the 32-bit parallel lane interface */
+    BOOL        div2;     /* Wants the SD ref-clk /2 divider on a 100 MHz reference */
+} hb_sd_mode_t;
+
+/* PLL divider settings (filled by hb_sd_div_calc). Each field is written
+ * as is into the register field named in the comment. */
+typedef struct {
+    u32 tx_refdiv;      /* TXPLL_DIVIDER_2.TXPLL_REFDIV:   reference divider */
+    u32 tx_fbdiv;       /* TXPLL_DIVIDER_1.TXPLL_FBDIV:    feedback divider */
+    u32 tx_postdiv_ena; /* LANEA_DATAPATH_0.TXPOSTDIVENA:  serializer post divider on */
+    u32 tx_postdiv;     /* LANEA_DATAPATH_0.TXPOSTDIVA:    0..3 = /2, /4, /8, /16 */
+    u32 rx_range;       /* RXA_CDR_DIVIDERS_0.RXPLL_RANGEA: VCO = rate/2 * 2^range */
+    u32 rx_refdiv;      /* RXA_CDR_DIVIDERS_0.RXPLL_REFDIVA */
+    u32 rx_fbdiv;       /* RXA_CDR_DIVIDERS_0.RXPLL_FBDIVA */
+} hb_sd_div_t;
+
+/* SerDes index (0/1) -> SICR_SERDES register target */
+static u32 hb_sd_tgt(u32 sd) { return (sd == 0U ? VTSS_TO_SICR_SERDES_0 : VTSS_TO_SICR_SERDES_1); }
+
+/* Map an API port to its SerDes. Returns VTSS_RC_ERROR when the port has no
+ * SerDes in its current interface mode, which callers use to skip SerDes
+ * handling (power save, SyncE, timestamp delays, bulk configuration).
+ * Note that the answer depends on port.conf[].if_type: chip port 1 has a
+ * SerDes in QSGMII mode but not in SGMII mode. */
+vtss_rc vtss_fa_port2sd(vtss_state_t *vtss_state, vtss_port_no_t port_no, u32 *sd_indx, u32 *sd_type)
+{
+    u32 p = VTSS_CHIP_PORT(port_no);
+
+    *sd_indx = 0U;
+    *sd_type = FA_SERDES_TYPE_UNKNOWN;
+
+    if (p > 7U) {
+        return VTSS_RC_ERROR; /* No SerDes on this port */
+    }
+
+    switch (vtss_state->port.conf[port_no].if_type) {
+    case VTSS_PORT_INTERFACE_QSGMII:
+    case VTSS_PORT_INTERFACE_QXGMII:
+    case VTSS_PORT_INTERFACE_DXGMII_10G:
+    case VTSS_PORT_INTERFACE_DXGMII_5G:  break;
+    default:
+        if ((p % 4U) != 0U) {
+            return VTSS_RC_ERROR;
+        }
+        break;
+    }
+
+    *sd_indx = p / 4U;
+    *sd_type = FA_SERDES_TYPE_10G;
+    return VTSS_RC_OK;
+}
+
+/* SerDes index of a port, 0 when the port has no SerDes */
+u32 vtss_fa_port2sd_indx(vtss_state_t *vtss_state, vtss_port_no_t port_no)
+{
+    u32 sd_indx = 0U, sd_type;
+    (void)vtss_fa_port2sd(vtss_state, port_no, &sd_indx, &sd_type);
+    return sd_indx;
+}
+
+/* Index into port.sd28_mode[] and port.ctle_done for a port.
+ * Ports without a SerDes get their own slot (HB_SD_LANE_NONE), so they never
+ * share the cached mode of SerDes 0. If they shared it, configuring e.g. an
+ * RGMII port would make the port code believe SerDes 0 changed mode. */
+u32 vtss_fa_sd_lane_indx(vtss_state_t *vtss_state, vtss_port_no_t port_no)
+{
+    u32 sd_indx, sd_type;
+
+    if (vtss_fa_port2sd(vtss_state, port_no, &sd_indx, &sd_type) != VTSS_RC_OK) {
+        return HB_SD_LANE_NONE;
+    }
+    return sd_indx;
+}
+
+/* No SD6G/SD10G28 macros on Hallberg. These must not be used for LAN932X;
+ * the shared port code that calls them is compiled out for LAN932X. */
+u32 vtss_to_sd6g_lane(vtss_state_t *vtss_state, u32 indx) { return 0; }
+
+u32 vtss_to_sd10g_lane(vtss_state_t *vtss_state, u32 indx) { return 0; }
+
+/* SerDes index -> SD_LANE wrapper target (used by SyncE and this file) */
+u32 vtss_to_sd_lane(vtss_state_t *vtss_state, u32 indx)
+{
+    switch (indx) {
+    case 0:  return VTSS_TO_SD_LANE_0;
+    case 1:  return VTSS_TO_SD_LANE_1;
+    default: VTSS_E("illegal serdes lane index %u", indx); return 0;
+    }
+}
+
+/* MESA serdes mode -> line rate, parallel width and special handling.
+ * Rates and widths are ffl_sd10g22.tcl's mode table. Note the USXGMII
+ * family: the lane always runs 10.3125 Gb/s for 'H', 'U' and 'R'; the port
+ * speed is selected in the USXGMII extender (PORT_CONF:USXGMII_CFG), not here.
+ * 'F' (DXGMII_5G) has no validation reference; it is set up as a 5.15625 Gb/s
+ * lane like USXGMII_5G. */
+static vtss_rc hb_sd_mode_get(vtss_serdes_mode_t mode, vtss_port_speed_t speed, hb_sd_mode_t *m)
+{
+    m->fx100 = FALSE;
+    m->xfi = FALSE;
+    m->div2 = FALSE;
+
+    switch (mode) {
+    case VTSS_SERDES_MODE_SGMII:
+    case VTSS_SERDES_MODE_1000BaseX:
+        m->name = "SGMII";
+        m->rate = 1250000U;
+        m->bit_mode = 1U;
+        break;
+    case VTSS_SERDES_MODE_2G5:
+        m->name = "SGMII2G5";
+        m->rate = 3125000U;
+        m->bit_mode = 1U;
+        break;
+    case VTSS_SERDES_MODE_100FX:
+        m->name = "FX100";
+        m->rate = 1250000U;
+        m->bit_mode = 1U;
+        m->fx100 = TRUE;
+        break;
+    case VTSS_SERDES_MODE_QSGMII:
+        m->name = "QSGMII";
+        m->rate = 5000000U;
+        m->bit_mode = 3U;
+        break;
+    case VTSS_SERDES_MODE_SFI:
+    case VTSS_SERDES_MODE_SFI_DAC:
+    case VTSS_SERDES_MODE_SFI_SR:
+    case VTSS_SERDES_MODE_SFI_ZR:
+    case VTSS_SERDES_MODE_SFI_BP:
+    case VTSS_SERDES_MODE_SFI_B2B:
+    case VTSS_SERDES_MODE_SFI_KR:
+    case VTSS_SERDES_MODE_SFI_PR_NONE:
+        /* SFI is XFI; the port speed selects 5G or 10G */
+        m->xfi = TRUE;
+        m->bit_mode = 4U;
+        if (speed == VTSS_SPEED_5G) {
+            m->name = "XFI5G";
+            m->rate = 5156250U;
+            m->div2 = TRUE;
+        } else {
+            m->name = "XFI10G";
+            m->rate = 10312500U;
+        }
+        break;
+    case VTSS_SERDES_MODE_USXGMII:    /* 'H' 1x10G */
+    case VTSS_SERDES_MODE_DXGMII_10G: /* 'U' 2x5G  */
+    case VTSS_SERDES_MODE_QXGMII:     /* 'R' 4x2G5 */
+        m->name = "USXGMII10G";
+        m->rate = 10312500U;
+        m->bit_mode = 4U;
+        break;
+    case VTSS_SERDES_MODE_DXGMII_5G: /* 'F' 2x2G5 */
+        m->name = "USXGMII5G";
+        m->rate = 5156250U;
+        m->bit_mode = 4U;
+        m->div2 = TRUE;
+        break;
+    default: VTSS_E("serdes mode %d not supported", mode); return VTSS_RC_ERROR;
+    }
+    return VTSS_RC_OK;
+}
+
+/* TX/RX PLL dividers for a line rate from a reference clock (both in kHz).
+ * Same search as ffl_sd10g22.tcl config_lane, in integer arithmetic (the TCL
+ * and the Python port use floating point). The results were checked against
+ * the Python port for every rate at 25, 50 and 100 MHz.
+ *
+ * Expected results (ref kHz, rate kHz -> tx refdiv/fbdiv/postdiv, rx range/refdiv/fbdiv):
+ *    25000,  1250000 ->  1/ 50/on /2,  1/1/ 25    SGMII, 100FX
+ *    25000,  5000000 ->  1/100/off,    0/1/100    QSGMII
+ *    25000, 10312500 ->  4/825/off,    0/4/825    XFI10G, USXGMII
+ *   100000, 10312500 -> 16/825/off,    0/7/361    XFI10G, USXGMII
+ *    50000,  5156250 -> 16/825/off,    0/7/361    XFI5G (100 MHz ref with /2)
+ * Returns VTSS_RC_ERROR only when no valid setting exists (never for the
+ * rates above); the fields then hold the last values tried. */
+static vtss_rc hb_sd_div_calc(u32 ref, u32 rate, hb_sd_div_t *d)
+{
+    vtss_rc rc = VTSS_RC_OK;
+    u32     hsclk = rate / 2U, vco = hsclk, div, refdiv = 0U, fbdiv = 0U, r, c;
+    u64     num, den, fb[2], dist, best_dist = 0U, best_num = 0U, vco_r;
+    BOOL    found = FALSE;
+
+    /* TX PLL VCO band is 1.25-5.15625 GHz. The serializer runs the VCO at half
+     * the line rate; a post divider (/2,/4,/8,/16) lifts slow rates into band. */
+    d->tx_postdiv_ena = 0U;
+    d->tx_postdiv = 0U;
+    for (div = 0U; div < 4U && vco < HB_TXPLL_VCO_MIN; div++) {
+        vco = hsclk << (div + 1U);
+        d->tx_postdiv_ena = 1U;
+        d->tx_postdiv = div;
+    }
+    if (vco < HB_TXPLL_VCO_MIN) {
+        VTSS_E("TX PLL: line rate %u kHz below post divider range", rate);
+        rc = VTSS_RC_ERROR;
+    }
+
+    /* TX PLL: VCO = ref * fbdiv / refdiv. Take the smallest refdiv giving an
+     * exact integer fbdiv >= 16 (the TX PLL has no fractional mode in use). */
+    while (fbdiv < 16U && refdiv < 63U) {
+        refdiv++;
+        fbdiv = ((refdiv * vco) % ref == 0U) ? (refdiv * vco) / ref : 0U;
+    }
+    if (refdiv == 63U && fbdiv == 0U) {
+        VTSS_E("TX PLL: no divider for ref clock %u kHz", ref);
+        rc = VTSS_RC_ERROR;
+    }
+    d->tx_refdiv = refdiv;
+    d->tx_fbdiv = fbdiv;
+
+    /* RX PLL range: the CDR VCO runs at rate/2 * 2^range, so slow rates use a
+     * higher range to stay in the VCO band (values confirmed by the vendor) */
+    d->rx_range = (rate >= 2500000U ? 0U : rate >= 1250000U ? 1U : rate >= 625000U ? 2U : 3U);
+
+    /* RX dividers: the ideal fbdiv = refdiv * rate / (2 * ref) is usually
+     * not an integer, so try refdiv 1..7 with floor and ceil of it. A pair is
+     * allowed when its VCO is within 1% of the datasheet band (the vendor
+     * confirmed a small excursion is fine, and at 10.3125G from 100 MHz
+     * recommended refdiv 7 / fbdiv 361 for faster CDR lock). Keep the pair
+     * with the smallest data-rate error |num - fbdiv * den| / num; errors are
+     * compared by cross-multiplication to stay in integers. */
+    den = 2U * (u64)ref;
+    d->rx_refdiv = 0U;
+    d->rx_fbdiv = 0U;
+    for (r = 1U; r <= HB_RXPLL_REFDIV_MAX; r++) {
+        num = (u64)r * rate;
+        fb[0] = num / den;
+        fb[1] = fb[0] + ((num % den) != 0U ? 1U : 0U);
+        for (c = 0U; c < 2U; c++) {
+            if (fb[c] < 16U || fb[c] > 4095U) {
+                continue;
+            }
+            /* VCO = ref * fbdiv / r * 2^range. Compare 2 * VCO * r against
+             * 2 * r * [0.99 * 1250000, 1.01 * 5156250] to avoid division. */
+            vco_r = 2U * (u64)ref * fb[c] * (1U << d->rx_range);
+            if (vco_r < 2475000U * (u64)r || vco_r > 10415625U * (u64)r) {
+                continue;
+            }
+            dist = (num > fb[c] * den) ? num - fb[c] * den : fb[c] * den - num;
+            if (!found || dist * best_num < best_dist * num) {
+                found = TRUE;
+                best_dist = dist;
+                best_num = num;
+                d->rx_refdiv = r;
+                d->rx_fbdiv = (u32)fb[c];
+            }
+        }
+    }
+    if (!found) {
+        VTSS_E("RX PLL: no divider for %u kHz from ref clock %u kHz", rate, ref);
+        rc = VTSS_RC_ERROR;
+    }
+    return rc;
+}
+
+/* Reference clock seen by the SerDes, in kHz: the strapped 25 or 100 MHz
+ * (CHIP_TOP:HW_STAT.REFCLK_SEL), halved to 50 MHz by SD_REF_DIV2_ENA. The
+ * divider only applies to the 100 MHz reference. ref100 returns the strap. */
+static vtss_rc hb_sd_ref_get(vtss_state_t *vtss_state, BOOL *ref100, u32 *ref)
+{
+    u32 value = 0U;
+
+    /* Defaults in case REG_RD returns early on an access error */
+    *ref100 = FALSE;
+    *ref = 25000U;
+    REG_RD(VTSS_CHIP_TOP_HW_STAT, &value);
+    *ref100 = (VTSS_X_CHIP_TOP_HW_STAT_REFCLK_SEL(value) != 0U);
+    REG_RD(VTSS_CHIP_TOP_SD_REF_CLK_CFG, &value);
+    *ref = (!*ref100                                                ? 25000U
+            : VTSS_X_CHIP_TOP_SD_REF_CLK_CFG_SD_REF_DIV2_ENA(value) ? 50000U
+                                                                    : 100000U);
+    return VTSS_RC_OK;
+}
+
+/* Select the SD ref-clock /2 divider for a mode. XFI5G and USXGMII_5G
+ * (div2) run from 50 MHz when the strap is 100 MHz, as in the validation
+ * bring-up; all other modes use the reference undivided.
+ * SD_REF_DIV2_ENA is common to both SerDes, so it is only changed while the
+ * other SerDes is unused (other_busy: configured earlier in the same call).
+ * Otherwise the current setting is kept and hb_sd_lane_cfg calculates the
+ * dividers for it, so the lane still gets the right line rate. Look for the
+ * "SD_REF_DIV2_ENA kept" trace when a 5G lane uses 100 MHz dividers. */
+static vtss_rc hb_sd_ref_div2_set(vtss_state_t       *vtss_state,
+                                  u32                 sd,
+                                  const hb_sd_mode_t *m,
+                                  BOOL                other_busy)
+{
+    BOOL ref100 = FALSE, ena;
+    u32  ref = 0U;
+
+    VTSS_RC(hb_sd_ref_get(vtss_state, &ref100, &ref));
+    ena = (ref100 && m->div2);
+    if (ena == (ref == 50000U)) {
+        return VTSS_RC_OK;
+    }
+    if (other_busy ||
+        vtss_state->port.sd28_mode[(sd + 1U) % HB_SD_CNT] != VTSS_SERDES_MODE_DISABLE) {
+        VTSS_I("serdes %u: SD_REF_DIV2_ENA kept at %u, other serdes in use", sd, ena ? 0U : 1U);
+        return VTSS_RC_OK;
+    }
+    REG_WRM(VTSS_CHIP_TOP_SD_REF_CLK_CFG, VTSS_F_CHIP_TOP_SD_REF_CLK_CFG_SD_REF_DIV2_ENA(ena),
+            VTSS_M_CHIP_TOP_SD_REF_CLK_CFG_SD_REF_DIV2_ENA);
+    return VTSS_RC_OK;
+}
+
+/* Wait for the TX and RX PLLs to report lock. A timeout is reported but not
+ * treated as a failure, as in the validation bring-up:
+ *  - TX PLL unlocked is an error (trace level error): only the reference
+ *    clock and the TX dividers are involved, check those.
+ *  - RX PLL unlocked is only info: the CDR needs a signal from the link
+ *    partner, so it is expected to be unlocked with no cable or partner.
+ *    The RX PLL keeps trying and locks when the signal arrives. */
+static vtss_rc hb_sd_lock_chk(vtss_state_t *vtss_state, u32 sd)
+{
+    u32 tgt = hb_sd_tgt(sd), value = 0U, i;
+
+    for (i = 0U; i < HB_SD_LOCK_POLLS; i++) {
+        REG_RD(VTSS_SICR_SERDES_TXPLL_STATUS_0(tgt), &value);
+        if (VTSS_X_SICR_SERDES_TXPLL_STATUS_0_TXPLL_LOCK(value) != 0U) {
+            break;
+        }
+        VTSS_MSLEEP(1);
+    }
+    if (i == HB_SD_LOCK_POLLS) {
+        VTSS_E("serdes %u: TX PLL did not lock", sd);
+    }
+
+    for (i = 0U; i < HB_SD_LOCK_POLLS; i++) {
+        REG_RD(VTSS_SICR_SERDES_RXA_FREQUENCY_DET_0(tgt), &value);
+        if (VTSS_X_SICR_SERDES_RXA_FREQUENCY_DET_0_RXPLL_LOCKA(value) != 0U) {
+            break;
+        }
+        VTSS_MSLEEP(1);
+    }
+    if (i == HB_SD_LOCK_POLLS) {
+        VTSS_I("serdes %u: RX PLL did not lock", sd);
+    }
+    return VTSS_RC_OK;
+}
+
+/* Configure one SerDes for a mode. Register sequence and values follow
+ * ffl_sd10g22.tcl config_lane (and sd10g_guc_fx100.tcl for FX100).
+ * Every field written is listed below; all of them are plain read/write, so
+ * the read-modify-writes (REG_WRM) cannot clear any status bits.
+ *
+ * Unlike the validation bring-up, which only runs once after reset, this
+ * also writes the fields d_init leaves at their reset value (LANE_40BIT=1,
+ * the FX100 lock override and sampler off), and starts by putting the
+ * deserializer in reset and powering down the TX PLL. That makes a mode
+ * change (e.g. SFI -> SGMII) end in the same state as configuring the new
+ * mode straight after reset. */
+static vtss_rc hb_sd_lane_cfg(vtss_state_t       *vtss_state,
+                              u32                 sd,
+                              const hb_sd_mode_t *m,
+                              BOOL                other_busy)
+{
+    u32         tgt = hb_sd_tgt(sd), lane_tgt = VTSS_TO_SD_LANE(sd), ref = 0U;
+    BOOL        ref100 = FALSE;
+    hb_sd_div_t d = {0};
+
+    VTSS_RC(hb_sd_ref_div2_set(vtss_state, sd, m, other_busy));
+    VTSS_RC(hb_sd_ref_get(vtss_state, &ref100, &ref));
+    VTSS_RC(hb_sd_div_calc(ref, m->rate, &d));
+
+    VTSS_D("serdes %u: %s, ref %u kHz, tx refdiv %u fbdiv %u postdiv %u/%u, rx range %u refdiv %u "
+           "fbdiv %u",
+           sd, m->name, ref, d.tx_refdiv, d.tx_fbdiv, d.tx_postdiv_ena, d.tx_postdiv, d.rx_range,
+           d.rx_refdiv, d.rx_fbdiv);
+
+    /* 1. Back to the reset state (deserializer in reset, TX PLL powered
+     *    down) so a reconfiguration starts like the first configuration does.
+     *    The link is down from here until step 6. */
+    REG_WRM(VTSS_SICR_SERDES_TOP_PD_RST_0(tgt), VTSS_F_SICR_SERDES_TOP_PD_RST_0_RESETDESA(1),
+            VTSS_M_SICR_SERDES_TOP_PD_RST_0_RESETDESA);
+    REG_WRM(VTSS_SICR_SERDES_TXPLL_CONTROL_0(tgt), VTSS_F_SICR_SERDES_TXPLL_CONTROL_0_TXPLL_PD(1),
+            VTSS_M_SICR_SERDES_TXPLL_CONTROL_0_TXPLL_PD);
+
+    /* 2. Parallel interface to the PCS: 32-bit in XFI modes, 40-bit
+     *    otherwise. A wrong width gives a locked SerDes with no PCS sync. */
+    REG_WRM(VTSS_SD_LANE_TARGET_SICR_SD_CFG(lane_tgt),
+            VTSS_F_SD_LANE_TARGET_SICR_SD_CFG_LANE_40BIT(m->xfi ? 0 : 1),
+            VTSS_M_SD_LANE_TARGET_SICR_SD_CFG_LANE_40BIT);
+
+    /* 3. TX PLL: dividers and serializer post divider, then power up */
+    REG_WRM(VTSS_SICR_SERDES_TXPLL_DIVIDER_1(tgt),
+            VTSS_F_SICR_SERDES_TXPLL_DIVIDER_1_TXPLL_FBDIV(d.tx_fbdiv),
+            VTSS_M_SICR_SERDES_TXPLL_DIVIDER_1_TXPLL_FBDIV);
+    REG_WRM(VTSS_SICR_SERDES_TXPLL_DIVIDER_2(tgt),
+            VTSS_F_SICR_SERDES_TXPLL_DIVIDER_2_TXPLL_REFDIV(d.tx_refdiv),
+            VTSS_M_SICR_SERDES_TXPLL_DIVIDER_2_TXPLL_REFDIV);
+    REG_WRM(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt),
+            VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_TXPOSTDIVA(d.tx_postdiv) |
+                VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_TXPOSTDIVENA(d.tx_postdiv_ena),
+            VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_TXPOSTDIVA |
+                VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_TXPOSTDIVENA);
+    REG_WRM(VTSS_SICR_SERDES_TXPLL_CONTROL_0(tgt), VTSS_F_SICR_SERDES_TXPLL_CONTROL_0_TXPLL_PD(0),
+            VTSS_M_SICR_SERDES_TXPLL_CONTROL_0_TXPLL_PD);
+
+    /* 4. TX datapath: serializer width, TX driver on, TX parallel clock on */
+    REG_WRM(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt),
+            VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_SERMODEA(m->bit_mode),
+            VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_SERMODEA);
+    REG_WRM(VTSS_SICR_SERDES_LANEA_TXPWR_CTRL_0(tgt),
+            VTSS_F_SICR_SERDES_LANEA_TXPWR_CTRL_0_TXPDA(0) |
+                VTSS_F_SICR_SERDES_LANEA_TXPWR_CTRL_0_TXPCLK_ENA(1),
+            VTSS_M_SICR_SERDES_LANEA_TXPWR_CTRL_0_TXPDA |
+                VTSS_M_SICR_SERDES_LANEA_TXPWR_CTRL_0_TXPCLK_ENA);
+
+    /* 5. RX PLL (CDR): CMOS reference input (RXPLL_REFCLK_SELA=0, the
+     *    validation default; 1 would select the CML input), dividers */
+    REG_WRM(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt),
+            VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_RXPLL_REFCLK_SELA(0),
+            VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_RXPLL_REFCLK_SELA);
+    REG_WRM(VTSS_SICR_SERDES_RXA_CDR_DIVIDERS_0(tgt),
+            VTSS_F_SICR_SERDES_RXA_CDR_DIVIDERS_0_RXPLL_FBDIVA(d.rx_fbdiv) |
+                VTSS_F_SICR_SERDES_RXA_CDR_DIVIDERS_0_RXPLL_REFDIVA(d.rx_refdiv) |
+                VTSS_F_SICR_SERDES_RXA_CDR_DIVIDERS_0_RXPLL_RANGEA(d.rx_range),
+            VTSS_M_SICR_SERDES_RXA_CDR_DIVIDERS_0_RXPLL_FBDIVA |
+                VTSS_M_SICR_SERDES_RXA_CDR_DIVIDERS_0_RXPLL_REFDIVA |
+                VTSS_M_SICR_SERDES_RXA_CDR_DIVIDERS_0_RXPLL_RANGEA);
+    /* FX100 (100 Mb/s oversampled at 1.25 Gb/s): override the CDR lock,
+     * which disables the phase detector. Cleared again for all other modes.
+     * The FX100 data is then recovered by the SD_LANE sampler (step 8). */
+    REG_WRM(VTSS_SICR_SERDES_RXA_FREQUENCY_DET_0(tgt),
+            VTSS_F_SICR_SERDES_RXA_FREQUENCY_DET_0_LOCK_OVERRIDEA(m->fx100 ? 2 : 0),
+            VTSS_M_SICR_SERDES_RXA_FREQUENCY_DET_0_LOCK_OVERRIDEA);
+    REG_WRM(VTSS_SICR_SERDES_RXA_DESCAL_OVR_0(tgt),
+            VTSS_F_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_LOCK_OVERRIDEA(m->fx100 ? 1 : 0),
+            VTSS_M_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_LOCK_OVERRIDEA);
+
+    /* 6. RX datapath: deserializer width, RX termination on with trim 4,
+     *    peak detector on, RX bias and channel powered up, and finally the
+     *    deserializer out of reset. The link can come up from here. */
+    REG_WRM(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt),
+            VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_DESMODEA(m->bit_mode),
+            VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_DESMODEA);
+    REG_WRM(VTSS_SICR_SERDES_LANEA_TRIM_0(tgt),
+            VTSS_F_SICR_SERDES_LANEA_TRIM_0_RXTENA(1) | VTSS_F_SICR_SERDES_LANEA_TRIM_0_RXRTRIMA(4),
+            VTSS_M_SICR_SERDES_LANEA_TRIM_0_RXTENA | VTSS_M_SICR_SERDES_LANEA_TRIM_0_RXRTRIMA);
+    REG_WRM(VTSS_SICR_SERDES_LANEA_POWERDOWN_0(tgt),
+            VTSS_F_SICR_SERDES_LANEA_POWERDOWN_0_RXPKDETENA(1) |
+                VTSS_F_SICR_SERDES_LANEA_POWERDOWN_0_RXBIAS_PDA(0) |
+                VTSS_F_SICR_SERDES_LANEA_POWERDOWN_0_RXCH_PDA(0),
+            VTSS_M_SICR_SERDES_LANEA_POWERDOWN_0_RXPKDETENA |
+                VTSS_M_SICR_SERDES_LANEA_POWERDOWN_0_RXBIAS_PDA |
+                VTSS_M_SICR_SERDES_LANEA_POWERDOWN_0_RXCH_PDA);
+    REG_WRM(VTSS_SICR_SERDES_TOP_PD_RST_0(tgt), VTSS_F_SICR_SERDES_TOP_PD_RST_0_RESETDESA(0),
+            VTSS_M_SICR_SERDES_TOP_PD_RST_0_RESETDESA);
+
+    /* 7. PLL lock check (trace only, never fails the configuration) */
+    VTSS_RC(hb_sd_lock_chk(vtss_state, sd));
+
+    /* 8. FX100 sampler in SD_LANE (sd10g_guc_fx100.tcl ena): on for FX100,
+     *    off for all other modes. FX_RX_CLK_CYCLE_LEN is kept at its default. */
+    REG_WRM(VTSS_SD_LANE_TARGET_MISC(lane_tgt),
+            VTSS_F_SD_LANE_TARGET_MISC_SD_125_RST_DIS(m->fx100) |
+                VTSS_F_SD_LANE_TARGET_MISC_RX_ENA(m->fx100) |
+                VTSS_F_SD_LANE_TARGET_MISC_MUX_ENA(m->fx100) |
+                VTSS_F_SD_LANE_TARGET_MISC_FX_RX_CLK_CYCLE_LEN(HB_FX_RX_CLK_LEN),
+            VTSS_M_SD_LANE_TARGET_MISC_SD_125_RST_DIS | VTSS_M_SD_LANE_TARGET_MISC_RX_ENA |
+                VTSS_M_SD_LANE_TARGET_MISC_MUX_ENA |
+                VTSS_M_SD_LANE_TARGET_MISC_FX_RX_CLK_CYCLE_LEN);
+    return VTSS_RC_OK;
+}
+
+/* Configure the SerDes of every port in bulk_port_mask (each SerDes once),
+ * or of port_no when the mask is empty. Called from fa_serdes_set() in
+ * vtss_fa_port.c, which caches the mode in port.sd28_mode[] afterwards.
+ *  - DISABLE/NONE are ignored: the SerDes is left as it is (power down is
+ *    handled by fa_sd_power_save, which is a no-op on LAN932X).
+ *  - Ports without a SerDes in their current mode are skipped silently.
+ *  - In QSGMII/QXGMII/DXGMII several ports share a SerDes; "done" makes sure
+ *    it is only configured once per call. */
+vtss_rc vtss_fa_sd_cfg(vtss_state_t *vtss_state, vtss_port_no_t port_no, vtss_serdes_mode_t mode)
+{
+    u64          mask = vtss_state->port.bulk_port_mask;
+    u32          sd_indx, sd_type, done = 0U;
+    hb_sd_mode_t m;
+
+    if (mode == VTSS_SERDES_MODE_DISABLE || mode == VTSS_SERDES_MODE_NONE) {
+        return VTSS_RC_OK;
+    }
+    if (mask == 0U) {
+        mask = VTSS_BIT64(port_no);
+    }
+
+    for (vtss_port_no_t p = VTSS_PORT_NO_START; p < vtss_state->port_count; p++) {
+        if ((VTSS_BIT64(p) & mask) == 0U ||
+            vtss_fa_port2sd(vtss_state, p, &sd_indx, &sd_type) != VTSS_RC_OK ||
+            (done & VTSS_BIT(sd_indx)) != 0U) {
+            continue;
+        }
+        VTSS_RC(hb_sd_mode_get(mode, vtss_state->port.conf[p].speed, &m));
+        VTSS_I("serdes %u (chip port %u): %s", sd_indx, VTSS_CHIP_PORT(p), m.name);
+        /* done != 0: the other SerDes was configured earlier in this call */
+        VTSS_RC(hb_sd_lane_cfg(vtss_state, sd_indx, &m, done != 0U));
+        done |= VTSS_BIT(sd_indx);
+    }
+    return VTSS_RC_OK;
+}
+
+/* One-time SerDes setup at API init (fa_port_init). The SerDes themselves
+ * stay in their reset state until a port using them is configured. */
+vtss_rc vtss_fa_serdes_init(vtss_state_t *vtss_state)
+{
+    /* Default FX100 bit filter (sd10g_guc_fx100.tcl config), every SerDes.
+     * Written unconditionally, like d_init does; it only has an effect when
+     * the SD_LANE FX100 sampler is enabled. Expected value 0x631fe1c6. */
+    for (u32 sd = 0U; sd < HB_SD_CNT; sd++) {
+        REG_WR(VTSS_SD_LANE_TARGET_FILTER_CFG(VTSS_TO_SD_LANE(sd), 0),
+               VTSS_F_SD_LANE_TARGET_FILTER_CFG_FILTER_PATTERN(0x1C6) |
+                   VTSS_F_SD_LANE_TARGET_FILTER_CFG_FILTER_MASK(0x1FE) |
+                   VTSS_F_SD_LANE_TARGET_FILTER_CFG_FILTER_ENA(1) |
+                   VTSS_F_SD_LANE_TARGET_FILTER_CFG_FILTER_INV_ENA(1) |
+                   VTSS_F_SD_LANE_TARGET_FILTER_CFG_FILTER_BIT_IDX_INV(6));
+    }
+    return VTSS_RC_OK;
+}
+
+#else  /* VTSS_OPT_FPGA: the FPGA uses its own transceivers (gtwizard), there are                  \
+        * no SICR_SERDES/SD_LANE targets, and every port reports no SerDes */
 vtss_rc vtss_fa_port2sd(vtss_state_t *vtss_state, vtss_port_no_t port_no, u32 *sd_indx, u32 *sd_type)
 {
     *sd_indx = 0;
@@ -28,7 +614,10 @@ vtss_rc vtss_fa_sd_cfg(vtss_state_t *vtss_state, vtss_port_no_t port_no, vtss_se
 }
 
 vtss_rc vtss_fa_serdes_init(vtss_state_t *vtss_state) { return VTSS_RC_OK; }
+#endif /* VTSS_OPT_FPGA */
 
+/* Not supported on Hallberg: no KR, no eye scan, no CTLE tuning and no
+ * SerDes debug commands yet. These return OK without doing anything. */
 vtss_rc fa_port_kr_tap_get(vtss_state_t        *vtss_state,
                            const vtss_port_no_t port_no,
                            u16                 *tap_dly,
