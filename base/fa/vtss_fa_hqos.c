@@ -1762,7 +1762,7 @@ vtss_rc vtss_fa_hqos_init(vtss_state_t *vtss_state, vtss_init_cmd_t cmd)
         }
 
         // Device (internal) ports - these SEs cannot be used for HQOS
-        for (chip_port = FRONT_CPU_PORT_CNT; chip_port < ALL_PORT_CNT; chip_port++) {
+        for (chip_port = FRONT_PORT_CNT; chip_port < ALL_PORT_CNT; chip_port++) {
             chip_port_used[chip_port] = TRUE;
             (void)l0_used_set(vtss_state, chip_port);
             (void)vport_used_set(vtss_state, chip_port);
