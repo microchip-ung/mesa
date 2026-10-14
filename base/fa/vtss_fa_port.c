@@ -642,6 +642,19 @@ vtss_rc vtss_cil_port_clause_37_status_get(struct vtss_state_s                *v
                 status->autoneg.complete = REG_BF(DEV1G_PCS1G_ANEG_STATUS_ANEG_COMPLETE, value);
             }
         }
+    } else if (if_type == VTSS_PORT_INTERFACE_SGMII_CISCO) {
+        /* SGMII aneg can hang in sync without completing, restart it */
+        REG_RD(VTSS_DEV1G_PCS1G_ANEG_CFG(tgt), &aneg_conf);
+        if ((VTSS_X_DEV1G_PCS1G_ANEG_CFG_ANEG_ENA(aneg_conf) != 0U) && !status->autoneg.complete &&
+            in_sync) {
+            REG_WRM_SET(VTSS_DEV1G_PCS1G_ANEG_CFG(tgt),
+                        VTSS_M_DEV1G_PCS1G_ANEG_CFG_ANEG_RESTART_ONE_SHOT);
+            VTSS_MSLEEP(50);
+            REG_RD(VTSS_DEV1G_PCS1G_ANEG_STATUS(tgt), &value);
+            status->autoneg.complete = REG_BF(DEV1G_PCS1G_ANEG_STATUS_ANEG_COMPLETE, value);
+        }
+    } else {
+        /* No Action Required */
     }
 
     /* Return partner advertisement ability */
