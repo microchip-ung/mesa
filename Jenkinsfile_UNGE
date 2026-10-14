@@ -404,7 +404,7 @@ pipeline {
         }
         stage("Aggregate Binaries") {
             steps {
-                withCredentials([usernamePassword(credentialsId: 'Test4', usernameVariable: 'ARTIFACTORY_USER', passwordVariable: 'ARTIFACTORY_PASS')]) {
+                withCredentials([usernamePassword(credentialsId: 'ArtifactoryAccess', usernameVariable: 'ARTIFACTORY_USER', passwordVariable: 'ARTIFACTORY_PASS')]) {
                     container('pod-mesa-base') {
                         unstash name: "bin-mipsel"
                         unstash name: "bin-arm64"
