@@ -2029,6 +2029,7 @@ end:
                     (status->fdx == FALSE)) {
                     (void)lan8814_workaround_half_duplex(dev);
                 }
+                (void)lan8814_workaround_fifo_reset(dev);
             } else {// link down event.
                 (void)lan8814_workaround_fifo_reset(dev);
                 if (data->dsh_complete) {
