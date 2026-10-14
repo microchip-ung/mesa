@@ -14,6 +14,12 @@ require 'thread'
 
 VERSION = "1"
 
+# A file is only deleted if it was not modified for at least this amount of
+# time. Without this it is possible to delete files of a build which is still
+# running: the files are uploaded before the property unge-keep-until is set on
+# them and before they are added to the manifest file.
+MIN_AGE = 24 * 60 * 60
+
 INLINE_SCHEMA = {
   "$id" => "https://artifacts-aws.devops.microchip.com/artifactory/ung-generic-dev-local/schemas/unge-artifact-generic-manifest-schema-1.json",
   "$schema" => "https://json-schema.org/draft/2020-12/schema",
@@ -127,6 +133,10 @@ INLINE_SCHEMA = {
         {
           # Common properties
           "properties" => {
+            "_comment" => {
+              "type" => "string",
+              "description" => "Optional comment (ignored by tooling)"
+            },
             "id" => {
               "type" => "string",
               "description" => <<~END
@@ -204,6 +214,18 @@ INLINE_SCHEMA = {
                     version part to make it easier to predict the filename (and
                     see if it is installed already) from the dependency file.
                   END
+                },
+                "build-artifact-browse" => {
+                  "type" => "string",
+                  "description" => "URL to a browsable directory listing for the internal artifact location."
+                },
+                "build-artifact-browse-ext" => {
+                  "type" => "string",
+                  "description" => "URL to a browsable directory listing for the external artifact location."
+                },
+                "version" => {
+                  "type" => "string",
+                  "description" => "Optional version selector, e.g. to pick one package version from an archive containing several."
                 }
               },
               "required" => ["build-artifact-url"]
@@ -220,6 +242,14 @@ INLINE_SCHEMA = {
                 "generic-file-local-path" => {
                   "type" => "string",
                   "description" => "The path where this file was stored in the current CI job."
+                },
+                "generic-file-browse" => {
+                  "type" => "string",
+                  "description" => "URL to a browsable directory listing for the generic file location."
+                },
+                "version" => {
+                  "type" => "string",
+                  "description" => "Optional version selector, e.g. to pick one package version from an archive containing several."
                 }
               },
               "required" => ["generic-file-url"]
@@ -234,6 +264,11 @@ INLINE_SCHEMA = {
 
 
 $trace_mutex = Mutex.new
+
+# all the files and folders which were deleted, they are printed at the end of
+# the script
+$deleted = []
+$deleted_mutex = Mutex.new
 
 def err msg
   $trace_mutex.synchronize do
@@ -348,7 +383,7 @@ def size_of_txt a
     return "0b"
   end
 
-  s = a.size
+  s = a.is_a?(Integer) ? a : a.size
 
   if s.to_s.size <= 4
     return "#{s}B"
@@ -392,14 +427,16 @@ def http_req uri, req
     raise "URI looks wrong: #{uri}"
   end
 
-  dbg "%-12s %5s             %s" % [req.method + "-START", size_of_txt(req.body), uri_to_txt(uri)]
+  req_size = req.body_stream ? req.content_length : req.body
+
+  dbg "%-12s %5s             %s" % [req.method + "-START", size_of_txt(req_size), uri_to_txt(uri)]
 
   ts_a = Time.now
   res = http.request(req)
   ts_b = Time.now
 
   dbg "%-6s %3d %7.2f %5s/%-5s %s" % [req.method, res.code.to_i, ts_b - ts_a,
-                                      size_of_txt(req.body), size_of_txt(res.body), uri_to_txt(uri)]
+                                      size_of_txt(req_size), size_of_txt(res.body), uri_to_txt(uri)]
 
   # raise an excetion if not success
   res.value
@@ -417,18 +454,30 @@ def http_put url, data, params = {}
   req = Net::HTTP::Put.new(uri, 'Content-Type' => 'application/octet-stream', 'Accept' => '*/*')
   req.delete "Accept-Encoding"
   req.delete "User-Agent"
-  req.body = data
+  # Stream file handles so net/http sends in chunks; a single >2GiB TLS write overflows OpenSSL's int.
+  if data.respond_to?(:read)
+    req.body_stream = data
+    req.content_length = data.size
+  else
+    req.body = data
+  end
 
   http_req(uri, req)
 end
 
 def http_del url
 
+  url = url.gsub("/api/storage","")
+
+  $deleted_mutex.synchronize do
+    # the callers concatenate the paths, so the url can contain double slashes,
+    # remove them to have a readable list at the end
+    $deleted << url.gsub(/(?<!:)\/\/+/, "/")
+  end
+
   if $dry_run
     return
   end
-
-  url = url.gsub("/api/storage","")
 
   uri = URI(url)
 
@@ -499,6 +548,37 @@ def url_to_path url
   end
 end
 
+def storage_url url
+  base = "https://artifacts-aws.devops.microchip.com/artifactory"
+  path = url_to_path url.gsub("/api/storage", "")
+  # the callers concatenate the paths, so it can contain double slashes
+  return "#{base}/api/storage/#{path.squeeze("/")}"
+end
+
+def http_get_age url
+  begin
+    body = http_get(storage_url(url))
+    m = JSON.parse(body)
+    # 'lastModified' is the time when the content was uploaded, folders don't
+    # have it so fallback on the other timestamps
+    t = m["lastModified"] || m["lastUpdated"] || m["created"]
+    return Time.now - Time.parse(t)
+  rescue
+    # if the age can not be determined, then report it as new such that it is
+    # not deleted now but on one of the next runs
+    return 0
+  end
+end
+
+def old_enough? url
+  age = http_get_age url
+  if age < MIN_AGE
+    info "Keep #{url}, it is only #{(age / 3600).round(1)} hours old"
+    return false
+  end
+  return true
+end
+
 def http_set_keep_until url, keep_until
   base = "https://artifacts-aws.devops.microchip.com/artifactory"
   path = url_to_path url
@@ -553,6 +633,7 @@ end
 
 def a_upload path, data
   if a_exists_folder_or_path path
+    data.close if data.respond_to?(:close)
     if $skip_files_already_present
       return
     end
@@ -560,7 +641,11 @@ def a_upload path, data
   end
 
   dbg "Uploading (#{size_of_txt(data)}) to #{path}"
-  body, code = http_put path, data
+  begin
+    body, code = http_put path, data
+  ensure
+    data.close if data.respond_to?(:close)
+  end
 end
 
 def update_keep_until_deps deps, indent = ""
@@ -759,6 +844,12 @@ def delete_manifest url
     return
   end
 
+  # the entire build is deleted at once, so it is enough to check the age of the
+  # manifest file
+  if not old_enough? url
+    return
+  end
+
   body = http_get url
   manifest = JSON.parse(body)
 
@@ -768,7 +859,7 @@ def delete_manifest url
       func = -> (d) {
         if d["type"] == "generic-file"
           time = http_get_keep_until d["generic-file-url"]
-          if time < Time.now
+          if time < Time.now and old_enough? d["generic-file-url"]
             http_del d["generic-file-url"]
           end
         elsif d["type"] == "docker"
@@ -784,7 +875,7 @@ def delete_manifest url
           manifest_file = "https://artifacts-aws.devops.microchip.com/artifactory/#{manifest_file}"
 
           time = http_get_keep_until manifest_file
-          if time < Time.now
+          if time < Time.now and old_enough? manifest_file
             http_del "https://artifacts-aws.devops.microchip.com/artifactory/#{repo}/#{u.path}/#{d["docker-tag"]}"
           end
         elsif d["type"] == "build-artifact"
@@ -821,6 +912,26 @@ def delete_manifest url
   end
 
   http_del url
+end
+
+def print_deleted
+  # only the delete command removes something, so don't print anything for the
+  # other commands
+  return if $cmd != "delete"
+
+  # the same path can be deleted more than once, e.g. a file of a manifest and
+  # afterwards the entire folder
+  deleted = $deleted.uniq.sort
+
+  puts ""
+  if $dry_run
+    puts "The following #{deleted.size} files and folders would be deleted:"
+  else
+    puts "The following #{deleted.size} files and folders were deleted:"
+  end
+  deleted.each do |d|
+    puts "  #{d}"
+  end
 end
 
 def read_manifest_files url
@@ -875,7 +986,7 @@ def clear_path base, url
 
   if exists_manifest(info)
     time = http_get_keep_until "#{content_base}#{url}/manifest.json"
-    if time <= Time.now
+    if time <= Time.now and old_enough? "#{content_base}#{url}/manifest.json"
       # this will go through dependencies and call delete for each of them and
       # then delete all the files in the manifest and the manifest file
       delete_manifest "#{content_base}#{url}/manifest.json"
@@ -906,6 +1017,10 @@ def clear_path base, url
         tmp = files_path - files_manifest
         if tmp.size != 0
           tmp.each do |f|
+            # the file can also be a file of a build which is still running and
+            # which is not yet added to the manifest file, so delete it only
+            # once it is old enough
+            next if not old_enough? "#{content_base}#{url}/#{f}"
             http_del "#{base}#{url}/#{f}"
           end
         end
@@ -919,8 +1034,11 @@ def clear_path base, url
       if c["folder"] == true
         clear_path base, "#{url}#{c["uri"]}"
       else
+        # files without the property unge-keep-until are reported as expired,
+        # therefore also check the age to not delete files which were just
+        # uploaded
         time = http_get_keep_until "#{content_base}#{url}#{c["uri"]}"
-        if time <= Time.now
+        if time <= Time.now and old_enough? "#{content_base}#{url}#{c["uri"]}"
           http_del "#{base}#{url}#{c["uri"]}"
         end
       end
@@ -930,7 +1048,7 @@ def clear_path base, url
     # folder so just remove it
     body = http_get "#{base}#{url}"
     info = JSON.parse(body)
-    if info["children"].size == 0
+    if info["children"].size == 0 and old_enough? "#{content_base}#{url}"
       http_del "#{content_base}#{url}"
     end
   end
@@ -947,6 +1065,12 @@ def check_version
     end
 
     return true
+  rescue Net::HTTPClientException => e
+    if e.response.code.to_i == 401 || e.response.code.to_i == 403
+      puts "ERROR: Authentication failed (HTTP #{e.response.code}). Check that ARTIFACTORY_USER and ARTIFACTORY_PASS credentials are valid."
+      exit -1
+    end
+    return false
   rescue
     return false
   end
@@ -976,43 +1100,46 @@ $threads_support = true
 opt_parser = OptionParser.new do |opts|
   opts.banner = """Usage: artifactory-ci [options] [FILES/FOLDERS...]
 
-This is a multi-function tool which support a bunch of different commands all
+This is a multi-function tool which supports a bunch of different commands - all
 related to artifactory.
 
-The command is provided using the '--command <cmd>' argument, and the tool change
-behavior according to the command.
+The command is provided using the '--command <cmd>' argument, and the tool
+changes behavior according to the command.
 
 Following is a descriptions of the different commands supported:
 
---command upload: upload files to artifactory and once completed it will generate a
-  manifest file as well.
+--command upload: upload files to artifactory and once completed it will
+  generate a manifest file as well.
 
-  By default this mode is intended to be used in CI jobs where files are uploaded
-  to the following destination:
+  By default this mode is intended to be used in CI jobs where files are
+  uploaded to the following destination:
 
   ung-generic-dev-local/<ROOT>/<REPO-BASE>/<BRANCH>/<BUILD-NO>/...
 
-  In addition to the listed files, it will generate a manifest.json file following
-  the schema at [1] and set the UNGE-KEEP-UNTIL property to the current date + the
-  number of days specified with the --duration <DAYS> option.
+  In addition to the listed files, it will generate a manifest.json file
+  following the schema at [1] and set the UNGE-KEEP-UNTIL property to the
+  current date + the number of days specified with the --duration <DAYS> option.
 
   [1] https://artifacts-aws.devops.microchip.com/artifactory/ung-generic-dev-local/schemas/unge-artifact-generic-manifest-schema-1.json
 
   If not used in a CI context, then --dep-generic-file-dst options shall be used
-  to spcify the full destination path.
+  to specify the full destination path.
 
 --command delete: delete all files that have the property UNGE-KEEP-UNTIL older
-  than the current date.
+  than the current date. A file is only deleted if it was not modified for at
+  least 1 day, this is to not delete the files of a build which is still
+  running.
   It is required to pass the argument --artifactory-path and this needs to point
   a folder. By default this command will not delete anything, it is required to
   pass --no-dry-run to actually delete the files, otherwise will just print the
-  files that will be deleted
+  files that will be deleted.
+  At the end, the list of all the deleted files and folders is printed.
 
---command check: check that all the dependencies and all the generated files of a
-  build exists.
+--command check: check that all the dependencies and all the generated files of
+  a build exist.
   If anything is missing an error will be reported. It is recommended to be used
-  before promoting a build or just run regulary to detect if something was deleted
-  by mistake.
+  before promoting a build or just run regularly to detect if something was
+  deleted by mistake.
   It is required to pass the argument --artifactory-path and this needs to point
   to a manifest.json file
 
@@ -1021,15 +1148,15 @@ Following is a descriptions of the different commands supported:
   manifest file and all dependencies.
 
   The UNGE-KEEP-UNTIL property will only be updated, if the existing value is
-  smaller (earlier) then the new value. The new value is calculated using the
+  smaller (earlier) than the new value. The new value is calculated using the
   following formula: time-of-day + DAYS + 3-days
 
   NOTE: The 3 days extra time is added, to lower the frequincy on how often to
   promote all dependencies.
 
   It is required to pass the argument --artifactory-path and this needs to point
-  to a manifest.json file By default this will not update the property UNGE-KEEP-UNTIL
-  it is required to pass --no-try-run to actually update the property.
+  to a manifest.json file. By default this will not update the property
+  UNGE-KEEP-UNTIL. Pass --no-dry-run to actually update the property.
   If the argument --days is not passed then, the default value will be 10 days.
 
 Options:"""
@@ -1057,7 +1184,7 @@ Options:"""
 
   opts.separator("\nIncremental use:") ############################################
   opts.separator("When used in incremental mode (-i) the manifest file (<FILE>) is stored locally,")
-  opts.separator("and not uploaded right away. If called multiple time, each invocation")
+  opts.separator("and not uploaded right away. If called multiple times, each invocation")
   opts.separator("will lock and add to the file.")
   opts.separator("Once called with -f, the manifest file is loaded from the disk and uploaded.\n")
   opts.on("-i", "--incremental <FILE>", "Load/generate the manifest locally, but do not upload it.") do |a|
@@ -1147,6 +1274,11 @@ end
 
 opt_parser.summary_width = 30
 opt_parser.parse!(ARGV)
+
+if $user.nil? or $user.empty? or $token.nil? or $token.empty?
+  puts "ERROR: Credentials not set. Ensure ARTIFACTORY_USER and ARTIFACTORY_PASS environment variables are configured."
+  exit -1
+end
 
 if check_version == false
   puts "The version of the script is too old, please update this before you can run"
@@ -1362,7 +1494,7 @@ if $dep_generic_file_dst
   threads=[]
   $m_deps.each do |e|
     func = ->(e) {
-      a_upload(e["generic-file-url"], File.binread(e["generic-file-local-path"]))
+      a_upload(e["generic-file-url"], File.open(e["generic-file-local-path"], "rb"))
       time = http_get_keep_until e["generic-file-url"]
       if time < $keep_until
         http_set_keep_until e["generic-file-url"], $keep_until
@@ -1413,7 +1545,7 @@ threads=[]
 $files.each_slice(slice) do |s|
   func = ->(s) {
     s.each do |e|
-      a_upload("#{$target_url}/#{e["path"]}", File.binread(e["ci-path"]))
+      a_upload("#{$target_url}/#{e["path"]}", File.open(e["ci-path"], "rb"))
     end
   }
   if $threads_support == true
@@ -1461,4 +1593,5 @@ when "check"
   check_build "https://artifacts-aws.devops.microchip.com/artifactory/#{$artifactory_path}"
 when "delete"
   clear_path "https://artifacts-aws.devops.microchip.com/artifactory/api/storage/", "#{$artifactory_path}"
+  print_deleted
 end
