@@ -940,10 +940,11 @@ static mepa_rc lan887x_config_set(mepa_device_t *dev, const mepa_conf_t *config)
     mepa_bool_t re_config = PHY_FALSE;
     lan887x_reset_typ type = LAN887X_RST_SOFT;
 
-    if ((config->fdx != PHY_TRUE) ||
-        (config->speed != MESA_SPEED_100M &&
+    // fdx is the forced duplex mode, so it is only relevant when aneg is disabled
+    if ((config->speed != MESA_SPEED_100M &&
          config->speed != MESA_SPEED_1G &&
-         config->speed != MESA_SPEED_AUTO)) {
+         config->speed != MESA_SPEED_AUTO) ||
+        (config->speed != MESA_SPEED_AUTO && config->fdx != PHY_TRUE)) {
         rc = MEPA_RC_ERR_PARM;
     } else {
         //AUTO is always 1G
