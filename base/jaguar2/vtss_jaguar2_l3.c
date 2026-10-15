@@ -583,6 +583,8 @@ vtss_rc vtss_jr2_l3_debug_print(vtss_state_t                  *vtss_state,
         pr("\n");
     }
 
+    vtss_l3_integrity_update(vtss_state);
+
     return VTSS_RC_OK;
 }
 
