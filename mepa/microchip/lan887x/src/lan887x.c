@@ -1635,7 +1635,6 @@ static mepa_rc lan887x_fill_probe_data(mepa_driver_t *drv,
     data->conf.man_neg = MEPA_MANUAL_NEG_REF;
     data->conf.admin.enable = PHY_TRUE;
     data->conf.fdx = PHY_TRUE;
-    //mac-if aneg must be enabled always
     data->conf.mac_if_aneg_ena = PHY_TRUE;
     //phy aneg
     data->conf.speed = MESA_SPEED_AUTO;
