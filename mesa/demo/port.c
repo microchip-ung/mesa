@@ -386,6 +386,7 @@ static void port_setup(mesa_port_no_t port_no, mesa_bool_t aneg, mesa_bool_t ini
                 if (pc->autoneg || pc->speed == MESA_SPEED_1G) {
                     // Auto negotiation
                     phy.speed = (pc->autoneg ? MESA_SPEED_AUTO : MESA_SPEED_1G);
+                    phy.fdx = pc->fdx;
                     phy.flow_control = pc->flow_control;
                     phy.adv_dis = pc->adv_dis;
                 } else if (pc->speed == MESA_SPEED_10G) {
