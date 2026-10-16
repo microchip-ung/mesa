@@ -383,6 +383,7 @@ static void port_setup(mesa_port_no_t port_no, mesa_bool_t aneg, mesa_bool_t ini
         if (entry->media_type == MSCC_PORT_TYPE_CU) {
             if (pc->admin.enable) {
                 phy.admin.enable = 1;
+                phy.man_neg = pc->man_neg;
                 if (pc->autoneg || pc->speed == MESA_SPEED_1G) {
                     // Auto negotiation
                     phy.speed = (pc->autoneg ? MESA_SPEED_AUTO : MESA_SPEED_1G);
@@ -488,6 +489,8 @@ typedef struct {
     phy10g_oper_mode_t              oper_mode_10g;
     mesa_port_serdes_prbs_pattern_t prbs_test_pattern;
 
+    mepa_manual_neg_t man_neg;
+
     mesa_bool_t auto_keyword;
     mesa_bool_t bytes;
     mesa_bool_t clear;
@@ -541,7 +544,8 @@ typedef enum {
     CLI_CMD_PORT_MODE,
     CLI_CMD_PORT_ADV,
     CLI_CMD_PORT_FC,
-    CLI_CMD_PORT_MAXLEN
+    CLI_CMD_PORT_MAXLEN,
+    CLI_CMD_PORT_ROLE
 } port_cli_cmd_t;
 
 #define PR_ADV(x, s)                                                                               \
@@ -598,9 +602,21 @@ static void cli_cmd_port_conf(cli_req_t *req, port_cli_cmd_t cmd)
                 pc->max_length = mreq->max_length;
                 init = 1;
                 break;
+            case CLI_CMD_PORT_ROLE:
+                pc->man_neg = (mreq->auto_keyword ? MEPA_MANUAL_NEG_DISABLED : mreq->man_neg);
+                break;
             default: return;
             }
             port_setup(iport, FALSE, init);
+        } else if (cmd == CLI_CMD_PORT_ROLE) {
+            if (first) {
+                cli_table_header("Port  Role    ");
+                first = 0;
+            }
+            cli_printf("%-6u%s\n", uport,
+                       pc->man_neg == MEPA_MANUAL_NEG_REF      ? "Master"
+                       : pc->man_neg == MEPA_MANUAL_NEG_CLIENT ? "Slave"
+                                                               : "Auto");
         } else if (cmd == CLI_CMD_PORT_ADV) {
             if (first) {
                 cli_table_header("Port  Advertisements");
@@ -651,6 +667,8 @@ static void cli_cmd_port_adv(cli_req_t *req) { cli_cmd_port_conf(req, CLI_CMD_PO
 static void cli_cmd_port_flow_control(cli_req_t *req) { cli_cmd_port_conf(req, CLI_CMD_PORT_FC); }
 
 static void cli_cmd_port_max_frame(cli_req_t *req) { cli_cmd_port_conf(req, CLI_CMD_PORT_MAXLEN); }
+
+static void cli_cmd_port_role(cli_req_t *req) { cli_cmd_port_conf(req, CLI_CMD_PORT_ROLE); }
 
 static void setup_rx_reg(mesa_bool_t enable)
 {
@@ -1802,6 +1820,8 @@ static cli_cmd_t cli_cmd_table[] = {
      cli_cmd_port_flow_control},
     {"Port MaxFrame [<port_list>] [<max_frame>]", "Set or show the port maximum frame size",
      cli_cmd_port_max_frame},
+    {"Port Role [<port_list>] [master|slave|auto]", "Set or show the port master/slave role",
+     cli_cmd_port_role},
     {"Port Statistics [<port_list>] [clear|packets|bytes|errors|discards]", "Show port statistics",
      cli_cmd_port_stats},
     {
@@ -1981,6 +2001,10 @@ static int cli_parm_keyword(cli_req_t *req)
     } else if (!strncasecmp(found, "custom", 6)) {
         mreq->trace_media = MEPA_MEDIA_TYPE_NONE;
         mreq->trace_set = 1;
+    } else if (!strncasecmp(found, "master", 6)) {
+        mreq->man_neg = MEPA_MANUAL_NEG_REF;
+    } else if (!strncasecmp(found, "slave", 5)) {
+        mreq->man_neg = MEPA_MANUAL_NEG_CLIENT;
     } else {
         cli_printf("no match: %s\n", found);
     }
@@ -2022,6 +2046,11 @@ static cli_parm_t cli_parm_table[] = {
      "errors     : Show error statistics\n"
      "discards   : Show discard statistics\n"
      "(default: Show all port statistics)", CLI_PARM_FLAG_NO_TXT, cli_parm_keyword},
+    {"master|slave|auto",
+     "master     : Configure the PHY as master\n"
+     "slave      : Configure the PHY as slave\n"
+     "auto       : Let the auto-negotiation decide the role\n"
+     "(default: Show role)", CLI_PARM_FLAG_NO_TXT | CLI_PARM_FLAG_SET, cli_parm_keyword},
     {"short|medium|long|custom",
      "short      : Tx+Rx EQ preset for short trace\n"
      "medium     : Tx+Rx EQ preset for medium trace\n"
