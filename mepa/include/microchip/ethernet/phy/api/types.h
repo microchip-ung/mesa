@@ -212,11 +212,18 @@ typedef struct {
 } mepa_cl37_conf_t;
 
 
-/** \brief manual negotiation preferred state */
+/** \brief manual negotiation preferred state
+ *
+ * For 1000BASE-T PHYs this selects the master/slave state in IEEE registers 9,10.
+ * For BASE-T1 PHYs this selects the master/slave role, at any speed. When the
+ * speed is forced one side of the link must be master and the other slave,
+ * otherwise the link does not come up. When auto-negotiation is used it is the
+ * preferred role.
+ */
 typedef enum {
-    MEPA_MANUAL_NEG_DISABLED = 0, /**< Disable manual preference of master/slave states in IEEE registers 9,10 for 1G speed */
-    MEPA_MANUAL_NEG_REF,          /**< master state used in IEEE registers 9,10 for 1G speed */
-    MEPA_MANUAL_NEG_CLIENT        /**< slave  state used in IEEE registers 9,10 for 1G speed */
+    MEPA_MANUAL_NEG_DISABLED = 0, /**< No manual preference, the role is decided by auto-negotiation */
+    MEPA_MANUAL_NEG_REF,          /**< master state */
+    MEPA_MANUAL_NEG_CLIENT        /**< slave state */
 } mepa_manual_neg_t;
 
 /** \brief preferred Media Mode MDI/MDIX/AUTO */
@@ -366,7 +373,7 @@ typedef struct {
     mepa_port_admin_state_t         admin;               /**< Admin state */
     mepa_aneg_adv_t                 aneg;                /**< Auto-negitiation advertisement */
     mepa_bool_t                     mac_if_aneg_ena;     /**< Enable auto-negotiation on host mac interface */
-    mepa_manual_neg_t               man_neg;             /**< manual negotiation control in 1G instead of using auto-negotiation */
+    mepa_manual_neg_t               man_neg;             /**< manual master/slave control, see mepa_manual_neg_t */
     mepa_media_mode_t               mdi_mode;            /**< Preferred media mode */
     mepa_phy_media_force_ams_sel_t  force_ams_mode_sel;  /**< Force AMS Media Select */
     mepa_cl37_conf_t                cl37_conf;           /**< Clause 37 Configuration for 1000BASE-X for supported PHYs */
