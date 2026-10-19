@@ -20,35 +20,10 @@ $ts = get_test_setup("mesa_pc_b2b_2x", {}, "", "loop")
 # 6. Repeat for each supported speed.
 # 7. Repeat for each looped port pair in the setup.
 #--------------------------------------------------------------------------------
-plist = []
-if $ts.dut.looped_port_list != nil && $ts.dut.looped_port_list_10g != nil
-    plist = $ts.dut.looped_port_list + $ts.dut.looped_port_list_10g
-elsif $ts.dut.looped_port_list != nil
-    plist = $ts.dut.looped_port_list
-    $ts.dut.looped_port_list_10g = []
-elsif $ts.dut.looped_port_list_10g != nil
-    plist = $ts.dut.looped_port_list_10g
-    $ts.dut.looped_port_list = []
-end
+plist = ($ts.dut.looped_port_list || []) + ($ts.dut.looped_port_list_10g || [])
 
 check_capabilities do
-    assert((plist != nil) && (plist.length > 1),
-           "Two front ports must be looped")
-end
-
-# check_capabilities do
-#     assert(($ts.dut.looped_port_list != nil) && ($ts.dut.looped_port_list.length > 1) ||
-#            ($ts.dut.looped_port_list_10g= nil) && ($ts.dut.looped_port_list_10g.length > 1),
-#            "Two front ports must be looped")
-# end
-
-$cap_family = $ts.dut.call("mesa_capability", "MESA_CAP_MISC_CHIP_FAMILY")
-
-def send_and_verify(tx, rx)
-    cmd =  "sudo ef name f-#{tx} eth dmac ff:ff:ff:ff:ff:ff smac ::1 "
-    cmd += "tx #{$ts.pc.p[tx]} name f-#{tx} "
-    cmd += "rx #{$ts.pc.p[rx]} name f-#{tx} "
-    $ts.pc.try cmd
+    assert(plist.length > 1, "Two front ports must be looped")
 end
 
 def vlan_add(vlan, port)
@@ -58,55 +33,45 @@ def vlan_add(vlan, port)
 end
 
 def send_bulk(port_tx1, port_tx2, frames)
-    frame_smac    = "00:00:00:00:00:01"
-    frame_dmac    = "00:00:00:00:00:02"
     frame_size    = 64
     sz = frame_size - 14 - 4
-    cmd =  "sudo ef name f#{port_tx1} eth dmac #{frame_dmac} smac #{frame_smac} data pattern cnt #{sz} "
-    cmd += "name f#{port_tx2} eth dmac #{frame_smac} smac #{frame_dmac} data pattern cnt #{sz} "
+    cmd =  "sudo ef name f#{port_tx1} eth smac 1 data pattern cnt #{sz} "
+    cmd += "name f#{port_tx2} eth smac 2 data pattern cnt #{sz} "
     cmd += "tx #{$ts.pc.p[port_tx1]} rep #{frames} name f#{port_tx1} "
     cmd += "tx #{$ts.pc.p[port_tx2]} rep #{frames} name f#{port_tx2} "
     $ts.pc.try cmd
 end
 
 #---------- Test parameters -------------------------------------------------------
-# Merge looped_port_list and looped_port_list_10g
-if $ts.dut.looped_port_list_10g
-    $ts.dut.looped_port_list_10g.each do |idx|
-        if !$ts.dut.looped_port_list.include?(idx)
-            $ts.dut.looped_port_list << idx
-        end
-    end
-end
 
-$p0 =  $ts.dut.p[0] + 1
-$p1 =  $ts.dut.p[1] + 1
 $tx_port = [0, 1]
-$vlan2ports = $p0.to_s
-$vlan3ports = $p1.to_s
-$bulk_frames = 1000000
-
 
 #---------- Now the test--------------------------------------------------------------
-i = 0
-dac = 0
-test "Test SFP loop" do
-    loop do
-        conf = $ts.dut.call "mesa_port_conf_get", $ts.dut.looped_port_list[i]
+
+plist.each_index do |i|
+    next if i.odd?
+    p0 = $ts.dut.p[$tx_port[0]]
+    p1 = $ts.dut.p[$tx_port[1]]
+    lp0 = plist[i]
+    lp1 = plist[i + 1]
+    txt = "Loop-port-#{lp0}-#{lp1}-"
+    spds = []
+    type = ""
+    test (txt + "conf") do
+        conf = $ts.dut.call("mesa_port_conf_get", lp0)
         type = conf["if_type"]
         if conf["serdes"]["media_type"].include? "DAC"
-            dac = 1
             if conf["speed"].include? "25G" then spds = ["25g","10g","5g","2500","1000fdx","100fdx"] end
             if conf["speed"].include? "10G" then spds = ["10g","5g","2500","1000fdx","100fdx","1000fdx","2500","5g","10g"] end
             if conf["speed"].include? "2500" then spds = ["2500","1000fdx","100fdx"] end
             if conf["speed"].include? "1G" then spds = ["1000fdx","100fdx"] end
 
-            if (($cap_family == chip_family_to_id("MESA_CHIP_FAMILY_SPARX5") && $ts.dut.looped_port_list[i] > 11) ||
-                ($cap_family == chip_family_to_id("MESA_CHIP_FAMILY_LAN966X")))
+            cap = cap_get("MISC_CHIP_FAMILY")
+            if ((cap == chip_family_to_id("MESA_CHIP_FAMILY_SPARX5") && lp0 > 11) ||
+                (cap == chip_family_to_id("MESA_CHIP_FAMILY_LAN966X")))
                 spds.delete("100fdx") # Remove 100fdx
             end
         else
-            dac = 0
             if conf["speed"].include? "25G" then spds = ["25g"] end
             if conf["speed"].include? "10G" then spds = ["10g"] end
             if conf["speed"].include? "1G" then spds = ["1000fdx"] end
@@ -118,58 +83,44 @@ test "Test SFP loop" do
             end
         end
 
-        if (spds == nil)
-            t_i "*******No valid speeds found**********"
-            return
-        end
-
-        $loop0 = $ts.dut.looped_port_list[i] + 1
-        $loop1 = $ts.dut.looped_port_list[i+1] + 1
-        cli_ports = $loop0.to_s + ',' + $loop1.to_s
-        $vlan2ports += ',' + $loop0.to_s
-        $vlan3ports += ',' + $loop1.to_s
-        vlan_add(2, $vlan2ports)
-        vlan_add(3, $vlan3ports)
-        spds.each {|spd|
+        vlan_add(2, "#{p0 + 1},#{lp0 + 1}")
+        vlan_add(3, "#{p1 + 1},#{lp1 + 1}")
+    end
+    spds.each do |spd|
+        test (txt + "speed-#{spd}") do
             if (type != "MESA_PORT_INTERFACE_SGMII" && type != "MESA_PORT_INTERFACE_QSGMII")
-                $ts.dut.run "mesa-cmd port mode #{cli_ports} #{spd}"
+                $ts.dut.run "mesa-cmd port mode #{lp0 + 1},#{lp1 + 1} #{spd}"
+                test_sleep(5)
             end
-            t_i("==========================================================");
-            t_i("======== DAC ports:#{cli_ports} speed:#{spd} =============")
-            sleep 5
-            test "Frame forwarding with broadcast frames" do
-                if spd == "100fdx"
-                    send_and_verify($tx_port[0], $tx_port[1])
-                    send_and_verify($tx_port[1], $tx_port[0])
-                else
-                    send_bulk(0, 1, 10)
-                    $ts.dut.run "mesa-cmd port statis clear"
-                    # Send frames from PC
-                    send_bulk(0, 1, $bulk_frames)
-                    # Verify by reading DUT counters
-                    for p in 0..1 do
-                        cnt = $ts.dut.call "mesa_port_counters_get", $ts.dut.port_list[p]
-                        tx_frames = cnt['if_group']['ifOutUcastPkts']
-                        if (tx_frames != $bulk_frames)
-                            t_e("Unexpected framloss port #{$ts.dut.port_list[p]} speed:#{spd} Tx:#{$bulk_frames} Rx:#{tx_frames}")
-                            exit
-                        else
-                            t_i("Port #{$ts.dut.port_list[p]} at speed '#{spd}' Tx:#{$bulk_frames} Rx:#{tx_frames} - OK (loop #{i/2+1})")
-                            t_i("==============================================================================");
+
+            if (!dut_port_state_up([lp0, lp1]))
+                t_e("loop ports are down")
+            else
+                frm_cnt = (spd == "100fdx" ? 10 : 1_000_000)
+                $ts.dut.run "mesa-cmd port statis clear"
+                # Send frames from PC
+                send_bulk($tx_port[0], $tx_port[1], frm_cnt)
+                # Verify by reading DUT counters
+                $tx_port.each do |idx|
+                    port = $ts.dut.port_list[idx]
+                    cnt = $ts.dut.call("mesa_port_counters_get", port)
+                    tx_frames = cnt['if_group']['ifOutBroadcastPkts']
+                    str = "Port #{port}, speed: #{spd}, Tx: #{frm_cnt} Rx: #{tx_frames}, "
+                    if (tx_frames != frm_cnt)
+                        [p0, p1, lp0, lp1].each do |p|
+                            if (p != port)
+                                cnt = $ts.dut.call("mesa_port_counters_get", p)
+                            end
+                            c = cnt["rmon"]
+                            t_i("port #{p}, Rx: #{c["rx_etherStatsPkts"]}, Tx: #{c["tx_etherStatsPkts"]}")
                         end
+                        t_e(str + "frame loss")
+                    else
+                        t_i(str + "OK (loop pair #{i/2})")
                     end
                 end
             end
-        }
-
-        if $ts.dut.looped_port_list[i+2] == nil
-            break;
         end
-
-        $ts.dut.run "mesa-cmd port state #{$loop0} dis"
-        $ts.dut.run "mesa-cmd port state #{$loop1} dis"
-        sleep 3
-        i += 2
     end
 end
 
