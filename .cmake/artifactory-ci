@@ -420,6 +420,11 @@ def http_req uri, req
   http.use_ssl = true
   http.verify_mode = OpenSSL::SSL::VERIFY_NONE
 
+  # net/http silently retries idempotent requests (PUT included) once, but it
+  # doesn't rewind a body stream, so the retry would send an empty body with
+  # the original Content-Length. a_upload() retries streamed uploads instead.
+  http.max_retries = 0 if req.body_stream
+
   req.basic_auth $user, $token
 
   if uri.to_s =~ /https.*https/
@@ -631,6 +636,15 @@ def a_exists_folder_or_path path
   end
 end
 
+# Transient network errors on which an upload is retried. Now and then the
+# connection is dropped after the request body is sent, but before the response
+# status line is received (SSL_read: unexpected eof while reading).
+UPLOAD_RETRY_ERRORS = [IOError, EOFError, Errno::ECONNRESET, Errno::ECONNABORTED,
+                       Errno::EPIPE, Errno::ETIMEDOUT, Net::OpenTimeout,
+                       Net::ReadTimeout, OpenSSL::SSL::SSLError]
+UPLOAD_RETRIES     = 3
+UPLOAD_RETRY_DELAY = 10 # seconds, multiplied by attempt number
+
 def a_upload path, data
   if a_exists_folder_or_path path
     data.close if data.respond_to?(:close)
@@ -641,8 +655,19 @@ def a_upload path, data
   end
 
   dbg "Uploading (#{size_of_txt(data)}) to #{path}"
+  attempt = 0
   begin
-    body, code = http_put path, data
+    begin
+      # A failed attempt may have consumed (part of) the stream
+      data.rewind if data.respond_to?(:rewind)
+      body, code = http_put path, data
+    rescue *UPLOAD_RETRY_ERRORS => e
+      attempt += 1
+      raise if attempt > UPLOAD_RETRIES
+      warn "Upload of #{uri_to_txt(path)} failed (#{e.class}: #{e.message}), retry #{attempt}/#{UPLOAD_RETRIES}"
+      sleep(UPLOAD_RETRY_DELAY * attempt)
+      retry
+    end
   ensure
     data.close if data.respond_to?(:close)
   end
