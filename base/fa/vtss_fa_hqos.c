@@ -163,6 +163,7 @@
     (HQOS_L2_INPUT_CNT - 2) // L2 lowest input is unknown, highest input is for priority services.
 
 #define HQOS_CHIP_VPORT_CNT ((1U << RT_HSCH_QMAP_VPORT_WIDTH) - 1U)
+#define HQOS_PORT_VPORT_CNT (VTSS_PRIOS)
 #define HQOS_QSHP_CNT       (VTSS_HSCH_QSHP_CNT)
 
 #define L1_ENTRY_COUNT ((hier->entry_count + (VTSS_HSCH_L1_INPUT_CNT - 1)) / VTSS_HSCH_L1_INPUT_CNT)
@@ -229,27 +230,13 @@ static vtss_rc vport_unused_find(u32 *vport)
     *vport = 0;
     return VTSS_RC_ERROR;
 }
-static vtss_rc vport_used_set(vtss_state_t *vtss_state, u32 chip_port)
+static void vport_used_set(u32 chip_port)
 {
-    u32 i, qgrp, vport, value;
+    u32 i;
 
-    if (chip_port < FRONT_CPU_PORT_CNT) {
-        // A Front Chip port or CPU port in Normal Mode uses 8 VPORTs.
-        for (i = 0; i < 8; i++) {
-            vport = (chip_port * 8) + i;
-            L0_USED_BF_SET(vport_used, vport, 1);
-        }
-    } else {
-        // The Device ports use unknown VPORTs - have to read them from registers
-        vport = 0;
-        for (qgrp = 0; qgrp < HQOS_QGRP_CNT; ++qgrp) {
-            REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(qgrp));
-            REG_RD(VTSS_XQS_QMAP_VPORT_TBL(0, chip_port), &value);
-            vport = VTSS_X_XQS_QMAP_VPORT_TBL_QMAP_VPORT_VAL(value);
-            L0_USED_BF_SET(vport_used, vport, 1);
-        }
+    for (i = 0; i < HQOS_PORT_VPORT_CNT; i++) {
+        L0_USED_BF_SET(vport_used, (chip_port * HQOS_PORT_VPORT_CNT) + i, 1);
     }
-    return VTSS_RC_OK;
 }
 
 // A BF list of all the used L0 SEs. This is initialized so all SEs used for
@@ -351,6 +338,9 @@ static vtss_rc free_l0_se(vtss_state_t *vtss_state, u32 chip_port, u32 se)
 {
     u32 se_start;
 
+    if (se == VTSS_HQOS_SE_NONE) {
+        return VTSS_RC_OK;
+    }
 // First check if the SE is a Normal Mode SE for this port
 // The Normal mode SEs must NOT be marked as unused in l0_used
 #if defined(VTSS_ARCH_SPARX5)
@@ -486,6 +476,9 @@ static void free_vport(u32 chip_port, u32 vport)
 {
     u32 vport_start;
 
+    if (vport == VTSS_HQOS_VPORT_NONE) {
+        return;
+    }
     // Check if the VPORT is a Normal Mode VPORT for this port
     // The Normal mode VPORTs must not be marked as unused in vport_used
     vport_start = chip_port * 8;
@@ -1758,14 +1751,14 @@ vtss_rc vtss_fa_hqos_init(vtss_state_t *vtss_state, vtss_init_cmd_t cmd)
             chip_port = VTSS_CHIP_PORT(port_no);
             chip_port_used[chip_port] = TRUE;
             (void)l0_used_set(vtss_state, chip_port);
-            (void)vport_used_set(vtss_state, chip_port);
+            vport_used_set(chip_port);
         }
 
         // Device (internal) ports - these SEs cannot be used for HQOS
         for (chip_port = FRONT_PORT_CNT; chip_port < ALL_PORT_CNT; chip_port++) {
             chip_port_used[chip_port] = TRUE;
             (void)l0_used_set(vtss_state, chip_port);
-            (void)vport_used_set(vtss_state, chip_port);
+            vport_used_set(chip_port);
         }
 
         // All unused chip port SE is configured as NOT large
