@@ -98,11 +98,9 @@ def asymmetry_delay_configure(lowest_corr_none)
     return asymmetry
 end
 
-# Grow the running $range with a new measured range and return the diff_max tolerance.
+# Tolerance for the difference of two lowest-of-N measurements: the larger of the two ranges plus a margin.
 def corr_diff_max(range1, margin = 20)
-    $range = ($range > range1) ? $range : range1
-    $range += ($range / 6)
-    return ($range / 2) + margin
+    return [$range_none, range1].max + margin
 end
 
 # Report a correction-field check result.
@@ -155,7 +153,7 @@ test "conf" do
     end
 
     # Measure the baseline correction once and configure the asymmetry delay once, reused by all tests below
-    $lowest_corr_none, $range = corr_none_measure()
+    $lowest_corr_none, $range_none = corr_none_measure()
     $asymmetry = asymmetry_delay_configure($lowest_corr_none)
 end
 
@@ -217,6 +215,7 @@ def add_asym_p2p_delay_to_cf_ingress
     diff_max = corr_diff_max(range_ig2, 15)
 
     t_i("Test: The asymmetry + p2p delay is added to correction on ingress")
+    t_i("lowest_corr_ig1 = #{lowest_corr_ig1}  lowest_corr_ig2 = #{lowest_corr_ig2}  diff #{diff3}  diff_max #{diff_max}")
     cf_check( (lowest_corr_ig2 < lowest_corr_ig1) || (diff3 < -diff_max) || (diff3 > diff_max) )
 
     t_i("lowest_corr_none #{$lowest_corr_none}  lowest_corr_ig1 #{lowest_corr_ig1}  lowest_corr_ig2 #{lowest_corr_ig2}")
