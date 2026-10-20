@@ -5,7 +5,7 @@
 
 This directory contains the tooling for dispatching test suite execution to a
 remote test PC located close to the DUT, collecting results, and generating a
-combined Allure report.
+combined Allure report and a static HTML report.
 
 ```
 dispatch/
@@ -15,7 +15,7 @@ dispatch/
 ├── ssh_known_hosts          ← known host key for the report publishing server
 ├── run-suites-on.rb         ← LOCAL:  reserves system, dispatches suites, collects result tars
 ├── run-suite-remote.rb      ← REMOTE: invoked on the test server; runs one suite, tars results
-└── generate-report.rb       ← LOCAL:  merges ET.xml files, generates Allure report, publishes
+└── generate-report.rb       ← LOCAL:  merges ET.xml files, generates Allure + HTML report, publishes
 ```
 
 ## Flow
@@ -29,6 +29,11 @@ do_dispatch / Jenkinsfile
       │
       └─► generate-report.rb  ──►  Allure report  ──►  publish server
 ```
+
+The HTML report (`libeasy/xml2html.rb`) is published next to the Allure one, under
+`<branch>-html/` (e.g. `ci/mesa/master.nightly-html/nightly-<N>/`). It shows a suite/file x system
+matrix and, per test, the results of the last 30 runs, taken from the
+`history.jsonl.gz` of the previous published report, so a failure reads as new, flaky or persistent.
 
 ## Entry points
 
