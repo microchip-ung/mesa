@@ -14,6 +14,9 @@ require "packetfu"
 require 'yaml'
 
 CMD_TIMEOUT_SECS = (ENV["ET_CMD_TIMEOUT_SECS"] || 300).to_i
+# Exit status of the stdin size guard, and how many times stdin is sent before giving up
+STDIN_CORRUPT_EXIT = 222
+STDIN_SEND_ATTEMPTS = 3
 
 class CliIO
     attr_accessor :timeout
@@ -480,16 +483,31 @@ class MesaDut
     end
 
     def execute cmd, method, stdin = nil
+        res = nil
+        STDIN_SEND_ATTEMPTS.times do |i|
+            res = execute_once(cmd, method, stdin)
+            break if (stdin.nil? || res[:res] != STDIN_CORRUPT_EXIT)
+            t_i("DUT console corrupted stdin for '#{cmd}', resending (#{i + 1}/#{STDIN_SEND_ATTEMPTS})")
+        end
+        raise "DUT console corrupted stdin #{STDIN_SEND_ATTEMPTS} times for '#{cmd}'" if (stdin && res[:res] == STDIN_CORRUPT_EXIT)
+        method_apply_result method, res[:res]
+        return res
+    end
+
+    def execute_once cmd, method, stdin
         # Issue the command
         if stdin
-            lines64 = Base64.encode64(stdin + "\n").split "\n"
+            data = stdin + "\n"
+            lines64 = Base64.encode64(data).split "\n"
             @io.send "base64decode /tmp/input-buf"
             lines64.each do |l|
                 @io.send l
             end
             @io.send ""
             @io.send ""
-            @io.send "er -l /tmp/console-er -- sh -c \"#{cmd}\" < /tmp/input-buf"
+            # Refuse to run the command if the decoded input does not have the size that was sent
+            guard = "[ \\$(wc -c < /tmp/input-buf) -eq #{data.bytesize} ] || exit #{STDIN_CORRUPT_EXIT}; "
+            @io.send "er -l /tmp/console-er -- sh -c \"#{guard}#{cmd}\" < /tmp/input-buf"
         else
             @io.send "er -l /tmp/console-er -- sh -c \"#{cmd}\""
         end
@@ -537,9 +555,10 @@ class MesaDut
                     xml_tag "#{method}_stdin", l[:data], attrs
                 when :res
                     attrs["exitstatus"] = l[:data].to_i
+                    # Tell the log parser that this attempt is resent, so it is not counted as a failure
+                    attrs["resend"] = "1" if (stdin && attrs["exitstatus"] == STDIN_CORRUPT_EXIT)
                     xml_tag "#{method}_end", nil, attrs
                     xml_tag_end "#{method}"
-                    method_apply_result method, attrs["exitstatus"]
                     return { :out => res_out, :err => res_err, :res => l[:data].to_i }
                 end
             end

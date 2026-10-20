@@ -215,6 +215,8 @@ class EtXML < ::Ox::Sax
             msg = "Exit #{a[:exitstatus].to_i}, took #{a[:ts_rel]} secs"
             if a[:exitstatus].to_i == 0
                 pr msg, "RES".green.bold
+            elsif a[:resend]
+                pr "#{msg} (corrupted stdin, resent)", "RES".brown
             else
                 pr msg, "RES".bg_red
                 junit_failure()
