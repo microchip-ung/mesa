@@ -560,6 +560,7 @@ vtss_rc vtss_cil_qos_port_conf_update(vtss_state_t *vtss_state, const vtss_port_
 
     /* Port policer configuration */
     VTSS_MEMSET(&pol_cfg, 0, sizeof(pol_cfg));
+    pol_cfg.data_rate = (conf->policer_line_rate ? 0 : 1);
     if (conf->policer_port[0].rate != VTSS_BITRATE_DISABLED) {
         pol_cfg.frame_rate = conf->policer_ext_port[0].frame_rate;
         pol_cfg.eir = conf->policer_port[0].rate;

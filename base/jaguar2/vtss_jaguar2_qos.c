@@ -100,6 +100,15 @@ vtss_rc vtss_jr2_port_policer_fc_set(vtss_state_t        *vtss_state,
     return VTSS_RC_OK;
 }
 
+static vtss_rc jr2_port_policer_gap_set(vtss_state_t *vtss_state, u32 port, BOOL line_rate)
+{
+    JR2_WRM(VTSS_ANA_AC_POL_POL_PORT_CTRL_POL_PORT_GAP(port),
+            VTSS_F_ANA_AC_POL_POL_PORT_CTRL_POL_PORT_GAP_GAP_VALUE(line_rate ? 20 : 0),
+            VTSS_M_ANA_AC_POL_POL_PORT_CTRL_POL_PORT_GAP_GAP_VALUE);
+
+    return VTSS_RC_OK;
+}
+
 static vtss_rc jr2_port_policer_set(vtss_state_t       *vtss_state,
                                     u32                 port,
                                     u32                 idx,
@@ -116,10 +125,6 @@ static vtss_rc jr2_port_policer_set(vtss_state_t       *vtss_state,
            conf_ext->flow_control ? 1 : 0); /* 8196 bytes flow control deassert threshold */
     JR2_WR(VTSS_ANA_AC_POL_POL_PORT_CFG_POL_PORT_RATE_CFG(pol_idx),
            jr2_calc_policer_rate(conf->rate, conf_ext->frame_rate));
-
-    /* GAP */
-    JR2_WR(VTSS_ANA_AC_POL_POL_PORT_CTRL_POL_PORT_GAP(port),
-           20); /* GAP_VALUE = 20 : Use line-rate measurement */
 
     /* CPU queue mask */
     for (q = 0; q < 8; q++) {
@@ -796,6 +801,7 @@ vtss_rc vtss_cil_qos_port_conf_update(vtss_state_t *vtss_state, const vtss_port_
     }
 
     /* Port policer configuration */
+    VTSS_RC(jr2_port_policer_gap_set(vtss_state, chip_port, conf->policer_line_rate));
     for (policer = 0; policer < VTSS_PORT_POLICERS; policer++) {
         VTSS_RC(jr2_port_policer_set(vtss_state, chip_port, policer, &conf->policer_port[policer],
                                      &conf->policer_ext_port[policer]));
@@ -2129,6 +2135,7 @@ static vtss_rc jr2_qos_init(vtss_state_t *vtss_state)
     pol_conf.rate = VTSS_BITRATE_DISABLED;
     /* Disable port and queue policers */
     for (port = 0; port <= VTSS_CHIP_PORT_CPU_1; port++) {
+        VTSS_RC(jr2_port_policer_gap_set(vtss_state, port, TRUE));
         for (i = 0; i < 8; i++) {
             if (i < VTSS_PORT_POLICERS) {
                 VTSS_RC(jr2_port_policer_set(vtss_state, port, i, &pol_conf, &pol_ext_conf));
