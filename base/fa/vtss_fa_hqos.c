@@ -162,7 +162,7 @@
 #define HQOS_NON_PRIO_L1_INPUT_CNT                                                                 \
     (HQOS_L2_INPUT_CNT - 2) // L2 lowest input is unknown, highest input is for priority services.
 
-#define HQOS_CHIP_VPORT_CNT ((1U << RT_HSCH_QMAP_VPORT_WIDTH) - 1U)
+#define HQOS_CHIP_VPORT_CNT (HQOS_CHIP_L0_SE_CNT)
 #define HQOS_PORT_VPORT_CNT (VTSS_PRIOS)
 #define HQOS_QSHP_CNT       (VTSS_HSCH_QSHP_CNT)
 
@@ -199,7 +199,7 @@ static vtss_hqos_sch_mode_t sch_port_mode_get(vtss_state_t        *vtss_state,
 // For now queue shaper is not implemented due to chip restrictions
 #if 0
 // A BF list of all the used Queue Shapers.
-static u32 qshp_used[(HQOS_CHIP_VPORT_CNT / 32) + 1] = {};
+static u32 qshp_used[(HQOS_QSHP_CNT / 32) + 1] = {};
 static vtss_rc qshp_unused_find(u32 *qshp)
 {
     // Find unused QSHP
@@ -1575,7 +1575,7 @@ static vtss_rc fa_debug_hqos(vtss_state_t                  *vtss_state,
     if (!info->has_action || se_act) { /* QGRP/VPORT pointing to this SE must be printed*/
         pr("HQOS SE pointers:\n");
         pr("----------------------------\n");
-        for (i = 0; i < (HQOS_CHIP_VPORT_CNT * 8); ++i) {
+        for (i = 0; i < (HQOS_CHIP_VPORT_CNT); ++i) {
             REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(i));
             REG_RD(VTSS_XQS_QMAP_SE_TBL(0), &se);
             if (se == l0_se) {
