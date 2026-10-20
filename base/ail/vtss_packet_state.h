@@ -49,7 +49,8 @@ vtss_rc vtss_cil_packet_ptp_get_timestamp(struct vtss_state_s               *vts
 
 typedef struct {
     /* Configuration/state */
-    BOOL                       manual_mode; // Manual injection/extraction
+    BOOL                       manual_xtr; // Manual extraction
+    BOOL                       manual_inj; // Manual injection
     u32                        rx_queue_count;
     vtss_packet_rx_conf_t      rx_conf;
     vtss_packet_rx_port_conf_t rx_port_conf[VTSS_PORT_ARRAY_SIZE];
@@ -64,6 +65,8 @@ typedef struct {
     /* RX IFH Size */
     unsigned int rx_ifh_size;
 } vtss_packet_state_t;
+
+BOOL vtss_packet_byte_swap(void);
 
 vtss_rc vtss_packet_inst_create(struct vtss_state_s *vtss_state);
 vtss_rc vtss_cmn_logical_to_chip_port_mask(const struct vtss_state_s *const state,

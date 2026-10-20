@@ -900,28 +900,39 @@ vtss_rc vtss_cil_packet_rx_conf_set(vtss_state_t *vtss_state)
     return VTSS_RC_OK;
 }
 
-static vtss_rc srvl_packet_mode_update(vtss_state_t *vtss_state)
+static vtss_rc srvl_packet_xtr_mode_update(vtss_state_t *vtss_state)
 {
-    u32 byte_swap;
-#ifdef VTSS_OS_BIG_ENDIAN
-    byte_swap = 0;
-#else
-    byte_swap = 1;
-#endif
+    BOOL byte_swap = vtss_packet_byte_swap();
 
-    if (!vtss_state->packet.manual_mode) {
-        /* Change mode to manual extraction and injection */
-        vtss_state->packet.manual_mode = 1;
-        SRVL_WR(VTSS_DEVCPU_QS_XTR_XTR_GRP_CFG(0),
-                VTSS_F_DEVCPU_QS_XTR_XTR_GRP_CFG_MODE(1) |
-                    (byte_swap ? VTSS_F_DEVCPU_QS_XTR_XTR_GRP_CFG_BYTE_SWAP : 0));
-        SRVL_WR(VTSS_DEVCPU_QS_INJ_INJ_GRP_CFG(0),
-                VTSS_F_DEVCPU_QS_INJ_INJ_GRP_CFG_MODE(1) |
-                    (byte_swap ? VTSS_F_DEVCPU_QS_INJ_INJ_GRP_CFG_BYTE_SWAP : 0));
-        SRVL_WR(VTSS_SYS_SYSTEM_PORT_MODE(VTSS_CHIP_PORT_CPU_0),
-                VTSS_F_SYS_SYSTEM_PORT_MODE_INCL_XTR_HDR(1) |
-                    VTSS_F_SYS_SYSTEM_PORT_MODE_INCL_INJ_HDR(1));
+    if (vtss_state->packet.manual_xtr) {
+        return VTSS_RC_OK;
     }
+    vtss_state->packet.manual_xtr = 1;
+
+    SRVL_WR(VTSS_DEVCPU_QS_XTR_XTR_GRP_CFG(0),
+            VTSS_F_DEVCPU_QS_XTR_XTR_GRP_CFG_MODE(1) |
+                (byte_swap ? VTSS_F_DEVCPU_QS_XTR_XTR_GRP_CFG_BYTE_SWAP : 0));
+    SRVL_WRM(VTSS_SYS_SYSTEM_PORT_MODE(VTSS_CHIP_PORT_CPU_0),
+             VTSS_F_SYS_SYSTEM_PORT_MODE_INCL_XTR_HDR(1), VTSS_M_SYS_SYSTEM_PORT_MODE_INCL_XTR_HDR);
+
+    return VTSS_RC_OK;
+}
+
+static vtss_rc srvl_packet_inj_mode_update(vtss_state_t *vtss_state)
+{
+    BOOL byte_swap = vtss_packet_byte_swap();
+
+    if (vtss_state->packet.manual_inj) {
+        return VTSS_RC_OK;
+    }
+    vtss_state->packet.manual_inj = 1;
+
+    SRVL_WR(VTSS_DEVCPU_QS_INJ_INJ_GRP_CFG(0),
+            VTSS_F_DEVCPU_QS_INJ_INJ_GRP_CFG_MODE(1) |
+                (byte_swap ? VTSS_F_DEVCPU_QS_INJ_INJ_GRP_CFG_BYTE_SWAP : 0));
+    SRVL_WRM(VTSS_SYS_SYSTEM_PORT_MODE(VTSS_CHIP_PORT_CPU_0),
+             VTSS_F_SYS_SYSTEM_PORT_MODE_INCL_INJ_HDR(1), VTSS_M_SYS_SYSTEM_PORT_MODE_INCL_INJ_HDR);
+
     return VTSS_RC_OK;
 }
 
@@ -1114,7 +1125,7 @@ static vtss_rc srvl_tx_frame_ifh_vid(vtss_state_t                     *vtss_stat
 
     VTSS_N("ifh: %u, length: %u", ifh->length, length);
 
-    VTSS_RC(srvl_packet_mode_update(vtss_state));
+    VTSS_RC(srvl_packet_inj_mode_update(vtss_state));
 
     if (ifh->length != 16) {
         return VTSS_RC_ERROR;
@@ -1278,7 +1289,7 @@ vtss_rc vtss_cil_packet_rx_frame(struct vtss_state_s   *vtss_state,
     vtss_rc rc = VTSS_RC_INCOMPLETE;
     u32     val;
 
-    VTSS_RC(srvl_packet_mode_update(vtss_state));
+    VTSS_RC(srvl_packet_xtr_mode_update(vtss_state));
 
     /* Check if data is ready for grp */
     SRVL_RD(VTSS_DEVCPU_QS_XTR_XTR_DATA_PRESENT, &val);

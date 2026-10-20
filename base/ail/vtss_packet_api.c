@@ -9,6 +9,17 @@
 
 #if defined(VTSS_FEATURE_PACKET)
 
+/* - Utilities ----------------------------------------------------- */
+
+BOOL vtss_packet_byte_swap(void)
+{
+#ifdef VTSS_OS_BIG_ENDIAN
+    return FALSE;
+#else
+    return TRUE;
+#endif
+}
+
 /* - Configuration ------------------------------------------------- */
 
 vtss_rc vtss_packet_rx_conf_get(const vtss_inst_t inst, vtss_packet_rx_conf_t *const conf)

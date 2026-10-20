@@ -362,45 +362,61 @@ vtss_rc vtss_cil_packet_rx_conf_set(struct vtss_state_s *vtss_state)
     return VTSS_RC_OK;
 }
 
-static vtss_rc fa_packet_mode_update(vtss_state_t *vtss_state)
+static vtss_rc fa_packet_xtr_mode_update(vtss_state_t *vtss_state)
 {
-    u32 queue, byte_swap, port, grp = 1U;
-#ifdef VTSS_OS_BIG_ENDIAN
-    byte_swap = 0;
-#else
-    byte_swap = 1U;
+    vtss_packet_rx_queue_t qu;
+    u32                    grp = 1U;
+    BOOL                   byte_swap = vtss_packet_byte_swap();
+
+    (void)byte_swap;
+    (void)grp;
+
+    if (vtss_state->packet.manual_xtr) {
+        return VTSS_RC_OK;
+    }
+    vtss_state->packet.manual_xtr = TRUE;
+
+#if !defined(VTSS_ARCH_LAIKA)
+    REG_WR(VTSS_DEVCPU_QS_XTR_GRP_CFG(grp), VTSS_F_DEVCPU_QS_XTR_GRP_CFG_MODE(1) |
+                                                VTSS_F_DEVCPU_QS_XTR_GRP_CFG_STATUS_WORD_POS(0) |
+                                                VTSS_F_DEVCPU_QS_XTR_GRP_CFG_BYTE_SWAP(byte_swap));
 #endif
+
+    // The CPU queues are redirected to the CPU port that the manual extraction
+    // interface reads from. Only the default destination is changed, so queues
+    // with an explicit redirect keep theirs.
+    for (qu = 0U; qu < vtss_state->packet.rx_queue_count; qu++) {
+        vtss_state->packet.default_qu_redirect[qu] = FA_PACKET_CPU_PORT;
+    }
+    return fa_npi_mask_set(vtss_state);
+}
+
+static vtss_rc fa_packet_inj_mode_update(vtss_state_t *vtss_state)
+{
+    u32  port, grp = 1U;
+    BOOL byte_swap = vtss_packet_byte_swap();
+
     port = FA_PACKET_CPU_PORT;
 
     (void)byte_swap;
     (void)grp;
 
-    if (!vtss_state->packet.manual_mode) {
-        /* Change mode to manual extraction and injection */
-        vtss_state->packet.manual_mode = TRUE;
-#if !defined(VTSS_ARCH_LAIKA)
-        REG_WR(VTSS_DEVCPU_QS_XTR_GRP_CFG(grp),
-               VTSS_F_DEVCPU_QS_XTR_GRP_CFG_MODE(1) |
-                   VTSS_F_DEVCPU_QS_XTR_GRP_CFG_STATUS_WORD_POS(0) |
-                   VTSS_F_DEVCPU_QS_XTR_GRP_CFG_BYTE_SWAP(byte_swap));
-        REG_WR(VTSS_DEVCPU_QS_INJ_GRP_CFG(grp),
-               VTSS_F_DEVCPU_QS_INJ_GRP_CFG_MODE(1) |
-                   VTSS_F_DEVCPU_QS_INJ_GRP_CFG_BYTE_SWAP(byte_swap));
-#endif
-        REG_WRM(VTSS_ASM_PORT_CFG(port),
-                VTSS_F_ASM_PORT_CFG_NO_PREAMBLE_ENA(1) | VTSS_F_ASM_PORT_CFG_INJ_FORMAT_CFG(1),
-                VTSS_M_ASM_PORT_CFG_NO_PREAMBLE_ENA | VTSS_M_ASM_PORT_CFG_INJ_FORMAT_CFG);
-        // Kernel driver changes this for FDMA, so change it back
-        REG_WRM(VTSS_DSM_DEV_TX_STOP_WM_CFG(port), VTSS_F_DSM_DEV_TX_STOP_WM_CFG_DEV_TX_STOP_WM(0),
-                VTSS_M_DSM_DEV_TX_STOP_WM_CFG_DEV_TX_STOP_WM);
-
-        for (queue = 0U; queue < vtss_state->packet.rx_queue_count; queue++) {
-            REG_WRM(VTSS_QFWD_FRAME_COPY_CFG(QFWD_FRAME_COPY_CFG_CPU_QU(queue)),
-                    VTSS_F_QFWD_FRAME_COPY_CFG_FRMC_PORT_VAL(port),
-                    VTSS_M_QFWD_FRAME_COPY_CFG_FRMC_PORT_VAL);
-            vtss_state->packet.default_qu_redirect[queue] = port;
-        }
+    if (vtss_state->packet.manual_inj) {
+        return VTSS_RC_OK;
     }
+    vtss_state->packet.manual_inj = TRUE;
+
+#if !defined(VTSS_ARCH_LAIKA)
+    REG_WR(VTSS_DEVCPU_QS_INJ_GRP_CFG(grp), VTSS_F_DEVCPU_QS_INJ_GRP_CFG_MODE(1) |
+                                                VTSS_F_DEVCPU_QS_INJ_GRP_CFG_BYTE_SWAP(byte_swap));
+#endif
+    REG_WRM(VTSS_ASM_PORT_CFG(port),
+            VTSS_F_ASM_PORT_CFG_NO_PREAMBLE_ENA(1) | VTSS_F_ASM_PORT_CFG_INJ_FORMAT_CFG(1),
+            VTSS_M_ASM_PORT_CFG_NO_PREAMBLE_ENA | VTSS_M_ASM_PORT_CFG_INJ_FORMAT_CFG);
+    // Kernel driver changes this for FDMA, so change it back
+    REG_WRM(VTSS_DSM_DEV_TX_STOP_WM_CFG(port), VTSS_F_DSM_DEV_TX_STOP_WM_CFG_DEV_TX_STOP_WM(0),
+            VTSS_M_DSM_DEV_TX_STOP_WM_CFG_DEV_TX_STOP_WM);
+
     return VTSS_RC_OK;
 }
 
@@ -767,7 +783,7 @@ vtss_rc vtss_cil_packet_rx_frame(struct vtss_state_s         *vtss_state,
     vtss_packet_rx_meta_t meta = {};
     u32                   length;
     vtss_rc               rc = VTSS_RC_INCOMPLETE;
-    VTSS_RC(fa_packet_mode_update(vtss_state));
+    VTSS_RC(fa_packet_xtr_mode_update(vtss_state));
     VTSS_RC(lk_pie_chnl_rx(vtss_state, data, buflen, ifh, &length));
     meta.length = length;
     meta.etype = (data[12] << 8) | data[13];
@@ -784,7 +800,7 @@ vtss_rc vtss_cil_packet_rx_frame(struct vtss_state_s         *vtss_state,
 {
     vtss_rc rc = VTSS_RC_INCOMPLETE;
     u32     val;
-    VTSS_RC(fa_packet_mode_update(vtss_state));
+    VTSS_RC(fa_packet_xtr_mode_update(vtss_state));
 
     /* Check if data is ready for grp */
     REG_RD(VTSS_DEVCPU_QS_XTR_DATA_PRESENT, &val);
@@ -1277,7 +1293,7 @@ vtss_rc vtss_cil_packet_tx_frame_ifh(struct vtss_state_s              *vtss_stat
                                      const u8 *const                   frame,
                                      const u32                         length)
 {
-    VTSS_RC(fa_packet_mode_update(vtss_state));
+    VTSS_RC(fa_packet_inj_mode_update(vtss_state));
     return lk_pie_chnl_tx(vtss_state, frame, length, ifh);
 }
 
@@ -1293,7 +1309,7 @@ static vtss_rc fa_tx_frame_ifh_vid(struct vtss_state_s              *vtss_state,
 
     VTSS_N("length: %u, ifhlen: %d", length, ifh->length);
 
-    VTSS_RC(fa_packet_mode_update(vtss_state));
+    VTSS_RC(fa_packet_inj_mode_update(vtss_state));
 
     if (ifh->length != FA_IFH_BYTES) {
         return VTSS_RC_ERROR;

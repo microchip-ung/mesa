@@ -193,14 +193,23 @@ vtss_rc vtss_cil_packet_ptp_get_timestamp(vtss_state_t                      *vts
  *  Packet control
  * ================================================================= */
 
-static vtss_rc l26_packet_mode_update(vtss_state_t *vtss_state)
+static vtss_rc l26_packet_xtr_mode_update(vtss_state_t *vtss_state)
 {
-    if (!vtss_state->packet.manual_mode) {
-        /* Change mode to manual extraction and injection */
-        vtss_state->packet.manual_mode = 1;
-        /* Status word before last data */
-        L26_WR(VTSS_DEVCPU_QS_XTR_XTR_GRP_CFG(0), VTSS_F_DEVCPU_QS_XTR_XTR_GRP_CFG_BYTE_SWAP);
+    if (vtss_state->packet.manual_xtr) {
+        return VTSS_RC_OK;
     }
+    vtss_state->packet.manual_xtr = 1;
+
+    /* Status word before last data */
+    L26_WR(VTSS_DEVCPU_QS_XTR_XTR_GRP_CFG(0), VTSS_F_DEVCPU_QS_XTR_XTR_GRP_CFG_BYTE_SWAP);
+
+    return VTSS_RC_OK;
+}
+
+// Manual injection needs no register setup on this architecture.
+static vtss_rc l26_packet_inj_mode_update(vtss_state_t *vtss_state)
+{
+    vtss_state->packet.manual_inj = 1;
     return VTSS_RC_OK;
 }
 
@@ -354,7 +363,7 @@ static vtss_rc l26_tx_frame_ifh_vid(vtss_state_t                     *vtss_state
 
     VTSS_N("length: %u, vid: %u, ifhlen: %d", length, vid, ifh->length);
 
-    VTSS_RC(l26_packet_mode_update(vtss_state));
+    VTSS_RC(l26_packet_inj_mode_update(vtss_state));
 
     L26_RD(VTSS_DEVCPU_QS_INJ_INJ_STATUS, &status);
     if (!(VTSS_X_DEVCPU_QS_INJ_INJ_STATUS_FIFO_RDY(status) & VTSS_BIT(CPU_INJ_REG))) {
@@ -506,7 +515,7 @@ vtss_rc vtss_cil_packet_rx_frame(struct vtss_state_s         *vtss_state,
         return VTSS_RC_OK;
     }
 
-    VTSS_RC(l26_packet_mode_update(vtss_state));
+    VTSS_RC(l26_packet_xtr_mode_update(vtss_state));
 
     /* Check if data is ready for grp */
     L26_RD(VTSS_DEVCPU_QS_XTR_XTR_DATA_PRESENT, &val);

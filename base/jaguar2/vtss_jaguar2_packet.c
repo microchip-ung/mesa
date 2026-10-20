@@ -390,32 +390,43 @@ vtss_rc vtss_cil_packet_rx_conf_set(vtss_state_t *vtss_state)
     return VTSS_RC_OK;
 }
 
-static vtss_rc jr2_packet_mode_update(vtss_state_t *vtss_state)
+static vtss_rc jr2_packet_xtr_mode_update(vtss_state_t *vtss_state)
 {
-    u32 queue, byte_swap;
-#ifdef VTSS_OS_BIG_ENDIAN
-    byte_swap = 0;
-#else
-    byte_swap = 1;
-#endif
+    u32  queue;
+    BOOL byte_swap = vtss_packet_byte_swap();
 
-    if (!vtss_state->packet.manual_mode) {
-        /* Change mode to manual extraction and injection */
-        vtss_state->packet.manual_mode = 1;
-        JR2_WR(VTSS_DEVCPU_QS_XTR_XTR_GRP_CFG(0),
-               VTSS_F_DEVCPU_QS_XTR_XTR_GRP_CFG_MODE(1) |
-                   VTSS_F_DEVCPU_QS_XTR_XTR_GRP_CFG_STATUS_WORD_POS(0) |
-                   VTSS_F_DEVCPU_QS_XTR_XTR_GRP_CFG_BYTE_SWAP(byte_swap));
-        JR2_WR(VTSS_DEVCPU_QS_INJ_INJ_GRP_CFG(0),
-               VTSS_F_DEVCPU_QS_INJ_INJ_GRP_CFG_MODE(1) |
-                   VTSS_F_DEVCPU_QS_INJ_INJ_GRP_CFG_BYTE_SWAP(byte_swap));
-        for (queue = 0; queue < vtss_state->packet.rx_queue_count; queue++) {
-            JR2_WRM(VTSS_QFWD_SYSTEM_FRAME_COPY_CFG(QFWD_FRAME_COPY_CFG_CPU_QU(queue)),
-                    VTSS_F_QFWD_SYSTEM_FRAME_COPY_CFG_FRMC_PORT_VAL(VTSS_CHIP_PORT_CPU_0),
-                    VTSS_M_QFWD_SYSTEM_FRAME_COPY_CFG_FRMC_PORT_VAL);
-            vtss_state->packet.default_qu_redirect[queue] = VTSS_CHIP_PORT_CPU_0;
-        }
+    if (vtss_state->packet.manual_xtr) {
+        return VTSS_RC_OK;
     }
+    vtss_state->packet.manual_xtr = 1;
+
+    JR2_WR(VTSS_DEVCPU_QS_XTR_XTR_GRP_CFG(0),
+           VTSS_F_DEVCPU_QS_XTR_XTR_GRP_CFG_MODE(1) |
+               VTSS_F_DEVCPU_QS_XTR_XTR_GRP_CFG_STATUS_WORD_POS(0) |
+               VTSS_F_DEVCPU_QS_XTR_XTR_GRP_CFG_BYTE_SWAP(byte_swap));
+
+    // The CPU queues are redirected to the CPU port that the manual extraction
+    // interface reads from. Only the default destination is changed, so queues
+    // with an explicit redirect keep theirs.
+    for (queue = 0; queue < vtss_state->packet.rx_queue_count; queue++) {
+        vtss_state->packet.default_qu_redirect[queue] = VTSS_CHIP_PORT_CPU_0;
+    }
+    return jr2_npi_mask_set(vtss_state);
+}
+
+static vtss_rc jr2_packet_inj_mode_update(vtss_state_t *vtss_state)
+{
+    BOOL byte_swap = vtss_packet_byte_swap();
+
+    if (vtss_state->packet.manual_inj) {
+        return VTSS_RC_OK;
+    }
+    vtss_state->packet.manual_inj = 1;
+
+    JR2_WR(VTSS_DEVCPU_QS_INJ_INJ_GRP_CFG(0),
+           VTSS_F_DEVCPU_QS_INJ_INJ_GRP_CFG_MODE(1) |
+               VTSS_F_DEVCPU_QS_INJ_INJ_GRP_CFG_BYTE_SWAP(byte_swap));
+
     return VTSS_RC_OK;
 }
 
@@ -696,7 +707,7 @@ vtss_rc vtss_cil_packet_rx_frame(vtss_state_t                *vtss_state,
     vtss_rc rc = VTSS_RC_INCOMPLETE;
     u32     val;
 
-    VTSS_RC(jr2_packet_mode_update(vtss_state));
+    VTSS_RC(jr2_packet_xtr_mode_update(vtss_state));
 
     /* Check if data is ready for grp */
     JR2_RD(VTSS_DEVCPU_QS_XTR_XTR_DATA_PRESENT, &val);
@@ -1152,7 +1163,7 @@ static vtss_rc jr2_tx_frame_ifh_vid(vtss_state_t                     *vtss_state
 
     VTSS_N("length: %u, vid: %u, ifhlen: %d", length, vid, ifh->length);
 
-    VTSS_RC(jr2_packet_mode_update(vtss_state));
+    VTSS_RC(jr2_packet_inj_mode_update(vtss_state));
 
     if (ifh->length != JR2_IFH_BYTES) {
         return VTSS_RC_ERROR;

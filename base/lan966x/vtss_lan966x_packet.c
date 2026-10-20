@@ -480,23 +480,35 @@ vtss_rc vtss_cil_packet_tx_hdr_encode(vtss_state_t *const                state,
     return VTSS_RC_OK;
 }
 
-static vtss_rc lan966x_packet_mode_update(vtss_state_t *vtss_state)
+static vtss_rc lan966x_packet_xtr_mode_update(vtss_state_t *vtss_state)
 {
-    u32 byte_swap;
-#ifdef VTSS_OS_BIG_ENDIAN
-    byte_swap = 0;
-#else
-    byte_swap = 1;
-#endif
+    BOOL byte_swap = vtss_packet_byte_swap();
 
-    if (!vtss_state->packet.manual_mode) {
-        /* Change mode to manual extraction and injection */
-        vtss_state->packet.manual_mode = 1;
-        REG_WR(QS_XTR_GRP_CFG(0), QS_XTR_GRP_CFG_MODE(1) | QS_XTR_GRP_CFG_BYTE_SWAP(byte_swap));
-        REG_WR(QS_INJ_GRP_CFG(0), QS_INJ_GRP_CFG_MODE(1) | QS_INJ_GRP_CFG_BYTE_SWAP(byte_swap));
-        REG_WR(SYS_PORT_MODE(VTSS_CHIP_PORT_CPU_0),
-               SYS_PORT_MODE_INCL_XTR_HDR(1) | SYS_PORT_MODE_INCL_INJ_HDR(1));
+    if (vtss_state->packet.manual_xtr) {
+        return VTSS_RC_OK;
     }
+    vtss_state->packet.manual_xtr = 1;
+
+    REG_WR(QS_XTR_GRP_CFG(0), QS_XTR_GRP_CFG_MODE(1) | QS_XTR_GRP_CFG_BYTE_SWAP(byte_swap));
+    REG_WRM(SYS_PORT_MODE(VTSS_CHIP_PORT_CPU_0), SYS_PORT_MODE_INCL_XTR_HDR(1),
+            SYS_PORT_MODE_INCL_XTR_HDR_M);
+
+    return VTSS_RC_OK;
+}
+
+static vtss_rc lan966x_packet_inj_mode_update(vtss_state_t *vtss_state)
+{
+    BOOL byte_swap = vtss_packet_byte_swap();
+
+    if (vtss_state->packet.manual_inj) {
+        return VTSS_RC_OK;
+    }
+    vtss_state->packet.manual_inj = 1;
+
+    REG_WR(QS_INJ_GRP_CFG(0), QS_INJ_GRP_CFG_MODE(1) | QS_INJ_GRP_CFG_BYTE_SWAP(byte_swap));
+    REG_WRM(SYS_PORT_MODE(VTSS_CHIP_PORT_CPU_0), SYS_PORT_MODE_INCL_INJ_HDR(1),
+            SYS_PORT_MODE_INCL_INJ_HDR_M);
+
     return VTSS_RC_OK;
 }
 
@@ -684,7 +696,7 @@ vtss_rc vtss_cil_packet_rx_frame(struct vtss_state_s   *vtss_state,
     vtss_rc rc = VTSS_RC_INCOMPLETE;
     u32     val;
 
-    VTSS_RC(lan966x_packet_mode_update(vtss_state));
+    VTSS_RC(lan966x_packet_xtr_mode_update(vtss_state));
 
     /* Check if data is ready for grp */
     REG_RD(QS_XTR_DATA_PRESENT, &val);
@@ -733,7 +745,7 @@ vtss_rc vtss_cil_packet_tx_frame_ifh(vtss_state_t                     *vtss_stat
     const u8            *buf = frame;
     vtss_packet_tx_grp_t grp = 0;
 
-    VTSS_RC(lan966x_packet_mode_update(vtss_state));
+    VTSS_RC(lan966x_packet_inj_mode_update(vtss_state));
 
     if (ifh->length != LAN966X_IFH_SIZE) {
         return VTSS_RC_ERROR;
@@ -928,7 +940,8 @@ static vtss_rc lan966x_packet_init(vtss_state_t *vtss_state)
     // Enable PCP classification for CPU port
     REG_WR(ANA_QOS_CFG(port), ANA_QOS_CFG_QOS_PCP_ENA_M);
 
-    lan966x_packet_mode_update(vtss_state);
+    lan966x_packet_xtr_mode_update(vtss_state);
+    lan966x_packet_inj_mode_update(vtss_state);
 
     // Set-up the one-to-one mapping between PCP and QoS class
     for (pcp = 0; pcp < 8; pcp++) {

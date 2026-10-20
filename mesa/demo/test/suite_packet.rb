@@ -11,3 +11,4 @@ run %w{./check_wireing.rb}, {:name => "check_wireing@packet", :abort_on_err => t
 run %w{./packet_afi.rb}
 run %w{./packet_npi_tx.rb}
 run %w{./packet_rx_tx.rb}
+run %w{./packet_xtr_inj_table.rb}
