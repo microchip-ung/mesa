@@ -998,11 +998,13 @@ def frame_preemption_on_guard_band
         ig: [ig], eg: eg_measure, size: frame_size, sec: 2, erate: [(DUT_TEST_RATE*1000)],
         etolerance: [5], with_pre_tx: true, pcp: [2]
     })
+ensure
+    port_shaper_restore(shaper) if (shaper)
 
-    port_shaper_restore(shaper)
-
-    $ts.dut.call("mesa_pvlan_port_members_set", 0, pvlan)
-    $ts.dut.call("mesa_pvlan_port_members_set", 1, "")
+    if (pvlan)
+        $ts.dut.call("mesa_pvlan_port_members_set", 0, pvlan)
+        $ts.dut.call("mesa_pvlan_port_members_set", 1, "")
+    end
     if ($ts.dut.port_list.length == 4)
         t_i("Only forward on relevant ports ")
         port_list = "#{$ts.dut.port_list[0]},#{$ts.dut.port_list[1]},#{$ts.dut.port_list[2]},#{$ts.dut.port_list[3]}"
@@ -1146,11 +1148,13 @@ def no_queue_block_test
     t_i("Disable Frame Preemption")
     fp["enable_tx"] = false
     $ts.dut.call("mesa_qos_fp_port_conf_set", $loop_port0, fp)
+ensure
+    port_shaper_restore(shaper) if (shaper)
 
-    port_shaper_restore(shaper)
-
-    $ts.dut.call("mesa_pvlan_port_members_set", 0, pvlan)
-    $ts.dut.call("mesa_pvlan_port_members_set", 1, "")
+    if (pvlan)
+        $ts.dut.call("mesa_pvlan_port_members_set", 0, pvlan)
+        $ts.dut.call("mesa_pvlan_port_members_set", 1, "")
+    end
     if ($ts.dut.port_list.length == 4)
         t_i("Only forward on relevant ports ")
         port_list = "#{$ts.dut.port_list[0]},#{$ts.dut.port_list[1]},#{$ts.dut.port_list[2]},#{$ts.dut.port_list[3]}"
@@ -1253,8 +1257,8 @@ def equal_interval_1_prio_3_port_test
             with_pre_tx: true, pcp: [eg_idx]
         })
     end
-
-    port_shaper_restore(shaper)
+ensure
+    port_shaper_restore(shaper) if (shaper)
 end
 
 def equal_interval_gcl_reconfig_test
