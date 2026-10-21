@@ -622,6 +622,15 @@ static vtss_rc fa_vcap_entry_cmd(vtss_state_t   *vtss_state,
                     /* Write to action cache */
                     value = ((vtss_bs_get(data->action, action_offs, w) << tgw) +
                              VTSS_ENCODE_BITFIELD(tg, 0, tgw));
+                    if (i == 1U && j == 0U && tgw > 0U && data->type == FA_VCAP_TG_X2 &&
+                        (bank == FA_VCAP_TYPE_CLM_A || bank == FA_VCAP_TYPE_CLM_B ||
+                         bank == FA_VCAP_TYPE_CLM_C) &&
+                        vtss_bs_bit_get(data->action, CLM_AO_X2_TYPE) ==
+                            (u8)CLM_X2_TYPE_CLASSIFICATION &&
+                        vtss_bs_get(data->action, CLM_AO_CLASSIFICATION_PAG_OVERRIDE_MASK,
+                                    CLM_AL_CLASSIFICATION_PAG_OVERRIDE_MASK) != 0U) {
+                        value |= 1U;
+                    }
                     VTSS_N("addr: %u, j: %u, action: 0x%08x", addr, j, value);
                     (void)vtss_fa_wr(vtss_state, info.action_dat, value);
                 }
