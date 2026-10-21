@@ -22,4 +22,8 @@
 #define KSZ8061_OP_MODE_10_FDX          0x5U
 #define KSZ8061_OP_MODE_100_FDX         0x6U
 
+/* KSZ8051 Operation Mode Strap Status register */
+#define KSZ8051_STRAP_STATUS            0x17U
+#define KSZ8051_STRAP_STATUS_RMII       BIT(1)
+
 #endif
