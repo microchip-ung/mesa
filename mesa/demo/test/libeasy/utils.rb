@@ -175,6 +175,15 @@ def check_val(name, val, exp, fmt)
     end
 end
 
+def check_val_exp(name, valid, val, exp)
+    msg = "#{name}: #{val}, expected: #{exp}"
+    if (valid)
+        t_i(msg)
+    else
+        t_e(msg)
+    end
+end
+
 def check_counter(name, val, exp)
     check_val(name, val, exp, "%u")
 end
