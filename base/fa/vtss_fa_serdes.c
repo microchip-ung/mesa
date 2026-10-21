@@ -4355,16 +4355,27 @@ vtss_rc fla_port_loopback_set(vtss_state_t *vtss_state, const vtss_port_no_t por
              * All other modes use MAIN -> intermediate via SGMII (AUX1). */
             vtss_serdes_mode_t m = vtss_state->port.sd28_mode[sd_indx];
             vtss_port_conf_t  *pcf = &vtss_state->port.conf[port_no];
+            /* MESA-1181: The lane setup adds port_no to bulk_port_mask and
+             * does not remove it. Limit the mask to this port during the
+             * re-init and restore it after, so a later re-init does not also
+             * reprogram the SerDes of this port. */
+            u64     bulk_port_mask = vtss_state->port.bulk_port_mask;
+            vtss_rc rc;
+            vtss_state->port.bulk_port_mask = VTSS_BIT64(port_no);
             if (m == VTSS_SERDES_MODE_SGMII || m == VTSS_SERDES_MODE_1000BaseX ||
                 m == VTSS_SERDES_MODE_100FX) {
                 vtss_port_speed_t saved_speed = pcf->speed;
                 pcf->speed = VTSS_SPEED_10G;
-                VTSS_RC(vtss_fa_sd_cfg(vtss_state, port_no, VTSS_SERDES_MODE_SFI));
+                rc = vtss_fa_sd_cfg(vtss_state, port_no, VTSS_SERDES_MODE_SFI);
                 pcf->speed = saved_speed;
             } else {
-                VTSS_RC(vtss_fa_sd_cfg(vtss_state, port_no, VTSS_SERDES_MODE_SGMII));
+                rc = vtss_fa_sd_cfg(vtss_state, port_no, VTSS_SERDES_MODE_SGMII);
             }
-            VTSS_RC(vtss_fa_sd_cfg(vtss_state, port_no, m));
+            if (rc == VTSS_RC_OK) {
+                rc = vtss_fa_sd_cfg(vtss_state, port_no, m);
+            }
+            vtss_state->port.bulk_port_mask = bulk_port_mask;
+            VTSS_RC(rc);
             break;
         }
         }
