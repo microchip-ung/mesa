@@ -817,7 +817,8 @@ def check_pdu_seen(voe_idx, pdu_type)
 
     voe_status = $ts.dut.call("mesa_voe_status_get", voe_idx)
     cc_status = $ts.dut.call("mesa_voe_cc_status_get", voe_idx)
-    if ($cap_vop_cfm)
+    # CCM pdu checks only need VOE and CC status, skip the other reads to keep the check fast
+    if ($cap_vop_cfm && ![PDU_CCM, PDU_CCM_SEQ, PDU_CCM_TLV].include?(pdu_type))
         lt_status = $ts.dut.call("mesa_voe_lt_status_get", voe_idx)
         lb_status = $ts.dut.call("mesa_voe_lb_status_get", voe_idx)
         laps_status = $ts.dut.call("mesa_voe_laps_status_get", voe_idx)
