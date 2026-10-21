@@ -1151,16 +1151,6 @@ static vtss_rc fa_serdes_set(vtss_state_t      *vtss_state,
                              vtss_port_no_t     port_no,
                              vtss_serdes_mode_t serdes_mode);
 
-u32 vtss_to_sd_kr(vtss_state_t *vtss_state, u32 p)
-{
-    if (p < 12 || p == 64) {
-        VTSS_E("Not supported\n");
-        return VTSS_RC_ERROR;
-    } else {
-        return vtss_to_sd10g_kr(vtss_state, p);
-    }
-}
-
 static vtss_rc fa_port_kr_speed_set(vtss_state_t *vtss_state, const vtss_port_no_t port_no)
 
 {
@@ -1312,7 +1302,7 @@ static vtss_rc fa_np_rx(vtss_state_t        *vtss_state,
                         u32                 *np1,
                         u32                 *np2)
 {
-    u32 tgt = vtss_to_sd_kr(vtss_state, VTSS_CHIP_PORT(port_no));
+    u32 tgt = vtss_to_sd10g_kr(vtss_state, VTSS_CHIP_PORT(port_no));
 
     REG_RD(VTSS_IP_KRANEG_LD_NP0(tgt), np0);
     REG_RD(VTSS_IP_KRANEG_LD_NP1(tgt), np1);
