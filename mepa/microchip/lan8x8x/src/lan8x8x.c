@@ -352,7 +352,7 @@ static mepa_rc lan8x8x_rgmii_init(mepa_device_t *dev)
         rxc &= ((~LAN8X8X_RGMII_DLL_CONF) & 0xFFFFU);
         break;
     default:
-        rc = MEPA_RC_ERR_KR_CONF_NOT_SUPPORTED;
+        rc = MEPA_RC_ERR_PARM;
         break;
     }
 
@@ -432,7 +432,7 @@ static mepa_rc lan8x8x_check_media(const mepa_device_t *const dev,
                                    mesa_port_speed_t speed)
 {
     const lan8x8x_data_t *const data = (const lan8x8x_data_t *const)dev->data;
-    mepa_rc rc = MEPA_RC_ERR_KR_CONF_NOT_SUPPORTED;
+    mepa_rc rc = MEPA_RC_ERR_PARM;
 
     if (((media_if == MESA_PHY_MEDIA_IF_T1_100FX) && (!data->t1_cap.cap.dis_100)) ||
         (((media_if == MESA_PHY_MEDIA_IF_T1_1000FX) && (!data->t1_cap.cap.dis_1000)) &&
@@ -592,7 +592,7 @@ static mepa_rc lan8x8x_config_led(mepa_device_t *const dev,
         reg_val = LAN8X8X_LED_LINK_ACT_ANY_SPEED;
         break;
     default:
-        rc = MEPA_RC_ERR_KR_CONF_NOT_SUPPORTED;
+        rc = MEPA_RC_ERR_PARM;
         break;
     }
 
@@ -602,7 +602,7 @@ static mepa_rc lan8x8x_config_led(mepa_device_t *const dev,
         } else if ((conf->led_num == MEPA_LED2) || (conf->led_num == MEPA_LED3)) {
             reg_offset = LAN8X8X_COMM_LED3_LED2;
         } else {
-            rc = MEPA_RC_ERR_KR_CONF_NOT_SUPPORTED;
+            rc = MEPA_RC_ERR_PARM;
         }
 
         if (rc == MEPA_RC_OK) {
@@ -1615,7 +1615,7 @@ static mepa_rc lan8x8x_if_set(mepa_device_t *dev, mepa_port_interface_t mac_if)
     mepa_rc rc = MEPA_RC_ERROR;
 
     if (dev != NULL) {
-        rc = MEPA_RC_ERR_KR_CONF_NOT_SUPPORTED;
+        rc = MEPA_RC_ERR_PARM;
 
         if (((mac_if >= MESA_PORT_INTERFACE_RGMII) &&
              (mac_if <= MESA_PORT_INTERFACE_RGMII_TXID)) ||
@@ -1669,7 +1669,7 @@ static mepa_rc lan8x8x_media_set(mepa_device_t *dev,
     mepa_rc rc = MESA_RC_ERROR;
 
     if (dev != NULL) {
-        rc = MEPA_RC_ERR_KR_CONF_NOT_SUPPORTED;
+        rc = MEPA_RC_ERR_PARM;
         if ((media_if == MESA_PHY_MEDIA_IF_T1_100FX) ||
             (media_if == MESA_PHY_MEDIA_IF_T1_1000FX)) {
             lan8x8x_data_t *const data = (lan8x8x_data_t *const)dev->data;
