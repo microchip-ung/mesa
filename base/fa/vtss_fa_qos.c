@@ -94,6 +94,7 @@ typedef struct {
     u32 ancestor_idx, ancestor_lb;
     u32 inheritor_lb;
     u32 inherited_ir;
+    u32 coupled_ir;
 } lb_inherent_t;
 
 /* ir in 1000 bit/s or f/s */
@@ -109,13 +110,18 @@ static vtss_rc lb_config(vtss_state_t  *vtss_state,
 {
     vtss_qos_lb_group_t *group;
     u32 i, pup_tokens, max_pup_tokens, bs_in_bytes, bs_hyst_in_bytes, thres, hyst, max_burst;
-    u64 ir_in_bps, inherited_ir_in_bps, max_rate, min_rate;
+    u64 ir_in_bps, inherited_ir_in_bps, coupled_ir_in_bps, max_rate, min_rate;
     u32 value, pup_interval;
-    u32 ancestor_mode, ancestor_lbgrp, ancestor_pup_interval;
+    u32 ancestor_mode, ancestor_lbgrp, ancestor_pup_interval, inherited_ir;
 
     VTSS_I("Enter grp_idx %u, set_idx %u lb_idx %u", grp_idx, set_idx, lb_idx);
 
-    if ((*ir == 0U) && (inherent->inherited_ir == 0U)) {
+    // Retrieve the ancestor sharing mode
+    REG_RD(VTSS_ANA_AC_SDLB_INH_CTRL(inherent->ancestor_idx, inherent->ancestor_lb), &value);
+    ancestor_mode = VTSS_X_ANA_AC_SDLB_INH_CTRL_INH_MODE(value);
+    inherited_ir = (ancestor_mode == 1U) ? inherent->inherited_ir : 0U;
+
+    if ((*ir == 0U) && (inherited_ir == 0U) && (inherent->coupled_ir == 0U)) {
         VTSS_D("No IR was requested");
         REG_WR(VTSS_ANA_AC_SDLB_PUP_TOKENS(set_idx, lb_idx),
                VTSS_F_ANA_AC_SDLB_PUP_TOKENS_PUP_TOKENS(0));
@@ -145,20 +151,20 @@ static vtss_rc lb_config(vtss_state_t  *vtss_state,
     }
     group = &vtss_state->qos.lb_groups[grp_idx];
 
-    // Retrieve the ancestor configuration
-    REG_RD(VTSS_ANA_AC_SDLB_INH_CTRL(inherent->ancestor_idx, inherent->ancestor_lb), &value);
-    ancestor_mode = VTSS_X_ANA_AC_SDLB_INH_CTRL_INH_MODE(value);
+    // Retrieve the ancestor group
     REG_RD(VTSS_ANA_AC_SDLB_XLB_NEXT(inherent->ancestor_idx), &value);
     ancestor_lbgrp = VTSS_X_ANA_AC_SDLB_XLB_NEXT_LBGRP(value);
     ancestor_pup_interval = vtss_state->qos.lb_groups[ancestor_lbgrp].pup_interval;
 
     ir_in_bps = (u64)*ir * 1000U;
-    inherited_ir_in_bps = (u64)inherent->inherited_ir * 1000U;
+    inherited_ir_in_bps = (u64)inherited_ir * 1000U;
+    coupled_ir_in_bps = (u64)inherent->coupled_ir * 1000U;
     bs_in_bytes = *bs;
     bs_hyst_in_bytes = bs_hyst;
     if (frame_rate) {
         ir_in_bps = (u64)*ir * (u64)group->frame_size * 8U;
-        inherited_ir_in_bps = (u64)inherent->inherited_ir * (u64)group->frame_size * 8U;
+        inherited_ir_in_bps = (u64)inherited_ir * (u64)group->frame_size * 8U;
+        coupled_ir_in_bps = (u64)inherent->coupled_ir * (u64)group->frame_size * 8U;
         bs_in_bytes = *bs * group->frame_size;
         bs_hyst_in_bytes = bs_hyst * group->frame_size;
     }
@@ -211,21 +217,20 @@ static vtss_rc lb_config(vtss_state_t  *vtss_state,
 
     /* Calculate the MAX number of tokens allowed in this group (PUP_INTERVAL) */
     max_pup_tokens = (u32)lb_group_lb_pup_token_calc(ir_in_bps, group->pup_interval);
-    /* INH_MODE == 1: the ancestor LB is in another LB set (MEF 10.3 envelope).
-     * INH_MODE == 2: the ancestor LB is the sibling LB of this very LB set
-     *                (MEF 10.2 Coupling Flag). That sibling is always a member
-     *                of this same LB group, so this group's PUP_INTERVAL applies. */
-    if ((inherited_ir_in_bps != 0U) &&
-        ((ancestor_mode == 1U) || (ancestor_mode == 2U))) { // Add inherited pup tokens
-        pup_interval = ((ancestor_mode == 2U) || (ancestor_pup_interval <= group->pup_interval))
-                           ? group->pup_interval
-                           : ancestor_pup_interval;
+
+    if (inherited_ir_in_bps != 0U) { // Add inherited pup tokens
+        pup_interval = (ancestor_pup_interval <= group->pup_interval) ? group->pup_interval
+                                                                      : ancestor_pup_interval;
         max_pup_tokens += (u32)lb_group_lb_pup_token_calc(inherited_ir_in_bps, pup_interval);
+    }
+
+    if (coupled_ir_in_bps != 0U) { // Add coupled pup tokens
+        max_pup_tokens += (u32)lb_group_lb_pup_token_calc(coupled_ir_in_bps, group->pup_interval);
     }
 
     // The following should NEVER trigger! The checking was done when selecting
     // group.
-    if ((max_pup_tokens == 0U) && (inherited_ir_in_bps != 0U)) {
+    if ((max_pup_tokens == 0U) && ((inherited_ir_in_bps != 0U) || (coupled_ir_in_bps != 0U))) {
         VTSS_D("Bucket %u cannot be added to group %u. Check flow parameters.", set_idx, grp_idx);
         return (VTSS_RC_ERROR);
     }
@@ -616,6 +621,7 @@ static void inherent_cir_calc(u32                      cos_id,
     inherent->ancestor_lb = 0;                         // CIR receive tokens from CIR
     inherent->inheritor_lb = (cos_id == 0U) ? 1U : 0U; // COS0 share to EIR. Other COS share to CIR
     inherent->inherited_ir = conf->inherit_cir;
+    inherent->coupled_ir = 0U;
     if (conf->cf) { /* Coupling Flag - share overflow CIR into EIR LB */
         inherent->mode = 2U;
         inherent->inheritor_lb = 1U;
@@ -638,7 +644,8 @@ static void inherent_eir_calc(u32                      cos_id,
      *   cf == FALSE :       eir + inherit_eir
      * The CIR term is coupled in from the sibling CIR LB (INH_MODE == 2) and so
      * applies even when inherit_eir is zero, that is, with no envelope. */
-    inherent->inherited_ir = (conf->cf ? conf->cir : 0U) + conf->inherit_eir;
+    inherent->inherited_ir = conf->inherit_eir;
+    inherent->coupled_ir = (conf->cf ? conf->cir : 0U);
     if (conf->share_eir) { /* Share the EIR overflow tokens to other COSID */
         /* The EIR COS0 cannot share */
         inherent->mode = (cos_id == 0U) ? 0U : 1U;
@@ -658,8 +665,8 @@ static vtss_rc lb_group_lb_set_add(vtss_state_t            *vtss_state,
     vtss_qos_lb_group_t     *group, *grp;
     u32                      cos_id, cos_highest, idx_min, idx_max;
     vtss_xpol_entry_t       *pol = NULL;
-    u32                      inheritor_grp, inheritor_inherit_ir;
-    u32                      inheritor_lb, inheritor_idx, inheritor_cos_id;
+    u32                      inheritor_grp;
+    u32                      inheritor_idx, inheritor_cos_id;
     vtss_dlb_policer_conf_t *inheritor_conf;
 
     VTSS_D("Enter  grp_idx %u  lb_set_idx %u", grp_idx, lb_set_idx);
@@ -824,30 +831,33 @@ static vtss_rc lb_group_lb_set_add(vtss_state_t            *vtss_state,
 
     inheritor_conf = &vtss_state->l2.pol_conf[inheritor_idx];
     inheritor_grp = vtss_state->qos.lb_set_grp_idx[inheritor_idx];
-    inheritor_inherit_ir =
-        (cos_id == 0U) ? inheritor_conf->inherit_eir : inheritor_conf->inherit_cir;
     inheritor_cos_id = inheritor_idx - pol->idx;
 
     /* The group and thereby the pup_interval of this LB set might have changed. */
     /* If we share, the inheritor LB set must be updated */
     inherent.ancestor_idx = lb_set_idx;
 
-    if (conf->share_cir && inheritor_conf->enable && (inheritor_inherit_ir != 0U)) {
-        /* Share of CIR and the inheritor LB is enabled and is configured to inherit CIR/EIR */
-        inheritor_lb = (cos_id == 0U) ? 1U : 0U; // COS0 share to EIR. Other COS share to CIR
-        inherent_cir_calc(inheritor_cos_id, cos_highest, inheritor_conf, &inherent);
-        VTSS_RC(lb_config(vtss_state, inheritor_grp, inheritor_idx, inheritor_lb,
-                          &inheritor_conf->cir, &inheritor_conf->cbs, LB_THRES_HYS_NONE, &inherent,
-                          (0 == 1)));
-    }
+    if (cos_id == 0U) {
+        /* COS0 CIR share to EIR on the highest COSID */
+        if (conf->share_cir && inheritor_conf->enable && (inheritor_conf->inherit_eir != 0U)) {
+            inherent_eir_calc(inheritor_cos_id, cos_highest, inheritor_conf, &inherent);
+            VTSS_RC(lb_config(vtss_state, inheritor_grp, inheritor_idx, 1U, &inheritor_conf->eir,
+                              &inheritor_conf->ebs, LB_THRES_HYS_NONE, &inherent, (0 == 1)));
+        }
+    } else {
+        if (conf->share_cir && inheritor_conf->enable && (inheritor_conf->inherit_cir != 0U)) {
+            /* Share of CIR and the inheritor LB is enabled and is configured to inherit CIR */
+            inherent_cir_calc(inheritor_cos_id, cos_highest, inheritor_conf, &inherent);
+            VTSS_RC(lb_config(vtss_state, inheritor_grp, inheritor_idx, 0U, &inheritor_conf->cir,
+                              &inheritor_conf->cbs, LB_THRES_HYS_NONE, &inherent, (0 == 1)));
+        }
 
-    if (conf->share_eir && inheritor_conf->enable && (inheritor_conf->inherit_eir != 0U)) {
-        /* Share of EIR and the inheritor LB is enabled and is configured to inherit */
-        inheritor_lb = 1; // EIR always share to EIR
-        inherent_eir_calc(inheritor_cos_id, cos_highest, inheritor_conf, &inherent);
-        VTSS_RC(lb_config(vtss_state, inheritor_grp, inheritor_idx, inheritor_lb,
-                          &inheritor_conf->eir, &inheritor_conf->ebs, LB_THRES_HYS_NONE, &inherent,
-                          (0 == 1)));
+        if (conf->share_eir && inheritor_conf->enable && (inheritor_conf->inherit_eir != 0U)) {
+            /* Share of EIR and the inheritor LB is enabled and is configured to inherit EIR */
+            inherent_eir_calc(inheritor_cos_id, cos_highest, inheritor_conf, &inherent);
+            VTSS_RC(lb_config(vtss_state, inheritor_grp, inheritor_idx, 1U, &inheritor_conf->eir,
+                              &inheritor_conf->ebs, LB_THRES_HYS_NONE, &inherent, (0 == 1)));
+        }
     }
 
     VTSS_D("Exit");
@@ -1128,7 +1138,7 @@ vtss_rc vtss_fa_policer_conf_set(vtss_state_t            *vtss_state,
         max_rate = conf->cir + conf->inherit_cir;
         VTSS_RC(lb_group_find(vtss_state, max_rate, conf->cbs, LB_THRES_HYS_NONE, (0 == 1),
                               &grp_idx1));
-        if ((conf->eir != 0U) || (conf->inherit_eir != 0U)) {
+        if ((conf->eir != 0U) || (conf->inherit_eir != 0U) || (conf->cf && (conf->cir != 0U))) {
             /* EIR present, create LB 2. In case of coupling, the max rate is
              * the sum of CIR and EIR */
             max_rate = (conf->cf ? conf->cir : 0U) + conf->eir + conf->inherit_eir;
