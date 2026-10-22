@@ -5188,19 +5188,19 @@ static vtss_rc fa_debug_qos(vtss_state_t                  *vtss_state,
            "----------");
         pr("PUP_ONGOING    ");
         for (i = 0U; i < RT_LB_GROUP_CNT; ++i) {
-            REG_RD(VTSS_ANA_AC_SDLB_PUP_CTRL(i), &value);
+            REG_RD(VTSS_ANA_AC_SDLB_LBGRP_STATE_TBL(i), &value);
             pr("%10u", VTSS_X_ANA_AC_SDLB_LBGRP_STATE_TBL_PUP_ONGOING(value));
         }
         pr("\n");
         pr("PUP_WAIT_ACK   ");
         for (i = 0U; i < RT_LB_GROUP_CNT; ++i) {
-            REG_RD(VTSS_ANA_AC_SDLB_PUP_CTRL(i), &value);
+            REG_RD(VTSS_ANA_AC_SDLB_LBGRP_STATE_TBL(i), &value);
             pr("%10u", VTSS_X_ANA_AC_SDLB_LBGRP_STATE_TBL_PUP_WAIT_ACK(value));
         }
         pr("\n");
         pr("PUP_LBSET_NEXT ");
         for (i = 0U; i < RT_LB_GROUP_CNT; ++i) {
-            REG_RD(VTSS_ANA_AC_SDLB_PUP_CTRL(i), &value);
+            REG_RD(VTSS_ANA_AC_SDLB_LBGRP_STATE_TBL(i), &value);
             pr("%10u", VTSS_X_ANA_AC_SDLB_LBGRP_STATE_TBL_PUP_LBSET_NEXT(value));
         }
         pr("\n");
