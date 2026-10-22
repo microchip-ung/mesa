@@ -349,8 +349,9 @@ end.parse!
 if $options[:system]
 
     log_section_header("Prerequisites")
-    top = %x{git rev-parse --show-toplevel}.strip
-    Dir.chdir(top)
+    # Outside a git checkout (an unstashed copy on a lab agent), stay in the current directory
+    top = %x{git rev-parse --show-toplevel 2>/dev/null}.strip
+    Dir.chdir(top) unless top.empty?
     $options[:out] = Pathname.new($options[:out]).relative_path_from(Dir.pwd).to_s
     log_local("Output folder: #{$options[:out]}")
     log_local("Script: #{__FILE__}")

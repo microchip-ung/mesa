@@ -13,6 +13,8 @@ def TEST_NIGHTLY_TIME_MIN       = 0
 def PIPELINE_TIMEOUT_HOURS      = 6
 // Fallback for branches that omit a `total_timeout:` field in their suites.yaml.
 def DEFAULT_TOTAL_TIMEOUT_SECS  = 18000  // 5 hours, whole-batch budget
+// Label of the lab agent (jenkins-local-agent) that runs the easytest dispatch.
+def ET_AGENT_LABEL              = 'dk-et-mesa'
 
 // ============================================================================================================
 // Helper functions
@@ -66,7 +68,6 @@ def runTestsOnAllSystems = { suiteType, sessionDir ->
                     // Per-system console log — archived as artifact, survives even if build's main log is lost
                     def logFile       = "${sessionDir}/${s.system}.console.log"
 
-                    sh "mkdir -p '${sessionDir}'"
                     // Breadcrumb line per DUT — grep the console for `[<system>]` to see what was dispatched
                     echo "[${s.system}] branch=${s.branch} sha=${systemSha} suites=${systemSuites.collect { (it instanceof Map) ? it.suite : it }} timeout=${systemTimeout}"
 
@@ -90,10 +91,22 @@ def runTestsOnAllSystems = { suiteType, sessionDir ->
                     ]
                     def cmd = cmdParts.join(' ')
 
-                    // pipefail keeps run-suites-on.rb's exit code (tee always returns 0); tee → log file + console
-                    def rc = sh(returnStatus: true, script: """
-                        set -o pipefail
-                        ${cmd} 2>&1 | tee "${logFile}" """)
+                    // The easytest servers are only reachable from the lab, so the dispatch runs on the lab agent
+                    stash name: "et-in-${s.system}", includes: "mesa/demo/test/utils/dispatch/**,${s.image}"
+                    def rc = 0
+                    node(ET_AGENT_LABEL) {
+                        deleteDir()
+                        unstash "et-in-${s.system}"
+                        sh "mkdir -p '${sessionDir}'"
+                        // pipefail keeps run-suites-on.rb's exit code (tee always returns 0); tee → log file + console
+                        // The agent's /bin/sh is dash, which has no pipefail
+                        rc = sh(returnStatus: true, script: """#!/bin/bash
+                            set -o pipefail
+                            ${cmd} 2>&1 | tee "${logFile}" """)
+                        stash name: "et-out-${s.system}", includes: "${sessionDir}/**", allowEmpty: true
+                        deleteDir()
+                    }
+                    unstash "et-out-${s.system}"
 
                     // Exit 7 = DUT reservation timeout (env issue, not test failure) — unstable, not error
                     if (rc == 7) {
