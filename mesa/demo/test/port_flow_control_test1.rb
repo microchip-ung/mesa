@@ -22,7 +22,7 @@ $ts = get_test_setup("mesa_pc_b2b_2x")
 #---------- Test parameters ----------------------------------------------------
 idx_list = [0, 1]
 
-test_list = [
+test_table = [
     { obey:false, generate:false, tx_pause_cnt:false },
     { obey:false, generate:true,  tx_pause_cnt:false },
     { obey:true,  generate:true,  tx_pause_cnt:true },
@@ -43,74 +43,82 @@ test "config-mac" do
     $ts.dut.call("mesa_mac_table_add", e)
 end
 
-test_list.each do |e|
-    test "Obey: #{e[:obey]}, Generate: #{e[:generate]}, tx_pause_cnt: #{e[:tx_pause_cnt]}" do
-        max_len = 1567 # Value different from the default used to detect link flaps
-        idx_list.each do |idx|
-            port = $ts.dut.p[idx]
-            c = $ts.dut.call("mesa_port_conf_get", port)
-            c["max_frame_length"] = max_len
-            c["flow_control"] = {obey: e[:obey],
-                                 generate: e[:generate],
-                                 smac: {addr: [0,1,2,3,4,5]},
-                                 pfc: [false,false,false,false,false,false,false,false]}
-            $ts.dut.call("mesa_port_conf_set", port, c)
-            $ts.dut.call("mesa_port_counters_clear", port)
-        end
+def do_test(t, idx_list)
+    max_len = 1567 # Value different from the default used to detect link flaps
+    idx_list.each do |idx|
+        port = $ts.dut.p[idx]
+        c = $ts.dut.call("mesa_port_conf_get", port)
+        c["max_frame_length"] = max_len
+        c["flow_control"] = {obey: t[:obey],
+                             generate: t[:generate],
+                             smac: {addr: [0,1,2,3,4,5]},
+                             pfc: [false,false,false,false,false,false,false,false]}
+        $ts.dut.call("mesa_port_conf_set", port, c)
+        $ts.dut.call("mesa_port_counters_clear", port)
+    end
 
-        frm_cnt = 10_000
-        cmd = "sudo ef "
-        idx_list.each do |idx|
-            cmd += "name f#{idx} eth dmac "
-            if (idx == idx_list[0])
-                # Data frame
-                cmd += "2 smac 1 et 0x0800 data pattern cnt 1500 "
-            else
-                # Pause frame
-                cmd += "01:80:C2:00:00:01 smac 2 et 0x8808 data hex 00:01:ff:ff "
+    frm_cnt = 10_000
+    cmd = "sudo ef "
+    idx_list.each do |idx|
+        cmd += "name f#{idx} eth dmac "
+        if (idx == idx_list[0])
+            # Data frame
+            cmd += "2 smac 1 et 0x0800 data pattern cnt 1500 "
+        else
+            # Pause frame
+            cmd += "01:80:C2:00:00:01 smac 2 et 0x8808 data hex 00:01:ff:ff "
+        end
+        cmd += "tx #{$ts.pc.p[idx]} rep #{frm_cnt} name f#{idx} "
+    end
+    $ts.pc.try cmd
+
+    # In case of link flaps, the application will overwrite the port config, and we skip the test
+    skip = false
+    idx_list.each do |idx|
+        port = $ts.dut.p[idx]
+        c = $ts.dut.call("mesa_port_conf_get", port)
+        if (c["max_frame_length"] != max_len)
+            t_i("port #{port} flapped, skipping")
+            skip = true
+        end
+    end
+    if (skip)
+        test_skip
+        return
+    end
+
+    idx_list.each do |idx|
+        port = $ts.dut.p[idx]
+        c = $ts.dut.call("mesa_port_counters_get", port)
+        rx_pause = c['ethernet_like']['dot3InPauseFrames']
+        tx_pause = c['ethernet_like']['dot3OutPauseFrames']
+        tx_frames = c['if_group']['ifOutUcastPkts']
+
+        t_i("port #{port}, Rx pause: #{rx_pause}, Tx pause: #{tx_pause}, Tx frames: #{tx_frames}")
+        if (idx == idx_list[0])
+            if (t[:tx_pause_cnt] && tx_pause == 0)
+                t_e("No Tx pause frames")
             end
-            cmd += "tx #{$ts.pc.p[idx]} rep #{frm_cnt} name f#{idx} "
-        end
-        $ts.pc.try cmd
-
-        # In case of link flaps, the application will overwrite the port config, and we skip the test
-        skip = false
-        idx_list.each do |idx|
-            port = $ts.dut.p[idx]
-            c = $ts.dut.call("mesa_port_conf_get", port)
-            if (c["max_frame_length"] != max_len)
-                t_i("port #{port} flapped, skipping")
-                skip = true
+            if (!t[:tx_pause_cnt] && tx_pause > 0)
+                t_e("Unexpected Tx pause frames")
+            end
+        else
+            if (rx_pause != frm_cnt)
+                t_e("No Rx pause frames seen, port #{port}, #{rx_pause}")
+            end
+            if (tx_frames != frm_cnt)
+                t_e("Unexpected frameloss, Tx: #{tx_frames}, expected: #{frm_cnt}")
             end
         end
-        if (skip)
-            test_skip
-            next
-        end
+    end
+end
 
-        idx_list.each do |idx|
-            port = $ts.dut.p[idx]
-            c = $ts.dut.call("mesa_port_counters_get", port)
-            rx_pause = c['ethernet_like']['dot3InPauseFrames']
-            tx_pause = c['ethernet_like']['dot3OutPauseFrames']
-            tx_frames = c['if_group']['ifOutUcastPkts']
-
-            t_i("port #{port}, Rx pause: #{rx_pause}, Tx pause: #{tx_pause}, Tx frames: #{tx_frames}")
-            if (idx == idx_list[0])
-                if (e[:tx_pause_cnt] && tx_pause == 0)
-                    t_e("No Tx pause frames")
-                end
-                if (!e[:tx_pause_cnt] && tx_pause > 0)
-                    t_e("Unexpected Tx pause frames")
-                end
-            else
-                if (rx_pause != frm_cnt)
-                    t_e("No Rx pause frames seen, port #{port}, #{rx_pause}")
-                end
-                if (tx_frames != frm_cnt)
-                    t_e("Unexpected frameloss, Tx: #{tx_frames}, expected: #{frm_cnt}")
-                end
-            end
+# Run all or selected test
+sel = table_lookup(test_table, :sel)
+test_table.each do |t|
+    if (t[:sel] == sel)
+        test "Obey: #{t[:obey]}, Generate: #{t[:generate]}, tx_pause_cnt: #{t[:tx_pause_cnt]}" do
+            do_test(t, idx_list)
         end
     end
 end
