@@ -241,9 +241,17 @@ end
 # ---------------------------------------------------------------------------------------------------------------------
 
 def force_release(system)
-    status = %x{et status #{system} 2>&1}
-    server = status[/\b(\d{1,3}(?:\.\d{1,3}){3}:\d+)\b/, 1]  # the easytest_server addr
-    state  = status[/\b(free|busy|dead)\b/, 1]
+    # Newer et prints the user instead of "busy" in its table, so read its JSON; older et has no -j
+    begin
+        entry  = JSON.parse(%x{et -j status #{system} 2>/dev/null}).first || {}
+        status = "user=#{entry['user']} since=#{entry['since']}"
+        server = entry["server_ip"]
+        state  = entry["status"]
+    rescue JSON::ParserError
+        status = %x{et status #{system} 2>&1}
+        server = status[/\b(\d{1,3}(?:\.\d{1,3}){3}:\d+)\b/, 1]  # the easytest_server addr
+        state  = status[/\b(free|busy|dead)\b/, 1]
+    end
 
     unless state == "busy" && server
         log_local("--force-release: #{system} status='#{state || 'unknown'}', nothing to release")
