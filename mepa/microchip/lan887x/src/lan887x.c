@@ -291,7 +291,7 @@ static mepa_rc lan887x_config_led(mepa_device_t *const dev, const mepa_gpio_conf
         reg_val = LAN887X_CHIPTOP_LED_LINK_ACT_ANY_SPEED;
         break;
     default:
-        rc = MEPA_RC_ERR_KR_CONF_NOT_SUPPORTED;
+        rc = MEPA_RC_ERR_PARM;
         break;
     }
     if (conf->led_num == MEPA_LED0 || conf->led_num == MEPA_LED1) {
@@ -299,7 +299,7 @@ static mepa_rc lan887x_config_led(mepa_device_t *const dev, const mepa_gpio_conf
     } else if (conf->led_num == MEPA_LED2 || conf->led_num == MEPA_LED3) {
         reg_offset = LAN887X_CHIPTOP_COMM_LED3_LED2;
     } else {
-        rc = MEPA_RC_ERR_KR_CONF_NOT_SUPPORTED;
+        rc = MEPA_RC_ERR_PARM;
     }
 
     if (rc == MEPA_RC_OK) {
@@ -912,7 +912,7 @@ error:
 static mepa_rc lan887x_check_media(struct mepa_device *dev, mepa_media_interface_t media_if, mesa_port_speed_t speed)
 {
     lan887x_data_t *data = (lan887x_data_t *)dev->data;
-    int rc = MEPA_RC_ERR_KR_CONF_NOT_SUPPORTED;
+    int rc = MEPA_RC_ERR_PARM;
 
     if (((media_if == MESA_PHY_MEDIA_IF_T1_100FX) && (!data->t1_cap.cap.dis_100)) ||
         ((media_if == MESA_PHY_MEDIA_IF_T1_1000FX) && (!data->t1_cap.cap.dis_1000))) {
@@ -1870,7 +1870,7 @@ static mepa_rc lan887x_if_set( struct mepa_device *dev, mepa_port_interface_t ma
     mepa_rc rc = MEPA_RC_ERROR;
 
     if (dev != NULL) {
-        rc = MEPA_RC_ERR_KR_CONF_NOT_SUPPORTED;
+        rc = MEPA_RC_ERR_PARM;
 
         if ((mac_if >= MESA_PORT_INTERFACE_RGMII && mac_if <= MESA_PORT_INTERFACE_RGMII_TXID) ||
             mac_if == MESA_PORT_INTERFACE_SGMII) {
@@ -1916,7 +1916,7 @@ static mepa_rc lan887x_media_set(struct mepa_device *dev, mepa_media_interface_t
     mepa_rc rc = MESA_RC_ERROR;
 
     if (dev != NULL) {
-        rc = MEPA_RC_ERR_KR_CONF_NOT_SUPPORTED;
+        rc = MEPA_RC_ERR_PARM;
         if ((media_if == MESA_PHY_MEDIA_IF_T1_100FX) || (media_if == MESA_PHY_MEDIA_IF_T1_1000FX)) {
             lan887x_data_t *data = (lan887x_data_t *)dev->data;
 

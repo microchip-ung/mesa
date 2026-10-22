@@ -316,7 +316,7 @@ static mepa_rc lan887x_phy_tc10_send_sleep_request(struct mepa_device           
                                                    const mepa_tc10_sleep_request_t   req)
 {
     uint16_t reg_data = 0;
-    mepa_rc rc = MEPA_RC_ERR_KR_CONF_NOT_SUPPORTED;
+    mepa_rc rc = MEPA_RC_ERR_PARM;
     lan887x_data_t *data = (lan887x_data_t *) dev->data;
 
     if (data->tc10_cfg.sleep_enable == PHY_TRUE &&
@@ -410,7 +410,7 @@ error:
 
 static mepa_rc lan887x_phy_tc10_send_wake_request(struct mepa_device *dev)
 {
-    mepa_rc rc = MEPA_RC_ERR_KR_CONF_NOT_SUPPORTED;
+    mepa_rc rc = MEPA_RC_ERR_PARM;
     lan887x_data_t *data = (lan887x_data_t *) dev->data;
     uint16_t reg_data = 0;
 
