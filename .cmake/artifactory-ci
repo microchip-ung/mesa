@@ -414,6 +414,9 @@ def uri_to_txt u
   end
 end
 
+AUTH_RETRIES     = 3
+AUTH_RETRY_DELAY = 10 # seconds, multiplied by attempt number
+
 def http_req uri, req
   http = Net::HTTP.new(uri.host, uri.port)
   #http.set_debug_output($stdout)
@@ -436,12 +439,26 @@ def http_req uri, req
 
   dbg "%-12s %5s             %s" % [req.method + "-START", size_of_txt(req_size), uri_to_txt(uri)]
 
-  ts_a = Time.now
-  res = http.request(req)
-  ts_b = Time.now
+  res = nil
+  attempt = 0
+  loop do
+    ts_a = Time.now
+    res = http.request(req)
+    ts_b = Time.now
 
-  dbg "%-6s %3d %7.2f %5s/%-5s %s" % [req.method, res.code.to_i, ts_b - ts_a,
-                                      size_of_txt(req_size), size_of_txt(res.body), uri_to_txt(uri)]
+    dbg "%-6s %3d %7.2f %5s/%-5s %s" % [req.method, res.code.to_i, ts_b - ts_a,
+                                        size_of_txt(req_size), size_of_txt(res.body), uri_to_txt(uri)]
+
+    # Now and then Artifactory answers 401 to valid credentials, typically
+    # after ~10 seconds, which looks like its authentication backend timing
+    # out. Retry before concluding that the credentials are bad.
+    break if res.code.to_i != 401 || attempt >= AUTH_RETRIES
+
+    attempt += 1
+    warn "#{req.method} #{uri_to_txt(uri)} got HTTP 401, retry #{attempt}/#{AUTH_RETRIES}"
+    sleep(AUTH_RETRY_DELAY * attempt)
+    req.body_stream.rewind if req.body_stream
+  end
 
   # raise an excetion if not success
   res.value
