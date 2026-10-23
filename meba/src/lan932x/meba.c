@@ -481,8 +481,6 @@ static mesa_rc lan932x_phy_reset_release(meba_inst_t inst, mesa_gpio_no_t gpio_n
 static mesa_rc lan932x_board_init(meba_inst_t inst)
 {
     meba_board_state_t *board = INST2BOARD(inst);
-    mesa_port_hw_conf_t hw_conf;
-    mesa_port_no_t      port_no;
     mesa_rc             rc = MESA_RC_OK;
 
     switch (board->type) {
@@ -522,9 +520,19 @@ static mesa_rc lan932x_board_init(meba_inst_t inst)
     default: break;
     }
 
-    // Select the pad group of the ports that can use more than one, and the
-    // RMII REF_CLK direction. This must be done before the port is configured,
-    // and the REF_CLK also before the PHY is probed.
+    return rc;
+}
+
+// Select the pad group of the ports that can use more than one, and the RMII
+// REF_CLK direction. This needs the port map, so it cannot be done at board
+// init, and it must be done before the PHY is probed and the port configured.
+static mesa_rc lan932x_port_hw_conf_set(meba_inst_t inst)
+{
+    meba_board_state_t *board = INST2BOARD(inst);
+    mesa_port_hw_conf_t hw_conf;
+    mesa_port_no_t      port_no;
+    mesa_rc             rc = MESA_RC_OK;
+
     for (port_no = 0; port_no < board->port_cnt; port_no++) {
         if (meba_port_map[port_no].pin_mux == MESA_PORT_PIN_MUX_DEFAULT &&
             meba_port_map[port_no].rmii_ref_clk == MESA_PORT_RMII_REF_CLK_DEFAULT) {
@@ -582,6 +590,7 @@ static mesa_rc lan932x_reset(meba_inst_t inst, meba_reset_point_t reset)
     case MEBA_SYNCE_DPLL_INITIALIZE: break;
     case MEBA_POE_INITIALIZE:        break;
     case MEBA_PHY_INITIALIZE:
+        rc = lan932x_port_hw_conf_set(inst);
         inst->phy_devices = (mepa_device_t **)&board->phy_devices;
         inst->phy_device_cnt = board->port_cnt;
         meba_phy_driver_init(inst);
