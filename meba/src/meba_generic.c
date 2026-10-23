@@ -385,6 +385,7 @@ void meba_phy_driver_init(meba_inst_t inst)
 
             mepa_board_conf_t board_conf = {};
             board_conf.numeric_handle = port_no;
+            board_conf.rmii_ref_clk = entry.rmii_ref_clk;
 
             if (port_cap & MEBA_PORT_CAP_DUMMY_PHY) {
                 board_conf.dummy_phy_cap = port_cap;

@@ -45,16 +45,17 @@ typedef struct meba_board_state {
 
 /* Local mapping table */
 typedef struct {
-    int32_t                chip_port;
-    mesa_miim_controller_t miim_controller;
-    uint8_t                miim_addr;
-    mesa_port_interface_t  mac_if;
-    meba_port_cap_t        cap;
-    mesa_internal_bw_t     max_bw;
-    uint8_t                sgpio_port;
-    uint8_t                i2c_port;
-    uint32_t               apb_offsets[MEPA_REGACC_APB_BASE_ADDR_IDX_MAX];
-    mesa_port_pin_mux_t    pin_mux; // Pad group, if the port has more than one
+    int32_t                  chip_port;
+    mesa_miim_controller_t   miim_controller;
+    uint8_t                  miim_addr;
+    mesa_port_interface_t    mac_if;
+    meba_port_cap_t          cap;
+    mesa_internal_bw_t       max_bw;
+    uint8_t                  sgpio_port;
+    uint8_t                  i2c_port;
+    uint32_t                 apb_offsets[MEPA_REGACC_APB_BASE_ADDR_IDX_MAX];
+    mesa_port_pin_mux_t      pin_mux;      // Pad group, if the port has more than one
+    mesa_port_rmii_ref_clk_t rmii_ref_clk; // Source of the RMII REF_CLK
 } port_map_t;
 
 static port_map_t *meba_port_map = NULL;
@@ -197,7 +198,7 @@ static port_map_t port_table_evb_ncs26017[] = {
     {12, MESA_MIIM_CONTROLLER_3,    2, MESA_PORT_INTERFACE_RMII, LAN932x_CAP_100M, MESA_BW_1G, 0, 0, {0}},
     {13, MESA_MIIM_CONTROLLER_3,    3, MESA_PORT_INTERFACE_RMII, LAN932x_CAP_100M, MESA_BW_1G, 0, 0, {0}, MESA_PORT_PIN_MUX_ALT3},
     {14, MESA_MIIM_CONTROLLER_4,    4, MESA_PORT_INTERFACE_RMII, LAN932x_CAP_100M, MESA_BW_1G, 0, 0, {0}, MESA_PORT_PIN_MUX_ALT3},
-    {15, MESA_MIIM_CONTROLLER_4,    5, MESA_PORT_INTERFACE_RMII, LAN932x_CAP_100M, MESA_BW_1G, 0, 0, {0}},
+    {15, MESA_MIIM_CONTROLLER_4,    5, MESA_PORT_INTERFACE_RMII, LAN932x_CAP_100M, MESA_BW_1G, 0, 0, {0}, MESA_PORT_PIN_MUX_DEFAULT, MESA_PORT_RMII_REF_CLK_PHY}, // KSZ8051, 25 MHz crystal
 
     {6,  MESA_MIIM_CONTROLLER_6,    3, MESA_PORT_INTERFACE_OA3P, LAN932x_CAP_10M, MESA_BW_1G, 0, 0, {0}}, // OA3P-2
 };
@@ -248,6 +249,7 @@ static void port_entry_map(meba_port_entry_t *entry, port_map_t *map)
     entry->apb_offsets = map->apb_offsets;
     entry->mac_if = map->mac_if;
     entry->cap = map->cap;
+    entry->rmii_ref_clk = map->rmii_ref_clk;
     entry->map.max_bw = map->max_bw;
     entry->poe_support = 0;
     entry->poe_port = 0;
@@ -520,10 +522,12 @@ static mesa_rc lan932x_board_init(meba_inst_t inst)
     default: break;
     }
 
-    // Select the pad group of the ports that can use more than one. This must
-    // be done before the port is configured.
+    // Select the pad group of the ports that can use more than one, and the
+    // RMII REF_CLK direction. This must be done before the port is configured,
+    // and the REF_CLK also before the PHY is probed.
     for (port_no = 0; port_no < board->port_cnt; port_no++) {
-        if (meba_port_map[port_no].pin_mux == MESA_PORT_PIN_MUX_DEFAULT) {
+        if (meba_port_map[port_no].pin_mux == MESA_PORT_PIN_MUX_DEFAULT &&
+            meba_port_map[port_no].rmii_ref_clk == MESA_PORT_RMII_REF_CLK_DEFAULT) {
             continue;
         }
         if (mesa_port_hw_conf_get(NULL, port_no, &hw_conf) != MESA_RC_OK) {
@@ -532,8 +536,10 @@ static mesa_rc lan932x_board_init(meba_inst_t inst)
             continue;
         }
         hw_conf.pin_mux = meba_port_map[port_no].pin_mux;
+        hw_conf.rmii_ref_clk = meba_port_map[port_no].rmii_ref_clk;
         if (mesa_port_hw_conf_set(NULL, port_no, &hw_conf) != MESA_RC_OK) {
-            T_E(inst, "Could not set pin mux %d for port %u", hw_conf.pin_mux, port_no);
+            T_E(inst, "Could not set pin mux %d / REF_CLK %d for port %u", hw_conf.pin_mux,
+                hw_conf.rmii_ref_clk, port_no);
             rc = MESA_RC_ERROR;
         }
     }

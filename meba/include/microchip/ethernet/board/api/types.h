@@ -544,6 +544,8 @@ typedef struct {
     // APB base addresses for PHYs accessed over APB, indexed by
     // mepa_regacc_apb_idx_t. NULL if the PHY is not on the APB bus.
     uint32_t *apb_offsets;
+    // Source of the RMII REF_CLK, passed to the PHY driver
+    mesa_port_rmii_ref_clk_t rmii_ref_clk;
 } meba_port_entry_t;
 
 // Yes, this is a MEPA type defined here. In MEPA it is "just" a pointer which
