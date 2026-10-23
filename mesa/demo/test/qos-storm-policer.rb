@@ -26,7 +26,8 @@ NO_STICKY_FAMILIES = [
 $has_active_sticky = !NO_STICKY_FAMILIES.include?(cap_get("MISC_CHIP_FAMILY"))
 
 STORM_READ_DELAY = 1                  # Wait before each status read during the ongoing storm
-STORM_SECS = 2 * STORM_READ_DELAY + 3 # Covers both reads, plus margin for ef start-up and slow calls on a shared PC
+STORM_ACTIVE_TIMEOUT = 3              # Max wait for the storm to be reported active after start
+STORM_SECS = STORM_ACTIVE_TIMEOUT + STORM_READ_DELAY + 1 # Covers both reads, plus margin for slow calls on a shared PC
 
 ################################################
 # Test Tables
@@ -193,6 +194,15 @@ def wait_storm_bg(storm_job)
 ensure rate_lock_release(storm_job[:lock]) # Release the rate lock on every exit
 end
 
+# Polls storm status until active, since some chips only update it from a periodic poll
+def wait_storm_active
+    (STORM_ACTIVE_TIMEOUT / 0.5).to_i.times do
+        return if ($ts.dut.call("mesa_qos_status_get")["storm"] == 1)
+        sleep(0.5)
+    end
+    t_e("During storm: expected storm = 1 within #{STORM_ACTIVE_TIMEOUT}s, got 0")
+end
+
 def basic_storm_policer_disabled_test(cfg)
     conf = $ts.dut.call("mesa_qos_conf_get")
 
@@ -296,11 +306,8 @@ def ongoing_storm_test(cfg)
     storm_job = start_storm_bg(type)
     return if (storm_job == nil)
     begin
-        sleep(STORM_READ_DELAY) # let drops accumulate
-
         ti_mod("Get status during ongoing storm (clears storm, reports storm active)")
-        storm = $ts.dut.call("mesa_qos_status_get")["storm"]
-        t_e("During storm: expected storm = 1, got #{storm}") if (storm != 1)
+        wait_storm_active()
 
         ti_mod("Get status 'without clearing': Storm is still ongoing, so bits are set again")
         sleep(STORM_READ_DELAY)
