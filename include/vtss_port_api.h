@@ -301,6 +301,7 @@ typedef enum {
 
 /** \brief Hardware pad configuration (set once at board init, before vtss_port_conf_set) */
 typedef struct {
+    vtss_port_interface_t    if_type;      /**< Interface the pads are muxed for (LAN932X) */
     vtss_port_pin_mux_t      pin_mux;      /**< Pin-mux / alternate pad group selection */
     vtss_port_vddio_t        vddio;        /**< VDDIO supply for RGMII/RMII/MII pads (LAN932X) */
     vtss_port_rmii_ref_clk_t rmii_ref_clk; /**< Source of the RMII REF_CLK (LAN932X) */

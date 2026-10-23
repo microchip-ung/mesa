@@ -2661,22 +2661,89 @@ static const u32 hb_xmii_eio_mask[4][4] = {
  * Unlike OA3P-0..5, all three pins (TX, ED, RX) are muxed EIO pads. */
 #define HB_OA3P6_EIO_MASK     (VTSS_BIT(20U) | VTSS_BIT(21U) | VTSS_BIT(22U))
 #define HB_OA3P7_EIO_MASK     (VTSS_BIT(16U) | VTSS_BIT(17U) | VTSS_BIT(18U))
-/* EIO pin claim tracking */
-static u64 hb_eio_claimed_total;
+/* EIO pin claim tracking, per chip port */
+#define HB_EIO_PORT_CNT       18U
+static u64 hb_eio_claimed[HB_EIO_PORT_CNT];
 
-/* Reserve EIO pins for a port; return VTSS_RC_ERROR if any bit is already taken. */
+/* Reserve EIO pins for a port; return VTSS_RC_ERROR if any bit is already
+ * taken by another port. The pins claimed earlier by the same port are
+ * replaced, so a port can be muxed again (e.g. first for the RMII REF_CLK and
+ * later by the port configuration). */
 static vtss_rc hb_eio_claim(u32 chip_port, u32 eio_mask, u32 eio1_mask)
 {
     u64 new_claim = (u64)eio_mask | ((u64)eio1_mask << 32U);
-    u64 conflict = new_claim & hb_eio_claimed_total;
+    u64 others = 0U;
+    u32 p;
 
-    if (conflict != 0U) {
-        VTSS_E("port %u: EIO pin clash 0x%" PRIx64 " (already claimed by another port)", chip_port,
-               conflict);
+    if (chip_port >= HB_EIO_PORT_CNT) {
         return VTSS_RC_ERROR;
     }
-    hb_eio_claimed_total |= new_claim;
+    for (p = 0U; p < HB_EIO_PORT_CNT; p++) {
+        if (p != chip_port) {
+            others |= hb_eio_claimed[p];
+        }
+    }
+    if ((new_claim & others) != 0U) {
+        VTSS_E("port %u: EIO pin clash 0x%" PRIx64 " (already claimed by another port)", chip_port,
+               new_claim & others);
+        return VTSS_RC_ERROR;
+    }
+    hb_eio_claimed[chip_port] = new_claim;
     return VTSS_RC_OK;
+}
+
+/* Claim the EIO pins of a port and select their alternate mode */
+static vtss_rc hb_eio_mux_set(vtss_state_t *vtss_state,
+                              u32           chip_port,
+                              u32           eio_mode,
+                              u32           eio_mask,
+                              u32           eio1_mode,
+                              u32           eio1_mask)
+{
+    VTSS_RC(hb_eio_claim(chip_port, eio_mask, eio1_mask));
+
+    /* Program HSIO_ALT for EIO0-31 */
+    if (eio_mask != 0U) {
+        for (u32 ri = 0U; ri < 3U; ri++) {
+            REG_WRM(HB_HSIO_ALT(ri), ((eio_mode >> ri) & 1U) ? eio_mask : 0U, eio_mask);
+        }
+    }
+    /* Program HSIO_ALT1 for EIO32-35 */
+    if (eio1_mask != 0U) {
+        for (u32 ri = 0U; ri < 3U; ri++) {
+            REG_WRM(HB_HSIO_ALT1(ri), ((eio1_mode >> ri) & 1U) ? eio1_mask : 0U, eio1_mask);
+        }
+    }
+    return VTSS_RC_OK;
+}
+
+/* EIO pins and mode of the RMII interface of xMII port 12-15 */
+static void hb_xmii_rmii_eio_get(u32                 chip_port,
+                                 vtss_port_pin_mux_t pin_mux,
+                                 u32                *eio_mode,
+                                 u32                *eio_mask,
+                                 u32                *eio1_mode,
+                                 u32                *eio1_mask)
+{
+    u32 pi = chip_port - 12U; /* index 0-3 within xMII port group */
+
+    *eio1_mode = 0U;
+    *eio1_mask = 0U;
+
+    /* Ports 13/14 have two RMII pinouts: ALT3 = primary "A" (mode 3),
+     * ALT4 = secondary "B" (mode 4). Ports 12/15 have only the primary. */
+    if (pin_mux == VTSS_PORT_PIN_MUX_ALT4) {
+        *eio_mode = HB_RMII_B_EIO_ALT;
+        *eio_mask = hb_xmii_eio_mask[pi][HB_XMII_COL_RMII_A];
+        /* Port 13 secondary spans EIO28-35; EIO32-35 live in HSIO_ALT1. */
+        if (chip_port == 13U) {
+            *eio1_mode = HB_RMII_B_EIO_ALT;
+            *eio1_mask = HB_HSIO_ALT1_RMII13_A;
+        }
+    } else {
+        *eio_mode = HB_RMII_EIO_ALT;
+        *eio_mask = hb_xmii_eio_mask[pi][HB_XMII_COL_RMII];
+    }
 }
 
 /* SKU bitmasks for the Hallberg port/interface SKU table. */
@@ -2826,6 +2893,88 @@ static BOOL hb_port_if_allowed(vtss_state_t         *vtss_state,
     return FALSE;
 }
 
+/* Mux the EIO pads used by the interface of a port. Ports 4-7 (OA3P-0..3),
+ * 12-15 (xMII and OA3P-4/5) and 16-17 (OA3P-6/7) use EIO pads, the other
+ * ports and interfaces use none. This needs only the hw conf and the
+ * interface, so it can be done before the port is configured. */
+static vtss_rc hb_port_eio_set(vtss_state_t         *vtss_state,
+                               const vtss_port_no_t  port_no,
+                               vtss_port_interface_t if_type)
+{
+    u32                 port = VTSS_CHIP_PORT(port_no);
+    vtss_port_pin_mux_t pin_mux =
+        hb_pin_mux_resolve(port, vtss_state->port.hw_conf[port_no].pin_mux);
+    u32 eio_mask = 0U, eio1_mask = 0U;
+    u32 eio_mode = 0U, eio1_mode = 0U;
+
+    if (port >= 4U && port <= 7U) {
+        if (if_type == VTSS_PORT_INTERFACE_OA3P) {
+            u32                   oa3p_idx = port - 4U; /* OA3P-0..3 */
+            u32                   vi = (pin_mux == VTSS_PORT_PIN_MUX_ALT5) ? 1U : 0U;
+            const hb_oa3p_pins_t *e = &hb_oa3p_pins[oa3p_idx][vi];
+
+            /* OA3P-0/1 have no secondary pinout. */
+            if (vi == 1U && e->alt_mask == 0U && e->alt1_mask == 0U) {
+                VTSS_E("OA3P secondary pinout not available on chip port %u (OA3P-%u)", port,
+                       oa3p_idx);
+                return VTSS_RC_ERROR;
+            }
+            /* Route TX and ED pads to the selected T1S pinout. */
+            eio_mode = e->mode;
+            eio_mask = e->alt_mask;
+            eio1_mode = e->mode;
+            eio1_mask = e->alt1_mask;
+        }
+    } else if (port >= 12U && port <= 15U) {
+        u32 pi = port - 12U; /* index 0-3 within xMII port group */
+
+        switch (if_type) {
+        case VTSS_PORT_INTERFACE_MII:
+            eio_mode = HB_MII_EIO_ALT;
+            eio_mask = hb_xmii_eio_mask[pi][HB_XMII_COL_MII];
+            break;
+        case VTSS_PORT_INTERFACE_RGMII:
+        case VTSS_PORT_INTERFACE_RGMII_ID:
+        case VTSS_PORT_INTERFACE_RGMII_RXID:
+        case VTSS_PORT_INTERFACE_RGMII_TXID:
+            eio_mode = HB_RGMII_EIO_ALT;
+            eio_mask = hb_xmii_eio_mask[pi][HB_XMII_COL_RGMII];
+            if (port == 14U) {
+                /* Port 14 RGMII also uses EIO32-35 */
+                eio1_mask = HB_HSIO_ALT1_RGMII14;
+                eio1_mode = HB_RGMII_EIO_ALT;
+            }
+            break;
+        case VTSS_PORT_INTERFACE_RMII:
+            hb_xmii_rmii_eio_get(port, pin_mux, &eio_mode, &eio_mask, &eio1_mode, &eio1_mask);
+            break;
+        case VTSS_PORT_INTERFACE_OA3P: {
+            /* OA3P-4 (port 14): T1S_4:A EIO24-25; OA3P-5 (port 15): T1S_5:A EIO26-27. */
+            const hb_oa3p_pins_t *e = &hb_oa3p_pins[(port == 14U) ? 4U : 5U][0]; /* no ALT */
+            eio_mode = e->mode;
+            eio_mask = e->alt_mask;
+            eio1_mode = e->mode;
+            eio1_mask = e->alt1_mask;
+            break;
+        }
+        default:
+            // Empty on purpose
+            break;
+        }
+    } else if (port == 16U || port == 17U) {
+        /* OA3P-6/7: all three pins (TX, ED, RX) are muxed EIO pads */
+        if (if_type == VTSS_PORT_INTERFACE_OA3P) {
+            eio_mode = HB_T1S_A_EIO_ALT;
+            eio_mask = (port == 16U) ? HB_OA3P6_EIO_MASK : HB_OA3P7_EIO_MASK;
+        }
+    } else {
+        // Empty on purpose
+    }
+
+    /* Reserve pins (and detect any clash with already-claimed pins). */
+    return hb_eio_mux_set(vtss_state, port, eio_mode, eio_mask, eio1_mode, eio1_mask);
+}
+
 /* Configure the port interface mux for LAN932X (Hallberg).
  * Port  0- 3: SGMII / QSGMII / SERDES / 100FX / SFI
  * Port  4- 7: same as 0-3 plus OA3P-0..3
@@ -2862,94 +3011,11 @@ static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
         return VTSS_RC_ERROR;
     }
 
-    if ((port >= 8U && port <= 11U) || port > 17U) {
-        return VTSS_RC_OK; // Ports 8-11 are internal PHY with no mux config
-    }
+    /* EIO pads (xMII and OA3P) */
+    VTSS_RC(hb_port_eio_set(vtss_state, port_no, p->if_type));
 
-    if (port >= 12U && port <= 15U) {
-        /* xMII/OA3P ports: configure EIO mux via HSIO_ALT/HSIO_ALT1 only */
-        vtss_port_interface_t if_type = p->if_type;
-        u32                   pi = port - 12U; /* index 0-3 within xMII port group */
-        u32                   eio_mask = 0U, eio1_mask = 0U;
-        u32                   eio_mode = 0U, eio1_mode = 0U;
-
-        switch (if_type) {
-        case VTSS_PORT_INTERFACE_MII:
-            eio_mode = HB_MII_EIO_ALT;
-            eio_mask = hb_xmii_eio_mask[pi][HB_XMII_COL_MII];
-            break;
-        case VTSS_PORT_INTERFACE_RGMII:
-        case VTSS_PORT_INTERFACE_RGMII_ID:
-        case VTSS_PORT_INTERFACE_RGMII_RXID:
-        case VTSS_PORT_INTERFACE_RGMII_TXID:
-            eio_mode = HB_RGMII_EIO_ALT;
-            eio_mask = hb_xmii_eio_mask[pi][HB_XMII_COL_RGMII];
-            if (port == 14U) {
-                /* Port 14 RGMII also uses EIO32-35 */
-                eio1_mask = HB_HSIO_ALT1_RGMII14;
-                eio1_mode = HB_RGMII_EIO_ALT;
-            }
-            break;
-        case VTSS_PORT_INTERFACE_RMII: {
-            /* Ports 13/14 have two RMII pinouts: ALT3 = primary "A" (mode 3),
-             * ALT4 = secondary "B" (mode 4). Ports 12/15 have only the primary. */
-            BOOL use_secondary = (pin_mux == VTSS_PORT_PIN_MUX_ALT4);
-            if (use_secondary) {
-                eio_mode = HB_RMII_B_EIO_ALT;
-                eio_mask = hb_xmii_eio_mask[pi][HB_XMII_COL_RMII_A];
-                /* Port 13 secondary spans EIO28-35; EIO32-35 live in HSIO_ALT1. */
-                if (port == 13U) {
-                    eio1_mode = HB_RMII_B_EIO_ALT;
-                    eio1_mask = HB_HSIO_ALT1_RMII13_A;
-                }
-            } else {
-                eio_mode = HB_RMII_EIO_ALT;
-                eio_mask = hb_xmii_eio_mask[pi][HB_XMII_COL_RMII];
-            }
-            break;
-        }
-        case VTSS_PORT_INTERFACE_OA3P: {
-            /* OA3P-4 (port 14): T1S_4:A EIO24-25; OA3P-5 (port 15): T1S_5:A EIO26-27. */
-            const hb_oa3p_pins_t *e = &hb_oa3p_pins[(port == 14U) ? 4U : 5U][0]; /* no ALT */
-            eio_mode = e->mode;
-            eio_mask = e->alt_mask;
-            eio1_mode = e->mode;
-            eio1_mask = e->alt1_mask;
-            break;
-        }
-        default:
-            // Empty on purpose
-            break;
-        }
-
-        /* Reserve pins (and detect any clash with already-claimed pins). */
-        VTSS_RC(hb_eio_claim(port, eio_mask, eio1_mask));
-
-        /* Program HSIO_ALT for EIO0-31 */
-        if (eio_mask != 0U) {
-            for (u32 ri = 0U; ri < 3U; ri++) {
-                REG_WRM(HB_HSIO_ALT(ri), ((eio_mode >> ri) & 1U) ? eio_mask : 0U, eio_mask);
-            }
-        }
-        /* Program HSIO_ALT1 for EIO32-35 */
-        if (eio1_mask != 0U) {
-            for (u32 ri = 0U; ri < 3U; ri++) {
-                REG_WRM(HB_HSIO_ALT1(ri), ((eio1_mode >> ri) & 1U) ? eio1_mask : 0U, eio1_mask);
-            }
-        }
-        return VTSS_RC_OK;
-    }
-
-    if (port == 16U || port == 17U) {
-        /* Ports 16-17 support internal PHY (no mux) and OA3P-6/7 (EIO mux) */
-        if (p->if_type == VTSS_PORT_INTERFACE_OA3P) {
-            u32 eio_mask = (port == 16U) ? HB_OA3P6_EIO_MASK : HB_OA3P7_EIO_MASK;
-            VTSS_RC(hb_eio_claim(port, eio_mask, 0U));
-            for (u32 ri = 0U; ri < 3U; ri++) {
-                REG_WRM(HB_HSIO_ALT(ri), ((HB_T1S_A_EIO_ALT >> ri) & 1U) ? eio_mask : 0U, eio_mask);
-            }
-        }
-        return VTSS_RC_OK;
+    if (port > 7U) {
+        return VTSS_RC_OK; // No SERDES mux config
     }
 
     // Ports 0-7
@@ -3007,34 +3073,8 @@ static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
         REG_WR(VTSS_PORT_CONF_QSGMII_CFG(tgt),
                VTSS_F_PORT_CONF_QSGMII_CFG_ENA(1) | VTSS_F_PORT_CONF_QSGMII_CFG_E_DET_ENA(1));
         break;
-    case VTSS_PORT_INTERFACE_OA3P: {
-        u32                   oa3p_idx = port - 4U; /* OA3P-0..3 */
-        u32                   vi = (pin_mux == VTSS_PORT_PIN_MUX_ALT5) ? 1U : 0U;
-        const hb_oa3p_pins_t *e = &hb_oa3p_pins[oa3p_idx][vi];
-
-        /* OA3P-0/1 have no secondary pinout. */
-        if (vi == 1U && e->alt_mask == 0U && e->alt1_mask == 0U) {
-            VTSS_E("OA3P secondary pinout not available on chip port %u (OA3P-%u)", port, oa3p_idx);
-            return VTSS_RC_ERROR;
-        }
-        /* Reserve pins (clash check). */
-        VTSS_RC(hb_eio_claim(port, e->alt_mask, e->alt1_mask));
-        /* Configure EIO mux: route TX and ED pads to the selected T1S pinout.
-         * Mode is encoded as 3 bits across HSIO_ALT[0..2] / HSIO_ALT1[0..2]. */
-        if (e->alt_mask != 0U) {
-            for (u32 ri = 0U; ri < 3U; ri++) {
-                REG_WRM(HB_HSIO_ALT(ri), ((e->mode >> ri) & 1U) ? e->alt_mask : 0U, e->alt_mask);
-            }
-        }
-        if (e->alt1_mask != 0U) {
-            for (u32 ri = 0U; ri < 3U; ri++) {
-                REG_WRM(HB_HSIO_ALT1(ri), ((e->mode >> ri) & 1U) ? e->alt1_mask : 0U, e->alt1_mask);
-            }
-        }
-        break;
-    }
     default:
-        /* Non-OA3P modes on ports 0-7 don't claim any EIO pins. */
+        /* OA3P on ports 4-7 is muxed by hb_port_eio_set(), the rest use no EIO pins. */
         break;
     }
     return VTSS_RC_OK;
@@ -4617,6 +4657,25 @@ vtss_rc vtss_cil_port_hw_conf_set(struct vtss_state_s *vtss_state, const vtss_po
     u32                        port = VTSS_CHIP_PORT(port_no);
     const vtss_port_hw_conf_t *hw = &vtss_state->port.hw_conf[port_no];
     u32                        sel;
+
+    /* Mux the EIO pads already now, and not first when the port is
+     * configured, so that the pads are driven correctly while the PHY is
+     * accessed (e.g. a REF_CLK generated by the MAC). Only the xMII and OA3P
+     * interfaces use EIO pads. */
+    if ((port >= 12U && port <= 15U && hw->if_type != VTSS_PORT_INTERFACE_NO_CONNECTION) ||
+        hw->if_type == VTSS_PORT_INTERFACE_OA3P) {
+        if (!hb_pin_mux_supported(port, hw->pin_mux)) {
+            VTSS_E("port %u: pin_mux %d not supported on this port", port, hw->pin_mux);
+            return VTSS_RC_ERROR;
+        }
+        if (!hb_port_if_allowed(vtss_state, port, hw->if_type,
+                                hb_pin_mux_resolve(port, hw->pin_mux), VTSS_SPEED_UNDEFINED)) {
+            VTSS_E("port %u: interface %d / pin_mux %d not supported on Hallberg target 0x%x", port,
+                   hw->if_type, hw->pin_mux, vtss_state->create.target);
+            return VTSS_RC_ERROR;
+        }
+        VTSS_RC(hb_port_eio_set(vtss_state, port_no, hw->if_type));
+    }
 
     if (port < 12U || port > 15U) {
         return VTSS_RC_OK; /* Only xMII ports have configurable pads */
