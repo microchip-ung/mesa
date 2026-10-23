@@ -278,7 +278,7 @@ vtss_rc vtss_cil_voe_event_active_get(vtss_state_t *vtss_state,
 
     u32 i, v;
 
-    VTSS_MEMSET(active, 0, sizeof(active_size));
+    VTSS_MEMSET(active, 0, active_size * sizeof(*active));
     SRVL_RD(VTSS_OAM_MEP_COMMON_MASTER_INTR_CTRL, &v);
     if ((VTSS_F_OAM_MEP_COMMON_MASTER_INTR_CTRL_OAM_MEP_INTR_ENA & v) == 0) {
         VTSS_D("No interrupts are enabled");

@@ -252,7 +252,7 @@ vtss_rc vtss_cil_voe_event_active_get(vtss_state_t *vtss_state,
 {
     VTSS_D("Enter  active_size %u", active_size);
 
-    VTSS_MEMSET(active, 0, sizeof(active_size));
+    VTSS_MEMSET(active, 0, active_size * sizeof(*active));
 
     /* just scan all VOEs: */
     REG_RD(MEP_INTR, active);
