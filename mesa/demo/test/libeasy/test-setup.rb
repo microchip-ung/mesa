@@ -431,7 +431,8 @@ class MesaDut
     end
 
     def pid_for_cmd cmd
-        # Search for PID
+        # Search for PID, give up if the command never starts
+        start = Time.now
         while true
             poll_input
             i = @buf.index {|l| l[:type] == :run}
@@ -440,6 +441,9 @@ class MesaDut
                 res = @buf[i]
                 @buf.delete_at i
                 return res
+            end
+            if CMD_TIMEOUT_SECS > 0 and (Time.now - start) > CMD_TIMEOUT_SECS
+                raise "Console unresponsive: '#{cmd}' did not start within #{CMD_TIMEOUT_SECS}s"
             end
         end
     end
@@ -674,7 +678,8 @@ class TestPCRemote
     end
 
     def pid_for_cmd cmd
-        # Search for PID
+        # Search for PID, give up if the command never starts
+        start = Time.now
         while true
             poll_input
             i = @buf.index {|l| l[:type] == :run}
@@ -683,6 +688,9 @@ class TestPCRemote
                 res = @buf[i]
                 @buf.delete_at i
                 return res
+            end
+            if CMD_TIMEOUT_SECS > 0 and (Time.now - start) > CMD_TIMEOUT_SECS
+                raise "Console unresponsive: '#{cmd}' did not start within #{CMD_TIMEOUT_SECS}s"
             end
         end
     end
