@@ -5014,9 +5014,9 @@ vtss_rc vtss_cil_vcap_acl_policer_set(struct vtss_state_s        *vtss_state,
     REG_WR(VTSS_ANA_AC_POL_POL_ALL_CFG_POL_ACL_RATE_CFG(i),
            VTSS_F_ANA_AC_POL_POL_ALL_CFG_POL_ACL_RATE_CFG_ACL_RATE(rate));
 
-    /* Minimum  threshold */
+    /* Minimum threshold, a zero rate is always closed */
     REG_WR(VTSS_ANA_AC_POL_POL_ALL_CFG_POL_ACL_THRES_CFG(i),
-           VTSS_F_ANA_AC_POL_POL_ALL_CFG_POL_ACL_THRES_CFG_ACL_THRES(1));
+           VTSS_F_ANA_AC_POL_POL_ALL_CFG_POL_ACL_THRES_CFG_ACL_THRES(rate == 0U ? 0U : 1U));
 
     /* Frame or line rate policing */
     REG_WR(VTSS_ANA_AC_POL_POL_ALL_CFG_POL_ACL_CTRL(i),
