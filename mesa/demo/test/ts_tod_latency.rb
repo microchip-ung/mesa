@@ -80,7 +80,7 @@ test_table =
     {
         txt: "10G_FDX - KR aneg overrides forced 10G port mode",
         fun: -> (t) {
-            each_sfp_pair("10G_FDX") do |port0, port1|
+            each_sfp_pair("10G_FDX", true) do |port0, port1|
                 next unless port_mode_setup(port0, port1, "10g", "MESA_SPEED_10G")
                 kr_aneg_set(port0, port1, "all")
                 kr_aneg_wait(port0, port1)
@@ -93,7 +93,7 @@ test_table =
     {
         txt: "10G_FDX - KR R-FEC",
         fun: -> (t) {
-            each_sfp_pair("10G_FDX") do |port0, port1|
+            each_sfp_pair("10G_FDX", true) do |port0, port1|
                 next unless port_mode_setup(port0, port1, "10g", "MESA_SPEED_10G")
                 kr_aneg_r_fec(port0, port1, "adv-10g")
                 tod_latency_test(port0, port1, t[:txt])
@@ -140,7 +140,7 @@ test_table =
     {
         txt: "25G_FDX - KR RS-FEC",
         fun: -> (t) {
-            each_sfp_pair("25G_FDX") do |port0, port1|
+            each_sfp_pair("25G_FDX", true) do |port0, port1|
                 next unless port_mode_setup(port0, port1, "25g", "MESA_SPEED_25G")
                 kr_aneg_rs_fec(port0, port1, "adv-25g")
                 tod_latency_test(port0, port1, t[:txt])
@@ -151,7 +151,7 @@ test_table =
     {
         txt: "25G_FDX - KR R-FEC",
         fun: -> (t) {
-            each_sfp_pair("25G_FDX") do |port0, port1|
+            each_sfp_pair("25G_FDX", true) do |port0, port1|
                 next unless port_mode_setup(port0, port1, "25g", "MESA_SPEED_25G")
                 kr_aneg_r_fec(port0, port1, "adv-25g")
                 tod_latency_test(port0, port1, t[:txt])
@@ -185,9 +185,15 @@ test_table =
 # General/Helper Functions
 ################################################
 
-# Yields every looped SFP port pair that supports 'cap_txt'. The test is skipped
-# if the DUT has no such pair. Sets $meba_cap, which tod_latency_test reads.
-def each_sfp_pair(cap_txt)
+# True if the pair uses optical SFPs.
+def sfp_optical?(port0, port1)
+    sfp = $ts.dut.run("mesa-cmd deb sfp #{port0+1},#{port1+1}")
+    !!(sfp[:out] =~ /_(SR|LR|LRM|ER|SX|LX|ZX|BX10)\b/)
+end
+
+# Yields every looped SFP port pair that supports 'cap_txt', skipping optical pairs when 'kr' is set.
+# The test is skipped if the DUT has no such pair. Sets $meba_cap, which tod_latency_test reads.
+def each_sfp_pair(cap_txt, kr = false)
     found = false
 
     $loop_ports.each_slice(2) do |port0, port1|
@@ -199,6 +205,10 @@ def each_sfp_pair(cap_txt)
             next
         end
         next unless $meba_cap[:out].include?(cap_txt)
+        if (kr && sfp_optical?(port0, port1))
+            t_i("Port #{port0+1} and #{port1+1} are optical, KR is not supported")
+            next
+        end
 
         t_i("*****Testing on loop ports #{port0+1} and #{port1+1}*****")
         found = true
@@ -442,8 +452,7 @@ def tod_latency_test(port0, port1, text)
     if $meba_cap[:out].include?("COPPER")
         min = -11
     end
-    sfp = $ts.dut.run("mesa-cmd deb sfp #{port0+1},#{port1+1}")
-    if (sfp[:out] =~ /_(SR|LR|LRM|ER|SX|LX|ZX|BX10)\b/)
+    if sfp_optical?(port0, port1)
         max = 25  #Optical SFP
     end
     if (cap_get("MISC_CHIP_FAMILY") == chip_family_to_id("MESA_CHIP_FAMILY_LAN966X"))
