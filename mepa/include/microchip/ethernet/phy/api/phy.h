@@ -295,6 +295,9 @@ typedef struct mepa_board_conf {
     // 1 = VDDAH is 2.5V. This is a board-level hardware attribute and cannot be
     // auto-detected, so it must be supplied per board.
     mesa_bool_t              lan8814_vddah_2v5;
+    // RMII PHYs: source of the 50 MHz REF_CLK. This depends on how the board is
+    // wired, so it must be supplied per board. DEFAULT leaves the PHY as strapped.
+    mesa_port_rmii_ref_clk_t rmii_ref_clk;
 } mepa_board_conf_t;
 
 /** \brief Create a new MEPA instance.

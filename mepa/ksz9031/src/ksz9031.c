@@ -35,9 +35,10 @@ typedef struct {
 } ksz_device_t;
 
 typedef struct {
-    ksz_device_t  phydev;
-    mepa_conf_t   conf;
-    uint8_t       rev;
+    ksz_device_t             phydev;
+    mepa_conf_t              conf;
+    uint8_t                  rev;
+    mesa_port_rmii_ref_clk_t rmii_ref_clk;
 } ksz_data_t;
 
 /* Center KSZ9031RNX FLP timing at 16ms. */
@@ -424,6 +425,56 @@ static mepa_rc ksz8051_if_set(mepa_device_t *dev, mepa_port_interface_t mac_if)
     return (mac_if == cur_if) ? MEPA_RC_OK : MEPA_RC_ERROR;
 }
 
+/* The KSZ8051RNL either generates REF_CLK from a 25 MHz crystal or takes a
+ * 50 MHz REF_CLK on XI. The mode only takes effect after a soft reset. */
+static mepa_rc ksz8051_reset(mepa_device_t *dev, const mepa_reset_param_t *rst_conf)
+{
+    ksz_data_t *data = (ksz_data_t *)dev->data;
+    uint16_t    val, clk_50m;
+    uint32_t    i;
+    mepa_rc     rc;
+
+    if (rst_conf->reset_point != MEPA_RESET_POINT_PRE ||
+        data->rmii_ref_clk == MESA_PORT_RMII_REF_CLK_DEFAULT) {
+        return MEPA_RC_OK;
+    }
+
+    clk_50m = (data->rmii_ref_clk == MESA_PORT_RMII_REF_CLK_PHY) ? 0U :
+              KSZ8051_PHY_CTRL2_RMII_50M;
+
+    rc = phy_reg_rd(dev, KSZ8051_PHY_CTRL2, &val);
+    if (rc != MEPA_RC_OK) {
+        return rc;
+    }
+    if ((val & KSZ8051_PHY_CTRL2_RMII_50M) == clk_50m) {
+        return MEPA_RC_OK;
+    }
+
+    rc = phy_reg_modify(dev, KSZ8051_PHY_CTRL2, KSZ8051_PHY_CTRL2_RMII_50M, clk_50m);
+    if (rc != MEPA_RC_OK) {
+        return rc;
+    }
+
+    rc = phy_reg_modify(dev, MII_BMCR, BMCR_RESET, BMCR_RESET);
+    if (rc != MEPA_RC_OK) {
+        return rc;
+    }
+
+    /* The reset bit is self-clearing */
+    for (i = 0; i < 10U; i++) {
+        MEPA_MSLEEP(1);
+        rc = phy_reg_rd(dev, MII_BMCR, &val);
+        if (rc != MEPA_RC_OK) {
+            return rc;
+        }
+        if ((val & BMCR_RESET) == 0U) {
+            return MEPA_RC_OK;
+        }
+    }
+
+    return MEPA_RC_ERROR;
+}
+
 static uint32_t ksz8061_capability(mepa_device_t *dev, uint32_t capability)
 {
     return (capability == (uint32_t)MEPA_CAP_TS_NONE) ? 1U : 0U;
@@ -461,6 +512,7 @@ static mepa_device_t *ksz_probe(mepa_driver_t                       *drv,
 
     data = (ksz_data_t *)dev->data;
     data->rev = (uint8_t)rev;
+    data->rmii_ref_clk = board_conf->rmii_ref_clk;
 
     return dev;
 }
@@ -717,7 +769,7 @@ mepa_drivers_t mepa_ksz9031_driver_init(void)
     ksz_drivers[3].id = KSZ8051_PHY_CHIPID;
     ksz_drivers[3].mask = 0xfffffff0U;
     ksz_drivers[3].mepa_driver_delete = ksz_delete;
-    ksz_drivers[3].mepa_driver_reset = NULL;
+    ksz_drivers[3].mepa_driver_reset = ksz8051_reset;
     ksz_drivers[3].mepa_driver_poll = ksz8061_poll;
     ksz_drivers[3].mepa_driver_conf_set = ksz8061_conf_set;
     ksz_drivers[3].mepa_driver_conf_get = ksz_conf_get;

@@ -26,4 +26,8 @@
 #define KSZ8051_STRAP_STATUS            0x17U
 #define KSZ8051_STRAP_STATUS_RMII       BIT(1)
 
+/* KSZ8051 PHY Control 2 register */
+#define KSZ8051_PHY_CTRL2               0x1FU
+#define KSZ8051_PHY_CTRL2_RMII_50M      BIT(7) /* 1 = 50 MHz on XI, 0 = 25 MHz and REF_CLK out */
+
 #endif
