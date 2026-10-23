@@ -185,8 +185,9 @@ typedef enum {
 
 // Hardware pad configuration (set once at board init, before mesa_port_conf_set)
 typedef struct {
-    mesa_port_pin_mux_t pin_mux; // Pin-mux / alternate pad group selection
-    mesa_port_vddio_t   vddio;   // VDDIO supply for RGMII/RMII/MII pads (LAN932X)
+    mesa_port_pin_mux_t      pin_mux;      // Pin-mux / alternate pad group selection
+    mesa_port_vddio_t        vddio;        // VDDIO supply for RGMII/RMII/MII pads (LAN932X)
+    mesa_port_rmii_ref_clk_t rmii_ref_clk; // Source of the RMII REF_CLK (LAN932X)
 } mesa_port_hw_conf_t;
 
 // Set hardware pad configuration (pin-mux, VDDIO voltage).

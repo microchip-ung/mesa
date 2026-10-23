@@ -220,6 +220,14 @@ typedef enum {
     MESA_PORT_VDDIO_3V3,         // 3.3V
 } mesa_port_vddio_t;
 
+// Source of the 50 MHz RMII reference clock (REF_CLK).
+typedef enum {
+    MESA_PORT_RMII_REF_CLK_DEFAULT = 0, // Use chip default
+    MESA_PORT_RMII_REF_CLK_PHY,         // The PHY generates REF_CLK
+    MESA_PORT_RMII_REF_CLK_MAC,         // The MAC generates REF_CLK
+    MESA_PORT_RMII_REF_CLK_EXTERNAL,    // An external oscillator feeds the MAC and the PHY
+} mesa_port_rmii_ref_clk_t;
+
 /** \brief PHY reset structure */
 typedef struct {
     mesa_port_interface_t      mac_if;   /**< MAC interface */

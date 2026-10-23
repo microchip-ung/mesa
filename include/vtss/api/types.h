@@ -443,6 +443,14 @@ typedef enum {
     VTSS_PORT_VDDIO_3V3,         /**< 3.3V */
 } vtss_port_vddio_t;
 
+/** \brief Source of the 50 MHz RMII reference clock (REF_CLK). */
+typedef enum {
+    VTSS_PORT_RMII_REF_CLK_DEFAULT = 0, /**< Use chip default */
+    VTSS_PORT_RMII_REF_CLK_PHY,         /**< The PHY generates REF_CLK */
+    VTSS_PORT_RMII_REF_CLK_MAC,         /**< The MAC generates REF_CLK */
+    VTSS_PORT_RMII_REF_CLK_EXTERNAL,    /**< An external oscillator feeds the MAC and the PHY */
+} vtss_port_rmii_ref_clk_t;
+
 /** \brief Auto negotiation struct */
 typedef struct {
     BOOL obey_pause;     /**< This port should obey PAUSE frames */
