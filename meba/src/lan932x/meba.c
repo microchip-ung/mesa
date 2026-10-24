@@ -523,9 +523,10 @@ static mesa_rc lan932x_board_init(meba_inst_t inst)
     return rc;
 }
 
-// Select the pad group of the ports that can use more than one, and the RMII
-// REF_CLK direction. This needs the port map, so it cannot be done at board
-// init, and it must be done before the PHY is probed and the port configured.
+// Mux the EIO pads of the ports for their interface, and select the pad group
+// and the RMII REF_CLK direction. This needs the port map, so it cannot be done
+// at board init, and it must be done before the PHY is probed and the port
+// configured.
 static mesa_rc lan932x_port_hw_conf_set(meba_inst_t inst)
 {
     meba_board_state_t *board = INST2BOARD(inst);
@@ -534,20 +535,17 @@ static mesa_rc lan932x_port_hw_conf_set(meba_inst_t inst)
     mesa_rc             rc = MESA_RC_OK;
 
     for (port_no = 0; port_no < board->port_cnt; port_no++) {
-        if (meba_port_map[port_no].pin_mux == MESA_PORT_PIN_MUX_DEFAULT &&
-            meba_port_map[port_no].rmii_ref_clk == MESA_PORT_RMII_REF_CLK_DEFAULT) {
-            continue;
-        }
         if (mesa_port_hw_conf_get(NULL, port_no, &hw_conf) != MESA_RC_OK) {
             T_E(inst, "Could not get hw conf for port %u", port_no);
             rc = MESA_RC_ERROR;
             continue;
         }
+        hw_conf.if_type = meba_port_map[port_no].mac_if;
         hw_conf.pin_mux = meba_port_map[port_no].pin_mux;
         hw_conf.rmii_ref_clk = meba_port_map[port_no].rmii_ref_clk;
         if (mesa_port_hw_conf_set(NULL, port_no, &hw_conf) != MESA_RC_OK) {
-            T_E(inst, "Could not set pin mux %d / REF_CLK %d for port %u", hw_conf.pin_mux,
-                hw_conf.rmii_ref_clk, port_no);
+            T_E(inst, "Could not set if %d / pin mux %d / REF_CLK %d for port %u", hw_conf.if_type,
+                hw_conf.pin_mux, hw_conf.rmii_ref_clk, port_no);
             rc = MESA_RC_ERROR;
         }
     }
