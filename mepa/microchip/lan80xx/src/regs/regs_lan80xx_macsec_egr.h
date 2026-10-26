@@ -6603,6 +6603,41 @@
 #define  LAN80XX_MACSEC_EGR_CORE_MCHP_OPPE_MTU(ri)                                                  (LAN80XX_IOREG(MMD_ID_MACSEC_EGR, 1 ,(0x3C80 | ((ri) * 1))))
 
 /**
+ * \brief
+ * MTU register for SecY 32 - 63
+ *
+ * Field: MACSEC_EGR_CORE : LAN80XX_MACSEC_EGR_CORE_MCHP_OPPE_PAGE1 . MTU
+ */
+#define  LAN80XX_MACSEC_EGR_CORE_MCHP_OPPE_PAGE1_MTU(ri)                                            (LAN80XX_IOREG(MMD_ID_MACSEC_EGR, 1 ,(0x7C80 | ((ri) * 1))))
+
+/**
+ * brief
+ * MTU Compare 32
+ *
+ * \details
+ * MTU for TxSCn. Exceeding this MTU results in the OutPktsTooLong counter being incremented.
+ * The default value of 0x7FFF cannot be exceeded; it will not lead to frame drops, even when the mtu_comp_drop bit is set to 1b here.
+ *
+ * Field: LAN80XX_MACSEC_EGR_CORE_MCHP_OPPE_PAGE1_MTU . MTU_COMPARE_32
+ */
+#define  LAN80XX_F_MACSEC_EGR_CORE_MCHP_OPPE_PAGE1_MTU_MTU_COMPARE_32(x)                            (LAN80XX_ENCODE_BITFIELD(x,0,15))
+#define  LAN80XX_M_MACSEC_EGR_CORE_MCHP_OPPE_PAGE1_MTU_MTU_COMPARE_32                               (LAN80XX_BIT(0))
+#define  LAN80XX_X_MACSEC_EGR_CORE_MCHP_OPPE_PAGE1_MTU_MTU_COMPARE_32(x)                            (LAN80XX_EXTRACT_BITFIELD(x,0,15))
+
+/**
+ * brief
+ * MTU Drop 32
+ *
+ * \details
+ * 1b = drop (by corrupting the CRC) all frames that are longer than the maximum frame size defined by the mtu_compare field for the given TxSCn.
+ *
+ * Field: LAN80XX_MACSEC_EGR_CORE_MCHP_OPPE_PAGE1_MTU . MTU_COMP_DROP_32
+ */
+#define  LAN80XX_F_MACSEC_EGR_CORE_MCHP_OPPE_PAGE1_MTU_MTU_COMP_DROP_32(x)                          (LAN80XX_ENCODE_BITFIELD(x,15,1))
+#define  LAN80XX_M_MACSEC_EGR_CORE_MCHP_OPPE_PAGE1_MTU_MTU_COMP_DROP_32                             (LAN80XX_BIT(15))
+#define  LAN80XX_X_MACSEC_EGR_CORE_MCHP_OPPE_PAGE1_MTU_MTU_COMP_DROP_32(x)                          (LAN80XX_EXTRACT_BITFIELD(x,15,1))
+
+/**
  * brief
  * MTU Compare
  *

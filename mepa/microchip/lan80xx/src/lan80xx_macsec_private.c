@@ -494,10 +494,17 @@ static mepa_rc lan80xx_macsec_mtu_set_(mepa_device_t        *dev,
         mtu_value += LAN80XX_VLAN_TAG_LEN_BYTE;
     }
 
-    for (int i = 0; i < LAN80XX_MACSEC_SC_REC_PAGE0_NUM; i++) {
-        LAN80XX_CSR_WARM_WR(port_no, LAN80XX_MACSEC_EGR_CORE_MCHP_OPPE_MTU(i),
-                            LAN80XX_F_MACSEC_EGR_CORE_MCHP_OPPE_MTU_MTU_COMPARE(mtu_value) |
-                            (drop ? LAN80XX_M_MACSEC_EGR_CORE_MCHP_OPPE_MTU_MTU_COMP_DROP : 0));
+    /* SecY 0-31 MTU registers are in PAGE0, SecY 32-63 are in PAGE1 */
+    for (int i = 0; i < LAN80XX_MACSEC_MAX_SECY; i++) {
+        if (i < LAN80XX_MACSEC_SC_REC_PAGE0_NUM) {
+            LAN80XX_CSR_WARM_WR(port_no, LAN80XX_MACSEC_EGR_CORE_MCHP_OPPE_MTU(i),
+                                LAN80XX_F_MACSEC_EGR_CORE_MCHP_OPPE_MTU_MTU_COMPARE(mtu_value) |
+                                (drop ? LAN80XX_M_MACSEC_EGR_CORE_MCHP_OPPE_MTU_MTU_COMP_DROP : 0));
+        } else {
+            LAN80XX_CSR_WARM_WR(port_no, LAN80XX_MACSEC_EGR_CORE_MCHP_OPPE_PAGE1_MTU(i - LAN80XX_MACSEC_SC_REC_PAGE0_NUM),
+                                LAN80XX_F_MACSEC_EGR_CORE_MCHP_OPPE_PAGE1_MTU_MTU_COMPARE_32(mtu_value) |
+                                (drop ? LAN80XX_M_MACSEC_EGR_CORE_MCHP_OPPE_PAGE1_MTU_MTU_COMP_DROP_32 : 0));
+        }
     }
     return MEPA_RC_OK;
 }
