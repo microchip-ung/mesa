@@ -3907,7 +3907,6 @@ static vtss_rc fa_rgmii_setup(vtss_state_t         *vtss_state,
     return VTSS_RC_OK;
 }
 #elif defined(VTSS_ARCH_LAN932X)
-#if !defined(VTSS_OPT_FPGA)
 /* GMII_CFG.TX_CLK_SEL: 1 = the clock is received from the PHY (MII TX_CLK or
  * RMII REF_CLK), 0 = the MAC generates the RMII REF_CLK. */
 static u32 hb_xmii_tx_clk_sel(vtss_state_t         *vtss_state,
@@ -3989,7 +3988,6 @@ static vtss_rc hb_gmii_cfg_mode_set(vtss_state_t         *vtss_state,
             VTSS_M_HSIO_WRAP_GMII_CFG_GMIIMODE | VTSS_M_HSIO_WRAP_GMII_CFG_TX_CLK_SEL);
     return VTSS_RC_OK;
 }
-#endif /* !VTSS_OPT_FPGA */
 
 static vtss_rc hb_rgmii_setup(vtss_state_t         *vtss_state,
                               vtss_port_no_t        port_no,
@@ -4006,7 +4004,6 @@ static vtss_rc hb_rgmii_setup(vtss_state_t         *vtss_state,
         return VTSS_RC_ERROR;
     }
 
-#if !defined(VTSS_OPT_FPGA)
     {
         u32  gmiimode = hb_xmii_gmiimode(mode), spd;
         bool tx_delay = FALSE, rx_delay = FALSE;
@@ -4033,7 +4030,6 @@ static vtss_rc hb_rgmii_setup(vtss_state_t         *vtss_state,
                     VTSS_M_HSIO_WRAP_GMII_CFG_PAD_RX_DELAY | VTSS_M_HSIO_WRAP_GMII_CFG_TX_CLK_SEL |
                     VTSS_M_HSIO_WRAP_GMII_CFG_GMII_LINK_SPEED);
     }
-#endif /* !VTSS_OPT_FPGA */
 
     return VTSS_RC_OK;
 }
@@ -4378,12 +4374,10 @@ static vtss_rc fa_port_conf_2g5_set(vtss_state_t *vtss_state, const vtss_port_no
             conf->if_type != VTSS_PORT_INTERFACE_INTERNAL_T1) {
             VTSS_RC(hb_rgmii_setup(vtss_state, port_no, conf->if_type, speed, fdx));
         }
-#if !defined(VTSS_OPT_FPGA)
         if (conf->if_type == VTSS_PORT_INTERFACE_OA3P ||
             conf->if_type == VTSS_PORT_INTERFACE_INTERNAL_T1) {
             VTSS_RC(hb_gmii_cfg_mode_set(vtss_state, port_no, conf->if_type));
         }
-#endif
 #endif
         /* Enable MAC module */
         DEV1G_WR(MAC_ENA_CFG, port,
@@ -4717,10 +4711,12 @@ static vtss_rc fa_calendar_check(vtss_state_t        *vtss_state,
 
 vtss_rc vtss_cil_port_hw_conf_set(struct vtss_state_s *vtss_state, const vtss_port_no_t port_no)
 {
-#if defined(VTSS_ARCH_LAN932X) && !defined(VTSS_OPT_FPGA)
+#if defined(VTSS_ARCH_LAN932X)
     u32                        port = VTSS_CHIP_PORT(port_no);
     const vtss_port_hw_conf_t *hw = &vtss_state->port.hw_conf[port_no];
-    u32                        sel;
+#if !defined(VTSS_OPT_FPGA)
+    u32 sel;
+#endif
 
     /* Mux the EIO pads already now, and not first when the port is
      * configured, so that the pads are driven correctly while the PHY is
@@ -4746,6 +4742,7 @@ vtss_rc vtss_cil_port_hw_conf_set(struct vtss_state_s *vtss_state, const vtss_po
      * is running before the PHY is accessed. */
     VTSS_RC(hb_gmii_cfg_mode_set(vtss_state, port_no, hw->if_type));
 
+#if !defined(VTSS_OPT_FPGA)
     if (port < 12U || port > 15U) {
         return VTSS_RC_OK; /* Only xMII ports have configurable pad voltage */
     }
@@ -4763,7 +4760,8 @@ vtss_rc vtss_cil_port_hw_conf_set(struct vtss_state_s *vtss_state, const vtss_po
         REG_WRM(VTSS_CHIP_TOP_VARIO2V5_CFG, VTSS_F_CHIP_TOP_VARIO2V5_CFG_UVOV_SEL_VARIO2V5(sel),
                 VTSS_M_CHIP_TOP_VARIO2V5_CFG_UVOV_SEL_VARIO2V5);
     }
-#endif /* VTSS_ARCH_LAN932X && !VTSS_OPT_FPGA */
+#endif /* !VTSS_OPT_FPGA */
+#endif /* VTSS_ARCH_LAN932X */
     return VTSS_RC_OK;
 }
 
