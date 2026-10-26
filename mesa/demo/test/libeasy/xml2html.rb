@@ -46,6 +46,8 @@ def status_word(st)
     case st
     when "ok" then "PASS"
     when "skip" then "SKIP"
+    when "broken" then "BROKEN"
+    when "unknown" then "UNKNOWN"
     else "FAIL"
     end
 end
@@ -54,6 +56,8 @@ def status_cls(st)
     case st
     when "ok" then "pass"
     when "skip" then "skip"
+    when "broken" then "broken"
+    when "unknown" then "unknown"
     else "fail"
     end
 end
@@ -62,6 +66,8 @@ def short_status(st)
     case st
     when "ok" then "p"
     when "skip" then "s"
+    when "broken" then "b"
+    when "unknown" then "u"
     else "f"
     end
 end
@@ -104,6 +110,8 @@ class HtmlDoc < ::Ox::Sax
         @start_ns = nil
         @dur = nil
         @cap_fail = false
+        @timed_out = false
+        @crashed = false
         @in_run = false
         @run_buf = []
     end
@@ -258,6 +266,8 @@ class HtmlDoc < ::Ox::Sax
             if a[:val] == "ok"
                 emit("AST", "ast-ok", "OK: #{a[:msg]}")
             else
+                # Written by the SIGTERM trap in et.rb when the suite timed out.
+                @timed_out = true if a[:msg].to_s.start_with?("SUITE TIMED OUT")
                 emit("AST", "ast-fail", "NOT-OK: #{a[:msg]}")
                 sum_add(:errors, "assert: #{a[:msg]}")
             end
@@ -272,6 +282,9 @@ class HtmlDoc < ::Ox::Sax
 
         when :backtrace
             emit("BUG", "t-err", "Test script crash in:\n#{e[:data]}")
+            # Same as xml2allure.rb: a script exception makes the test, and so the script, unknown.
+            @crashed = true
+            @sum_stack[-1][:crashed] = true if @sum_stack.size > 1
             first = e[:data].to_s.lines.first.to_s.strip
             sum_add(:errors, "CRASH: #{first}") if first.size > 0
 
@@ -315,7 +328,10 @@ class HtmlDoc < ::Ox::Sax
         when :test_end
             st = a[:status]
             st = "skip" if st == "ok" && @sum_stack.size > 1 && @sum_stack[-1][:skipped]
-            if st == "skip"
+            st = "unknown" if @sum_stack.size > 1 && @sum_stack[-1][:crashed]
+            if st == "unknown"
+                emit("TST", "tst-unknown", "Unknown (test script crashed)")
+            elsif st == "skip"
                 emit("TST", "tst-skip", "Skipped")
             elsif st != "ok"
                 emit("TST", "tst-fail", "Test failed")
@@ -340,7 +356,11 @@ class HtmlDoc < ::Ox::Sax
 
         when :test_run_end
             @status = a[:status]
-            emit("TC", (a[:status] == "ok" ? "tc-ok" : "tc-fail"), "#{a[:status] == "ok" ? "OK" : "Not-OK"}: #{@file}")
+            if @timed_out
+                emit("TC", "tc-broken", "Broken (suite timed out): #{@file}")
+            else
+                emit("TC", (a[:status] == "ok" ? "tc-ok" : "tc-fail"), "#{a[:status] == "ok" ? "OK" : "Not-OK"}: #{@file}")
+            end
             @sum_root[:status] = a[:status] if @sum_root
             @dur = (@time_now - @start_ns) / 1_000_000_000.0 if @start_ns && @time_now
 
@@ -354,9 +374,15 @@ class HtmlDoc < ::Ox::Sax
     def finish_run
         return if @file.nil?
         flush_run if @in_run
+        # Tests still open when the run was cut off or killed never finished: they are broken, not failed.
+        mark_broken(@sum_root[:children]) if @timed_out || @status.nil?
+        if @status.nil?
+            @indent = 0
+            @log << fmt_line("TC", "tc-broken", "Broken (cut off before it finished): #{@file}")
+        end
         @on_run.call({ :file => @file, :status => @status, :log => @log, :nodes => @sum_root[:children],
                        :dur => @dur, :labels => @labels, :cmds_dut => @cmds_dut, :cmds_pc => @cmds_pc,
-                       :start_ns => @start_ns, :cap_fail => @cap_fail })
+                       :start_ns => @start_ns, :cap_fail => @cap_fail, :timed_out => @timed_out, :crashed => @crashed })
         @file = nil
     end
 
@@ -391,6 +417,13 @@ class HtmlDoc < ::Ox::Sax
         @run_buf = []
     end
 
+    def mark_broken(nodes)
+        nodes.each do |n|
+            n[:status] = "broken" if n[:status].nil?
+            mark_broken(n[:children])
+        end
+    end
+
     def sum_add(key, msg)
         return unless @sum_stack.size > 0 && msg
         @sum_stack[-1][key] << msg.to_s
@@ -410,20 +443,22 @@ def leaf?(n)
 end
 
 def sum_count(nodes)
-    ok = fail = skip = 0
+    ok = fail = skip = broken = unknown = 0
     nodes.each do |n|
         if leaf?(n)
             case n[:status]
             when "ok" then ok += 1
             when "skip" then skip += 1
+            when "broken" then broken += 1
+            when "unknown" then unknown += 1
             else fail += 1
             end
         else
-            co, cf, cs = sum_count(n[:children])
-            ok += co; fail += cf; skip += cs
+            co, cf, cs, cb, cu = sum_count(n[:children])
+            ok += co; fail += cf; skip += cs; broken += cb; unknown += cu
         end
     end
-    [ok, fail, skip]
+    [ok, fail, skip, broken, unknown]
 end
 
 def collect_leaves(nodes, acc = [])
@@ -482,7 +517,7 @@ end
 
 # Classifies a current failure from its history: [:new | :flaky | :persistent, description].
 def fail_class(series)
-    hist = series.select { |_, st, _| st }.map { |rec, st, _| [when_s(rec["ts"]), st] }
+    hist = series.select { |_, st, _| st }.map { |rec, st, _| [when_s(rec["ts"]), st == "b" || st == "u" ? "f" : st] }
     return [:new, "first run"] if hist.empty?
     streak = hist.reverse.take_while { |_, st| st == "f" }.size
     before = hist[0, hist.size - streak]
@@ -507,7 +542,7 @@ def flaky_now?(series, cur)
     cur == "f" ? fail_class(series)[0] == :flaky : flaky?(series, cur)
 end
 
-SPARK_WORD = { "p" => "PASS", "f" => "FAIL", "s" => "SKIP" }.freeze
+SPARK_WORD = { "p" => "PASS", "f" => "FAIL", "s" => "SKIP", "b" => "BROKEN", "u" => "UNKNOWN" }.freeze
 
 # History statuses as one char per window run, "-" where the test did not run; the page script reads these.
 def series_str(series)
@@ -532,13 +567,17 @@ end
 def trend_tags(series, cur)
     out = +"<span class=\"trs\" data-s=\"#{series_str(series)}\" data-c=\"#{cur}\">"
     prev = prev_status(series)
-    if cur == "f"
+    if cur == "u"
+        out << " <span class=\"tr unknown\">UNKNOWN</span>"
+    elsif cur == "b"
+        out << " <span class=\"tr broken\">BROKEN</span>"
+    elsif cur == "f"
         cls, txt = fail_class(series)
         out << " <span class=\"tr #{cls}\">#{esc(txt)}</span>"
     elsif cur == "p" && prev == "f"
         out << " <span class=\"tr fixed\">FIXED</span>"
     end
-    out << " <span class=\"tr flaky\">flaky</span>" if cur != "f" && flaky_now?(series, cur)
+    out << " <span class=\"tr flaky\">flaky</span>" if cur != "f" && cur != "b" && cur != "u" && flaky_now?(series, cur)
     out << "</span>"
 end
 
@@ -580,9 +619,11 @@ def labels_table(rows)
     out
 end
 
-def counts_html(ok, fail, skip)
+def counts_html(ok, fail, skip, broken, unknown)
     out = +"<span class=\"c-pass\">#{ok} pass</span>"
     out << "<span class=\"c-fail\">#{fail} fail</span>" if fail > 0
+    out << "<span class=\"c-broken\">#{broken} broken</span>" if broken > 0
+    out << "<span class=\"c-unknown\">#{unknown} unknown</span>" if unknown > 0
     out << "<span class=\"c-skip\">#{skip} skip</span>" if skip > 0
     out
 end
@@ -599,8 +640,8 @@ def write_file_page(run, e, outdir)
     head << " <span class=\"note\">(#{esc(run[:labels]["platform"])})</span>" if run[:labels]["platform"]
     head << trend_tags(fseries, e[:fst]) + spark_html(fseries, e[:fst], e[:filekey], nil)
     head << "<div class=\"tools hdr\">#{range_html}</div>" if $HIST.any?
-    head << "<div class=\"counts\">#{counts_html(e[:ok], e[:fail], e[:skip])}"
-    head << "<span>#{e[:ok] + e[:fail] + e[:skip]} tests</span><span>#{dur}</span></div>"
+    head << "<div class=\"counts\">#{counts_html(e[:ok], e[:fail], e[:skip], e[:broken], e[:unknown])}"
+    head << "<span>#{e[:ok] + e[:fail] + e[:skip] + e[:broken] + e[:unknown]} tests</span><span>#{dur}</span></div>"
     head << "<div class=\"repro\">"
     head << "<button class=\"copy\" data-target=\"cmds-dut\">copy DUT script (#{run[:cmds_dut].size})</button>" if run[:cmds_dut].any?
     head << "<button class=\"copy\" data-target=\"cmds-pc\">copy PC script (#{run[:cmds_pc].size})</button>" if run[:cmds_pc].any?
@@ -615,6 +656,8 @@ def write_file_page(run, e, outdir)
         body << "</details>"
     end
     body << "<p class=\"note\">Capabilities not met on this system, the file was skipped.</p>" if run[:cap_fail]
+    body << "<p class=\"note c-broken\">The script was cut off before it finished (suite timeout or killed), so it is broken.</p>" if e[:fst] == "b"
+    body << "<p class=\"note c-unknown\">The test script crashed (exception), so its result is unknown.</p>" if e[:fst] == "u"
     body << "<h2>Summary</h2>"
     body << render_sum(nodes, e)
     body << "<section class=\"log\"><h2>Full log</h2>"
@@ -625,19 +668,23 @@ def write_file_page(run, e, outdir)
     File.write(File.join(outdir, e[:page]), page_html("#{e[:col]} #{e[:suite]}/#{e[:file]}", body))
 end
 
-# File status for history and the matrix: f fail, p pass, s skipped (capabilities not met or all skipped).
+# File status for history and the matrix, same rules and order as combine_status in xml2allure.rb:
+# u unknown (test script crashed), b broken (cut off by a timeout or killed), f fail, s skipped, p pass.
 def file_status(run, ok, fail, skip)
+    return "u" if run[:crashed]
+    return "b" if run[:timed_out] || run[:status].nil?
     return "f" if fail > 0 || run[:status] != "ok"
-    return "s" if run[:cap_fail] && ok == 0
+    return "s" if run[:cap_fail]
     return "s" if ok == 0 && skip > 0
     "p"
 end
 
-def fail_item(e, cls, txt, path, id, series)
+# One entry of the failure list; cur is "f" failed, "b" cut off before it finished, "u" test script crashed.
+def fail_item(e, cls, txt, path, id, series, cur = "f")
     { :cls => cls, :txt => txt, :col => e[:col], :sys => e[:sys], :br => e[:br], :suite => e[:suite],
       :file => e[:file], :page => e[:page], :path => path, :id => id,
       :href => "#{e[:page]}#{id ? "##{id}" : ''}",
-      :tags => trend_tags(series, "f"), :spark => spark_html(series, "f", e[:filekey], id) }
+      :tags => trend_tags(series, cur), :spark => spark_html(series, cur, e[:filekey], id) }
 end
 
 # Parses one *_ET.xml, writes a page per test_run and returns their index entries.
@@ -655,12 +702,12 @@ def process_xml(xml, info, outdir)
         page = "#{page}~#{seen_pages[page]}" if seen_pages[page] > 1
         page = "#{page}.html"
 
-        ok, fail, skip = sum_count(run[:nodes])
+        ok, fail, skip, broken, unknown = sum_count(run[:nodes])
         fst = file_status(run, ok, fail, skip)
         leaves = collect_leaves(run[:nodes])
         e = { :col => col, :sys => sys, :br => br, :fam => family(run[:labels]["platform"]), :suite => suite, :file => run[:file], :filekey => filekey, :page => page,
-              :status => (fst == "s" ? "skip" : (fst == "f" ? "not-ok" : "ok")), :fst => fst,
-              :ok => ok, :fail => fail, :skip => skip, :dur => run[:dur], :start_ns => run[:start_ns],
+              :status => { "s" => "skip", "f" => "not-ok", "b" => "broken", "u" => "unknown" }.fetch(fst, "ok"), :fst => fst,
+              :ok => ok, :fail => fail, :skip => skip, :broken => broken, :unknown => unknown, :dur => run[:dur], :start_ns => run[:start_ns],
               :labels => run[:labels], :results => {}, :failing => [], :rel => [], :new_fail => 0, :fixed => 0, :flaky => 0 }
 
         leaves.each do |n|
@@ -671,19 +718,28 @@ def process_xml(xml, info, outdir)
             e[:fixed] += 1 if cur == "p" && prev == "f"
             e[:flaky] += 1 if flaky_now?(series, cur)
             # Tests whose verdict can change with the selected runs: failing now, or passing with a failure in history.
-            e[:rel] << "#{series_str(series)}#{cur}" if cur == "f" || (cur == "p" && series_str(series).include?("f"))
+            e[:rel] << "#{series_str(series)}#{cur}" if cur == "f" || cur == "b" || cur == "u" || (cur == "p" && series_str(series).include?("f"))
+            if cur == "b" || cur == "u"
+                e[:failing] << fail_item(e, cur == "u" ? :unknown : :broken, cur == "u" ? "UNKNOWN" : "BROKEN", n[:histkey], n[:id], series, cur)
+                next
+            end
             next unless cur == "f"
             cls, txt = fail_class(series)
             e[:new_fail] += 1 if cls == :new
             e[:failing] << fail_item(e, cls, txt, n[:histkey], n[:id], series)
         end
-        if fst == "f" && e[:failing].empty?
-            # Failed outside any test (crash, setup or teardown), so track the file itself.
+        if (fst == "f" || fst == "b" || fst == "u") && e[:failing].empty?
+            # Failed, cut off or crashed outside any test (setup or teardown), so track the file itself.
             series = hist_series(filekey)
-            cls, txt = fail_class(series)
-            e[:new_fail] += 1 if cls == :new
-            e[:rel] << "#{series_str(series)}f"
-            e[:failing] << fail_item(e, cls, txt, "(whole file)", nil, series)
+            if fst == "b" || fst == "u"
+                e[:rel] << "#{series_str(series)}#{fst}"
+                e[:failing] << fail_item(e, fst == "u" ? :unknown : :broken, fst == "u" ? "UNKNOWN" : "BROKEN", "(whole file)", nil, series, fst)
+            else
+                cls, txt = fail_class(series)
+                e[:new_fail] += 1 if cls == :new
+                e[:rel] << "#{series_str(series)}f"
+                e[:failing] << fail_item(e, cls, txt, "(whole file)", nil, series)
+            end
         end
         e[:fhist] = hist_series(filekey).map { |_, st, _| st }.compact
         write_file_page(run, e, outdir)
@@ -732,22 +788,25 @@ end
 # Index
 # ---------------------------------------------------------------------------------------------------------------------
 
-FAIL_GROUPS = [[:new, "new", "passed in the selected runs, or never ran before"],
+FAIL_GROUPS = [[:new, "new", "failed now, passed in the selected runs or never ran before"],
+               [:fail, "failed", "failed now; shown instead of new / flaky / persistent when no earlier run is compared"],
+               [:broken, "broken", "cut off before it finished (suite timeout or killed)"],
+               [:unknown, "unknown", "the test script crashed (exception), as unknown in Allure"],
                [:flaky, "flaky", "failed now, and both passed and failed in the selected runs"],
-               [:persistent, "persistent", "failed in every selected run"]].freeze
+               [:persistent, "persistent", "failed now and in every selected run"]].freeze
 
 # Failures grouped per DUT/branch/file; each test expands into its run history (filled in by the page script).
 def fail_lists(entries)
     groups = entries.select { |e| e[:failing].any? }
     groups = groups.sort_by { |e| [-e[:failing].count { |x| x[:cls] == :new }, -e[:failing].size, e[:suite], e[:file], e[:col]] }
-    out = +"<div class=\"mtools\">show "
+    out = +"<div class=\"ftools\"><span class=\"cl\">show</span>"
     FAIL_GROUPS.each do |cls, word, desc|
-        n = groups.count { |e| e[:failing].any? { |x| x[:cls] == cls } }
-        out << "<label title=\"#{esc(desc)}; tests with such a failing test case\"><input type=\"checkbox\" class=\"fk\" value=\"#{cls}\" checked> " \
-               "<span class=\"tr #{cls}\">#{word}</span> <b id=\"s-#{cls}\">#{n}</b> <span id=\"sw-#{cls}\">#{n == 1 ? "test" : "tests"}</span></label> "
+        n = groups.count { |e| e[:failing].any? { |x| cls == :fail ? ![:broken, :unknown].include?(x[:cls]) : x[:cls] == cls } }
+        out << "<label class=\"fchip #{cls}\"#{cls == :fail ? " hidden" : ""} title=\"#{esc(desc)}\"><input type=\"checkbox\" class=\"fk\" value=\"#{cls}\" checked>" \
+               "<span class=\"fw\">#{word}</span><b id=\"s-#{cls}\">#{n}</b><span class=\"fu\" id=\"sw-#{cls}\">#{n == 1 ? "script" : "scripts"}</span></label>"
     end
-    out << "<button id=\"fexp\" class=\"copy\">expand all</button><button id=\"fcol\" class=\"copy\">collapse all</button>"
-    out << " <span class=\"note\">click a file to list its failing tests, click a test for its run history</span></div>"
+    out << "</div><div class=\"mtools\"><button id=\"fexp\" class=\"copy\">expand all</button><button id=\"fcol\" class=\"copy\">collapse all</button>"
+    out << " <span class=\"note\">click a file to list its failing, broken or unknown tests, click a test for its run history</span></div>"
     out << "<div id=\"fails\">"
     groups.each_with_index do |e, i|
         out << "<details class=\"fg\" data-o=\"#{i}\" #{col_attrs(e)}><summary>" \
@@ -785,15 +844,36 @@ def cell_html(e, idx)
     return "<td class=\"c c-n\"></td>" if e.nil?
     txt = case e[:fst]
           when "f" then e[:fail] > 0 ? e[:fail].to_s : "!"
+          when "b" then "B"
+          when "u" then "U"
           when "s" then "-"
           else ""
           end
     nf = e[:fhist].count("f")
-    tip = +"#{e[:col]} #{e[:suite]}/#{e[:file]}: #{e[:fst] == "f" ? "FAILED, #{e[:fail]} test(s)" : (e[:fst] == "s" ? "skipped" : "passed")}"
-    tip << "; script failed in #{nf} of #{e[:fhist].size} earlier runs" if e[:fhist].any?
+    nb = e[:fhist].count("b")
+    nu = e[:fhist].count("u")
+    word = { "f" => "FAILED, #{e[:fail]} test(s)", "b" => "BROKEN, cut off before it finished", "u" => "UNKNOWN, test script crashed",
+             "s" => "skipped" }.fetch(e[:fst], "passed")
+    tip = +"#{e[:col]} #{e[:suite]}/#{e[:file]}: #{word}"
+    if e[:fhist].any?
+        tip << "; script failed in #{[nf.to_s, nb > 0 ? "broken in #{nb}" : nil, nu > 0 ? "unknown in #{nu}" : nil].compact.join(", ")} of #{e[:fhist].size} earlier runs"
+    end
     "<td class=\"c c-#{e[:fst]}\" data-x=\"#{idx}\" data-h=\"#{series_str(hist_series(e[:filekey]))}\">" \
     "<a href=\"#{esc(e[:page])}\" title=\"#{esc(tip)}\">#{txt}<span class=\"mk\">#{cell_marks(e)}</span>" \
     "<span class=\"cb spark\"></span></a></td>"
+end
+
+# Failed, broken and unknown script counts of a matrix cell: red, purple and grey numbers, and the cell class
+# (c-f, c-b or c-u for one kind; several kinds split the background, one equal part per kind).
+def fb_cell(f, b, u = 0)
+    parts = [[f, "nf", "f"], [b, "nb", "b"], [u, "nu", "u"]].select { |n, _, _| n > 0 }
+    txt = parts.map { |n, c, _| "<span class=\"#{c}\">#{n}</span>" }.join
+    cls = parts.empty? ? nil : "c-#{parts.map { |_, _, k| k }.join}"
+    [txt, cls]
+end
+
+def fb_word(f, b, u = 0)
+    [f > 0 ? "#{f} failed" : nil, b > 0 ? "#{b} broken" : nil, u > 0 ? "#{u} unknown" : nil].compact.join(", ")
 end
 
 # Matrix grouped per suite: a suite row with failing files per system, expanding into its file rows.
@@ -804,32 +884,40 @@ def matrix_html(entries)
     idx = entries.each_with_index.to_h { |e, i| [[e[:suite], e[:file], e[:col]], i] }
 
     out = +"<div class=\"mtools\"><input id=\"mfilter\" type=\"search\" placeholder=\"filter suite/file\"> " \
-           "<label><input id=\"mfail\" type=\"checkbox\"> only rows with failures</label> " \
+           "<label><input id=\"mfail\" type=\"checkbox\"> only rows with failed, broken or unknown scripts</label> " \
            "<button id=\"mexp\" class=\"copy\">expand all</button><button id=\"mcol\" class=\"copy\">collapse all</button> " \
-           "<span class=\"note\">script cell: colour is this run, number is failed tests, bars are the selected earlier runs; " \
+           "<span class=\"note\">script cell: colour is this run, number is failed tests, B broken, U unknown, bars are the selected earlier runs; " \
            "<b class=\"mn\">N</b> new failure, <b class=\"mf\">~</b> flaky test, - skipped (capabilities), blank: not run. " \
-           "Suite row: number of failed scripts in this run, orange if one failed only in the selected earlier runs.</span></div>"
+           "Suite row: failed scripts in red, broken in purple, unknown in grey, split when several; orange if one failed only in the selected earlier runs.</span></div>"
     out << "<table id=\"matrix\"><thead><tr><th>Suite / script</th><th></th>"
     cols.each { |c| out << col_head(head[c], main_branch) }
     out << "</tr><tr class=\"tot\"><th></th><th></th>"
     cols.each do |c|
         es = entries.select { |e| e[:col] == c }
-        nf = es.count { |e| e[:fst] == "f" }
-        out << "<th #{col_attrs(head[c])} class=\"#{nf > 0 ? 'c-fail' : 'c-pass'}\" title=\"scripts failed / run in this run\">#{nf}/#{es.size}</th>"
+        f = es.count { |e| e[:fst] == "f" }
+        b = es.count { |e| e[:fst] == "b" }
+        u = es.count { |e| e[:fst] == "u" }
+        txt, cls = fb_cell(f, b, u)
+        tip = "#{f + b + u > 0 ? fb_word(f, b, u) : "no failed, broken or unknown"} of #{es.size} scripts in this run"
+        txt = txt.gsub("</span><span", "</span>+<span")
+        out << "<th #{col_attrs(head[c])} class=\"tc #{cls || 'c-p'}\" title=\"#{esc(tip)}\">#{txt.empty? ? "0" : txt}/#{es.size}</th>"
     end
     out << "</tr></thead>"
     entries.group_by { |e| e[:suite] }.sort.each do |suite, es|
         files = es.map { |e| e[:file] }.uniq.sort
-        nf = files.count { |f| es.any? { |e| e[:file] == f && e[:fst] == "f" } }
+        nf = files.count { |f| es.any? { |e| e[:file] == f && %w[f b u].include?(e[:fst]) } }
         out << "<tbody class=\"ms\" data-s=\"#{esc(suite.downcase)}\"><tr class=\"sh\">" \
                "<td class=\"suite\"><span class=\"tw\">&#9656;</span> #{esc(suite)}</td>" \
                "<td class=\"note\">#{files.size} scripts</td>"
         cols.each do |c|
             ce = es.select { |e| e[:col] == c }
             f = ce.count { |e| e[:fst] == "f" }
-            cls = ce.empty? ? "c-n" : (f > 0 ? "c-f" : (ce.all? { |e| e[:fst] == "s" } ? "c-s" : "c-p"))
-            tip = ce.empty? ? "" : " title=\"#{esc("#{suite} on #{c}: #{f} of #{ce.size} files failing")}\""
-            out << "<td class=\"c sc #{cls}\"#{tip}>#{f > 0 ? f : ''}</td>"
+            b = ce.count { |e| e[:fst] == "b" }
+            u = ce.count { |e| e[:fst] == "u" }
+            txt, cls = fb_cell(f, b, u)
+            cls ||= ce.empty? ? "c-n" : (ce.all? { |e| e[:fst] == "s" } ? "c-s" : "c-p")
+            tip = ce.empty? ? "" : " title=\"#{esc("#{suite} on #{c}: #{f + b + u > 0 ? fb_word(f, b, u) : "none failed, broken or unknown"} of #{ce.size} files")}\""
+            out << "<td class=\"c sc #{cls}\"#{tip}>#{txt}</td>"
         end
         out << "</tr>"
         files.each do |file|
@@ -903,12 +991,17 @@ def write_index(entries, outdir, title, link)
     body << "</div>"
 
     body << "<div class=\"counts\" id=\"totals\" style=\"font-size:14px;margin:.6em 0\">"
-    body << "<span>#{entries.count { |e| e[:fst] == "p" }}/#{entries.count { |e| e[:fst] != "s" }} scripts pass</span></div>"
+    n = entries.map { |e| e[:fst] }.tally
+    body << "<span>#{entries.size} scripts</span><span class=\"c-pass\">#{n["p"].to_i} passed</span><span class=\"c-fail\">#{n["f"].to_i} failed</span>" \
+            "<span class=\"c-broken\">#{n["b"].to_i} broken</span><span class=\"c-skip\">#{n["s"].to_i} skipped</span>" \
+            "<span class=\"c-unknown\">#{n["u"].to_i} unknown</span></div>"
     if $HIST.any?
-        body << "<div class=\"diff\" id=\"vsline\">vs #{when_s($HIST.last["ts"])}: "
+        body << "<div class=\"diff\" id=\"vsline\">scripts vs #{when_s($HIST.last["ts"])}: "
         body << "<a href=\"#fails\"><span class=\"tr new\"><span id=\"ds-new\">#{entries.count { |e| e[:new_fail] > 0 }}</span> new fail</span></a> "
-        body << "<span class=\"tr fixed\"><span id=\"ds-fixed\">#{entries.count { |e| e[:fixed] > 0 }}</span> fixed</span> "
-        body << "<a href=\"#fails\"><span class=\"tr flaky\"><span id=\"ds-flaky\">#{entries.count { |e| e[:failing].any? { |x| x[:cls] == :flaky } }}</span> flaky fail</span></a></div>"
+        body << "<a href=\"#fails\"><span class=\"tr broken\"><span id=\"ds-broken\">#{entries.count { |e| e[:fst] == "b" }}</span> broken</span></a> "
+        body << "<a href=\"#fails\"><span class=\"tr unknown\"><span id=\"ds-unknown\">#{entries.count { |e| e[:fst] == "u" }}</span> unknown</span></a> "
+        body << "<a href=\"#fails\"><span class=\"tr flaky\"><span id=\"ds-flaky\">#{entries.count { |e| e[:failing].any? { |x| x[:cls] == :flaky } }}</span> flaky fail</span></a> "
+        body << "<span class=\"tr fixed\"><span id=\"ds-fixed\">#{entries.count { |e| e[:fixed] > 0 }}</span> fixed</span></div>"
     end
     body << "<h2>Failures</h2>"
     body << fail_lists(entries)
@@ -920,7 +1013,14 @@ def write_index(entries, outdir, title, link)
 end
 
 STYLE = <<~CSS
-  :root { color-scheme: dark; }
+  :root { color-scheme: dark;
+    /* Status colours of the Allure report; -bg and -row are the same colours darkened for the dark page. */
+    --pass:#97cc64; --pass-bg:#405031; --pass-row:#343e2a;
+    --fail:#fd5a3e; --fail-bg:#5f2e26; --fail-row:#482822;
+    --broken:#ffd050; --broken-bg:#5f512b; --broken-row:#493f26;
+    --skip:#aaaaaa; --skip-bg:#464646; --skip-row:#383838;
+    --unknown:#d35ebe; --unknown-bg:#522f4c; --unknown-row:#40283c;
+    --flaky:#ff9f43; --flaky-bg:#5c3b1f; }
   body { background:#1b1b1b; color:#d6d6d6; font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; margin:0; padding:1.2em; }
   a { color:#6cc8ff; text-decoration:none; }
   a:hover { text-decoration:underline; }
@@ -928,12 +1028,14 @@ STYLE = <<~CSS
   h1 a.jenkins { color:#e8e8e8; }
   h1 a.jenkins:hover { color:#6cc8ff; }
   .badge { display:inline-block; min-width:3.2em; text-align:center; padding:0 .45em; border-radius:3px; font-weight:700; font-size:12px; }
-  .badge.pass { background:#1f4d2b; color:#9be7a6; }
-  .badge.fail { background:#5a1f1f; color:#ff9b9b; }
-  .badge.skip { background:#5a4a1f; color:#ffd98a; }
+  .badge.pass { background:var(--pass-bg); color:var(--pass); }
+  .badge.fail { background:var(--fail-bg); color:var(--fail); }
+  .badge.skip { background:var(--skip-bg); color:var(--skip); }
+  .badge.broken { background:var(--broken-bg); color:var(--broken); }
+  .badge.unknown { background:var(--unknown-bg); color:var(--unknown); }
   .counts span { margin-right:1em; }
-  .c-pass { color:#9be7a6; } .c-fail { color:#ff9b9b; } .c-skip { color:#ffd98a; }
-  .fn-fail { color:#ff9b9b; }
+  .c-pass { color:var(--pass); } .c-fail { color:var(--fail); } .c-skip { color:var(--skip); } .c-broken { color:var(--broken); } .c-unknown { color:var(--unknown); }
+  .fn-fail { color:var(--fail); }
   table { border-collapse:collapse; }
   th,td { text-align:left; padding:.22em .9em .22em 0; border-bottom:1px solid #2a2a2a; white-space:nowrap; }
   th { color:#888; font-weight:600; }
@@ -944,16 +1046,18 @@ STYLE = <<~CSS
   details.labels { margin:.6em 0; }
   details.labels > summary { cursor:pointer; color:#888; }
   .tr { display:inline-block; font-size:10px; font-weight:700; padding:0 .35em; border-radius:3px; margin-left:.3em; vertical-align:middle; }
-  .tr.new { background:#5a1f1f; color:#ff9b9b; }
-  .tr.fixed { background:#1f4d2b; color:#9be7a6; }
-  .tr.flaky { background:#4a3a12; color:#e6c07b; }
+  .tr.new { background:var(--fail-bg); color:var(--fail); }
+  .tr.fixed { background:var(--pass-bg); color:var(--pass); }
+  .tr.flaky { background:var(--flaky-bg); color:var(--flaky); }
   .tr.persistent { background:#3a3a3a; color:#c8c8c8; }
-  .tr.fail { background:#5a1f1f; color:#ff9b9b; }
+  .tr.broken { background:var(--broken-bg); color:var(--broken); }
+  .tr.unknown { background:var(--unknown-bg); color:var(--unknown); }
+  .tr.fail { background:var(--fail-bg); color:var(--fail); }
   label.only { margin-right:.8em; white-space:nowrap; }
   .spark { display:inline-flex; gap:1px; margin-left:.4em; vertical-align:middle; }
   .spark i { width:5px; height:11px; border-radius:1px; display:inline-block; }
-  .spark .sp-p { background:#3f8f57; } .spark .sp-f { background:#c0504d; }
-  .spark .sp-s { background:#b0913f; } .spark .sp-n { background:#3a3a3a; }
+  .spark .sp-p { background:var(--pass); } .spark .sp-f { background:var(--fail); }
+  .spark .sp-s { background:var(--skip); } .spark .sp-b { background:var(--broken); } .spark .sp-u { background:var(--unknown); } .spark .sp-n { background:#3a3a3a; }
   .spark i.cur { outline:1px solid #d6d6d6; outline-offset:1px; margin-left:3px; }
   .spark a.sp-lnk { display:inline-flex; cursor:pointer; }
   .spark [hidden], .spark a.sp-lnk[hidden] { display:none; }
@@ -993,7 +1097,7 @@ STYLE = <<~CSS
   #matrix th .fam { font-size:10px; }
   button.chip.on .fam { color:#ffe2a8; }
   .gc { margin-left:.6em; }
-  .gc b { color:#ff9b9b; }
+  .gc b { color:var(--fail); } .gc b.c-broken { color:var(--broken); } .gc b.c-unknown { color:var(--unknown); }
   .fgb { padding:.1em 0 .5em 2.2em; }
   details.ft > summary { cursor:pointer; }
   .tn { display:inline-block; min-width:28em; }
@@ -1002,7 +1106,7 @@ STYLE = <<~CSS
   .hist table td { padding:.05em .9em .05em 0; border:0; }
   .hist tr.out { opacity:.35; }
   .hist tr.cur td { font-weight:700; }
-  .hist .st-p { color:#9be7a6; } .hist .st-f { color:#ff9b9b; } .hist .st-s { color:#ffd98a; } .hist .st-n { color:#666; }
+  .hist .st-p { color:var(--pass); } .hist .st-f { color:var(--fail); } .hist .st-s { color:var(--skip); } .hist .st-b { color:var(--broken); } .hist .st-u { color:var(--unknown); } .hist .st-n { color:#666; }
   header.run .range { font-size:12px; }
   .spark a.sp-lnk:hover i { outline:1px solid #6cc8ff; outline-offset:1px; }
   .diff { margin:.4em 0 .8em; }
@@ -1015,7 +1119,7 @@ STYLE = <<~CSS
   ul.sum { list-style:none; margin:.2em 0; padding-left:1.3em; }
   ul.sum > li { border-left:1px solid #2f2f2f; padding-left:.5em; }
   .detail { margin-left:4.4em; white-space:pre-wrap; }
-  .err-line { color:#ff9b9b; }
+  .err-line { color:var(--fail); }
   .warn-line { color:#e6c07b; }
   details.fl { margin:.3em 0; }
   details.fl > summary { cursor:pointer; }
@@ -1023,6 +1127,19 @@ STYLE = <<~CSS
   table.fl { margin:.3em 0 .8em 1.4em; }
   table.fl tr:hover td { background:#242424; }
   .mtools { margin:.4em 0 .6em; }
+  .ftools { display:flex; flex-wrap:wrap; align-items:center; gap:.5em; margin:.5em 0 .2em; }
+  .fchip { display:inline-flex; align-items:center; gap:.45em; padding:.3em .7em; border:1px solid #3f3f3f; border-radius:4px; cursor:pointer; font-size:13px; user-select:none; }
+  .fchip[hidden] { display:none; }
+  .fchip input { margin:0; }
+  .fchip b { font-size:14px; }
+  .fchip .fu { color:#8a8a8a; }
+  .fchip:has(input:not(:checked)) { opacity:.45; }
+  .fchip.new { border-color:var(--fail-bg); } .fchip.new .fw, .fchip.new b { color:var(--fail); }
+  .fchip.flaky { border-color:var(--flaky-bg); } .fchip.flaky .fw, .fchip.flaky b { color:var(--flaky); }
+  .fchip.persistent { border-color:#555; } .fchip.persistent .fw, .fchip.persistent b { color:#c8c8c8; }
+  .fchip.broken { border-color:var(--broken-bg); } .fchip.broken .fw, .fchip.broken b { color:var(--broken); }
+  .fchip.unknown { border-color:var(--unknown-bg); } .fchip.unknown .fw, .fchip.unknown b { color:var(--unknown); }
+  .fchip.fail { border-color:var(--fail-bg); } .fchip.fail .fw, .fchip.fail b { color:var(--fail); }
   .mtools input[type=search] { background:#242424; color:#d6d6d6; border:1px solid #3f3f3f; border-radius:3px; padding:.15em .4em; font:inherit; }
   #matrix th.sys { text-align:center; padding:.2em .25em; font-size:11px; }
   #matrix thead th { position:sticky; top:0; background:#1b1b1b; z-index:2; }
@@ -1030,9 +1147,20 @@ STYLE = <<~CSS
   #matrix td.suite { color:#cfe0ff; font-weight:700; }
   #matrix tr.sh td { background:#202a36; cursor:pointer; border-top:2px solid #1b1b1b; }
   #matrix tr.sh:hover td { background:#26364a; }
-  #matrix tr.sh td.c-p { background:#1a3a24; } #matrix tr.sh td.c-f { background:#5e2020; } #matrix tr.sh td.c-s { background:#3a321a; }
+  #matrix tr.sh td.c-p { background:var(--pass-row); } #matrix tr.sh td.c-f { background:var(--fail-row); } #matrix tr.sh td.c-s { background:var(--skip-row); }
   #matrix tr.sh td.c-n { background:#202020; }
-  #matrix tr.sh td.c-w { background:#4a3a12; }
+  #matrix tr.sh td.c-w { background:var(--flaky-bg); }
+  #matrix tr.sh td.c-b { background:var(--broken-row); } #matrix tr.sh td.c-u { background:var(--unknown-row); }
+  #matrix tr.sh td.c-fb { background:linear-gradient(to right, var(--fail-row) 50%, var(--broken-row) 50%); }
+  #matrix tr.sh td.c-fu { background:linear-gradient(to right, var(--fail-row) 50%, var(--unknown-row) 50%); }
+  #matrix tr.sh td.c-bu { background:linear-gradient(to right, var(--broken-row) 50%, var(--unknown-row) 50%); }
+  #matrix tr.sh td.c-fbu { background:linear-gradient(to right, var(--fail-row) 33.3%, var(--broken-row) 33.3% 66.6%, var(--unknown-row) 66.6%); }
+  #matrix .nf { color:var(--fail); } #matrix .nb { color:var(--broken); } #matrix .nu { color:var(--unknown); }
+  #matrix tr.sh td.c-fb, #matrix tr.sh td.c-fu, #matrix tr.sh td.c-bu, #matrix tr.sh td.c-fbu { padding:0; }
+  #matrix tr.sh td.c-fb span, #matrix tr.sh td.c-fu span, #matrix tr.sh td.c-bu span { display:inline-block; width:50%; text-align:center; }
+  #matrix tr.sh td.c-fbu span { display:inline-block; width:33.3%; text-align:center; }
+  #matrix tr.tot th.c-p { color:var(--pass); }
+  #matrix tr.tot th.c-b, #matrix tr.tot th.c-u, #matrix tr.tot th.c-fb, #matrix tr.tot th.c-fu, #matrix tr.tot th.c-bu, #matrix tr.tot th.c-fbu { color:#c8c8c8; }
   #matrix td.c .cb { display:flex; margin:1px 0 0; gap:1px; justify-content:center; }
   #matrix td.c .cb i { flex:0 1 5px; min-width:1px; height:5px; }
   #totals div.cur { font-weight:700; }
@@ -1044,12 +1172,14 @@ STYLE = <<~CSS
   #matrix tbody tr:hover td { background:#242424; }
   #matrix td.c { padding:1px; border:1px solid #1b1b1b; text-align:center; min-width:3.6em; }
   #matrix td.c a { display:block; color:inherit; padding:0 .2em; font-weight:700; }
-  #matrix td.c-p { background:#1f4d2b; color:#9be7a6; }
-  #matrix td.c-f { background:#7a2626; color:#ffd0d0; }
-  #matrix td.c-s { background:#4a3f1f; color:#ffd98a; }
+  #matrix td.c-p { background:var(--pass-bg); color:var(--pass); }
+  #matrix td.c-f { background:var(--fail-bg); color:var(--fail); }
+  #matrix td.c-s { background:var(--skip-bg); color:var(--skip); }
+  #matrix td.c-b { background:var(--broken-bg); color:var(--broken); }
+  #matrix td.c-u { background:var(--unknown-bg); color:var(--unknown); }
   #matrix td.c-n { background:#222; }
-  b.mn { color:#fff; background:#c0504d; border-radius:2px; font-size:9px; padding:0 2px; margin-left:2px; }
-  b.mf { color:#e6c07b; margin-left:2px; }
+  b.mn { color:#fff; background:var(--fail); border-radius:2px; font-size:9px; padding:0 2px; margin-left:2px; }
+  b.mf { color:var(--flaky); margin-left:2px; }
   .mtools b.mn, .mtools b.mf { font-size:11px; }
   section.log { margin-top:1em; border-top:2px solid #3a3a3a; padding-top:.6em; }
   .ln { display:flex; align-items:flex-start; }
@@ -1060,37 +1190,39 @@ STYLE = <<~CSS
   .blk:target, .blk.tgt { border-left:3px solid #b9b34a; background:rgba(185,179,74,.07); margin-left:-3px; scroll-margin-top:5em; }
   .t-info .tag { background:#1f4d2b; color:#cdeccd; }
   .t-warn .tag { background:#5a4a1f; color:#ffd98a; }
-  .t-err .tag, .t-fatal .tag { background:#5a1f1f; color:#ff9b9b; }
+  .t-err .tag, .t-fatal .tag { background:var(--fail-bg); color:var(--fail); }
   .t-fatal .tag { font-weight:700; }
   .t-dbg .tag { color:#8fd18f; }
   .t-noice .tag { color:#888; }
   .io-out .tag { color:#7fc77f; }
-  .io-err .tag, .bg-err .tag { color:#ff9b9b; }
+  .io-err .tag, .bg-err .tag { color:var(--fail); }
   .io-in .tag { color:#8a8a8a; }
   .io-con .tag { color:#5fc9c9; }
   .io-bg .tag { color:#c98ac9; }
-  .res-ok .tag { color:#9be7a6; }
-  .res-fail .tag { background:#5a1f1f; color:#ff9b9b; }
+  .res-ok .tag { color:var(--pass); }
+  .res-fail .tag { background:var(--fail-bg); color:var(--fail); }
   .res-warn .tag { background:#5a4a1f; color:#ffd98a; }
-  .ast-ok .tag { background:#1f4d2b; color:#9be7a6; }
-  .ast-fail .tag { background:#5a1f1f; color:#ff9b9b; }
+  .ast-ok .tag { background:var(--pass-bg); color:var(--pass); }
+  .ast-fail .tag { background:var(--fail-bg); color:var(--fail); }
   .tag-tst .tag { background:#22406a; color:#cfe0ff; }
   .tag-tc .tag { background:#2456a8; color:#fff; }
-  .tc-ok .tag { background:#1f4d2b; color:#9be7a6; }
-  .tc-fail .tag { background:#5a1f1f; color:#ff9b9b; }
+  .tc-ok .tag { background:var(--pass-bg); color:var(--pass); }
+  .tc-fail .tag { background:var(--fail-bg); color:var(--fail); }
+  .tc-broken .tag { background:var(--broken-bg); color:var(--broken); }
+  .tst-unknown .tag { background:var(--unknown-bg); color:var(--unknown); }
   .tag-cap .tag { background:#4a2a55; color:#e9c7f2; }
   .tag-run .tag { background:#1d4a52; color:#bfe9f0; }
-  .tst-fail .tag { background:#5a1f1f; color:#ff9b9b; }
-  .tst-skip .tag { background:#5a4a1f; color:#ffd98a; }
+  .tst-fail .tag { background:var(--fail-bg); color:var(--fail); }
+  .tst-skip .tag { background:var(--skip-bg); color:var(--skip); }
   details.run { margin:0; }
   details.run > summary { list-style:none; cursor:pointer; }
   details.run > summary::-webkit-details-marker { display:none; }
   details.run > summary .cmd { color:#bfe9f0; }
   details.run > summary:hover .cmd { text-decoration:underline; }
   details.run.run-fail > summary .cmd { color:#ffb3b3; }
-  details.run.run-fail > summary .tag { background:#5a1f1f; color:#ff9b9b; }
-  details.run .exit.ok { color:#9be7a6; margin-right:.6em; }
-  details.run .exit.bad { color:#ff9b9b; margin-right:.6em; font-weight:700; }
+  details.run.run-fail > summary .tag { background:var(--fail-bg); color:var(--fail); }
+  details.run .exit.ok { color:var(--pass); margin-right:.6em; }
+  details.run .exit.bad { color:var(--fail); margin-right:.6em; font-weight:700; }
   details.run .exit.warn { color:#ffd98a; margin-right:.6em; }
 CSS
 
@@ -1162,7 +1294,7 @@ APP_JS = <<~'JS'
     // Same verdict as fail_class in xml2html.rb, over runs().
     function failClass(s, n) {
       if (n.none) return ["fail", "FAIL"];
-      var h = runs(s, n);
+      var h = runs(s, n).map(function (x) { return x[1] === "b" || x[1] === "u" ? [x[0], "f", x[2]] : x; });
       if (!h.length) return ["new", "first run"];
       var st = 0;
       while (st < h.length && h[h.length - 1 - st][1] === "f") st++;
@@ -1182,15 +1314,18 @@ APP_JS = <<~'JS'
       runs(s, n).forEach(function (x) { p = p || x[1] === "p"; f = f || x[1] === "f"; });
       return p && f;
     }
-    // Verdict of one test: kind is new / flaky / persistent for a failure, fixed or flakyp for a pass.
+    // Verdict of one test: new / flaky / persistent for a failure, broken for a cut-off test, unknown for a crashed one,
+    // fixed or flakyp for a pass.
     function verdict(s, c, n) {
+      if (c === "b") return { k: "broken", t: "BROKEN" };
+      if (c === "u") return { k: "unknown", t: "UNKNOWN" };
       if (c === "f") { var fc = failClass(s, n); return { k: fc[0], t: fc[1] }; }
       if (c === "p" && prev(s, n) === "f") return { k: "fixed", t: "FIXED", fl: mixed(s, c, n) };
       return { k: mixed(s, c, n) ? "flakyp" : null };
     }
     function tags(v) {
       var o = "";
-      if (v.k === "new" || v.k === "flaky" || v.k === "persistent" || v.k === "fail") o += ' <span class="tr ' + v.k + '">' + v.t + "</span>";
+      if (v.k === "new" || v.k === "flaky" || v.k === "persistent" || v.k === "fail" || v.k === "broken" || v.k === "unknown") o += ' <span class="tr ' + v.k + '">' + v.t + "</span>";
       if (v.k === "fixed") o += ' <span class="tr fixed">FIXED</span>';
       if (v.k === "flakyp" || v.fl) o += ' <span class="tr flaky">flaky</span>';
       return o;
@@ -1206,7 +1341,7 @@ APP_JS = <<~'JS'
       return a <= b ? { a: a, b: b } : { a: b, b: a };
     }
     var groups = Array.prototype.slice.call(document.querySelectorAll("details.fg"));
-    var WORD = { p: "pass", f: "FAIL", s: "skip", "-": "not run" };
+    var WORD = { p: "pass", f: "FAIL", s: "skip", b: "BROKEN", u: "UNKNOWN", "-": "not run" };
     function fmt(t) {
       var d = new Date(t * 1000);
       function z(x) { return (x < 10 ? "0" : "") + x; }
@@ -1216,24 +1351,32 @@ APP_JS = <<~'JS'
     // Run history of one test, newest first, with a one-line summary of when it last passed and started failing.
     function histHtml(det) {
       var t = det.querySelector(".trs"), s = t.dataset.s, c = t.dataset.c, cur = (window.XH || {}).cur || {};
-      var rows = [], i, lastPass = null, ran = 0, nf = 0;
+      var rows = [], i, lastPass = null, ran = 0, nf = 0, nb = 0, nu = 0;
       for (i = 0; i < H.length; i++) {
-        if (s[i] !== "-") { ran++; if (s[i] === "f") nf++; }
+        if (s[i] !== "-") { ran++; if (s[i] === "f") nf++; if (s[i] === "b") nb++; if (s[i] === "u") nu++; }
         if (s[i] === "p") lastPass = H[i];
       }
       if (c === "f") nf++;
+      if (c === "b") nb++;
+      if (c === "u") nu++;
       var streak = c === "f" ? 1 : 0;
       for (i = H.length - 1; c === "f" && i >= 0; i--) { if (s[i] === "-") continue; if (s[i] !== "f") break; streak++; }
-      var sum = "failed " + nf + " of the " + (ran + 1) + " runs it ran in (last " + (H.length + 1) + " runs). ";
+      var sum = c === "b" ? "Cut off before it finished in this run (suite timeout or killed). " :
+        c === "u" ? "The test script crashed in this run (exception). " : "";
+      sum += "failed " + nf + (nb ? ", broken " + nb : "") + (nu ? ", unknown " + nu : "") + " of the " + (ran + 1) + " runs it ran in (last " + (H.length + 1) + " runs). ";
       sum += lastPass ? "Last pass: " + fmt(lastPass.t) + ". " : "No pass in the history. ";
       if (streak > 1) sum += "Failing " + streak + " runs in a row.";
+      return '<div class="note">' + sum + "</div>" + histRows(det, s, c, cur);
+    }
+    function histRows(det, s, c, cur) {
+      var rows = [];
       rows.push('<tr class="cur"><td>' + fmt(cur.t) + ' (this run)</td><td class="st-' + c + '">' + WORD[c] + "</td><td></td></tr>");
-      for (i = H.length - 1; i >= 0; i--) {
+      for (var i = H.length - 1; i >= 0; i--) {
         var b = det.querySelector('summary .spark i[data-i="' + i + '"]'), a = b && b.parentNode.classList.contains("sp-lnk") ? b.parentNode : null;
         rows.push('<tr data-i="' + i + '"><td>' + fmt(H[i].t) + '</td><td class="st-' + (s[i] === "-" ? "n" : s[i]) + '">' +
           WORD[s[i]] + "</td><td>" + (a ? '<a href="' + a.getAttribute("href") + '">log</a>' : "") + "</td></tr>");
       }
-      return '<div class="note">' + sum + "</div><table><tbody>" + rows.join("") + "</tbody></table>";
+      return "<table><tbody>" + rows.join("") + "</tbody></table>";
     }
     document.addEventListener("toggle", function (ev) {
       var d = ev.target;
@@ -1251,12 +1394,14 @@ APP_JS = <<~'JS'
         Array.prototype.forEach.call(h.querySelectorAll("tr[data-i]"), function (tr) { tr.classList.toggle("out", !keep[tr.dataset.i]); });
       });
     }
+    // Scripts per status, the same split as the Allure report: total, passed, failed, broken, skipped, unknown.
     function scriptLine(t, label, cur) {
-      var ran = t.n - t.s, pct = ran ? Math.floor((ran - t.f) * 1000 / ran) / 10 : 100;
+      var ran = t.n - t.s, pct = ran ? Math.floor((ran - t.f - t.b - t.u) * 1000 / ran) / 10 : 100;
       if (!t.n) return '<div><span class="tl">' + label + '</span><span class="note">not run on the selected DUTs</span></div>';
       function cell(v, cls, word) { return '<span class="tc ' + (v ? cls : "z") + '"><b>' + v + "</b> " + word + "</span>"; }
       return '<div class="' + (cur ? "cur" : "") + '"><span class="tl">' + label + "</span>" +
-        cell(t.n, "", "total") + cell(ran - t.f, "c-pass", "passed") + cell(t.f, "c-fail", "failed") + cell(t.s, "c-skip", "skipped") +
+        cell(t.n, "", "scripts") + cell(ran - t.f - t.b - t.u, "c-pass", "passed") + cell(t.f, "c-fail", "failed") +
+        cell(t.b, "c-broken", "broken") + cell(t.s, "c-skip", "skipped") + cell(t.u, "c-unknown", "unknown") +
         '<span class="tc ' + (pct === 100 ? "c-pass" : pct >= 90 ? "c-skip" : "c-fail") + '"><b>' + pct.toFixed(1) + "%</b> coverage</span></div>";
     }
     function picked(box) {
@@ -1282,12 +1427,17 @@ APP_JS = <<~'JS'
       });
       each(".trs", function (t) { t.innerHTML = tags(verdict(t.dataset.s, t.dataset.c, n)); });
 
-      var scnt = { "new": 0, flaky: 0, persistent: 0, fail: 0 }, want = { fail: true };
-      each("input.fk", function (c) { want[c.value] = c.checked; c.parentNode.hidden = !!n.none; });
+      // With "this run only" there is no history, so new / flaky / persistent are one "failed" filter.
+      var scnt = { "new": 0, flaky: 0, persistent: 0, fail: 0, broken: 0, unknown: 0 }, want = {};
+      each("input.fk", function (c) {
+        want[c.value] = c.checked;
+        c.parentNode.hidden = c.value === "fail" ? !n.none : c.value !== "broken" && c.value !== "unknown" && !!n.none;
+      });
       groups.forEach(function (g) {
-        var gc = { "new": 0, flaky: 0, persistent: 0, fail: 0 }, shown = 0, ok = match(g);
+        var gc = { "new": 0, flaky: 0, persistent: 0, fail: 0, broken: 0, unknown: 0 }, shown = 0, ok = match(g);
         Array.prototype.forEach.call(g.querySelectorAll("details.ft"), function (t) {
-          var k = failClass(t.querySelector(".trs").dataset.s, n)[0];
+          var tr = t.querySelector(".trs");
+          var k = tr.dataset.c === "b" ? "broken" : tr.dataset.c === "u" ? "unknown" : failClass(tr.dataset.s, n)[0];
           gc[k]++;
           t.hidden = !want[k];
           if (want[k]) shown++;
@@ -1296,14 +1446,18 @@ APP_JS = <<~'JS'
         g.hidden = !ok || !shown;
         g._new = want["new"] ? gc["new"] : 0;
         g._n = shown;
-        var o = "<b>" + (gc["new"] + gc.flaky + gc.persistent + gc.fail) + " failing</b>";
+        // "N failing" in red, "M broken" in purple, "K unknown" in grey, then the kinds in the filter order: new, flaky, persistent.
+        var nf = gc["new"] + gc.flaky + gc.persistent + gc.fail, o = "";
+        if (nf) o += '<b class="c-fail">' + nf + " failing</b>";
+        if (gc.broken) o += (o ? " " : "") + '<b class="c-broken">' + gc.broken + " broken</b>";
+        if (gc.unknown) o += (o ? " " : "") + '<b class="c-unknown">' + gc.unknown + " unknown</b>";
         ["new", "flaky", "persistent"].forEach(function (k) { if (gc[k]) o += ' <span class="tr ' + k + '">' + gc[k] + " " + k + "</span>"; });
         g.querySelector(".gc").innerHTML = o;
       });
       groups.slice().sort(function (a, b) { return (b._new - a._new) || (b._n - a._n) || (a.dataset.o - b.dataset.o); })
         .forEach(function (g) { $("fails").appendChild(g); });
       for (var k in scnt) {
-        if ($("s-" + k)) { $("s-" + k).textContent = scnt[k]; $("sw-" + k).textContent = scnt[k] === 1 ? "test" : "tests"; }
+        if ($("s-" + k)) { $("s-" + k).textContent = scnt[k]; $("sw-" + k).textContent = scnt[k] === 1 ? "script" : "scripts"; }
       }
       dim();
 
@@ -1311,7 +1465,7 @@ APP_JS = <<~'JS'
       if (!m) return;
       var show = [];
       each("#matrix thead tr:first-child th", function (th, j) { show[j] = !th.dataset.dut || match(th); });
-      var tot = { n: 0, f: 0, s: 0 }, stot = { nw: 0, fx: 0, fl: 0 };
+      var tot = { n: 0, f: 0, s: 0, b: 0, u: 0 }, stot = { nw: 0, fx: 0, fl: 0, bk: 0, uk: 0 };
       var q = mf.value.toLowerCase();
       each("#matrix tr", function (tr) {
         var anyFail = false;
@@ -1326,18 +1480,18 @@ APP_JS = <<~'JS'
             if (v.k === "fixed") fx = true;
             if (v.k === "flaky" || v.k === "flakyp" || v.fl) fl = true;
           });
-          if (nw) stot.nw++; if (ff) stot.fl++; if (fx) stot.fx++;
+          if (nw) stot.nw++; if (ff) stot.fl++; if (fx) stot.fx++; if (td.classList.contains("c-b")) stot.bk++; if (td.classList.contains("c-u")) stot.uk++;
           td.querySelector(".mk").innerHTML = (nw ? '<b class="mn">N</b>' : "") + (fl ? '<b class="mf">~</b>' : "");
           var isFail = td.classList.contains("c-f"), h = td.dataset.h || "";
-          tot.n++; if (isFail) tot.f++; if (td.classList.contains("c-s")) tot.s++;
+          tot.n++; if (isFail) tot.f++; if (td.classList.contains("c-s")) tot.s++; if (td.classList.contains("c-b")) tot.b++; if (td.classList.contains("c-u")) tot.u++;
           // The cell's bars: the file in each selected run, then this run; a row "has failures" if any of them failed.
           var bars = "";
           for (var k = n.a; rfrom && k <= n.b; k++) {
             bars += '<i class="sp-' + (h[k] === "-" || !h[k] ? "n" : h[k]) + '" title="' + fmt(H[k].t) + ": " + WORD[h[k] || "-"] + '"></i>';
-            if (h[k] === "f") anyFail = true;
+            if (h[k] === "f" || h[k] === "b" || h[k] === "u") anyFail = true;
           }
           td.querySelector(".cb").innerHTML = bars;
-          anyFail = anyFail || isFail;
+          anyFail = anyFail || isFail || td.classList.contains("c-b") || td.classList.contains("c-u");
         });
         if (tr.dataset.k !== undefined) {
           tr.hidden = (q && tr.dataset.k.indexOf(q) < 0) || (mo.checked && !anyFail);
@@ -1351,20 +1505,25 @@ APP_JS = <<~'JS'
         Array.prototype.forEach.call(sh.cells, function (td, j) {
           td.hidden = !show[j];
           if (!td.classList.contains("sc")) return;
-          var nowF = 0, ranN = 0, runF = {};
+          var nowF = 0, nowB = 0, nowU = 0, ranN = 0, runF = {};
           Array.prototype.forEach.call(rows, function (r) {
             var c = r.cells[j];
             if (!c || c.dataset.x === undefined) return;
             ranN++;
             if (c.classList.contains("c-f")) nowF++;
+            if (c.classList.contains("c-b")) nowB++;
+            if (c.classList.contains("c-u")) nowU++;
             var h = c.dataset.h || "";
-            for (var k = n.a; rfrom && k <= n.b; k++) if (h[k] === "f") runF[k] = true;
+            for (var k = n.a; rfrom && k <= n.b; k++) if (h[k] === "f" || h[k] === "b" || h[k] === "u") runF[k] = true;
           });
           var nr = Object.keys(runF).length, sel = rfrom ? n.b - n.a + 1 : 0;
-          td.innerHTML = nowF ? String(nowF) : "";
-          td.className = "c sc " + (!ranN ? "c-n" : nowF ? "c-f" : nr ? "c-w" : "c-p");
-          td.title = !ranN ? "" : nowF + " of " + ranN + " scripts failed in this run" +
-            (sel ? "; a script failed in " + nr + " of the " + sel + " selected earlier runs" : "");
+          // Same split as fb_cell in xml2html.rb: red failed, purple broken, grey unknown, one part each.
+          var parts = [[nowF, "nf", "f"], [nowB, "nb", "b"], [nowU, "nu", "u"]].filter(function (x) { return x[0]; });
+          td.innerHTML = parts.map(function (x) { return '<span class="' + x[1] + '">' + x[0] + "</span>"; }).join("");
+          td.className = "c sc " + (!ranN ? "c-n" : parts.length ? "c-" + parts.map(function (x) { return x[2]; }).join("") : nr ? "c-w" : "c-p");
+          var fw = [nowF ? nowF + " failed" : "", nowB ? nowB + " broken" : "", nowU ? nowU + " unknown" : ""].filter(Boolean).join(", ");
+          td.title = !ranN ? "" : (fw || "none failed, broken or unknown") + " of " + ranN + " scripts in this run" +
+            (sel ? "; a script failed, was broken or unknown in " + nr + " of the " + sel + " selected earlier runs" : "");
         });
       });
       // A suite with no file left after filtering is hidden; a text filter opens the suites it matches.
@@ -1375,18 +1534,18 @@ APP_JS = <<~'JS'
       });
       // Script totals: this run, then each selected run newest first; all for the selected DUTs and branches.
       function runTot(i) {
-        var t = { n: 0, f: 0, s: 0 };
+        var t = { n: 0, f: 0, s: 0, b: 0, u: 0 };
         for (var col in H[i].c) {
           var sl = col.indexOf("/");
           if (!match({ dataset: { dut: col.slice(0, sl), br: col.slice(sl + 1) } })) continue;
-          t.n += H[i].c[col][0]; t.f += H[i].c[col][1]; t.s += H[i].c[col][2];
+          t.n += H[i].c[col][0]; t.f += H[i].c[col][1]; t.s += H[i].c[col][2]; t.b += H[i].c[col][3] || 0; t.u += H[i].c[col][4] || 0;
         }
         return t;
       }
       var tl = scriptLine(tot, fmt(((window.XH || {}).cur || {}).t) + " (this run)", true);
       for (i = n.b; rfrom && i >= n.a; i--) tl += scriptLine(runTot(i), fmt(H[i].t));
       $("totals").innerHTML = tl;
-      if ($("ds-new")) { $("ds-new").textContent = stot.nw; $("ds-fixed").textContent = stot.fx; $("ds-flaky").textContent = stot.fl; }
+      if ($("ds-new")) { $("ds-new").textContent = stot.nw; $("ds-fixed").textContent = stot.fx; $("ds-flaky").textContent = stot.fl; $("ds-broken").textContent = stot.bk; $("ds-unknown").textContent = stot.uk; }
     }
 
     // Start and end, as offsets from the newest run, are remembered across pages and runs.
@@ -1467,14 +1626,16 @@ APP_JS = <<~'JS'
   })();
 JS
 
-# Per column ("<dut>/<branch>") of one history record: [scripts, failed, skipped].
+# Per column ("<dut>/<branch>") of one history record: [scripts, failed, skipped, broken, unknown].
 def col_totals(rec)
-    out = Hash.new { |h, k| h[k] = [0, 0, 0] }
+    out = Hash.new { |h, k| h[k] = [0, 0, 0, 0, 0] }
     (rec["fs"] || {}).each do |fk, fst|
         t = out[fk.split("::", 2)[0]]
         t[0] += 1
         t[1] += 1 if fst == "f"
         t[2] += 1 if fst == "s"
+        t[3] += 1 if fst == "b"
+        t[4] += 1 if fst == "u"
     end
     out
 end
