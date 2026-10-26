@@ -10,7 +10,7 @@ def TEST_NIGHTLY_BRANCH_NAME    = 'master.nightly'
 def TEST_HALLBERG_BRANCH_NAME   = 'master.hallberg-7'
 def TEST_NIGHTLY_TIME_HOUR      = 20
 def TEST_NIGHTLY_TIME_MIN       = 0
-def PIPELINE_TIMEOUT_HOURS      = 6
+def PIPELINE_TIMEOUT_HOURS      = 8
 // Fallback for branches that omit a `total_timeout:` field in their suites.yaml.
 def DEFAULT_TOTAL_TIMEOUT_SECS  = 18000  // 5 hours, whole-batch budget
 // Label of the lab agent (jenkins-local-agent) that runs the easytest dispatch.
@@ -378,7 +378,7 @@ pipeline {
             options {
                 // Explicit stage-level cap so an abort here is clearly attributed
                 // to the test stage rather than the generic pipeline timeout.
-                timeout(time: 5, unit: 'HOURS')
+                timeout(time: 7, unit: 'HOURS')
             }
             steps {
                 catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {

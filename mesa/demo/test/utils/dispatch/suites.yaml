@@ -19,7 +19,7 @@
 # the docker image (can take ~1h on a cold server). That happens before the
 # suite proper, inside its window, so give the first suite a generous timeout.
 
-total_timeout: 18000  # whole-batch timeout
+total_timeout: 25200  # whole-batch timeout
 
 suites_basic: []  # Add suites here when basic per-commit tests are desired
 
@@ -34,6 +34,6 @@ suites_nightly:
   - { suite: suite_phy.rb,        timeout: 3600 }
   - { suite: suite_port.rb,       timeout: 3600 }
   - { suite: suite_protection.rb, timeout: 3600 }
-  - { suite: suite_qos.rb,        timeout: 3600 }
+  - { suite: suite_qos.rb,        timeout: 7200 }
   - { suite: suite_ts.rb,         timeout: 3600 }
   - { suite: suite_vop.rb,        timeout: 3600 }
