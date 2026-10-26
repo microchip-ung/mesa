@@ -1899,6 +1899,73 @@ static const vtss_symreg_reggrp_t reggrps_within_DEVCPU_QS[] = {
     {"INJ"                                  , 0x00000009, 0x00000001, 0x0000000a, regs_within_DEVCPU_QS_INJ},
     {NULL, 0, 0, 0, NULL}
 };
+static const vtss_symreg_reg_t regs_within_DEVGMII_DEV_CFG_STATUS[] = {
+    //reg name                              , addr      , repl_cnt  , repl_width
+    {"DEV_RST_CTRL"                         , 0x00000000, 0x00000001, 0x00000001},
+    {"DEV_STICKY"                           , 0x00000001, 0x00000001, 0x00000001},
+    {"DEV_DBG_CFG"                          , 0x00000002, 0x00000001, 0x00000001},
+    {"DEV_PORT_PROTECT"                     , 0x00000003, 0x00000001, 0x00000001},
+    {"DEV_LB_CFG"                           , 0x00000004, 0x00000001, 0x00000001},
+    {"EEE_CFG"                              , 0x00000005, 0x00000001, 0x00000001},
+    {NULL, 0, 0, 0}
+};
+static const vtss_symreg_reg_t regs_within_DEVGMII_BUSPARITY[] = {
+    //reg name                              , addr      , repl_cnt  , repl_width
+    {"BUSPAR"                               , 0x00000000, 0x00000001, 0x00000001},
+    {NULL, 0, 0, 0}
+};
+static const vtss_symreg_reg_t regs_within_DEVGMII_MAC_CFG_STATUS[] = {
+    //reg name                              , addr      , repl_cnt  , repl_width
+    {"MAC_ENA_CFG"                          , 0x00000000, 0x00000001, 0x00000001},
+    {"MAC_MODE_CFG"                         , 0x00000001, 0x00000001, 0x00000001},
+    {"MAC_MAXLEN_CFG"                       , 0x00000002, 0x00000001, 0x00000001},
+    {"MAC_TAGS_CFG"                         , 0x00000003, 0x00000001, 0x00000001},
+    {"MAC_TAGS_CFG2"                        , 0x00000004, 0x00000001, 0x00000001},
+    {"MAC_ADV_CHK_CFG"                      , 0x00000005, 0x00000001, 0x00000001},
+    {"MAC_IFG_CFG"                          , 0x00000006, 0x00000001, 0x00000001},
+    {"MAC_HDX_CFG"                          , 0x00000007, 0x00000001, 0x00000001},
+    {"MAC_STICKY"                           , 0x00000008, 0x00000001, 0x00000001},
+    {NULL, 0, 0, 0}
+};
+static const vtss_symreg_reg_t regs_within_DEVGMII_PTP_CFG_STATUS[] = {
+    //reg name                              , addr      , repl_cnt  , repl_width
+    {"PTP_CFG"                              , 0x00000000, 0x00000001, 0x00000001},
+    {"PTP_RXDLY_CFG"                        , 0x00000001, 0x00000001, 0x00000001},
+    {"PTP_TXDLY_CFG"                        , 0x00000002, 0x00000001, 0x00000001},
+    {"PTP_EVENTS"                           , 0x00000003, 0x00000001, 0x00000001},
+    {"DEV_TX_CFG"                           , 0x00000004, 0x00000001, 0x00000001},
+    {"DEV_PFRAME_CFG"                       , 0x00000005, 0x00000001, 0x00000001},
+    {NULL, 0, 0, 0}
+};
+static const vtss_symreg_reg_t regs_within_DEVGMII_PHASE_DETECTOR_CTRL[] = {
+    //reg name                              , addr      , repl_cnt  , repl_width
+    {"PHAD_CTRL"                            , 0x00000000, 0x00000001, 0x00000001},
+    {"PHAD_CYC_STAT"                        , 0x00000001, 0x00000001, 0x00000001},
+    {"PHAD_ERR_STAT"                        , 0x00000002, 0x00000001, 0x00000001},
+    {NULL, 0, 0, 0}
+};
+static const vtss_symreg_reg_t regs_within_DEVGMII_MM_CONFIG[] = {
+    //reg name                              , addr      , repl_cnt  , repl_width
+    {"ENABLE_CONFIG"                        , 0x00000000, 0x00000001, 0x00000001},
+    {"VERIF_CONFIG"                         , 0x00000001, 0x00000001, 0x00000001},
+    {NULL, 0, 0, 0}
+};
+static const vtss_symreg_reg_t regs_within_DEVGMII_MM_STATISTICS[] = {
+    //reg name                              , addr      , repl_cnt  , repl_width
+    {"MM_STATUS"                            , 0x00000000, 0x00000001, 0x00000001},
+    {NULL, 0, 0, 0}
+};
+static const vtss_symreg_reggrp_t reggrps_within_DEVGMII[] = {
+    //reggrp name                           , base_addr , repl_cnt  , repl_width, reg list
+    {"DEV_CFG_STATUS"                       , 0x00000000, 0x00000001, 0x00000006, regs_within_DEVGMII_DEV_CFG_STATUS},
+    {"BUSPARITY"                            , 0x00000006, 0x00000001, 0x00000001, regs_within_DEVGMII_BUSPARITY},
+    {"MAC_CFG_STATUS"                       , 0x00000007, 0x00000001, 0x00000009, regs_within_DEVGMII_MAC_CFG_STATUS},
+    {"PTP_CFG_STATUS"                       , 0x00000010, 0x00000001, 0x00000006, regs_within_DEVGMII_PTP_CFG_STATUS},
+    {"PHASE_DETECTOR_CTRL"                  , 0x00000016, 0x00000002, 0x00000003, regs_within_DEVGMII_PHASE_DETECTOR_CTRL},
+    {"MM_CONFIG"                            , 0x0000001c, 0x00000001, 0x00000002, regs_within_DEVGMII_MM_CONFIG},
+    {"MM_STATISTICS"                        , 0x0000001e, 0x00000001, 0x00000001, regs_within_DEVGMII_MM_STATISTICS},
+    {NULL, 0, 0, 0, NULL}
+};
 static const vtss_symreg_reg_t regs_within_DSM_RAM_CTRL[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"RAM_INIT"                             , 0x00000000, 0x00000001, 0x00000001},
@@ -7478,6 +7545,34 @@ static const vtss_symreg_reggrp_t reggrps_within_OTP[] = {
     {"OTP_REGS"                             , 0x00000000, 0x00000001, 0x00000031, regs_within_OTP_OTP_REGS},
     {NULL, 0, 0, 0, NULL}
 };
+static const vtss_symreg_reg_t regs_within_PIO4_PIO4_NPIO4[] = {
+    //reg name                              , addr      , repl_cnt  , repl_width
+    {"N_PIO_MSKR"                           , 0x00000000, 0x00000001, 0x00000010},
+    {"N_PIO_CFGR"                           , 0x00000001, 0x00000001, 0x00000010},
+    {"N_PIO_PDSR"                           , 0x00000002, 0x00000001, 0x00000010},
+    {"N_PIO_LOCKSR"                         , 0x00000003, 0x00000001, 0x00000010},
+    {"N_PIO_SODR"                           , 0x00000004, 0x00000001, 0x00000010},
+    {"N_PIO_CODR"                           , 0x00000005, 0x00000001, 0x00000010},
+    {"N_PIO_ODSR"                           , 0x00000006, 0x00000001, 0x00000010},
+    {"N_PIO_IER"                            , 0x00000008, 0x00000001, 0x00000010},
+    {"N_PIO_IDR"                            , 0x00000009, 0x00000001, 0x00000010},
+    {"N_PIO_IMR"                            , 0x0000000a, 0x00000001, 0x00000010},
+    {"N_PIO_ISR"                            , 0x0000000b, 0x00000001, 0x00000010},
+    {"N_PIO_IOFR"                           , 0x0000000f, 0x00000001, 0x00000010},
+    {"N_PIO_DELAYR"                         , 0x00000100, 0x00000001, 0x00000001},
+    {"N_PIO_SCDR"                           , 0x00000140, 0x00000001, 0x00000001},
+    {"N_PIO_TPFR"                           , 0x00000174, 0x00000001, 0x00000001},
+    {"N_PIO_DLFR"                           , 0x00000175, 0x00000001, 0x00000001},
+    {"N_PIO_WPMR"                           , 0x00000178, 0x00000001, 0x00000001},
+    {"N_PIO_WPSR"                           , 0x00000179, 0x00000001, 0x00000001},
+    {"N_PIO_VERSION"                        , 0x0000017f, 0x00000001, 0x00000001},
+    {NULL, 0, 0, 0}
+};
+static const vtss_symreg_reggrp_t reggrps_within_PIO4_PIO4[] = {
+    //reggrp name                           , base_addr , repl_cnt  , repl_width, reg list
+    {"NPIO4"                                , 0x00000000, 0x00000001, 0x00000180, regs_within_PIO4_PIO4_NPIO4},
+    {NULL, 0, 0, 0, NULL}
+};
 static const vtss_symreg_reg_t regs_within_PKE_PKE_REGS[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"PK_POINTERREG"                        , 0x00000000, 0x00000001, 0x00000001},
@@ -8109,16 +8204,16 @@ static const vtss_symreg_target_t vtss_symreg_targets[] = {
     {"DEVCPU_ORG2"        ,   -1, 0x00000600, VTSS_IO_OFFSET1(0x01800000), reggrps_within_DEVCPU_ORG},
     {"PTP"                ,   -1, 0x00000404, VTSS_IO_OFFSET1(0x01010000), reggrps_within_PTP},
     {"DEVCPU_QS"          ,   -1, 0x00000402, VTSS_IO_OFFSET1(0x01008000), reggrps_within_DEVCPU_QS},
-    {"DEVGMII"            ,    0, 0x0000044c, VTSS_IO_OFFSET1(0x01130000), reggrps_within_DEV1G},
-    {"DEVGMII"            ,    1, 0x0000044e, VTSS_IO_OFFSET1(0x01138000), reggrps_within_DEV1G},
-    {"DEVGMII"            ,    2, 0x00000450, VTSS_IO_OFFSET1(0x01140000), reggrps_within_DEV1G},
-    {"DEVGMII"            ,    3, 0x00000452, VTSS_IO_OFFSET1(0x01148000), reggrps_within_DEV1G},
-    {"DEVGMII"            ,    4, 0x00000454, VTSS_IO_OFFSET1(0x01150000), reggrps_within_DEV1G},
-    {"DEVGMII"            ,    5, 0x00000456, VTSS_IO_OFFSET1(0x01158000), reggrps_within_DEV1G},
-    {"DEVGMII"            ,    6, 0x00000458, VTSS_IO_OFFSET1(0x01160000), reggrps_within_DEV1G},
-    {"DEVGMII"            ,    7, 0x0000045a, VTSS_IO_OFFSET1(0x01168000), reggrps_within_DEV1G},
-    {"DEVGMII"            ,    8, 0x0000045c, VTSS_IO_OFFSET1(0x01170000), reggrps_within_DEV1G},
-    {"DEVGMII"            ,    9, 0x0000045e, VTSS_IO_OFFSET1(0x01178000), reggrps_within_DEV1G},
+    {"DEVGMII"            ,    0, 0x0000044c, VTSS_IO_OFFSET1(0x01130000), reggrps_within_DEVGMII},
+    {"DEVGMII"            ,    1, 0x0000044e, VTSS_IO_OFFSET1(0x01138000), reggrps_within_DEVGMII},
+    {"DEVGMII"            ,    2, 0x00000450, VTSS_IO_OFFSET1(0x01140000), reggrps_within_DEVGMII},
+    {"DEVGMII"            ,    3, 0x00000452, VTSS_IO_OFFSET1(0x01148000), reggrps_within_DEVGMII},
+    {"DEVGMII"            ,    4, 0x00000454, VTSS_IO_OFFSET1(0x01150000), reggrps_within_DEVGMII},
+    {"DEVGMII"            ,    5, 0x00000456, VTSS_IO_OFFSET1(0x01158000), reggrps_within_DEVGMII},
+    {"DEVGMII"            ,    6, 0x00000458, VTSS_IO_OFFSET1(0x01160000), reggrps_within_DEVGMII},
+    {"DEVGMII"            ,    7, 0x0000045a, VTSS_IO_OFFSET1(0x01168000), reggrps_within_DEVGMII},
+    {"DEVGMII"            ,    8, 0x0000045c, VTSS_IO_OFFSET1(0x01170000), reggrps_within_DEVGMII},
+    {"DEVGMII"            ,    9, 0x0000045e, VTSS_IO_OFFSET1(0x01178000), reggrps_within_DEVGMII},
     {"DSM"                ,   -1, 0x00000462, VTSS_IO_OFFSET1(0x01188000), reggrps_within_DSM},
     {"EACL"               ,   -1, 0x0000041c, VTSS_IO_OFFSET1(0x01070000), reggrps_within_EACL},
     {"HALL_IP"            ,    0, 0x00000200, VTSS_IO_OFFSET1(0x00800000), reggrps_within_HALL_IP},
@@ -8186,7 +8281,7 @@ static const vtss_symreg_target_t vtss_symreg_targets[] = {
     {"HXDMAC"             ,   -1, 0x00000011, VTSS_IO_OFFSET2(0x00020000), reggrps_within_HXDMAC},
     {"MCU_MAILBOX"        ,   -1, 0x00000016, VTSS_IO_OFFSET2(0x00080000), reggrps_within_MCU_MAILBOX},
     {"OTP"                ,   -1, 0x0000001e, VTSS_IO_OFFSET2(0x000b0000), reggrps_within_OTP},
-    {"PIO4"               ,   -1, 0x0000000e, VTSS_IO_OFFSET2(0x00010000), reggrps_within_PIO4},
+    {"PIO4"               ,   -1, 0x0000000e, VTSS_IO_OFFSET2(0x00010000), reggrps_within_PIO4_PIO4},
     {"PIT64"              ,   -1, 0x00000013, VTSS_IO_OFFSET2(0x00024000), reggrps_within_PIT64B},
     {"PKE"                ,   -1, 0x00000001, VTSS_IO_OFFSET2(0x00060000), reggrps_within_PKE},
     {"HIRZERPMC"          ,   -1, 0x0000002a, VTSS_IO_OFFSET5(0x00000000), reggrps_within_HIRZERPMC},
@@ -8212,5 +8307,4 @@ vtss_rc vtss_symreg_data_get(const vtss_inst_t inst, vtss_symreg_data_t *const d
     return VTSS_RC_OK;
 }
 #endif /* VTSS_OPT_SYMREG */
-#endif /* VTSS_ARCH_LAN969X */
-
+#endif /* defined(VTSS_ARCH_LAN932X) && !defined(VTSS_OPT_FPGA) */

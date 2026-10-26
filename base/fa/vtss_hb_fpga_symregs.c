@@ -7048,6 +7048,34 @@ static const vtss_symreg_reggrp_t reggrps_within_CPU_SYSCNT_RO[] = {
     {"CXTSGEN_READ_REGISTERS"               , 0x00000000, 0x00000001, 0x00000400, regs_within_CPU_SYSCNT_RO_CXTSGEN_READ_REGISTERS},
     {NULL, 0, 0, 0, NULL}
 };
+static const vtss_symreg_reg_t regs_within_APP_PIO4_NPIO4[] = {
+    //reg name                              , addr      , repl_cnt  , repl_width
+    {"N_PIO_MSKR"                           , 0x00000000, 0x00000002, 0x00000010},
+    {"N_PIO_CFGR"                           , 0x00000001, 0x00000002, 0x00000010},
+    {"N_PIO_PDSR"                           , 0x00000002, 0x00000002, 0x00000010},
+    {"N_PIO_LOCKSR"                         , 0x00000003, 0x00000002, 0x00000010},
+    {"N_PIO_SODR"                           , 0x00000004, 0x00000002, 0x00000010},
+    {"N_PIO_CODR"                           , 0x00000005, 0x00000002, 0x00000010},
+    {"N_PIO_ODSR"                           , 0x00000006, 0x00000002, 0x00000010},
+    {"N_PIO_IER"                            , 0x00000008, 0x00000002, 0x00000010},
+    {"N_PIO_IDR"                            , 0x00000009, 0x00000002, 0x00000010},
+    {"N_PIO_IMR"                            , 0x0000000a, 0x00000002, 0x00000010},
+    {"N_PIO_ISR"                            , 0x0000000b, 0x00000002, 0x00000010},
+    {"N_PIO_IOFR"                           , 0x0000000f, 0x00000002, 0x00000010},
+    {"N_PIO_DELAYR"                         , 0x00000100, 0x00000001, 0x00000001},
+    {"N_PIO_SCDR"                           , 0x00000140, 0x00000001, 0x00000001},
+    {"N_PIO_TPFR"                           , 0x00000174, 0x00000001, 0x00000001},
+    {"N_PIO_DLFR"                           , 0x00000175, 0x00000001, 0x00000001},
+    {"N_PIO_WPMR"                           , 0x00000178, 0x00000001, 0x00000001},
+    {"N_PIO_WPSR"                           , 0x00000179, 0x00000001, 0x00000001},
+    {"N_PIO_VERSION"                        , 0x0000017f, 0x00000001, 0x00000001},
+    {NULL, 0, 0, 0}
+};
+static const vtss_symreg_reggrp_t reggrps_within_APP_PIO4[] = {
+    //reggrp name                           , base_addr , repl_cnt  , repl_width, reg list
+    {"NPIO4"                                , 0x00000000, 0x00000001, 0x00000180, regs_within_APP_PIO4_NPIO4},
+    {NULL, 0, 0, 0, NULL}
+};
 static const vtss_symreg_reg_t regs_within_FDMA_FDMA[] = {
     //reg name                              , addr      , repl_cnt  , repl_width
     {"FDMA_CH_ACTIVATE"                     , 0x00000000, 0x00000001, 0x00000001},
@@ -7458,7 +7486,7 @@ static const vtss_symreg_target_t vtss_symreg_targets[] = {
     {"APP_FLEXCOM"        ,    3, 0x00000006, VTSS_IO_OFFSET3(0x00001000), reggrps_within_FLEXCOM},
     {"APP_FLEXCOM"        ,    4, 0x00000007, VTSS_IO_OFFSET3(0x00002000), reggrps_within_FLEXCOM},
     {"APP_FLEXCOM"        ,    5, 0x00000009, VTSS_IO_OFFSET3(0x00003000), reggrps_within_FLEXCOM},
-    {"APP_PIO4"           ,   -1, 0x0000000f, VTSS_IO_OFFSET3(0x00005000), reggrps_within_PIO4},
+    {"APP_PIO4"           ,   -1, 0x0000000f, VTSS_IO_OFFSET3(0x00005000), reggrps_within_APP_PIO4},
     {"APP_PIT64"          ,   -1, 0x00000015, VTSS_IO_OFFSET3(0x00004000), reggrps_within_PIT64B},
     {"APP_WDT"            ,   -1, 0x00000026, VTSS_IO_OFFSET3(0x03000000), reggrps_within_DWDT},
     {"FDMA"               ,   -1, 0x0000001a, VTSS_IO_OFFSET3(0x00021000), reggrps_within_FDMA},
@@ -7476,5 +7504,4 @@ vtss_rc vtss_symreg_data_get(const vtss_inst_t inst, vtss_symreg_data_t *const d
     return VTSS_RC_OK;
 }
 #endif /* VTSS_OPT_SYMREG */
-#endif /* VTSS_ARCH_LAN969X */
-
+#endif /* defined(VTSS_ARCH_LAN932X) && defined(VTSS_OPT_FPGA) */
