@@ -312,6 +312,16 @@ def kr_aneg_r_fec(port0, port1, adv)
     kr_status_check(port0, port1)
 end
 
+# Inject a SYNC frame from the NPI port out of 'port_tx' and capture it on the NPI port after it is received on 'port_rx'.
+def sync_frame_loop(port_tx, port_rx, ptp_act, ptp_ts)
+    frameHdrTx = frame_create("00:02:03:04:05:06", "00:08:09:0a:0b:0c")
+    frametx = tx_ifh_create(port_tx, ptp_act, ptp_ts) + frameHdrTx.dup + sync_pdu_create()
+    framerx = rx_ifh_create(port_rx) + frameHdrTx.dup + sync_pdu_rx_create()
+    frame_cfg = { frame: frametx, port: $npi_port, framenpi: framerx, capture_size: 60, port0: nil, port1: nil, npi_port: $npi_port }
+    frame_tx(frame_cfg)
+    $ts.pc.get_pcap "#{$ts.links[$npi_port][:pc]}.pcap"
+end
+
 def nano_delay_measure(port0, port1)
     $nano_delay
 
@@ -332,16 +342,40 @@ def nano_delay_measure(port0, port1)
 
     t_i("transmit SYNC frame on NPI against loop port and receive again on NPI port")
     $ts.dut.run "mesa-cmd port statis clear"
-    frameHdrTx = frame_create("00:02:03:04:05:06", "00:08:09:0a:0b:0c")
-    frametx = tx_ifh_create(port0, "MESA_PACKET_PTP_ACTION_TWO_STEP", idx["ts_id"]<<16) + frameHdrTx.dup + sync_pdu_create()
-    framerx = rx_ifh_create(port1) + frameHdrTx.dup + sync_pdu_rx_create()
-    frame_cfg = { frame: frametx, port: $npi_port, framenpi: framerx, capture_size: 60, port0: nil, port1: nil, npi_port: $npi_port }
-    frame_tx(frame_cfg)
-    pkts = $ts.pc.get_pcap "#{$ts.links[$npi_port][:pc]}.pcap"
+    pkts = sync_frame_loop(port0, port1, "MESA_PACKET_PTP_ACTION_TWO_STEP", idx["ts_id"]<<16)
 
     if (pkts[1] == nil)
         t_e("get_pcap did not return any received frame")
-        $ts.dut.run "mesa-cmd port statis #{port1+1}"
+        # Dump TX and RX side state to show where the frame was lost
+        [port0, port1].each do |port|
+            $ts.dut.run("mesa-cmd port statis #{port+1}")
+            $ts.dut.try("mesa_port_status_get", port)
+            $ts.dut.try("mesa_port_kr_status_get", port)
+        end
+        $ts.dut.run_ignore("mesa-cmd Port KR status #{port0+1},#{port1+1} all")
+        dump = {}
+        ["kr", "serdes", "port"].each do |group|
+            dump[group] = $ts.dut.run_ignore("mesa-cmd deb api cil #{group} #{port0+1},#{port1+1}")
+        end
+        # Device registers on the TX path: rate-adapt FIFO flush (bit 28) and its under/overflow stickies (bits 3/2)
+        [port0, port1].each do |port|
+            next unless (dump["serdes"][:out] =~ /\(API #{port}\) Dev(10G|25G)_(\d+)/)
+            idx = $2
+            dev = "DEV#{$1}[#{idx}]"
+            $ts.dut.run_ignore("mesa-cmd deb sym read #{dev}:DEV_CFG_STATUS:USXGMII_TX_RADAPT_CFG")
+            $ts.dut.run_ignore("mesa-cmd deb sym read #{dev}:DEV_CFG_STATUS:DEV_STICKY")
+            # 25G PCS/RS-FEC config and status. The PCS25G_RSFEC instance uses the same index as the device.
+            $ts.dut.run_ignore("mesa-cmd deb sym read #{dev}:PCS25G_CFG_STATUS:*")
+            ["PCS_REGISTERS:STATUS1", "PCS_REGISTERS:BASER_STATUS1", "PCS_REGISTERS:BASER_STATUS2",
+             "PCS_REGISTERS:MULTILANE_ALIGN_STAT1", "RS_FEC_REGISTERS:RS_FEC_CONTROL", "RS_FEC_REGISTERS:RS_FEC_STATUS",
+             "RS_FEC_REGISTERS:RS_FEC_LANEMAP"].each do |reg|
+                $ts.dut.run_ignore("mesa-cmd deb sym read PCS25G_RSFEC[#{idx}]:#{reg}")
+            end
+        end
+
+        # Send the other way to tell a one-direction fault from a dead link
+        rev = sync_frame_loop(port1, port0, "MESA_PACKET_PTP_ACTION_NONE", 0)
+        t_i("Reverse direction port #{port1+1} -> #{port0+1}: frame #{(rev[1] == nil) ? "lost" : "received"}")
         return nil
     end
 
