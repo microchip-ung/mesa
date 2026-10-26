@@ -618,7 +618,8 @@ def write_file_page(run, e, outdir)
     body << "<h2>Summary</h2>"
     body << render_sum(nodes, e)
     body << "<section class=\"log\"><h2>Full log</h2>"
-    body << run[:log].join("\n")
+    # Stored gzipped and base64 encoded, the page script unpacks it.
+    body << "<script type=\"application/gzip\" id=\"logz\">#{[Zlib.gzip(run[:log].join("\n"))].pack('m0')}</script>"
     body << "</section>"
 
     File.write(File.join(outdir, e[:page]), page_html("#{e[:col]} #{e[:suite]}/#{e[:file]}", body))
@@ -1056,7 +1057,7 @@ STYLE = <<~CSS
   .ln .content { flex:1 1 auto; white-space:pre-wrap; padding-left:calc(var(--i,0) * 1.4em); overflow-wrap:anywhere; }
   .ln .tag { display:inline-block; min-width:3.4ch; text-align:center; margin-right:.55em; border-radius:2px; padding:0 .2em; color:#bbb; }
   .blk { border-left:3px solid transparent; }
-  .blk:target { border-left:3px solid #b9b34a; background:rgba(185,179,74,.07); margin-left:-3px; scroll-margin-top:5em; }
+  .blk:target, .blk.tgt { border-left:3px solid #b9b34a; background:rgba(185,179,74,.07); margin-left:-3px; scroll-margin-top:5em; }
   .t-info .tag { background:#1f4d2b; color:#cdeccd; }
   .t-warn .tag { background:#5a4a1f; color:#ffd98a; }
   .t-err .tag, .t-fatal .tag { background:#5a1f1f; color:#ff9b9b; }
@@ -1119,6 +1120,23 @@ APP_JS = <<~'JS'
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(el.textContent).then(function () { done(true); }, fallback);
     else fallback();
   });
+
+  // Unpacks the gzipped full log of a file page, then jumps to the #anchor that may point into it.
+  (function () {
+    var z = document.getElementById("logz");
+    if (!z) return;
+    if (!window.DecompressionStream) {
+      z.insertAdjacentHTML("afterend", "<p class='note'>This browser cannot unpack the log.</p>");
+      return;
+    }
+    var bin = atob(z.textContent), buf = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).text().then(function (html) {
+      z.insertAdjacentHTML("afterend", html);
+      var t = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (t) { t.classList.add("tgt"); t.scrollIntoView(); }
+    });
+  })();
 
   (function () {
     var H = (window.XH || {}).h || [], C = window.XC || [];
