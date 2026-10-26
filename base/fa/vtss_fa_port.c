@@ -3936,6 +3936,51 @@ static u32 hb_xmii_gmiimode(vtss_port_interface_t mode)
     }
 }
 
+/* GMII_CFG replication used by an interface on a chip port. The replications
+ * are per GMII converter, not per chip port, so a device that can use more
+ * than one interface (e.g. D14 as xMII or OA3P) has more than one:
+ *  0- 3: INTERNAL_T1 (Etna)   D8-D11
+ *  4- 5: INTERNAL_T1 (Gramos) D16-D17
+ *  6- 9: OA3P-0..3            D4-D7
+ * 10-13: OA3P-4..7            D14-D17
+ * 14-17: xMII-0..3            D12-D15
+ * Returns FALSE if the interface does not use a GMII converter. */
+static BOOL hb_gmii_cfg_idx(u32 port, vtss_port_interface_t mode, u32 *idx)
+{
+    switch (mode) {
+    case VTSS_PORT_INTERFACE_INTERNAL_T1:
+        if (port >= 8U && port <= 11U) {
+            *idx = port - 8U;
+        } else if (port == 16U || port == 17U) {
+            *idx = 4U + port - 16U;
+        } else {
+            return FALSE;
+        }
+        return TRUE;
+    case VTSS_PORT_INTERFACE_OA3P:
+        if (port >= 4U && port <= 7U) {
+            *idx = 6U + port - 4U;
+        } else if (port >= 14U && port <= 17U) {
+            *idx = 10U + port - 14U;
+        } else {
+            return FALSE;
+        }
+        return TRUE;
+    case VTSS_PORT_INTERFACE_MII:
+    case VTSS_PORT_INTERFACE_RMII:
+    case VTSS_PORT_INTERFACE_RGMII:
+    case VTSS_PORT_INTERFACE_RGMII_ID:
+    case VTSS_PORT_INTERFACE_RGMII_RXID:
+    case VTSS_PORT_INTERFACE_RGMII_TXID:
+        if (port >= 12U && port <= 15U) {
+            *idx = 14U + port - 12U;
+            return TRUE;
+        }
+        return FALSE;
+    default: return FALSE;
+    }
+}
+
 /* Set GMII_CFG.GMIIMODE and TX_CLK_SEL of the GMII converter of a port:
  * D4-D7, D14-D17 OA3P                 : MII, clock from the OA3P
  * D8-D11         INTERNAL_T1 (Etna)   : GMII, clock from the PHY
@@ -3947,42 +3992,28 @@ static vtss_rc hb_gmii_cfg_mode_set(vtss_state_t         *vtss_state,
                                     vtss_port_interface_t mode)
 {
     u32 port = VTSS_CHIP_PORT(port_no);
-    u32 gmiimode, tx_clk_sel;
+    u32 idx, gmiimode, tx_clk_sel;
+
+    if (!hb_gmii_cfg_idx(port, mode, &idx)) {
+        return VTSS_RC_OK;
+    }
 
     switch (mode) {
     case VTSS_PORT_INTERFACE_OA3P:
-        if ((port < 4U || port > 7U) && (port < 14U || port > 17U)) {
-            return VTSS_RC_OK;
-        }
         gmiimode = 2U; /* MII */
         tx_clk_sel = 1U;
         break;
     case VTSS_PORT_INTERFACE_INTERNAL_T1:
-        if (port >= 8U && port <= 11U) {
-            gmiimode = 1U; /* GMII */
-        } else if (port == 16U || port == 17U) {
-            gmiimode = 2U; /* MII */
-        } else {
-            return VTSS_RC_OK;
-        }
+        gmiimode = (port <= 11U) ? 1U /* GMII */ : 2U /* MII */;
         tx_clk_sel = 1U;
         break;
-    case VTSS_PORT_INTERFACE_MII:
-    case VTSS_PORT_INTERFACE_RMII:
-    case VTSS_PORT_INTERFACE_RGMII:
-    case VTSS_PORT_INTERFACE_RGMII_ID:
-    case VTSS_PORT_INTERFACE_RGMII_RXID:
-    case VTSS_PORT_INTERFACE_RGMII_TXID:
-        if (port < 12U || port > 15U) {
-            return VTSS_RC_OK;
-        }
+    default:
         gmiimode = hb_xmii_gmiimode(mode);
         tx_clk_sel = hb_xmii_tx_clk_sel(vtss_state, port_no, mode);
         break;
-    default: return VTSS_RC_OK;
     }
 
-    REG_WRM(VTSS_HSIO_WRAP_GMII_CFG(port),
+    REG_WRM(VTSS_HSIO_WRAP_GMII_CFG(idx),
             VTSS_F_HSIO_WRAP_GMII_CFG_GMIIMODE(gmiimode) |
                 VTSS_F_HSIO_WRAP_GMII_CFG_TX_CLK_SEL(tx_clk_sel),
             VTSS_M_HSIO_WRAP_GMII_CFG_GMIIMODE | VTSS_M_HSIO_WRAP_GMII_CFG_TX_CLK_SEL);
@@ -3995,11 +4026,11 @@ static vtss_rc hb_rgmii_setup(vtss_state_t         *vtss_state,
                               vtss_port_speed_t     speed,
                               BOOL                  fdx)
 {
-    u32 port = VTSS_CHIP_PORT(port_no);
+    u32 port = VTSS_CHIP_PORT(port_no), idx;
 
     (void)fdx;
 
-    if (port < 12U || port > 15U) {
+    if (!hb_gmii_cfg_idx(port, mode, &idx)) {
         VTSS_E("illegal xmii port %d", port);
         return VTSS_RC_ERROR;
     }
@@ -4019,7 +4050,7 @@ static vtss_rc hb_rgmii_setup(vtss_state_t         *vtss_state,
             rx_delay = TRUE;
         }
 
-        REG_WRM(VTSS_HSIO_WRAP_GMII_CFG(port),
+        REG_WRM(VTSS_HSIO_WRAP_GMII_CFG(idx),
                 VTSS_F_HSIO_WRAP_GMII_CFG_GMIIMODE(gmiimode) |
                     VTSS_F_HSIO_WRAP_GMII_CFG_GMII_GTX_DELAY(tx_delay ? 1U : 0U) |
                     VTSS_F_HSIO_WRAP_GMII_CFG_PAD_RX_DELAY(rx_delay ? 1U : 0U) |
