@@ -1664,7 +1664,7 @@ static mepa_rc lan80xx_macsec_sa_xform_set(mepa_device_t *dev, mepa_port_no_t po
                                        lan80xx_get_xform_value(dev, i, egr, aes_128, secy, an, sc, record)));
             } else {
                 /* Transform Records PAGE1 register starts at address 0x4000 */
-                MEPA_RC(lan80xx_csr_wr(dev, port_no, mmd, LAN80XX_IS_REG_32, ((LAN80XX_MACSEC_XFORM_PAGE1_ADDR + i) | (record * LAN80XX_MACSEC_XFORM_REC_ADDR_OFFSET)),
+                MEPA_RC(lan80xx_csr_wr(dev, port_no, mmd, LAN80XX_IS_REG_32, ((LAN80XX_MACSEC_XFORM_PAGE1_ADDR + i) | ((record - LAN80XX_MACSEC_XFORM_REC_NUM_PAGE0) * LAN80XX_MACSEC_XFORM_REC_ADDR_OFFSET)),
                                        lan80xx_get_xform_value(dev, i, egr, aes_128, secy, an, sc, record)));
             }
         }
@@ -1677,7 +1677,7 @@ static mepa_rc lan80xx_macsec_sa_xform_set(mepa_device_t *dev, mepa_port_no_t po
                                        lan80xx_get_xform_value_64(dev, i, egr, aes_128, secy, an, sc, record)));
             } else {
                 /* Transform Records PAGE1 register starts at address 0x4000 */
-                MEPA_RC(lan80xx_csr_wr(dev, port_no, mmd, LAN80XX_IS_REG_32, ((LAN80XX_MACSEC_XFORM_PAGE1_ADDR + i) | (record * LAN80XX_MACSEC_XFORM_REC_ADDR_OFFSET)),
+                MEPA_RC(lan80xx_csr_wr(dev, port_no, mmd, LAN80XX_IS_REG_32, ((LAN80XX_MACSEC_XFORM_PAGE1_ADDR + i) | ((record - LAN80XX_MACSEC_XFORM_REC_NUM_PAGE0) * LAN80XX_MACSEC_XFORM_REC_ADDR_OFFSET)),
                                        lan80xx_get_xform_value_64(dev, i, egr, aes_128, secy, an, sc, record)));
             }
         }
@@ -1701,7 +1701,7 @@ static mepa_rc lan80xx_macsec_sa_xform_reset(mepa_device_t *dev, mepa_port_no_t 
         if (record < LAN80XX_MACSEC_XFORM_REC_NUM_PAGE0) {
             MEPA_RC(lan80xx_csr_wr(dev, port_no, mmd, LAN80XX_IS_REG_32, ((LAN80XX_MACSEC_XFORM_PAGE0_ADDR + i) | (record * LAN80XX_MACSEC_XFORM_REC_ADDR_OFFSET)), 0));
         } else {
-            MEPA_RC(lan80xx_csr_wr(dev, port_no, mmd, LAN80XX_IS_REG_32, ((LAN80XX_MACSEC_XFORM_PAGE1_ADDR + i) | (record * LAN80XX_MACSEC_XFORM_REC_ADDR_OFFSET)), 0));
+            MEPA_RC(lan80xx_csr_wr(dev, port_no, mmd, LAN80XX_IS_REG_32, ((LAN80XX_MACSEC_XFORM_PAGE1_ADDR + i) | ((record - LAN80XX_MACSEC_XFORM_REC_NUM_PAGE0) * LAN80XX_MACSEC_XFORM_REC_ADDR_OFFSET)), 0));
         }
     }
     return MEPA_RC_OK;
@@ -4459,7 +4459,7 @@ static mepa_rc lan80xx_macsec_dbg_update_seq_set_(mepa_device_t           *dev,
     if (record < LAN80XX_MACSEC_XFORM_REC_NUM_PAGE0) {
         LAN80XX_CSR_RD(dev, port.port_no, LAN80XX_EGR_INGR_REG_EXPAN(LAN80XX, egr, CORE_TRANSFORM_RECORDS_PAGE0_XFORM_REC_X_W0(record)), &seq_update);
     } else {
-        LAN80XX_CSR_RD(dev, port.port_no, LAN80XX_EGR_INGR_REG_EXPAN(LAN80XX, egr, CORE_TRANSFORM_RECORDS_PAGE1_XFORM_REC_X_W0(record)), &seq_update);
+        LAN80XX_CSR_RD(dev, port.port_no, LAN80XX_EGR_INGR_REG_EXPAN(LAN80XX, egr, CORE_TRANSFORM_RECORDS_PAGE1_XFORM_REC_X_W0(record - LAN80XX_MACSEC_XFORM_REC_NUM_PAGE0)), &seq_update);
     }
     if (disable) {
         seq_update = seq_update & ~(1 << LAN80XX_MACSEC_CTRL_WORD_SEQ_BIT);
@@ -4469,7 +4469,7 @@ static mepa_rc lan80xx_macsec_dbg_update_seq_set_(mepa_device_t           *dev,
     if (record < LAN80XX_MACSEC_XFORM_REC_NUM_PAGE0) {
         LAN80XX_CSR_WARM_WR(port.port_no, LAN80XX_EGR_INGR_REG_EXPAN(LAN80XX, egr, CORE_TRANSFORM_RECORDS_PAGE0_XFORM_REC_X_W0(record)), seq_update);
     } else {
-        LAN80XX_CSR_WARM_WR(port.port_no, LAN80XX_EGR_INGR_REG_EXPAN(LAN80XX, egr, CORE_TRANSFORM_RECORDS_PAGE1_XFORM_REC_X_W0(record)), seq_update);
+        LAN80XX_CSR_WARM_WR(port.port_no, LAN80XX_EGR_INGR_REG_EXPAN(LAN80XX, egr, CORE_TRANSFORM_RECORDS_PAGE1_XFORM_REC_X_W0(record - LAN80XX_MACSEC_XFORM_REC_NUM_PAGE0)), seq_update);
     }
     return MEPA_RC_OK;
 }
