@@ -35,7 +35,7 @@ Allure report in `allure/` and the HTML report in `html/`.
 
 The HTML report (`libeasy/xml2html.rb`) shows a suite/file x system
 matrix and, per test, the results of the last 30 runs, taken from the
-`html/history.jsonl.gz` of the previous published run, so a failure reads as new, flaky or persistent.
+`html/history.jsonl.gz` archived by the previous Jenkins build, so a failure reads as new, flaky or persistent.
 
 ## Entry points
 

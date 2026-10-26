@@ -14,6 +14,7 @@
 require 'open3'
 require 'fileutils'
 require 'net/http'
+require 'json'
 require 'optparse'
 require 'pathname'
 require_relative 'test_session'
@@ -34,6 +35,7 @@ ALLURE_XML2ALLURE = "mesa/demo/test/libeasy/xml2allure.rb"
 HTML_XML2HTML     = "mesa/demo/test/libeasy/xml2html.rb"
 HTML_HISTORY_FILE = "history.jsonl.gz"
 HTML_DIR          = "html"
+HTML_HISTORY_SCAN = 30
 
 ## Folder with the published reports (start page, allure/, html/) for --report-only
 PUBLISH_DIR       = "publish"
@@ -42,7 +44,6 @@ PUBLISH_DIR       = "publish"
 PUBLISH_SERVER      = "www-publish@10.150.48.112"
 PUBLISH_PROJECT     = "mesa"
 PUBLISH_KNOWN_HOSTS = "mesa/demo/test/utils/dispatch/ssh_known_hosts"
-PUBLISH_URL         = "http://lon-vm-ung-mdi.microchip.com/ci"
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Loggers
@@ -185,27 +186,29 @@ end
 def build_num = ENV["BUILD_NUMBER"] || Time.now.strftime("%Y%m%d%H%M%S")
 def branch_name = ENV["BRANCH_NAME"] || %x{git rev-parse --abbrev-ref HEAD}.strip
 
-# Downloads the history of the newest earlier published HTML report; returns its path or nil.
+# Downloads the HTML report history archived by the newest earlier Jenkins build of this job; returns its path or nil.
 def fetch_prev_history(session_dir)
-    base = "#{PUBLISH_URL}/#{PUBLISH_PROJECT}/#{branch_name}/"
-    cur  = File.basename(session_dir)[/(\d+)\z/, 1].to_i
-    res  = Net::HTTP.get_response(URI(base))
-    unless res.is_a?(Net::HTTPSuccess)
-        log_local("No earlier HTML report at #{base} (HTTP #{res.code}), starting without history")
+    job = ENV["JOB_URL"]
+    if job.nil?
+        log_local("Not a Jenkins build (no JOB_URL), starting without history")
         return nil
     end
-    prefix = File.basename(session_dir).sub(/\d+\z/, "")
-    runs = res.body.scan(/href="(#{Regexp.escape(prefix)}(\d+))\/"/).map { |d, n| [n.to_i, d] }
-    runs = runs.select { |n, _| cur == 0 || n < cur }.sort.reverse
-    runs.first(5).each do |_, dir|
-        r = Net::HTTP.get_response(URI("#{base}#{dir}/#{HTML_DIR}/#{HTML_HISTORY_FILE}"))
+    job += "/" unless job.end_with?("/")
+    cur  = ENV["BUILD_NUMBER"].to_i
+    res  = Net::HTTP.get_response(URI("#{job}api/json?tree=builds[number]"))
+    raise "HTTP #{res.code} from #{job}" unless res.is_a?(Net::HTTPSuccess)
+    runs = JSON.parse(res.body)["builds"].map { |b| b["number"] }.select { |n| n < cur }.sort.reverse
+    runs.first(HTML_HISTORY_SCAN).each do |n|
+        # The session dir of build n is this one with the build number swapped, e.g. easytest-logs/nightly-<n>.
+        art = "#{session_dir.sub(/\d+\z/, n.to_s)}/#{HTML_DIR}/#{HTML_HISTORY_FILE}"
+        r = Net::HTTP.get_response(URI("#{job}#{n}/artifact/#{art}"))
         next unless r.is_a?(Net::HTTPSuccess)
         path = "#{session_dir}/html-history-prev.jsonl.gz"
         File.binwrite(path, r.body)
-        log_local("History from #{base}#{dir}/")
+        log_local("History from #{job}#{n}/")
         return path
     end
-    log_local("No history found under #{base}, starting without history")
+    log_local("No history in the last #{runs.first(HTML_HISTORY_SCAN).size} build(s) of #{job}, starting without history")
     nil
 rescue StandardError => e
     log_local("History download failed (#{e.class}: #{e}), starting without history")
@@ -286,7 +289,7 @@ OptionParser.new do |opts|
     opts.on("--report-only",         "Upload only the Allure report instead of full session") { $options[:report_only] = true }
     opts.on("--keyfile path",        "SSH private key for publishing")                      { |v| $options[:keyfile]  = v }
     opts.on("--no-html",             "Skip the static HTML report")                         { $options[:no_html]      = true }
-    opts.on("--history-in path",     "HTML report history file (default: fetched from the last published report)") { |v| $options[:history_in] = v }
+    opts.on("--history-in path",     "HTML report history file (default: from the last Jenkins build of this job)") { |v| $options[:history_in] = v }
 end.parse!
 
 abort "Error: -o <session_dir> is required" unless $options[:session_dir]
