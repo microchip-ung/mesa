@@ -2248,6 +2248,7 @@ static void port_init(meba_inst_t inst)
              * path so meba_phy_reset/meba_phy_conf_set reach the PHY driver. */
             entry->media_type = MSCC_PORT_TYPE_CU;
             pc->speed = MESA_SPEED_10M;
+            pc->fdx = 0;
             break;
         case MESA_PORT_INTERFACE_INTERNAL_T1:
             /* Internal 100/1000BASE-T1 PHY; driver handled by chip-internal MEPA */
