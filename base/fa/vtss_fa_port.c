@@ -91,6 +91,16 @@ BOOL fla_port_is_25G(vtss_state_t *vtss_state, u32 port)
 #endif
 }
 
+// Port uses a DEVGMII device (MAC only, no PCS), e.g. LAN932X ports 8-17
+BOOL fla_port_is_gmii(vtss_state_t *vtss_state, u32 port)
+{
+#if defined(VTSS_TO_DEVGMII_0)
+    return (port >= 8U && port <= 17U);
+#else
+    return FALSE;
+#endif
+}
+
 // Port nr (0-65) to DEV id e.g. DEV2G5_<id>, DEV10G_<id>
 static u32 fla_port_dev_index(vtss_state_t *vtss_state, u32 port, BOOL modes)
 {
@@ -260,6 +270,18 @@ u32 vtss_to_dev2g5(vtss_state_t *vtss_state, u32 port)
 #if defined(VTSS_ARCH_LAN969X)
     case 28: t = VTSS_TO_DEVRGMII_0; break;
     case 29: t = VTSS_TO_DEVRGMII_1; break;
+#endif
+#if defined(VTSS_TO_DEVGMII_0)
+    case 8:  t = VTSS_TO_DEVGMII_0; break;
+    case 9:  t = VTSS_TO_DEVGMII_1; break;
+    case 10: t = VTSS_TO_DEVGMII_2; break;
+    case 11: t = VTSS_TO_DEVGMII_3; break;
+    case 12: t = VTSS_TO_DEVGMII_4; break;
+    case 13: t = VTSS_TO_DEVGMII_5; break;
+    case 14: t = VTSS_TO_DEVGMII_6; break;
+    case 15: t = VTSS_TO_DEVGMII_7; break;
+    case 16: t = VTSS_TO_DEVGMII_8; break;
+    case 17: t = VTSS_TO_DEVGMII_9; break;
 #endif
     default: VTSS_E("illegal 2G5 port number %d", port); break;
     }
@@ -522,8 +544,13 @@ vtss_rc vtss_cil_port_clause_37_ctrl_get(struct vtss_state_s                 *vt
                                          const vtss_port_no_t                 port_no,
                                          vtss_port_clause_37_control_t *const control)
 {
-    u32 value;
-    u32 tgt = VTSS_TO_DEV2G5(VTSS_CHIP_PORT(port_no));
+    u32 value, port = VTSS_CHIP_PORT(port_no);
+    u32 tgt = VTSS_TO_DEV2G5(port);
+
+    if (VTSS_PORT_IS_GMII(port)) {
+        return VTSS_RC_OK; /* No PCS1G on DEVGMII */
+    }
+
     if (vtss_state->port.conf[port_no].if_type == VTSS_PORT_INTERFACE_SERDES) {
         REG_RD(VTSS_DEV1G_PCS1G_ANEG_CFG(tgt), &value);
         control->enable = VTSS_BOOL(VTSS_X_DEV1G_PCS1G_ANEG_CFG_ANEG_ENA(value));
@@ -539,8 +566,12 @@ vtss_rc vtss_cil_port_clause_37_ctrl_set(struct vtss_state_s *vtss_state,
 {
 
     vtss_port_clause_37_control_t *control = &vtss_state->port.clause_37[port_no];
-    u32                            value;
-    u32                            tgt = VTSS_TO_DEV2G5(VTSS_CHIP_PORT(port_no));
+    u32                            value, port = VTSS_CHIP_PORT(port_no);
+    u32                            tgt = VTSS_TO_DEV2G5(port);
+
+    if (VTSS_PORT_IS_GMII(port)) {
+        return VTSS_RC_OK; /* No PCS1G on DEVGMII */
+    }
 
     /* Aneg capabilities for this port */
     VTSS_RC(vtss_cmn_port_clause_37_adv_set(&value, &control->advertisement, control->enable));
@@ -620,8 +651,8 @@ vtss_rc vtss_cil_port_clause_37_status_get(struct vtss_state_s                *v
     vtss_port_interface_t   if_type = vtss_state->port.conf[port_no].if_type;
     BOOL                    in_sync = FALSE;
 
-    if (vtss_state->port.conf[port_no].power_down) {
-        status->link = FALSE;
+    if (vtss_state->port.conf[port_no].power_down || VTSS_PORT_IS_GMII(port)) {
+        status->link = FALSE; /* No PCS1G on DEVGMII */
         return VTSS_RC_OK;
     }
 
@@ -3182,14 +3213,16 @@ static vtss_rc vtss_fa_port_max_tags_set(vtss_state_t *vtss_state, vtss_port_no_
                 VTSS_M_DEV10G_MAC_MAXLEN_CFG_MAX_LEN_TAG_CHK);
 #endif
     }
-    REG_WR(VTSS_DEV1G_MAC_TAGS_CFG(VTSS_TO_DEV2G5(port)),
-           VTSS_F_DEV1G_MAC_TAGS_CFG_TAG_ID(etype) |
-               VTSS_F_DEV1G_MAC_TAGS_CFG_PB_ENA(max_tags == VTSS_PORT_MAX_TAGS_TWO
-                                                    ? 1
-                                                    : 0) | // Triple tags not currently supported
-               VTSS_F_DEV1G_MAC_TAGS_CFG_VLAN_AWR_ENA(max_tags == VTSS_PORT_MAX_TAGS_NONE ? 0 : 1) |
-               VTSS_F_DEV1G_MAC_TAGS_CFG_VLAN_LEN_AWR_ENA(max_tags == VTSS_PORT_MAX_TAGS_NONE ? 0
-                                                                                              : 1));
+    DEV1G_WR(MAC_TAGS_CFG, port,
+             VTSS_F_DEV1G_MAC_TAGS_CFG_TAG_ID(etype) |
+                 VTSS_F_DEV1G_MAC_TAGS_CFG_PB_ENA(max_tags == VTSS_PORT_MAX_TAGS_TWO
+                                                      ? 1
+                                                      : 0) | // Triple tags not currently supported
+                 VTSS_F_DEV1G_MAC_TAGS_CFG_VLAN_AWR_ENA(max_tags == VTSS_PORT_MAX_TAGS_NONE ? 0
+                                                                                            : 1) |
+                 VTSS_F_DEV1G_MAC_TAGS_CFG_VLAN_LEN_AWR_ENA(max_tags == VTSS_PORT_MAX_TAGS_NONE
+                                                                ? 0
+                                                                : 1));
 
     return VTSS_RC_OK;
 }
@@ -3436,12 +3469,25 @@ static vtss_rc fa_port_flush_poll(vtss_state_t *vtss_state, vtss_phys_port_no_t 
 }
 
 static inline vtss_rc fa_dev1g_rst_ctrl(vtss_state_t *vtss_state,
-                                        u32           tgt,
+                                        u32           port,
                                         u32           clk_spd,
                                         BOOL          usx_pcs_rst,
                                         BOOL          pcs_rst,
                                         BOOL          mac_rst)
 {
+    u32 tgt = VTSS_TO_DEV2G5(port);
+#if defined(VTSS_TO_DEVGMII_0)
+    if (VTSS_PORT_IS_GMII(port)) {
+        /* DEVGMII has no PCS, only speed selection and MAC resets */
+        REG_WRM(VTSS_DEVGMII_DEV_RST_CTRL(tgt),
+                VTSS_F_DEV1G_DEV_RST_CTRL_SPEED_SEL(clk_spd) |
+                    VTSS_F_DEV1G_DEV_RST_CTRL_MAC_TX_RST(mac_rst) |
+                    VTSS_F_DEV1G_DEV_RST_CTRL_MAC_RX_RST(mac_rst),
+                VTSS_M_DEV1G_DEV_RST_CTRL_SPEED_SEL | VTSS_M_DEV1G_DEV_RST_CTRL_MAC_TX_RST |
+                    VTSS_M_DEV1G_DEV_RST_CTRL_MAC_RX_RST);
+        return VTSS_RC_OK;
+    }
+#endif
     u32 mask = VTSS_M_DEV1G_DEV_RST_CTRL_SPEED_SEL | VTSS_M_DEV1G_DEV_RST_CTRL_PCS_TX_RST |
                VTSS_M_DEV1G_DEV_RST_CTRL_PCS_RX_RST | VTSS_M_DEV1G_DEV_RST_CTRL_MAC_TX_RST |
                VTSS_M_DEV1G_DEV_RST_CTRL_MAC_RX_RST;
@@ -3468,6 +3514,7 @@ static vtss_rc fa_port_flush(vtss_state_t        *vtss_state,
     vtss_port_speed_t spd = vtss_state->port.current_speed[port_no];
     u32  spd_prm = (spd == VTSS_SPEED_10M ? 1000U : spd == VTSS_SPEED_100M ? 100U : 10U);
     BOOL rgmii = port_is_rgmii(vtss_state, port_no);
+    BOOL gmii = VTSS_PORT_IS_GMII(port);
 
     VTSS_I("Flush chip port: %u (%s device)", port, high_speed_dev ? "5/10/25G" : "2G5");
 
@@ -3482,7 +3529,12 @@ static vtss_rc fa_port_flush(vtss_state_t        *vtss_state,
 #endif
     } else {
         tgt = VTSS_TO_DEV2G5(port);
-        if (rgmii) {
+        if (gmii) {
+#if defined(VTSS_TO_DEVGMII_0)
+            /* 2: Disable MAC frame reception (DEVGMII has no PCS) */
+            REG_WRM_CLR(VTSS_DEVGMII_MAC_ENA_CFG(tgt), VTSS_M_DEV1G_MAC_ENA_CFG_RX_ENA);
+#endif
+        } else if (rgmii) {
 #if defined(VTSS_ARCH_LAN969X)
             REG_WRM_CLR(VTSS_DEVRGMII_MAC_ENA_CFG(tgt), VTSS_M_DEVRGMII_MAC_ENA_CFG_RX_ENA);
 #endif
@@ -3534,14 +3586,14 @@ static vtss_rc fa_port_flush(vtss_state_t        *vtss_state,
                     VTSS_M_DEV10G_DEV_RST_CTRL_MAC_TX_RST);
 #endif
     } else {
-        if (!rgmii) {
+        if (gmii || !rgmii) {
 #if defined(VTSS_OPT_FPGA)
             // PCS reset may cause problems for the FPGA SerDes
             BOOL pcs_rst = FALSE;
 #else
             BOOL pcs_rst = TRUE;
 #endif
-            (void)fa_dev1g_rst_ctrl(vtss_state, tgt, 3U, TRUE, pcs_rst, TRUE);
+            (void)fa_dev1g_rst_ctrl(vtss_state, port, 3U, TRUE, pcs_rst, TRUE);
         }
     }
 
@@ -3563,7 +3615,7 @@ static vtss_rc fa_port_flush(vtss_state_t        *vtss_state,
 #endif
     }
 
-    if (!rgmii) {
+    if (!rgmii && !gmii) {
         REG_WRM_CLR(VTSS_DEV1G_PCS1G_CFG(tgt), VTSS_M_DEV1G_PCS1G_CFG_PCS_ENA);
         REG_WRM_CLR(VTSS_DEV1G_PCS_FX100_CFG(tgt), VTSS_M_DEV1G_PCS_FX100_CFG_PCS_ENA);
     }
@@ -3599,7 +3651,7 @@ static vtss_rc fa_sd_power_save(vtss_state_t        *vtss_state,
                                 const vtss_port_no_t port_no,
                                 BOOL                 power_down)
 {
-    u32  indx, type, sd_tgt, p;
+    u32  indx, type, sd_tgt, p, port = VTSS_CHIP_PORT(port_no);
     BOOL pd_serdes = (vtss_fa_port2sd(vtss_state, port_no, &indx, &type) == VTSS_RC_OK);
 
     // Only power down a lane shared by several ports (e.g. a QSGMII/QXGMII/
@@ -3625,8 +3677,7 @@ static vtss_rc fa_sd_power_save(vtss_state_t        *vtss_state,
         if (type == FA_SERDES_TYPE_25G) {
 #if defined(VTSS_FEATURE_SD_25G)
             sd_tgt = VTSS_TO_SD25G_LANE(indx);
-            DEV_WRM(DEV_RST_CTRL, VTSS_CHIP_PORT(port_no),
-                    VTSS_F_DEV10G_DEV_RST_CTRL_PCS_TX_RST(power_down),
+            DEV_WRM(DEV_RST_CTRL, port, VTSS_F_DEV10G_DEV_RST_CTRL_PCS_TX_RST(power_down),
                     VTSS_M_DEV10G_DEV_RST_CTRL_PCS_TX_RST);
             VTSS_MSLEEP(1);
             REG_WRM(VTSS_SD25G_TARGET_LANE_04(sd_tgt),
@@ -3649,8 +3700,8 @@ static vtss_rc fa_sd_power_save(vtss_state_t        *vtss_state,
 #endif
     }
 
-    if (power_down) { // Covers shadow and primary ports
-        DEV_WRM(DEV_RST_CTRL, VTSS_CHIP_PORT(port_no), VTSS_F_DEV1G_DEV_RST_CTRL_PCS_RX_RST(1),
+    if (power_down && !VTSS_PORT_IS_GMII(port)) { // Covers shadow and primary ports
+        DEV_WRM(DEV_RST_CTRL, port, VTSS_F_DEV1G_DEV_RST_CTRL_PCS_RX_RST(1),
                 VTSS_M_DEV1G_DEV_RST_CTRL_PCS_RX_RST);
     }
 
@@ -3878,6 +3929,7 @@ static vtss_rc fa_port_conf_2g5_set(vtss_state_t *vtss_state, const vtss_port_no
     u32                value;
     BOOL               fdx = conf->fdx;
     BOOL               sgmii = FALSE, pcs_100fx = FALSE, pcs_usx = FALSE, rgmii = FALSE;
+    BOOL               gmii = VTSS_PORT_IS_GMII(port);
     u32                tgt = VTSS_TO_DEV2G5(port), clk_spd = 0U;
     vtss_serdes_mode_t serdes_mode = VTSS_SERDES_MODE_SGMII;
     u32                sd_indx = vtss_fa_sd_lane_indx(vtss_state, port_no);
@@ -3929,6 +3981,10 @@ static vtss_rc fa_port_conf_2g5_set(vtss_state_t *vtss_state, const vtss_port_no
         pcs_usx = TRUE;
         break;
     default: VTSS_E("Interface type not supported"); break;
+    }
+    if (gmii && !rgmii) {
+        VTSS_E("port %u: DEVGMII only supports MAC-only interfaces", port);
+        return VTSS_RC_ERROR;
     }
     switch (speed) {
     case VTSS_SPEED_10M:   clk_spd = 0U; break;
@@ -3985,9 +4041,10 @@ static vtss_rc fa_port_conf_2g5_set(vtss_state_t *vtss_state, const vtss_port_no
     } else
 #endif
     {
-        REG_WRM(VTSS_DEV1G_MAC_MODE_CFG(tgt),
-                VTSS_F_DEV1G_MAC_MODE_CFG_GIGA_MODE_ENA(1) | VTSS_F_DEV1G_MAC_MODE_CFG_FDX_ENA(fdx),
-                VTSS_M_DEV1G_MAC_MODE_CFG_GIGA_MODE_ENA | VTSS_M_DEV1G_MAC_MODE_CFG_FDX_ENA);
+        DEV1G_WRM(MAC_MODE_CFG, port,
+                  VTSS_F_DEV1G_MAC_MODE_CFG_GIGA_MODE_ENA(1) |
+                      VTSS_F_DEV1G_MAC_MODE_CFG_FDX_ENA(fdx),
+                  VTSS_M_DEV1G_MAC_MODE_CFG_GIGA_MODE_ENA | VTSS_M_DEV1G_MAC_MODE_CFG_FDX_ENA);
     }
 
     /* HDX gap 1 */
@@ -4040,16 +4097,17 @@ static vtss_rc fa_port_conf_2g5_set(vtss_state_t *vtss_state, const vtss_port_no
 #endif
     {
         /* Set MAC IFG Gaps */
-        REG_WR(VTSS_DEV1G_MAC_IFG_CFG(tgt), VTSS_F_DEV1G_MAC_IFG_CFG_TX_IFG(tx_gap) |
-                                                VTSS_F_DEV1G_MAC_IFG_CFG_RX_IFG1(hdx_gap_1) |
-                                                VTSS_F_DEV1G_MAC_IFG_CFG_RX_IFG2(hdx_gap_2));
+        DEV1G_WR(MAC_IFG_CFG, port,
+                 VTSS_F_DEV1G_MAC_IFG_CFG_TX_IFG(tx_gap) |
+                     VTSS_F_DEV1G_MAC_IFG_CFG_RX_IFG1(hdx_gap_1) |
+                     VTSS_F_DEV1G_MAC_IFG_CFG_RX_IFG2(hdx_gap_2));
 
         /* Set MAC HDX late collision */
-        REG_WRM(VTSS_DEV1G_MAC_HDX_CFG(tgt),
-                VTSS_F_DEV1G_MAC_HDX_CFG_LATE_COL_POS(67) |
-                    VTSS_F_DEV1G_MAC_HDX_CFG_RETRY_AFTER_EXC_COL_ENA(conf->exc_col_cont),
-                VTSS_M_DEV1G_MAC_HDX_CFG_LATE_COL_POS |
-                    VTSS_M_DEV1G_MAC_HDX_CFG_RETRY_AFTER_EXC_COL_ENA);
+        DEV1G_WRM(MAC_HDX_CFG, port,
+                  VTSS_F_DEV1G_MAC_HDX_CFG_LATE_COL_POS(67) |
+                      VTSS_F_DEV1G_MAC_HDX_CFG_RETRY_AFTER_EXC_COL_ENA(conf->exc_col_cont),
+                  VTSS_M_DEV1G_MAC_HDX_CFG_LATE_COL_POS |
+                      VTSS_M_DEV1G_MAC_HDX_CFG_RETRY_AFTER_EXC_COL_ENA);
     }
 
     /* PCS settings for 100fx/USX/SGMII/SERDES */
@@ -4146,17 +4204,16 @@ static vtss_rc fa_port_conf_2g5_set(vtss_state_t *vtss_state, const vtss_port_no
 #endif
     {
         /* Set Max Length */
-        REG_WRM(VTSS_DEV1G_MAC_MAXLEN_CFG(tgt),
-                VTSS_F_DEV1G_MAC_MAXLEN_CFG_MAX_LEN(conf->max_frame_length),
-                VTSS_M_DEV1G_MAC_MAXLEN_CFG_MAX_LEN);
+        DEV1G_WRM(MAC_MAXLEN_CFG, port, VTSS_F_DEV1G_MAC_MAXLEN_CFG_MAX_LEN(conf->max_frame_length),
+                  VTSS_M_DEV1G_MAC_MAXLEN_CFG_MAX_LEN);
 
         /* Configure frame length check (from ethertype / length field) */
-        REG_WRM(VTSS_DEV1G_MAC_ADV_CHK_CFG(tgt),
-                VTSS_F_DEV1G_MAC_ADV_CHK_CFG_LEN_DROP_ENA(conf->frame_length_chk),
-                VTSS_M_DEV1G_MAC_ADV_CHK_CFG_LEN_DROP_ENA);
+        DEV1G_WRM(MAC_ADV_CHK_CFG, port,
+                  VTSS_F_DEV1G_MAC_ADV_CHK_CFG_LEN_DROP_ENA(conf->frame_length_chk),
+                  VTSS_M_DEV1G_MAC_ADV_CHK_CFG_LEN_DROP_ENA);
 
-        REG_WRM(VTSS_DEV1G_DEV_DBG_CFG(tgt), VTSS_F_DEV1G_DEV_DBG_CFG_FCS_UPDATE_CFG(value),
-                VTSS_M_DEV1G_DEV_DBG_CFG_FCS_UPDATE_CFG);
+        DEV1G_WRM(DEV_DBG_CFG, port, VTSS_F_DEV1G_DEV_DBG_CFG_FCS_UPDATE_CFG(value),
+                  VTSS_M_DEV1G_DEV_DBG_CFG_FCS_UPDATE_CFG);
     }
 
     /* Set DSM Watermark */
@@ -4203,11 +4260,11 @@ static vtss_rc fa_port_conf_2g5_set(vtss_state_t *vtss_state, const vtss_port_no
         }
 #endif
         /* Enable MAC module */
-        REG_WR(VTSS_DEV1G_MAC_ENA_CFG(tgt),
-               VTSS_M_DEV1G_MAC_ENA_CFG_RX_ENA | VTSS_M_DEV1G_MAC_ENA_CFG_TX_ENA);
+        DEV1G_WR(MAC_ENA_CFG, port,
+                 VTSS_M_DEV1G_MAC_ENA_CFG_RX_ENA | VTSS_M_DEV1G_MAC_ENA_CFG_TX_ENA);
 
         /* Take MAC and PCS (SGMII/Serdes or USX) clock out of reset */
-        (void)fa_dev1g_rst_ctrl(vtss_state, tgt, clk_spd, !pcs_usx, pcs_usx, FALSE);
+        (void)fa_dev1g_rst_ctrl(vtss_state, port, clk_spd, !pcs_usx, pcs_usx, FALSE);
     }
 
     /* Must take the PCS out of reset for all 4 QSGMII instances */
@@ -5394,6 +5451,8 @@ vtss_rc vtss_cil_port_ifh_set(struct vtss_state_s *vtss_state, const vtss_port_n
 
 #define FA_DEBUG_MAC(ss, addr, i, name)                                                            \
     vtss_fa_debug_reg_inst(vtss_state, ss, REG_ADDR(VTSS_DEV1G_MAC_##addr), i, "MAC_" name)
+#define FA_DEBUG_GMII_MAC(ss, addr, i, name)                                                       \
+    vtss_fa_debug_reg_inst(vtss_state, ss, REG_ADDR(VTSS_DEVGMII_MAC_##addr), i, "MAC_" name)
 #define FA_DEBUG_PCS(ss, addr, i, name)                                                            \
     vtss_fa_debug_reg_inst(vtss_state, ss, REG_ADDR(VTSS_DEV1G_PCS1G_##addr), i, "PCS1G_" name)
 #define FA_DEBUG_10G_MAC(ss, addr, i, name)                                                        \
@@ -5457,6 +5516,18 @@ static vtss_rc fa_debug_chip_port(vtss_state_t                  *vtss_state,
            r_fec);
         // Clear the stickies
         REG_WR(VTSS_PCS_10GBASE_R_PCS_STATUS(pcs), 0xFFFFFFFFU);
+#endif
+#if defined(VTSS_TO_DEVGMII_0)
+    } else if (VTSS_PORT_IS_GMII(port)) {
+        /* DEVGMII: MAC only, no PCS */
+        vtss_fa_debug_reg_inst(vtss_state, ss, REG_ADDR(VTSS_DEVGMII_DEV_RST_CTRL(tgt)), port,
+                               "DEV_RST_CTRL");
+        FA_DEBUG_GMII_MAC(ss, ENA_CFG(tgt), port, "ENA_CFG");
+        FA_DEBUG_GMII_MAC(ss, MODE_CFG(tgt), port, "MODE_CFG");
+        FA_DEBUG_GMII_MAC(ss, MAXLEN_CFG(tgt), port, "MAXLEN_CFG");
+        FA_DEBUG_GMII_MAC(ss, TAGS_CFG(tgt), port, "TAGS_CFG");
+        FA_DEBUG_REGX_NAME(ss, DSM, RX_PAUSE_CFG, port, "RX_PAUSE_CFG");
+        FA_DEBUG_REGX_NAME(ss, DSM, ETH_FC_CFG, port, "ETH_FC_CFG");
 #endif
     } else {
         vtss_fa_debug_reg_inst(vtss_state, ss, REG_ADDR(VTSS_DEV1G_DEV_RST_CTRL(tgt)), port,

@@ -267,10 +267,11 @@
 #endif
 
 // FA/LA runtimes macros
-#define VTSS_PORT_IS_2G5(port) fla_port_is_2G5(vtss_state, port)
-#define VTSS_PORT_IS_5G(port)  fla_port_is_5G(vtss_state, port)
-#define VTSS_PORT_IS_10G(port) fla_port_is_10G(vtss_state, port)
-#define VTSS_PORT_IS_25G(port) fla_port_is_25G(vtss_state, port)
+#define VTSS_PORT_IS_2G5(port)  fla_port_is_2G5(vtss_state, port)
+#define VTSS_PORT_IS_5G(port)   fla_port_is_5G(vtss_state, port)
+#define VTSS_PORT_IS_10G(port)  fla_port_is_10G(vtss_state, port)
+#define VTSS_PORT_IS_25G(port)  fla_port_is_25G(vtss_state, port)
+#define VTSS_PORT_IS_GMII(port) fla_port_is_gmii(vtss_state, port)
 
 #define VTSS_TO_DEV2G5(port) vtss_to_dev2g5(vtss_state, port)
 #define VTSS_TO_DEV5G(port)  vtss_to_dev5g(vtss_state, port)
@@ -384,6 +385,63 @@ static inline u32 fa_ioreg(u32 t, u32 o, u32 gi, u32 gw, u32 ri, u32 rw, u32 gc,
 #define REG_WRM_CLR(p, mask)         REG_WRM(p, 0, mask)
 #define REG_WRM_CTL(p, _cond_, mask) REG_WRM(p, (_cond_) ? mask : 0U, mask)
 
+#if defined(VTSS_TO_DEVGMII_0)
+/* DEVGMII has a different register layout than DEV2G5, but identical fields */
+#define DEV1G_RD(name, port, value)                                                                \
+    {                                                                                              \
+        if (VTSS_PORT_IS_GMII(port)) {                                                             \
+            REG_RD(VTSS_DEVGMII_##name(VTSS_TO_DEV2G5(port)), value);                              \
+        } else {                                                                                   \
+            REG_RD(VTSS_DEV1G_##name(VTSS_TO_DEV2G5(port)), value);                                \
+        }                                                                                          \
+    }
+
+#define DEV1G_WR(name, port, value)                                                                \
+    {                                                                                              \
+        if (VTSS_PORT_IS_GMII(port)) {                                                             \
+            REG_WR(VTSS_DEVGMII_##name(VTSS_TO_DEV2G5(port)), value);                              \
+        } else {                                                                                   \
+            REG_WR(VTSS_DEV1G_##name(VTSS_TO_DEV2G5(port)), value);                                \
+        }                                                                                          \
+    }
+
+#define DEV1G_WRM(name, port, value, mask)                                                         \
+    {                                                                                              \
+        if (VTSS_PORT_IS_GMII(port)) {                                                             \
+            REG_WRM(VTSS_DEVGMII_##name(VTSS_TO_DEV2G5(port)), value, mask);                       \
+        } else {                                                                                   \
+            REG_WRM(VTSS_DEV1G_##name(VTSS_TO_DEV2G5(port)), value, mask);                         \
+        }                                                                                          \
+    }
+
+#define DEV1G_RD_IDX(name, index, port, value)                                                     \
+    {                                                                                              \
+        if (VTSS_PORT_IS_GMII(port)) {                                                             \
+            REG_RD(VTSS_DEVGMII_##name(VTSS_TO_DEV2G5(port), index), value);                       \
+        } else {                                                                                   \
+            REG_RD(VTSS_DEV1G_##name(VTSS_TO_DEV2G5(port), index), value);                         \
+        }                                                                                          \
+    }
+
+#define DEV1G_WRM_IDX(name, index, port, value, mask)                                              \
+    {                                                                                              \
+        if (VTSS_PORT_IS_GMII(port)) {                                                             \
+            REG_WRM(VTSS_DEVGMII_##name(VTSS_TO_DEV2G5(port), index), value, mask);                \
+        } else {                                                                                   \
+            REG_WRM(VTSS_DEV1G_##name(VTSS_TO_DEV2G5(port), index), value, mask);                  \
+        }                                                                                          \
+    }
+#else
+#define DEV1G_RD(name, port, value) REG_RD(VTSS_DEV1G_##name(VTSS_TO_DEV2G5(port)), value)
+#define DEV1G_WR(name, port, value) REG_WR(VTSS_DEV1G_##name(VTSS_TO_DEV2G5(port)), value)
+#define DEV1G_WRM(name, port, value, mask)                                                         \
+    REG_WRM(VTSS_DEV1G_##name(VTSS_TO_DEV2G5(port)), value, mask)
+#define DEV1G_RD_IDX(name, index, port, value)                                                     \
+    REG_RD(VTSS_DEV1G_##name(VTSS_TO_DEV2G5(port), index), value)
+#define DEV1G_WRM_IDX(name, index, port, value, mask)                                              \
+    REG_WRM(VTSS_DEV1G_##name(VTSS_TO_DEV2G5(port), index), value, mask)
+#endif // DEVGMII_0
+
 #if defined(VTSS_TO_DEV10G_0)
 
 #define DEV_RD(name, port, value)                                                                  \
@@ -391,13 +449,13 @@ static inline u32 fa_ioreg(u32 t, u32 o, u32 gi, u32 gw, u32 ri, u32 rw, u32 gc,
         if (vtss_fa_port_is_high_speed(vtss_state, port)) {                                        \
             REG_RD(VTSS_DEV10G_##name(VTSS_TO_HIGH_DEV(port)), value);                             \
         } else {                                                                                   \
-            REG_RD(VTSS_DEV1G_##name(VTSS_TO_DEV2G5(port)), value);                                \
+            DEV1G_RD(name, port, value);                                                           \
         }                                                                                          \
     }
 
 #define DEV_WR(name, port, value)                                                                  \
     {                                                                                              \
-        REG_WR(VTSS_DEV1G_##name(VTSS_TO_DEV2G5(port)), value);                                    \
+        DEV1G_WR(name, port, value);                                                               \
         if (!VTSS_PORT_IS_2G5(port)) {                                                             \
             REG_WR(VTSS_DEV10G_##name(VTSS_TO_HIGH_DEV(port)), value);                             \
         }                                                                                          \
@@ -405,7 +463,7 @@ static inline u32 fa_ioreg(u32 t, u32 o, u32 gi, u32 gw, u32 ri, u32 rw, u32 gc,
 
 #define DEV_WRM(name, port, value, mask)                                                           \
     {                                                                                              \
-        REG_WRM(VTSS_DEV1G_##name(VTSS_TO_DEV2G5(port)), value, mask);                             \
+        DEV1G_WRM(name, port, value, mask);                                                        \
         if (!VTSS_PORT_IS_2G5(port)) {                                                             \
             REG_WRM(VTSS_DEV10G_##name(VTSS_TO_HIGH_DEV(port)), value, mask);                      \
         }                                                                                          \
@@ -415,17 +473,17 @@ static inline u32 fa_ioreg(u32 t, u32 o, u32 gi, u32 gw, u32 ri, u32 rw, u32 gc,
 
 #define DEV_RD(name, port, value)                                                                  \
     {                                                                                              \
-        REG_RD(VTSS_DEV1G_##name(VTSS_TO_DEV2G5(port)), value);                                    \
+        DEV1G_RD(name, port, value);                                                               \
     }
 
 #define DEV_WR(name, port, value)                                                                  \
     {                                                                                              \
-        REG_WR(VTSS_DEV1G_##name(VTSS_TO_DEV2G5(port)), value);                                    \
+        DEV1G_WR(name, port, value);                                                               \
     }
 
 #define DEV_WRM(name, port, value, mask)                                                           \
     {                                                                                              \
-        REG_WRM(VTSS_DEV1G_##name(VTSS_TO_DEV2G5(port)), value, mask);                             \
+        DEV1G_WRM(name, port, value, mask);                                                        \
     }
 
 #endif // DEV10G_0
@@ -435,13 +493,13 @@ static inline u32 fa_ioreg(u32 t, u32 o, u32 gi, u32 gw, u32 ri, u32 rw, u32 gc,
         if (vtss_fa_port_is_high_speed(vtss_state, port) != 0U) {                                  \
             REG_RD(VTSS_DEV10G_##name(VTSS_TO_HIGH_DEV(port), index), value);                      \
         } else {                                                                                   \
-            REG_RD(VTSS_DEV1G_##name(VTSS_TO_DEV2G5(port), index), value);                         \
+            DEV1G_RD_IDX(name, index, port, value);                                                \
         }                                                                                          \
     }
 
 #define DEV_WRM_IDX(name, index, port, value, mask)                                                \
     {                                                                                              \
-        REG_WRM(VTSS_DEV1G_##name(VTSS_TO_DEV2G5(port), index), value, mask);                      \
+        DEV1G_WRM_IDX(name, index, port, value, mask);                                             \
         if (!VTSS_PORT_IS_2G5(port)) {                                                             \
             REG_WRM(VTSS_DEV10G_##name(VTSS_TO_HIGH_DEV(port), index), value, mask);               \
         }                                                                                          \
@@ -629,6 +687,7 @@ BOOL fla_port_is_2G5(vtss_state_t *vtss_state, u32 port);
 BOOL fla_port_is_5G(vtss_state_t *vtss_state, u32 port);
 BOOL fla_port_is_10G(vtss_state_t *vtss_state, u32 port);
 BOOL fla_port_is_25G(vtss_state_t *vtss_state, u32 port);
+BOOL fla_port_is_gmii(vtss_state_t *vtss_state, u32 port);
 u32  vtss_to_dev2g5(vtss_state_t *vtss_state, u32 port);
 u32  vtss_to_dev5g(vtss_state_t *vtss_state, u32 port);
 u32  vtss_to_dev10g(vtss_state_t *vtss_state, u32 port);

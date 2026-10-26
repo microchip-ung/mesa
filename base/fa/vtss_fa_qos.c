@@ -5948,6 +5948,17 @@ static vtss_rc fa_debug_qos(vtss_state_t                  *vtss_state,
                     vtss_fa_debug_reg_inst(vtss_state, ss, REG_ADDR(VTSS_DEV10G_MM_STATUS(tgt)),
                                            port, "DEV10G:MM_STATUS");
 #endif
+#if defined(VTSS_TO_DEVGMII_0)
+                } else if (VTSS_PORT_IS_GMII(port)) {
+                    tgt = VTSS_TO_DEV2G5(port);
+                    vtss_fa_debug_reg_inst(vtss_state, ss,
+                                           REG_ADDR(VTSS_DEVGMII_ENABLE_CONFIG(tgt)), port,
+                                           "DEVGMII:ENABLE_CONFIG");
+                    vtss_fa_debug_reg_inst(vtss_state, ss, REG_ADDR(VTSS_DEVGMII_VERIF_CONFIG(tgt)),
+                                           port, "DEVGMII:VERIF_CONFIG");
+                    vtss_fa_debug_reg_inst(vtss_state, ss, REG_ADDR(VTSS_DEVGMII_MM_STATUS(tgt)),
+                                           port, "DEVGMII:MM_STATUS");
+#endif
                 } else {
                     tgt = VTSS_TO_DEV2G5(port);
                     vtss_fa_debug_reg_inst(vtss_state, ss, REG_ADDR(VTSS_DEV1G_ENABLE_CONFIG(tgt)),

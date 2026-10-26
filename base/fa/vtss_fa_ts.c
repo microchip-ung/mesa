@@ -668,12 +668,12 @@ vtss_rc vtss_cil_ts_operation_mode_set(struct vtss_state_s *vtss_state,
             val = VTSS_F_DEV1G_PTP_CFG_PCH_ERR_MODE(3);
             msk = VTSS_M_DEV1G_PTP_CFG_PCH_ERR_MODE;
 #endif
-            REG_WRM(VTSS_DEV1G_PTP_CFG(VTSS_TO_DEV2G5(port)),
-                    VTSS_F_DEV1G_PTP_CFG_PCH_SUB_PORT_ID(o_mode->pch_port_id) |
-                        VTSS_F_DEV1G_PTP_CFG_PTP_PCH_TX_ENA(tx_pch_mode) |
-                        VTSS_F_DEV1G_PTP_CFG_PTP_PCH_RX_MODE(rx_pch_mode) | val,
-                    VTSS_M_DEV1G_PTP_CFG_PCH_SUB_PORT_ID | VTSS_M_DEV1G_PTP_CFG_PTP_PCH_TX_ENA |
-                        VTSS_M_DEV1G_PTP_CFG_PTP_PCH_RX_MODE | msk);
+            DEV1G_WRM(PTP_CFG, port,
+                      VTSS_F_DEV1G_PTP_CFG_PCH_SUB_PORT_ID(o_mode->pch_port_id) |
+                          VTSS_F_DEV1G_PTP_CFG_PTP_PCH_TX_ENA(tx_pch_mode) |
+                          VTSS_F_DEV1G_PTP_CFG_PTP_PCH_RX_MODE(rx_pch_mode) | val,
+                      VTSS_M_DEV1G_PTP_CFG_PCH_SUB_PORT_ID | VTSS_M_DEV1G_PTP_CFG_PTP_PCH_TX_ENA |
+                          VTSS_M_DEV1G_PTP_CFG_PTP_PCH_RX_MODE | msk);
         }
     }
 #endif

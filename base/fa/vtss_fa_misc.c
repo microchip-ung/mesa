@@ -19,7 +19,6 @@ vtss_rc vtss_cil_eee_port_conf_set(vtss_state_t                     *vtss_state,
     u32            eee_cfg_reg = 0x0; // SYS::EEE_CFG register value.
     vtss_port_no_t chip_port = VTSS_CHIP_PORT(port_no);
     u16            eee_timer_age;
-    u32            dev_tgt = vtss_fa_dev_tgt(vtss_state, port_no);
 
     // The formula for the actual wake-up time given a
     // register value is non-linear (though periodic with
@@ -91,15 +90,14 @@ vtss_rc vtss_cil_eee_port_conf_set(vtss_state_t                     *vtss_state,
                    VTSS_F_DEV1G_EEE_CFG_EEE_TIMER_AGE(eee_timer_age);
 
     // EEE fast queues
-    VTSS_N("eee_fast_queues:0x%X, to-dev:%d, chip_port:%d", conf->eee_fast_queues, dev_tgt,
-           chip_port);
+    VTSS_N("eee_fast_queues:0x%X, chip_port:%d", conf->eee_fast_queues, chip_port);
     REG_WRM(VTSS_QSYS_EEE_CFG(chip_port),
             VTSS_F_QSYS_EEE_CFG_EEE_FAST_QUEUES(conf->eee_fast_queues),
             VTSS_M_QSYS_EEE_CFG_EEE_FAST_QUEUES);
 
     // Registers write
     VTSS_D("chip_port:%d, eee_cfg_reg:0x%X", chip_port, eee_cfg_reg);
-    REG_WR(VTSS_DEV1G_EEE_CFG(dev_tgt), eee_cfg_reg);
+    DEV_WR(EEE_CFG, chip_port, eee_cfg_reg);
     VTSS_D("chip_port:%u, eee_cfg_reg = 0x%X, conf->tx_tw = %d, eee_timer_age:%d", chip_port,
            eee_cfg_reg, conf->tx_tw, eee_timer_age);
 
