@@ -30,10 +30,12 @@ do_dispatch / Jenkinsfile
       └─► generate-report.rb  ──►  Allure report  ──►  publish server
 ```
 
-The HTML report (`libeasy/xml2html.rb`) is published next to the Allure one, under
-`<branch>-html/` (e.g. `ci/mesa/master.nightly-html/nightly-<N>/`). It shows a suite/file x system
+Each published run (e.g. `ci/mesa/master.nightly/nightly-<N>/`) has a start page linking to the
+Allure report in `allure/` and the HTML report in `html/`.
+
+The HTML report (`libeasy/xml2html.rb`) shows a suite/file x system
 matrix and, per test, the results of the last 30 runs, taken from the
-`history.jsonl.gz` of the previous published report, so a failure reads as new, flaky or persistent.
+`html/history.jsonl.gz` of the previous published run, so a failure reads as new, flaky or persistent.
 
 ## Entry points
 

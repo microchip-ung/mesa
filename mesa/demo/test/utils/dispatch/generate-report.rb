@@ -12,6 +12,7 @@
 # Usage: generate-report.rb -o <session_dir> [options]
 
 require 'open3'
+require 'fileutils'
 require 'net/http'
 require 'optparse'
 require 'pathname'
@@ -32,7 +33,10 @@ ALLURE_XML2ALLURE = "mesa/demo/test/libeasy/xml2allure.rb"
 ## HTML report configuration
 HTML_XML2HTML     = "mesa/demo/test/libeasy/xml2html.rb"
 HTML_HISTORY_FILE = "history.jsonl.gz"
-HTML_SUFFIX       = "-html"
+HTML_DIR          = "html"
+
+## Folder with the published reports (start page, allure/, html/) for --report-only
+PUBLISH_DIR       = "publish"
 
 ## Publish configuration
 PUBLISH_SERVER      = "www-publish@10.150.48.112"
@@ -97,6 +101,35 @@ def write_session_meta(session_dir, system, image, suites)
     end
 end
 
+# Start page of a published run, linking to its Allure and HTML reports.
+def write_report_index(dir, session_name, allure_url, html_url)
+    links = [["Allure report", allure_url, "All test steps and logs of this run"]]
+    links << ["HTML report", html_url, "Suite/file x system matrix with the history of earlier runs"] if html_url
+    File.open("#{dir}/index.html", "w") do |f|
+        f.puts <<~HTML
+            <!DOCTYPE html>
+            <html>
+            <head>
+              <meta charset="utf-8">
+              <title>#{session_name}</title>
+              <style>
+                body { font-family: sans-serif; padding: 2em; }
+                h1   { font-size: 1.4em; }
+                a.report { display: block; max-width: 30em; margin: 1em 0; padding: 1em; border: 1px solid #ccc; text-decoration: none; color: inherit; }
+                a.report:hover { background: #f0f0f0; }
+                a.report b { display: block; font-size: 1.2em; margin-bottom: .3em; color: #0645ad; }
+              </style>
+            </head>
+            <body>
+              <h1>#{branch_name} #{session_name}</h1>
+              #{links.map { |t, u, d| "<a class=\"report\" href=\"#{u}\"><b>#{t}</b>#{d}</a>" }.join("\n  ")}
+              <p><a href="../">&larr; all runs</a></p>
+            </body>
+            </html>
+        HTML
+    end
+end
+
 def suite_log_merge(session_dir, merged_name)
     xml_files = Dir.glob("#{session_dir}/**/*_ET.xml")
     if xml_files.empty?
@@ -154,7 +187,7 @@ def branch_name = ENV["BRANCH_NAME"] || %x{git rev-parse --abbrev-ref HEAD}.stri
 
 # Downloads the history of the newest earlier published HTML report; returns its path or nil.
 def fetch_prev_history(session_dir)
-    base = "#{PUBLISH_URL}/#{PUBLISH_PROJECT}/#{branch_name}#{HTML_SUFFIX}/"
+    base = "#{PUBLISH_URL}/#{PUBLISH_PROJECT}/#{branch_name}/"
     cur  = File.basename(session_dir)[/(\d+)\z/, 1].to_i
     res  = Net::HTTP.get_response(URI(base))
     unless res.is_a?(Net::HTTPSuccess)
@@ -165,7 +198,7 @@ def fetch_prev_history(session_dir)
     runs = res.body.scan(/href="(#{Regexp.escape(prefix)}(\d+))\/"/).map { |d, n| [n.to_i, d] }
     runs = runs.select { |n, _| cur == 0 || n < cur }.sort.reverse
     runs.first(5).each do |_, dir|
-        r = Net::HTTP.get_response(URI("#{base}#{dir}/#{HTML_HISTORY_FILE}"))
+        r = Net::HTTP.get_response(URI("#{base}#{dir}/#{HTML_DIR}/#{HTML_HISTORY_FILE}"))
         next unless r.is_a?(Net::HTTPSuccess)
         path = "#{session_dir}/html-history-prev.jsonl.gz"
         File.binwrite(path, r.body)
@@ -180,15 +213,15 @@ rescue StandardError => e
 end
 
 def run_html(session_dir, history_in)
-    html_dir = "#{session_dir}/html"
+    html_dir = "#{session_dir}/#{HTML_DIR}"
     session  = File.basename(session_dir)
     cmd = "#{HTML_XML2HTML}" \
           " -d #{session_dir}" \
           " -o #{html_dir}" \
           " -t \"#{branch_name} #{session}\"" \
-          " --back-url ../"
-    # Published runs sit next to each other as <prefix><BUILD_NUMBER>/, so history bars can link to them.
-    cmd += " --run-id #{ENV["BUILD_NUMBER"]} --run-url-template '../#{session.sub(/\d+\z/, '')}{run}/'" if ENV["BUILD_NUMBER"]
+          " --back-url ../../"
+    # Published runs sit next to each other as <prefix><BUILD_NUMBER>/html/, so history bars can link to them.
+    cmd += " --run-id #{ENV["BUILD_NUMBER"]} --run-url-template '../../#{session.sub(/\d+\z/, '')}{run}/#{HTML_DIR}/'" if ENV["BUILD_NUMBER"]
     cmd += " -L #{ENV["BUILD_URL"]}" if ENV["BUILD_URL"]
     cmd += " --history-in #{history_in}" if history_in
     run_cmd(cmd)
@@ -198,10 +231,10 @@ def run_html(session_dir, history_in)
     log_local("  URL:     file://#{File.expand_path(html_dir)}/index.html")
 end
 
-def upload_session(session_dir, keyfile = nil, report_only: false, upload_dir: nil, suffix: "")
-    project    = "#{PUBLISH_PROJECT}/#{branch_name}#{suffix}"
+def upload_session(session_dir, keyfile = nil, report_only: false)
+    project    = "#{PUBLISH_PROJECT}/#{branch_name}"
     session    = File.basename(session_dir)
-    upload_dir ||= report_only ? "#{session_dir}/allure/report" : session_dir
+    upload_dir = report_only ? "#{session_dir}/#{PUBLISH_DIR}" : session_dir
 
     raise "Report not found at #{upload_dir}" unless File.directory?(upload_dir)
 
@@ -292,15 +325,24 @@ unless $options[:no_html]
 end
 
 if $options[:publish]
+    session_name = File.basename(session_dir)
+    html_url     = html_ok ? "#{HTML_DIR}/" : nil
+    if $options[:report_only]
+        # Published run: index.html start page, allure/ and html/; hard links avoid copying the reports.
+        pub = "#{session_dir}/#{PUBLISH_DIR}"
+        FileUtils.rm_rf(pub)
+        FileUtils.mkdir_p(pub)
+        FileUtils.cp_lr("#{session_dir}/allure/report", "#{pub}/allure")
+        FileUtils.cp_lr("#{session_dir}/#{HTML_DIR}", "#{pub}/#{HTML_DIR}") if html_ok
+        write_report_index(pub, session_name, "allure/", html_url)
+    else
+        write_report_index(session_dir, session_name, "allure/report/", html_url)
+    end
     log_section_header("Publish session")
-    upload_session(session_dir, $options[:keyfile], report_only: $options[:report_only])
-
-    if html_ok
-        log_section_header("Publish HTML report")
-        begin
-            upload_session(session_dir, $options[:keyfile], upload_dir: "#{session_dir}/html", suffix: HTML_SUFFIX)
-        rescue StandardError => e
-            log_local("HTML report upload failed: #{e}")
-        end
+    begin
+        upload_session(session_dir, $options[:keyfile], report_only: $options[:report_only])
+    ensure
+        # Not needed after the upload, and Jenkins would archive it as a second copy of the reports.
+        FileUtils.rm_rf("#{session_dir}/#{PUBLISH_DIR}") if $options[:report_only]
     end
 end
