@@ -1950,8 +1950,24 @@ static mepa_rc lan80xx_macsec_sa_flow_set(mepa_device_t *dev, mepa_port_no_t por
         }
     }
 
-    if (data->macsec_conf.glb.bypass_mode.mode == MEPA_MACSEC_BYPASS_TAG) {
-        sectag_offset = LAN80XX_MAC_ADDRESS_LEN_BYTES + (LAN80XX_VLAN_TAG_LEN_BYTE * tag_bypass);
+    /* VLAN SecTAG offset must follow this SecY, not the
+     * port-global bypass_mode. That flag is last-writer-wins across mixed
+     * tagged/untagged sub-ports, so gating on it drops the clear-tag
+     * offset when a tagged SecY is installed first. */
+    if (data->macsec_conf.glb.bypass_mode.mode != MEPA_MACSEC_BYPASS_HDR) {
+        u32 vlan_tags = tag_bypass;
+        if (secy != NULL) {
+            const mepa_macsec_match_pattern_t *pat =
+                &secy->pattern[MEPA_MACSEC_MATCH_ACTION_CONTROLLED_PORT]
+                              [egr ? MEPA_MACSEC_DIRECTION_EGRESS : MEPA_MACSEC_DIRECTION_INGRESS];
+            u32 pat_tags = pat->has_vlan_inner_tag ? 2U : (pat->has_vlan_tag ? 1U : 0U);
+            if (pat_tags > vlan_tags) {
+                vlan_tags = pat_tags;
+            }
+        }
+        if (vlan_tags != 0U) {
+            sectag_offset = LAN80XX_MAC_ADDRESS_LEN_BYTES + (LAN80XX_VLAN_TAG_LEN_BYTE * vlan_tags);
+        }
     }
 
     if (secy_id < LAN80XX_MACSEC_SC_REC_PAGE0_NUM) {
