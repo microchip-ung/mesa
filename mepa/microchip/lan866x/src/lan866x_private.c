@@ -139,7 +139,7 @@ error:
 mepa_rc lan866x_phy_conf_set(mepa_device_t *dev, const mepa_conf_t *config)
 {
     mepa_rc rc;
-    uint16_t bmcr;
+    uint16_t bmcr, val;
     phy_data_t *data = (phy_data_t *) dev->data;
 
     if ((config->fdx == true) || (config->speed != MESA_SPEED_10M)) {
@@ -158,6 +158,11 @@ mepa_rc lan866x_phy_conf_set(mepa_device_t *dev, const mepa_conf_t *config)
 
     data->conf.admin.enable = config->admin.enable;
 
+    if (!data->t1s_cfg.plca_cfg.plca_enable) {
+        val = (data->conf.admin.enable ? LAN866X_LINK_STATUS_CTRL_FW_LINK : 0U);
+        MEPA_RC_GOTO(rc, lan866x_miim_reg_rmw(dev, LAN866X_LINK_STATUS_CTRL_REG, LAN866X_LINK_STATUS_CTRL_FW_LINK, val));
+    }
+
 error:
     return rc;
 }
@@ -166,6 +171,7 @@ mepa_rc lan866x_get_link_status(mepa_device_t *const dev, mepa_status_t *const s
 {
     mepa_rc rc;
     uint16_t bmsr;
+    phy_data_t *data = (phy_data_t *)dev->data;
 
     MEPA_RC_GOTO(rc, lan866x_miim_reg_read(dev, LAN866X_BASIC_STATUS_REG, &bmsr));
 
@@ -173,6 +179,10 @@ mepa_rc lan866x_get_link_status(mepa_device_t *const dev, mepa_status_t *const s
 
     status->speed = MESA_SPEED_10M;
     status->fdx = false;
+
+    if (data->t1s_cfg.plca_cfg.plca_enable && data->t1s_cfg.plca_cfg.node_id == 0U) {
+        status->link = (data->conf.admin.enable ? true : false);
+    }
 
 error:
     return rc;
@@ -196,6 +206,14 @@ mepa_rc lan866x_phy_t1s_set_plca_config(struct mepa_device *dev,
 
     val = (PLCA_BURST_MODE_MAC_BC(data->t1s_cfg.plca_cfg.max_burst_cnt) | data->t1s_cfg.plca_cfg.burst_timer);
     MEPA_RC_GOTO(rc, lan866x_mmd_reg_write(dev, PHY_VENDOR, PHY_VENDOR_PLCA_BURST_MODE_REG, val));
+
+    if (data->t1s_cfg.plca_cfg.plca_enable) {
+        val = LAN866X_LINK_STATUS_CTRL_SRC_PKT;
+    } else {
+        (val = LAN866X_LINK_STATUS_CTRL_SRC_SEM | LAN866X_LINK_STATUS_CTRL_FW_LINK);
+    }
+    MEPA_RC_GOTO(rc, lan866x_miim_reg_rmw(dev, LAN866X_LINK_STATUS_CTRL_REG,
+                                            (LAN866X_LINK_STATUS_CTRL_SRC | LAN866X_LINK_STATUS_CTRL_FW_LINK), val));
 
     (void)memcpy(&data->t1s_cfg.plca_cfg, &cfg, sizeof(mepa_t1s_plca_cfg_t));
 

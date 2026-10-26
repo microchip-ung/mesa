@@ -109,7 +109,7 @@ static mepa_device_t *lan866x_probe(mepa_driver_t *drv,
         }
         pdata = &lan866x_data[pidx];
         pdev = &lan866x_device[pidx];
-        pdata->t1s_cfg.plca_cfg.node_id = (pidx + 1);
+        pdata->t1s_cfg.plca_cfg.node_id = 0U;
         pdev->data = (void *)pdata;
         break;
     }
@@ -122,7 +122,7 @@ static mepa_device_t *lan866x_probe(mepa_driver_t *drv,
         return NULL;
     }
     pdata = pdev->data;
-    pdata->t1s_cfg.plca_cfg.node_id = (uint8_t)(conf->numeric_handle & 0xFFU);
+    pdata->t1s_cfg.plca_cfg.node_id = 0U;
 #endif
 
     pdev->drv = drv;
@@ -240,8 +240,8 @@ static mepa_rc lan866x_reset(mepa_device_t *dev, const mepa_reset_param_t *rst_c
     MEPA_RC_GOTO(rc, lan866x_miim_reg_write(dev, LAN866X_BASIC_CONTROL_REG, (val | LAN866X_BASIC_CONTROL_RESET)));
 
     // Reconfigure the phy after reset
-    MEPA_RC_GOTO(rc, lan866x_phy_conf_set(dev, &data->conf));
     MEPA_RC_GOTO(rc, lan866x_phy_t1s_set_plca_config(dev, data->t1s_cfg.plca_cfg));
+    MEPA_RC_GOTO(rc, lan866x_phy_conf_set(dev, &data->conf));
 
 error:
     MEPA_EXIT(dev);

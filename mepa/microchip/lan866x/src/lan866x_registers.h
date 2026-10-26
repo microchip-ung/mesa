@@ -69,6 +69,13 @@
 
 #define LAN866X_MMDAD_REG                   (uint8_t)0x0EU
 
+#define LAN866X_LINK_STATUS_CTRL_REG        (uint8_t)0x15U
+#define LAN866X_LINK_STATUS_CTRL_SRC        (uint8_t)0x7U
+#define LAN866X_LINK_STATUS_CTRL_FW_LINK    (uint8_t)0x8U
+#define LAN866X_LINK_STATUS_CTRL_SRC_PLCA   (uint8_t)0x1U
+#define LAN866X_LINK_STATUS_CTRL_SRC_SEM    (uint8_t)0x2U
+#define LAN866X_LINK_STATUS_CTRL_SRC_PKT    (uint8_t)0x3U
+
 #define LAN866X_REV(x)                      ((x) & 0xFU)
 #define LAN866X_MODEL(x)                    (((x) & 0x03F0U) >> 4U)
 #define LAN866X_OUI(x, y)                   (((x) << 2U) & 0x0003FFFCU) | (((y) & 0x0000FC00U) << 18U)
