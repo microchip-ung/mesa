@@ -116,7 +116,15 @@ def gate_test(txt, conf, prio, len, tx_cnt, rx_min = tx_cnt, rx_max = rx_min)
             base_time["seconds"] = (base_time["seconds"] + 1)
             conf["config"]["base_time"] = base_time
             $ts.dut.call("mesa_psfp_gate_conf_set", $gate_id, conf)
-            sleep(1)
+            # Wait for the new configuration to become active
+            4.downto(0) do |i|
+                sleep(1)
+                s = $ts.dut.call("mesa_psfp_gate_status_get", $gate_id)
+                break if !s["config_pending"]
+                if (i == 0)
+                    t_e("Gate config still pending, change_time: #{s["config_change_time"]}, now: #{s["current_time"]}")
+                end
+            end
         end
         frame_test(txt, prio, len, tx_cnt, rx_min, rx_max)
     end
