@@ -1103,10 +1103,10 @@ mepa_drivers_t mepa_lan80xx_driver_init(void);
 mepa_drivers_t mepa_as2xxxx_driver_init();
 #endif /* MEPA_HAS_LAN80XX */
 
-#if defined(MEPA_HAS_LAN866X)
-/** \brief Returns drivers for lan866x PHY */
-mepa_drivers_t mepa_lan866x_driver_init(void);
-#endif /* MEPA_HAS_LAN866X */
+#if defined(MEPA_HAS_LAN867A)
+/** \brief Returns drivers for lan867a PHY */
+mepa_drivers_t mepa_lan867a_driver_init(void);
+#endif /* MEPA_HAS_LAN867A */
 
 #if defined(MEPA_HAS_DUMMY_PHY)
 /** \brief Dummy SW driver */

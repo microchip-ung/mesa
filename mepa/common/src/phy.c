@@ -299,8 +299,8 @@ static void mepa_initialize_libraries(void)
 #if defined(MEPA_HAS_AS2XXXX)
         MEPA_phy_lib[15] = mepa_as2xxxx_driver_init();
 #endif
-#if defined(MEPA_HAS_LAN866X)
-        MEPA_phy_lib[16] = mepa_lan866x_driver_init();
+#if defined(MEPA_HAS_LAN867A)
+        MEPA_phy_lib[16] = mepa_lan867a_driver_init();
 #endif
         // Shall be last
 #if defined(MEPA_HAS_VTSS)

@@ -61,6 +61,16 @@ cmake-targets:
       copyright: Copyright (c) 2004-2023 Microchip Technology Inc. and its subsidiaries.
       use_packet_version: true
       description: Microchip LAN867x Ethernet PHY driver.
+  - id: cmake-target-mepa_drv_lan867a
+    name: mepa_drv_lan867a
+    spdx:
+      id: SPDXRef-lan867a-phy
+      name: "LIB: Microchip LAN867A PHY"
+      directory: lan867a
+      license: MIT
+      copyright: Copyright (c) 2004-2026 Microchip Technology Inc. and its subsidiaries.
+      use_packet_version: true
+      description: Microchip LAN867A Ethernet Digital PHY driver.
   # Selected by no MEPA_LIB packet, so it links into no shipped library, but the
   # driver source is part of the source delivery and has to be described.
   - id: cmake-target-mepa_drv_lan8770

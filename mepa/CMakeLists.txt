@@ -106,12 +106,12 @@ MEPA_LIB(LIB_NAME mepa_velocitysp_lan966x ADVANCED
          DRVS     mepa_drv_lan8814)
 
 MEPA_LIB(LIB_NAME mepa_lan932x ADVANCED
-         DEFS     -DMEPA_HAS_VTSS             -DMEPA_HAS_LAN8814     -DMEPA_HAS_LAN8770 -DMEPA_HAS_LAN884X -DMEPA_HAS_LAN887X -DMEPA_HAS_LAN866X -DMEPA_HAS_KSZ9031 -DMEPA_HAS_LAN8X8X
-         DRVS     mepa_drv_vtss_10g_macsec_ts mepa_drv_lan8814_light mepa_drv_lan8770   mepa_drv_lan884x   mepa_drv_lan887x   mepa_drv_lan866x   mepa_drv_ksz9031   mepa_drv_lan8x8x_all)
+         DEFS     -DMEPA_HAS_VTSS             -DMEPA_HAS_LAN8814     -DMEPA_HAS_LAN8770 -DMEPA_HAS_LAN884X -DMEPA_HAS_LAN887X -DMEPA_HAS_LAN867A -DMEPA_HAS_KSZ9031 -DMEPA_HAS_LAN8X8X
+         DRVS     mepa_drv_vtss_10g_macsec_ts mepa_drv_lan8814_light mepa_drv_lan8770   mepa_drv_lan884x   mepa_drv_lan887x   mepa_drv_lan867a   mepa_drv_ksz9031   mepa_drv_lan8x8x_all)
 
 MEPA_LIB(LIB_NAME mepa_velocitysp_lan932x ADVANCED
-         DEFS     -DMEPA_HAS_LAN8814     -DMEPA_HAS_LAN8770 -DMEPA_HAS_LAN884X -DMEPA_HAS_LAN887X -DMEPA_HAS_LAN866X -DMEPA_HAS_KSZ9031 -DMEPA_HAS_LAN8X8X
-         DRVS     mepa_drv_lan8814_light mepa_drv_lan8770   mepa_drv_lan884x   mepa_drv_lan887x   mepa_drv_lan866x   mepa_drv_ksz9031   mepa_drv_lan8x8x_all)
+         DEFS     -DMEPA_HAS_LAN8814     -DMEPA_HAS_LAN8770 -DMEPA_HAS_LAN884X -DMEPA_HAS_LAN887X -DMEPA_HAS_LAN867A -DMEPA_HAS_KSZ9031 -DMEPA_HAS_LAN8X8X
+         DRVS     mepa_drv_lan8814_light mepa_drv_lan8770   mepa_drv_lan884x   mepa_drv_lan887x   mepa_drv_lan867a   mepa_drv_ksz9031   mepa_drv_lan8x8x_all)
 
 MEPA_LIB(LIB_NAME mepa_velocitysp_lan969x ADVANCED
          DEFS     -DMEPA_HAS_VSC8574 -DMEPA_HAS_LAN8814     -DMEPA_HAS_LAN884X -DMEPA_HAS_LAN8X8X -DMEPA_HAS_DUMMY_PHY -DMEPA_HAS_LAN887X -DMEPA_HAS_LAN867X

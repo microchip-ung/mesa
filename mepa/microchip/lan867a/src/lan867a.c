@@ -5,71 +5,71 @@
 #include <stdbool.h>
 
 #include <mepa_driver.h>
-#include <lan866x_private.h>
-#include <lan866x_registers.h>
+#include <lan867a_private.h>
+#include <lan867a_registers.h>
 #include <lan8679_registers.h>
 
-/* LAN866X is a Single-Port 10BASE-T1S Ethernet Phy */
+/* LAN867A is a Single-Port 10BASE-T1S Ethernet Phy */
 
-#ifdef MEPA_LAN866X_STATIC_MEM
-static mepa_device_t lan866x_device[MAX_LAN866X_PHY];
-static phy_data_t lan866x_data[MAX_LAN866X_PHY];
+#ifdef MEPA_LAN867A_STATIC_MEM
+static mepa_device_t lan867a_device[MAX_LAN867A_PHY];
+static phy_data_t lan867a_data[MAX_LAN867A_PHY];
 #endif
 
 // MEPA APIs
-static mepa_rc lan866x_mmd_reg_rd(mepa_device_t *dev, uint32_t addr, uint16_t *const value)
+static mepa_rc lan867a_mmd_reg_rd(mepa_device_t *dev, uint32_t addr, uint16_t *const value)
 {
     mepa_rc rc;
 
     MEPA_ENTER(dev);
 
-    rc = lan866x_mmd_reg_read(dev, (uint8_t)LAN866X_PHY_MMD_DEVAD(addr), (uint16_t)LAN866X_PHY_REG_ADDR(addr), value);
+    rc = lan867a_mmd_reg_read(dev, (uint8_t)LAN867A_PHY_MMD_DEVAD(addr), (uint16_t)LAN867A_PHY_REG_ADDR(addr), value);
 
     MEPA_EXIT(dev);
 
     return rc;
 }
 
-static mepa_rc lan866x_mmd_reg_wr(mepa_device_t *dev, uint32_t addr, uint16_t value)
+static mepa_rc lan867a_mmd_reg_wr(mepa_device_t *dev, uint32_t addr, uint16_t value)
 {
     mepa_rc rc;
 
     MEPA_ENTER(dev);
 
-    rc = lan866x_mmd_reg_write(dev, (uint8_t)LAN866X_PHY_MMD_DEVAD(addr), (uint16_t)LAN866X_PHY_REG_ADDR(addr), value);
+    rc = lan867a_mmd_reg_write(dev, (uint8_t)LAN867A_PHY_MMD_DEVAD(addr), (uint16_t)LAN867A_PHY_REG_ADDR(addr), value);
 
     MEPA_EXIT(dev);
 
     return rc;
 }
 
-static mepa_rc lan866x_reg_read(mepa_device_t *dev, uint32_t addr, uint16_t *const value)
+static mepa_rc lan867a_reg_read(mepa_device_t *dev, uint32_t addr, uint16_t *const value)
 {
     mepa_rc rc;
 
     MEPA_ENTER(dev);
 
-    rc = lan866x_miim_reg_read(dev, (uint16_t)addr, value);
+    rc = lan867a_miim_reg_read(dev, (uint16_t)addr, value);
 
     MEPA_EXIT(dev);
 
     return rc;
 }
 
-static mepa_rc lan866x_reg_write(mepa_device_t *dev, uint32_t addr, uint16_t value)
+static mepa_rc lan867a_reg_write(mepa_device_t *dev, uint32_t addr, uint16_t value)
 {
     mepa_rc rc;
 
     MEPA_ENTER(dev);
 
-    rc = lan866x_miim_reg_write(dev, (uint16_t)addr, value);
+    rc = lan867a_miim_reg_write(dev, (uint16_t)addr, value);
 
     MEPA_EXIT(dev);
 
     return rc;
 }
 
-static mepa_rc lan866x_delete(mepa_device_t *dev)
+static mepa_rc lan867a_delete(mepa_device_t *dev)
 {
     mepa_rc rc = MEPA_RC_OK;
 
@@ -77,7 +77,7 @@ static mepa_rc lan866x_delete(mepa_device_t *dev)
     {
         return MEPA_RC_ERR_PARM;
     }
-#ifdef MEPA_LAN866X_STATIC_MEM
+#ifdef MEPA_LAN867A_STATIC_MEM
     memset(dev->data, 0, sizeof(phy_data_t));
     memset(dev, 0, sizeof(mepa_device_t));
 #else
@@ -87,7 +87,7 @@ static mepa_rc lan866x_delete(mepa_device_t *dev)
     return rc;
 }
 
-static mepa_device_t *lan866x_probe(mepa_driver_t *drv,
+static mepa_device_t *lan867a_probe(mepa_driver_t *drv,
                                     const mepa_callout_t    MEPA_SHARED_PTR *callout,
                                     struct mepa_callout_ctx MEPA_SHARED_PTR *callout_ctx,
                                     struct mepa_board_conf                  *conf)
@@ -98,22 +98,22 @@ static mepa_device_t *lan866x_probe(mepa_driver_t *drv,
     mepa_device_t *pdev = NULL;
     uint16_t val1 = 0, val2 = 0;
 
-#ifdef MEPA_LAN866X_STATIC_MEM
+#ifdef MEPA_LAN867A_STATIC_MEM
     uint8_t pidx = 0;
 
-    for (pidx = 0; pidx < MAX_LAN866X_PHY; pidx++)
+    for (pidx = 0; pidx < MAX_LAN867A_PHY; pidx++)
     {
-        if (lan866x_data[pidx].ctx_status)
+        if (lan867a_data[pidx].ctx_status)
         {
             continue;
         }
-        pdata = &lan866x_data[pidx];
-        pdev = &lan866x_device[pidx];
+        pdata = &lan867a_data[pidx];
+        pdev = &lan867a_device[pidx];
         pdata->t1s_cfg.plca_cfg.node_id = 0U;
         pdev->data = (void *)pdata;
         break;
     }
-    if (pidx == MAX_LAN866X_PHY) {
+    if (pidx == MAX_LAN867A_PHY) {
         return NULL;
     }
 #else
@@ -147,18 +147,18 @@ static mepa_device_t *lan866x_probe(mepa_driver_t *drv,
     pdata->cdiags_result.status[2] = MEPA_CABLE_DIAG_STATUS_UNKNOWN;
     pdata->cdiags_result.status[3] = MEPA_CABLE_DIAG_STATUS_UNKNOWN;
 
-    MEPA_RC_GOTO(rc, lan866x_miim_reg_read(pdev, LAN866X_PHY_ID1_REG, (uint16_t *)&val2));
+    MEPA_RC_GOTO(rc, lan867a_miim_reg_read(pdev, LAN867A_PHY_ID1_REG, (uint16_t *)&val2));
 
-    pdata->dev.part_number = (uint8_t)LAN866X_MODEL(val2);
-    pdata->dev.revision = (uint8_t)LAN866X_REV(val2);
+    pdata->dev.part_number = (uint8_t)LAN867A_MODEL(val2);
+    pdata->dev.revision = (uint8_t)LAN867A_REV(val2);
 
     // Temp workaround by adding 2-dummy reads as first two xrcv access are failing after POR
-    (void)lan866x_xrcv_clause22_read(pdev, LAN8679_PHY_ID1_REG, &val1);
-    (void)lan866x_xrcv_clause22_read(pdev, LAN8679_PHY_ID1_REG, &val1);
+    (void)lan867a_xrcv_clause22_read(pdev, LAN8679_PHY_ID1_REG, &val1);
+    (void)lan867a_xrcv_clause22_read(pdev, LAN8679_PHY_ID1_REG, &val1);
 
     // Get Tranceiver PHY ID
-    MEPA_RC_GOTO(rc, lan866x_xrcv_clause22_read(pdev, LAN8679_PHY_ID1_REG, &val1));
-    MEPA_RC_GOTO(rc, lan866x_xrcv_clause22_read(pdev, LAN8679_PHY_ID2_REG, &val2));
+    MEPA_RC_GOTO(rc, lan867a_xrcv_clause22_read(pdev, LAN8679_PHY_ID1_REG, &val1));
+    MEPA_RC_GOTO(rc, lan867a_xrcv_clause22_read(pdev, LAN8679_PHY_ID2_REG, &val2));
 
     xrcv_phy_id = ((uint32_t)val1 << 16) | val2;
 
@@ -168,16 +168,16 @@ static mepa_device_t *lan866x_probe(mepa_driver_t *drv,
 
     pdata->init_done = true;
 
-    T_I(MEPA_TRACE_GRP_GEN, "LAN866X driver probed for port %u  \r\n", pdata->port_no);
+    T_I(MEPA_TRACE_GRP_GEN, "LAN867A driver probed for port %u  \r\n", pdata->port_no);
 
     return pdev;
 
 error:
-    (void)lan866x_delete(pdev);
+    (void)lan867a_delete(pdev);
     return NULL;
 }
 
-static mepa_rc lan866x_conf_get(mepa_device_t *dev, mepa_conf_t *const config)
+static mepa_rc lan867a_conf_get(mepa_device_t *dev, mepa_conf_t *const config)
 {
     phy_data_t *data = (phy_data_t *)dev->data;
 
@@ -190,7 +190,7 @@ static mepa_rc lan866x_conf_get(mepa_device_t *dev, mepa_conf_t *const config)
     return MEPA_RC_OK;
 }
 
-static mepa_rc lan866x_media_get(struct mepa_device *dev, mepa_media_interface_t *media_if)
+static mepa_rc lan867a_media_get(struct mepa_device *dev, mepa_media_interface_t *media_if)
 {
    phy_data_t *data = (phy_data_t *)dev->data;
 
@@ -203,7 +203,7 @@ static mepa_rc lan866x_media_get(struct mepa_device *dev, mepa_media_interface_t
    return MEPA_RC_OK;
 }
 
-static mepa_rc lan866x_if_get(struct mepa_device *dev, mepa_port_speed_t speed,
+static mepa_rc lan867a_if_get(struct mepa_device *dev, mepa_port_speed_t speed,
                                     mepa_port_interface_t *mac_if)
 {
    phy_data_t *data = (phy_data_t *)dev->data;
@@ -217,20 +217,20 @@ static mepa_rc lan866x_if_get(struct mepa_device *dev, mepa_port_speed_t speed,
    return MEPA_RC_OK;
 }
 
-static mepa_rc lan866x_conf_set(mepa_device_t *dev, const mepa_conf_t *config)
+static mepa_rc lan867a_conf_set(mepa_device_t *dev, const mepa_conf_t *config)
 {
     mepa_rc rc;
 
     MEPA_ENTER(dev);
 
-    rc = lan866x_phy_conf_set(dev, config);
+    rc = lan867a_phy_conf_set(dev, config);
 
     MEPA_EXIT(dev);
 
     return rc;
 }
 
-static mepa_rc lan866x_reset(mepa_device_t *dev, const mepa_reset_param_t *rst_conf)
+static mepa_rc lan867a_reset(mepa_device_t *dev, const mepa_reset_param_t *rst_conf)
 {
     uint16_t val = 0;
     mepa_rc rc;
@@ -240,32 +240,32 @@ static mepa_rc lan866x_reset(mepa_device_t *dev, const mepa_reset_param_t *rst_c
 
     T_I( MEPA_TRACE_GRP_GEN, "Initializing PHY! \r\n");
 
-    MEPA_RC_GOTO(rc, lan866x_miim_reg_read(dev, LAN866X_BASIC_CONTROL_REG, &val));
-    MEPA_RC_GOTO(rc, lan866x_miim_reg_write(dev, LAN866X_BASIC_CONTROL_REG, (val | LAN866X_BASIC_CONTROL_RESET)));
+    MEPA_RC_GOTO(rc, lan867a_miim_reg_read(dev, LAN867A_BASIC_CONTROL_REG, &val));
+    MEPA_RC_GOTO(rc, lan867a_miim_reg_write(dev, LAN867A_BASIC_CONTROL_REG, (val | LAN867A_BASIC_CONTROL_RESET)));
 
     // Reconfigure the phy after reset
-    MEPA_RC_GOTO(rc, lan866x_phy_t1s_set_plca_config(dev, data->t1s_cfg.plca_cfg));
-    MEPA_RC_GOTO(rc, lan866x_phy_conf_set(dev, &data->conf));
+    MEPA_RC_GOTO(rc, lan867a_phy_t1s_set_plca_config(dev, data->t1s_cfg.plca_cfg));
+    MEPA_RC_GOTO(rc, lan867a_phy_conf_set(dev, &data->conf));
 
 error:
     MEPA_EXIT(dev);
     return rc;
 }
 
-static mepa_rc lan866x_poll(mepa_device_t *dev, mepa_status_t *status)
+static mepa_rc lan867a_poll(mepa_device_t *dev, mepa_status_t *status)
 {
     mepa_rc rc;
 
     MEPA_ENTER(dev);
 
-    rc = lan866x_get_link_status(dev, status);
+    rc = lan867a_get_link_status(dev, status);
 
     MEPA_EXIT(dev);
 
     return rc;
 }
 
-static uint32_t lan866x_capability(mepa_device_t *dev, uint32_t capability)
+static uint32_t lan867a_capability(mepa_device_t *dev, uint32_t capability)
 {
     uint32_t c;
 
@@ -281,7 +281,7 @@ static uint32_t lan866x_capability(mepa_device_t *dev, uint32_t capability)
     return c;
 }
 
-static mepa_rc lan866x_info_get(mepa_device_t *dev, mepa_phy_info_t *const phy_info)
+static mepa_rc lan867a_info_get(mepa_device_t *dev, mepa_phy_info_t *const phy_info)
 {
     mepa_rc rc = MEPA_RC_ERROR;
 
@@ -293,9 +293,9 @@ static mepa_rc lan866x_info_get(mepa_device_t *dev, mepa_phy_info_t *const phy_i
         phy_info->part_number = data->dev.part_number;
         phy_info->revision = data->dev.revision;
         phy_info->manufactor_name = "Microchip";
-        phy_info->model_name = "LAN866x";
+        phy_info->model_name = "LAN867A";
         /* This is just to support backwards compatibility */
-        if (lan866x_capability(dev, MEPA_CAP_TS_NONE)) {
+        if (lan867a_capability(dev, MEPA_CAP_TS_NONE)) {
             phy_info->cap = MEPA_CAP_TS_MASK_NONE;
         }
 
@@ -306,7 +306,7 @@ static mepa_rc lan866x_info_get(mepa_device_t *dev, mepa_phy_info_t *const phy_i
     return rc;
 }
 
-static mepa_rc lan866x_debug_info(struct mepa_device *dev,
+static mepa_rc lan867a_debug_info(struct mepa_device *dev,
                                   lmu_ss_t *const ss,
                                   const mepa_debug_info_t   *const info)
 {
@@ -346,98 +346,98 @@ out:
     return rc;
 }
 
-mepa_rc lan866x_sqi_read(mepa_device_t *dev, uint32_t *const value)
+mepa_rc lan867a_sqi_read(mepa_device_t *dev, uint32_t *const value)
 {
     mepa_rc rc;
 
     MEPA_ENTER(dev);
 
-    rc = lan866x_phy_sqi_read(dev, value);
+    rc = lan867a_phy_sqi_read(dev, value);
 
     MEPA_EXIT(dev);
 
     return rc;
 }
 
-static mepa_rc lan866x_cable_diag_start(mepa_device_t *dev, int32_t mode)
+static mepa_rc lan867a_cable_diag_start(mepa_device_t *dev, int32_t mode)
 {
     mepa_rc rc;
 
     MEPA_ENTER(dev);
 
-    rc = lan866x_phy_cable_diag_start(dev, mode, false);
+    rc = lan867a_phy_cable_diag_start(dev, mode, false);
 
     MEPA_EXIT(dev);
 
     return rc;
 }
 
-static mepa_rc lan866x_cable_diag_get(mepa_device_t *dev, mepa_cable_diag_result_t *result)
+static mepa_rc lan867a_cable_diag_get(mepa_device_t *dev, mepa_cable_diag_result_t *result)
 {
     mepa_rc rc;
 
     MEPA_ENTER(dev);
 
-    rc = lan866x_phy_cable_diag_get(dev, result);
+    rc = lan867a_phy_cable_diag_get(dev, result);
 
     MEPA_EXIT(dev);
 
     return rc;
 }
 
-static mepa_rc lan866x_cable_diag_start_async(mepa_device_t *dev, int32_t mode)
+static mepa_rc lan867a_cable_diag_start_async(mepa_device_t *dev, int32_t mode)
 {
     mepa_rc rc;
 
     MEPA_ENTER(dev);
 
-    rc = lan866x_phy_cable_diag_start(dev, mode, true);
+    rc = lan867a_phy_cable_diag_start(dev, mode, true);
 
     MEPA_EXIT(dev);
 
     return rc;
 }
 
-static mepa_rc lan866x_cable_diag_stop_async(mepa_device_t *dev)
+static mepa_rc lan867a_cable_diag_stop_async(mepa_device_t *dev)
 {
     mepa_rc rc;
 
     MEPA_ENTER(dev);
 
-    rc = lan866x_phy_cable_diag_stop_async(dev);
+    rc = lan867a_phy_cable_diag_stop_async(dev);
 
     MEPA_EXIT(dev);
 
     return rc;
 }
 
-static mepa_rc lan866x_cable_diag_poll(mepa_device_t *dev)
+static mepa_rc lan867a_cable_diag_poll(mepa_device_t *dev)
 {
     mepa_rc rc;
 
     MEPA_ENTER(dev);
 
-    rc = lan866x_phy_cable_diag_poll(dev);
+    rc = lan867a_phy_cable_diag_poll(dev);
 
     MEPA_EXIT(dev);
 
     return rc;
 }
 
-static mepa_rc lan866x_loopback_set(mepa_device_t *dev, const mepa_loopback_t *loopback)
+static mepa_rc lan867a_loopback_set(mepa_device_t *dev, const mepa_loopback_t *loopback)
 {
     mepa_rc rc;
 
     MEPA_ENTER(dev);
 
-    rc = lan866x_phy_loopback_set(dev, loopback);
+    rc = lan867a_phy_loopback_set(dev, loopback);
 
     MEPA_EXIT(dev);
 
     return rc;
 }
 
-static mepa_rc lan866x_loopback_get(mepa_device_t *dev, mepa_loopback_t *loopback)
+static mepa_rc lan867a_loopback_get(mepa_device_t *dev, mepa_loopback_t *loopback)
 {
     phy_data_t *data = (phy_data_t *)dev->data;
 
@@ -450,44 +450,44 @@ static mepa_rc lan866x_loopback_get(mepa_device_t *dev, mepa_loopback_t *loopbac
     return MEPA_RC_OK;
 }
 
-mepa_drivers_t mepa_lan866x_driver_init(void)
+mepa_drivers_t mepa_lan867a_driver_init(void)
 {
     mepa_drivers_t result;
-    static mepa_driver_t lan866x_driver[LAN866X_PHY_ID_MAX] = {
+    static mepa_driver_t lan867a_driver[LAN867A_PHY_ID_MAX] = {
         {
             // Device ID and Mask
-            .id = LAN866X_PHY_ID,
-            .mask = LAN866X_PHY_ID_MASK,
+            .id = LAN867A_PHY_ID,
+            .mask = LAN867A_PHY_ID_MASK,
 
             // Driver APIs
-            .mepa_driver_probe              = lan866x_probe,
-            .mepa_driver_delete             = lan866x_delete,
-            .mepa_driver_reset              = lan866x_reset,
-            .mepa_driver_poll               = lan866x_poll,
-            .mepa_driver_conf_set           = lan866x_conf_set,
-            .mepa_driver_conf_get           = lan866x_conf_get,
-            .mepa_driver_if_get             = lan866x_if_get,
-            .mepa_driver_media_get          = lan866x_media_get,
-            .mepa_driver_clause22_read      = lan866x_reg_read,
-            .mepa_driver_clause22_write     = lan866x_reg_write,
-            .mepa_driver_clause45_read      = lan866x_mmd_reg_rd,
-            .mepa_driver_clause45_write     = lan866x_mmd_reg_wr,
-            .mepa_driver_capability         = lan866x_capability,
-            .mepa_driver_phy_info_get       = lan866x_info_get,
-            .mepa_driver_debug_info_dump    = lan866x_debug_info,
-            .mepa_driver_sqi_read           = lan866x_sqi_read,
-            .mepa_driver_cable_diag_start   = lan866x_cable_diag_start,
-            .mepa_driver_cable_diag_get     = lan866x_cable_diag_get,
-            .mepa_driver_cable_diag_start_async = &lan866x_cable_diag_start_async,
-            .mepa_driver_cable_diag_stop_async  = &lan866x_cable_diag_stop_async,
-            .mepa_driver_cable_diag_poll    = &lan866x_cable_diag_poll,
-            .mepa_driver_loopback_set       = lan866x_loopback_set,
-            .mepa_driver_loopback_get       = lan866x_loopback_get,
-            .mepa_t1s                       = &lan866x_t1s_driver,
+            .mepa_driver_probe              = lan867a_probe,
+            .mepa_driver_delete             = lan867a_delete,
+            .mepa_driver_reset              = lan867a_reset,
+            .mepa_driver_poll               = lan867a_poll,
+            .mepa_driver_conf_set           = lan867a_conf_set,
+            .mepa_driver_conf_get           = lan867a_conf_get,
+            .mepa_driver_if_get             = lan867a_if_get,
+            .mepa_driver_media_get          = lan867a_media_get,
+            .mepa_driver_clause22_read      = lan867a_reg_read,
+            .mepa_driver_clause22_write     = lan867a_reg_write,
+            .mepa_driver_clause45_read      = lan867a_mmd_reg_rd,
+            .mepa_driver_clause45_write     = lan867a_mmd_reg_wr,
+            .mepa_driver_capability         = lan867a_capability,
+            .mepa_driver_phy_info_get       = lan867a_info_get,
+            .mepa_driver_debug_info_dump    = lan867a_debug_info,
+            .mepa_driver_sqi_read           = lan867a_sqi_read,
+            .mepa_driver_cable_diag_start   = lan867a_cable_diag_start,
+            .mepa_driver_cable_diag_get     = lan867a_cable_diag_get,
+            .mepa_driver_cable_diag_start_async = &lan867a_cable_diag_start_async,
+            .mepa_driver_cable_diag_stop_async  = &lan867a_cable_diag_stop_async,
+            .mepa_driver_cable_diag_poll    = &lan867a_cable_diag_poll,
+            .mepa_driver_loopback_set       = lan867a_loopback_set,
+            .mepa_driver_loopback_get       = lan867a_loopback_get,
+            .mepa_t1s                       = &lan867a_t1s_driver,
         },
     };
-    result.phy_drv = &lan866x_driver[0];
-    result.count = LAN866X_PHY_ID_MAX;
+    result.phy_drv = &lan867a_driver[0];
+    result.count = LAN867A_PHY_ID_MAX;
 
     return result;
 }

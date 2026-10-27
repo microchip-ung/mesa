@@ -2280,7 +2280,7 @@ static void port_init(meba_inst_t inst)
             pc->autoneg = 1;
             break;
         case MESA_PORT_INTERFACE_OA3P:
-            /* 10BASE-T1S via external PHY (e.g. LAN866x). Route through the CU
+            /* 10BASE-T1S via external PHY (e.g. LAN867A). Route through the CU
              * path so meba_phy_reset/meba_phy_conf_set reach the PHY driver. */
             entry->media_type = MSCC_PORT_TYPE_CU;
             pc->speed = MESA_SPEED_10M;
