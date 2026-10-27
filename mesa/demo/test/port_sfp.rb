@@ -79,12 +79,19 @@ plist.each_index do |i|
 
             if (type == "MESA_PORT_INTERFACE_SGMII" || type == "MESA_PORT_INTERFACE_QSGMII")
                 spds = ["1000fdx"]
-                sleep 3 # Indy phy is slow in linkup
             end
         end
 
         vlan_add(2, "#{p0 + 1},#{lp0 + 1}")
         vlan_add(3, "#{p1 + 1},#{lp1 + 1}")
+        if (i == 0)
+            # Disable flow control on front ports
+            $ts.dut.run("mesa-cmd port flow control #{p0 + 1},#{p1 + 1} disable")
+            test_sleep(5)
+            if (!dut_port_state_up([p0, p1]))
+                t_e("front ports are down")
+            end
+        end
     end
     spds.each do |spd|
         test (txt + "speed-#{spd}") do
