@@ -12,6 +12,9 @@
 # Per-branch suite lists (what tests to run, timeouts, etc.) live in the
 # companion file `suites.yaml`, which IS read per-branch via
 # `git show origin/<branch>:suites.yaml`.
+#
+# A DUT may appear more than once (one entry per branch).  Those runs are
+# sequential on that DUT; different DUTs still run in parallel.
 
 systems:
   - system: dk-t34-0
@@ -22,6 +25,10 @@ systems:
     dut: fireant
     branch: master
     image: arm64/mesa/demo/arm64_vsc7558TSN.itb
+  - system: dk-t34-3
+    dut: fireant
+    branch: master.hallberg-7
+    image: arm64-hb/mesa/demo/arm64_vsc7558TSN.itb
   - system: dk-t34-4
     dut: fireant
     branch: master

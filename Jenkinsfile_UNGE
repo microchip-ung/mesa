@@ -37,10 +37,12 @@ def runTestsOnAllSystems = { suiteType, sessionDir ->
     def systems = readYaml(file: 'mesa/demo/test/utils/dispatch/systems.yaml').systems
 
     // Fan out across DUTs in parallel — DUTs are independent; one slow DUT must not block siblings
-    parallel systems.collectEntries { s ->
-        ["${s.system} (${s.dut})", {
-            // Per-DUT catchError — one DUT failing must not abort siblings
-            catchError(buildResult: 'FAILURE', stageResult: 'FAILURE', message: "Tests failed for ${s.system} (${s.dut})") {
+    // A DUT listed once per branch gets one lane, running its branches sequentially — one board.
+    parallel systems.groupBy { it.system }.collectEntries { system, entries ->
+        ["${system} (${entries.first().dut})", {
+          entries.each { s ->
+            // Per-entry catchError — neither a sibling DUT nor the other branch on this DUT must abort
+            catchError(buildResult: 'FAILURE', stageResult: 'FAILURE', message: "Tests failed for ${s.system} (${s.dut}) on ${s.branch}") {
                 container('pod-mesa-base') {
 
                     // Pull suite list from this DUT's branch via `git show` — branches diverge in suites
@@ -66,7 +68,7 @@ def runTestsOnAllSystems = { suiteType, sessionDir ->
                     def shaArg        = "--sha ${systemSha}"
 
                     // Per-system console log — archived as artifact, survives even if build's main log is lost
-                    def logFile       = "${sessionDir}/${s.system}.console.log"
+                    def logFile       = "${sessionDir}/${s.system}.${s.branch}.console.log"
 
                     // Breadcrumb line per DUT — grep the console for `[<system>]` to see what was dispatched
                     echo "[${s.system}] branch=${s.branch} sha=${systemSha} suites=${systemSuites.collect { (it instanceof Map) ? it.suite : it }} timeout=${systemTimeout}"
@@ -86,36 +88,38 @@ def runTestsOnAllSystems = { suiteType, sessionDir ->
                         "-t \"${systemTimeout}\"",
                         suiteArgs,
                         shaArg,
+                        "-b \"${s.branch}\"",
                         // Reclaim a DUT someone left reserved.
                         "--force-release",
                     ]
                     def cmd = cmdParts.join(' ')
 
                     // The easytest servers are only reachable from the lab, so the dispatch runs on the lab agent
-                    stash name: "et-in-${s.system}", includes: "mesa/demo/test/utils/dispatch/**,${s.image}"
+                    stash name: "et-in-${s.system}-${s.branch}", includes: "mesa/demo/test/utils/dispatch/**,${s.image}"
                     def rc = 0
                     node(ET_AGENT_LABEL) {
                         deleteDir()
-                        unstash "et-in-${s.system}"
+                        unstash "et-in-${s.system}-${s.branch}"
                         sh "mkdir -p '${sessionDir}'"
                         // pipefail keeps run-suites-on.rb's exit code (tee always returns 0); tee → log file + console
                         // The agent's /bin/sh is dash, which has no pipefail
                         rc = sh(returnStatus: true, script: """#!/bin/bash
                             set -o pipefail
                             ${cmd} 2>&1 | tee "${logFile}" """)
-                        stash name: "et-out-${s.system}", includes: "${sessionDir}/**", allowEmpty: true
+                        stash name: "et-out-${s.system}-${s.branch}", includes: "${sessionDir}/**", allowEmpty: true
                         deleteDir()
                     }
-                    unstash "et-out-${s.system}"
+                    unstash "et-out-${s.system}-${s.branch}"
 
                     // Exit 7 = DUT reservation timeout (env issue, not test failure) — unstable, not error
                     if (rc == 7) {
-                        unstable("Reserve timed out for ${s.system} (${s.dut})")
+                        unstable("Reserve timed out for ${s.system} (${s.dut}) on ${s.branch}")
                     } else if (rc != 0) {
-                        error("Tests failed for ${s.system} (${s.dut})")
+                        error("Tests failed for ${s.system} (${s.dut}) on ${s.branch}")
                     }
                 }
             }
+          }
         }]
     }
 }
@@ -303,6 +307,30 @@ pipeline {
                         }
                     }
                 }
+                // Fireant image from the hallberg branch, for the second dk-t34-3 run. Output
+                // folder must not be arm64 — that is where master's arm64.tar is unpacked.
+                stage("hallberg-arm64 (nightly)") {
+                    when { triggeredBy 'TimerTrigger' }
+                    agent { kubernetes { yamlFile '.cmake/pod-build.yaml' } }
+                    steps {
+                        container('pod-mesa-build') {
+                            checkout([
+                                $class: 'GitSCM',
+                                branches: [[name: "origin/${TEST_HALLBERG_BRANCH_NAME}"]],
+                                extensions: [[$class: 'CloneOption', noTags: false, shallow: false]],
+                                userRemoteConfigs: scm.userRemoteConfigs
+                            ])
+                            sh """
+                                git config --global --add safe.directory '*'
+                                git clean -qffdx
+                                .cmake/source-prepare.rb ws
+                            """
+                            sh "tar -xf ws.tar && rm ws.tar"
+                            sh "./.cmake/create_cmake_project.rb --internal -vfnb arm64 arm64-hb"
+                            stash name: "bin-hallberg-arm64", includes: "arm64-hb/mesa/demo/arm64_vsc7558TSN.itb"
+                        }
+                    }
+                }
                 stage("lmstax-check") {
                     agent { kubernetes { yamlFile '.cmake/pod-misra-lmstax.yaml' } }
                     steps {
@@ -373,6 +401,7 @@ pipeline {
                     unstash name: "bin-arm64"
                     unstash name: "bin-arm"
                     unstash name: "bin-hallberg"
+                    unstash name: "bin-hallberg-arm64"
                     unstash name: "bin-mipsel"
                     sh "tar -xf arm64.tar && rm arm64.tar"
                     sh "tar -xf arm.tar && rm arm.tar"
