@@ -190,7 +190,8 @@ test "frame-io-recovery" do
     conf["recovery"] = true
     conf["alg"] = "MESA_FRER_RECOVERY_ALG_VECTOR"
     conf["hlen"] = 8
-    conf["reset_time"] = 1000
+    reset_time = 4000 # Long enough for a slow PC between frames
+    conf["reset_time"] = reset_time
     $ts.dut.call("mesa_frer_cstream_conf_set", cid, conf)
 
     # Enable recovery for member stream from port index 1 to port index 3
@@ -199,7 +200,7 @@ test "frame-io-recovery" do
     conf = $ts.dut.call("mesa_frer_mstream_conf_get", mid, port)
     conf["recovery"] = true
     conf["alg"] = "MESA_FRER_RECOVERY_ALG_MATCH"
-    conf["reset_time"] = 1000
+    conf["reset_time"] = reset_time
     $ts.dut.call("mesa_frer_mstream_conf_set", mid, port, conf)
 
     table = [{rtag: 1, seq: 100, idx_tx: 0, idx_rx: [2,3]}, # Seq 100 forwarded
@@ -210,7 +211,7 @@ test "frame-io-recovery" do
 
     # Clear counters for compound stream and await reset
     $ts.dut.call("mesa_frer_cstream_cnt_clear", cid)
-    sleep(1)
+    sleep(reset_time / 1000 + 1)
 
     # Counter test using compound stream (Vector algorithm) on egress port index 2
     table = [{seq: 0, idx_tx: 0, idx_rx: [3]},              # No R-tag discarded (Tagless++, Discarded++)
@@ -231,14 +232,7 @@ test "frame-io-recovery" do
              ["tagless", 1]]
     table.each do |c|
         name = c[0] + "_packets"
-        val = cnt[name]
-        exp = c[1]
-        msg = "#{name}, expected: #{exp}, value: #{val}"
-        if (exp == val)
-            t_i(msg)
-        else
-            t_e(msg)
-        end
+        check_counter(name, cnt[name], c[1])
     end
 end
 
