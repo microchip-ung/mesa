@@ -97,15 +97,18 @@ end
 # Runners
 # ---------------------------------------------------------------------------------------------------------------------
 
-def post_suite(uri, img, out, system, suite, index, timeout, sha)
+def post_suite(uri, img, out, system, suite, index, timeout, sha, branch)
 
     suite_name = File.basename(suite, ".rb")
-    name_dir = "#{out}/suites/#{[suite_name, system, index].join("-")}"
+    # A non-master branch goes in the folder name, so runs of several branches on one DUT stay apart
+    sys_dir = branch == "master" ? system : "#{system}@#{branch}"
+    name_dir = "#{out}/suites/#{[suite_name, sys_dir, index].join("-")}"
 
     req_data = {
         "sha"        => sha,
         "url"        => POST_REQ_REPO_URL,
-        "cmd"        => "dr ./mesa/demo/test/utils/dispatch/run-suite-remote.rb -i #{img} -s #{system} -t #{timeout} -T #{suite} -o #{name_dir}",
+        # Branch goes in via env, not -b: older branches' run-suite-remote.rb has no -b option.
+        "cmd"        => "dr env GIT_BRANCH_NAME=#{branch} ./mesa/demo/test/utils/dispatch/run-suite-remote.rb -i #{img} -s #{system} -t #{timeout} -T #{suite} -o #{name_dir}",
         "out"        => POST_REQ_OUT_FILE,
         "cache_name" => POST_REQ_CACHE_NAME,
     }
@@ -214,6 +217,10 @@ def run_suites(system, image, out, tests_to_run, total_timeout)
     sha = $options[:sha] || %x{git rev-parse HEAD}.strip
     log_local("Test SHA: #{sha} (#{$options[:sha] ? 'explicit' : 'from HEAD'})")
 
+    # The remote workspace is a detached checkout, so the branch cannot be derived there.
+    branch = $options[:branch] || %x{git rev-parse --abbrev-ref HEAD}.strip
+    log_local("Test branch: #{branch} (#{$options[:branch] ? 'explicit' : 'from HEAD'})")
+
     total_deadline = Time.now + total_timeout
 
     tests_to_run.each_with_index do |(suite, suite_secs), index|
@@ -225,7 +232,7 @@ def run_suites(system, image, out, tests_to_run, total_timeout)
         if suite_secs.nil?
             log_local("No timeout given for '#{suite}', using default #{PER_SUITE_TIMEOUT_SECS}s")
         end
-        post_suite(uri, image, out, system, suite, index, per_suite_timeout, sha)
+        post_suite(uri, image, out, system, suite, index, per_suite_timeout, sha, branch)
         log_subsection_header("Streaming log from remote server")
 
         loop do
@@ -335,6 +342,12 @@ OptionParser.new do |opts|
             "Session output folder (created by caller; suites written to <out>/suites/)") do |v|
         $options[:out] = File.expand_path(v)
         FileUtils.mkdir_p($options[:out])
+    end
+
+    opts.on("-b", "--branch branch",
+            "Branch name to report in the results " \
+            "(default: working tree HEAD's branch)") do |v|
+        $options[:branch] = v
     end
 
     opts.on("-S", "--sha sha",

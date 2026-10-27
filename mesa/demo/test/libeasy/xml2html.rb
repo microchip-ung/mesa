@@ -1661,7 +1661,7 @@ def xml_info(xml, dir)
     info = { :suite => base.sub(/\A.*?suite_/, "") }
     return info unless dir
     parts = Pathname.new(xml).relative_path_from(Pathname.new(dir)).each_filename.to_a
-    if parts.size == 3 && parts[0] == "suites" && parts[1] =~ /\Asuite_([a-z0-9_]+)-(.+)-\d+\z/
+    if parts.size == 3 && parts[0] == "suites" && parts[1] =~ /\Asuite_([a-z0-9_]+)-([^@]+?)(?:@.+)?-\d+\z/
         info[:suite], info[:sys] = $1, $2
     elsif parts.size == 3
         info[:sys], info[:branch] = parts[0], parts[1]
