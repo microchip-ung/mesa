@@ -200,7 +200,14 @@ pipeline {
             }
         }
         stage('Prepare for tests (nightly)') {
-            when { triggeredBy 'TimerTrigger' }
+            // Resets the workspace to master, so only on master.nightly; any other scheduled
+            // branch keeps its own code from the Checkout stage's "src" stash.
+            when {
+                allOf {
+                    triggeredBy 'TimerTrigger'
+                    expression { env.BRANCH_NAME == 'master.nightly' }
+                }
+            }
             steps {
                 container('pod-mesa-base') {
                     sh 'git checkout -B master --track origin/master'
