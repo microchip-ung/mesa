@@ -27,7 +27,7 @@ suites_nightly:
   # First suite: larger cap to absorb a possible one-time docker image pull.
   - { suite: suite_acl.rb,        timeout: 7200 }
   - { suite: suite_examples.rb,   timeout: 3600 }
-  - { suite: suite_hqos.rb,       timeout: 3600 }
+  - { suite: suite_hsch.rb,       timeout: 3600 }
   - { suite: suite_l2_basic.rb,   timeout: 3600 }
   - { suite: suite_l3_rt.rb,      timeout: 3600 }
   - { suite: suite_packet.rb,     timeout: 3600 }
