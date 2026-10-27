@@ -1381,7 +1381,7 @@ def git_info cmd, env = nil, default = "UNKNOWN"
 
     begin
         v = %x(#{cmd}).chop
-        raise if $0.to_i != 0
+        raise if $?.exitstatus != 0 or v.empty?
         return v
     rescue
         return default
