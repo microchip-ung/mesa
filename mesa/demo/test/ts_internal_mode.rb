@@ -159,6 +159,10 @@ end
 
 def capture_frame_bytes(port)
     pkts = $ts.pc.get_pcap("#{$ts.links[port][:pc]}.pcap")
+    if (pkts.nil? || pkts.empty?)
+        t_e("No frame captured on #{$ts.links[port][:pc]}")
+        return nil
+    end
     return pkts[0][:data].each_byte.map { |byte| byte.to_i }
 end
 
@@ -306,7 +310,7 @@ def tod_internal_mode_test(cfg, chk)
     end
 
     data = capture_frame_bytes($port0)
-    chk.call(data, tod_nano_tx, cfg[:header_rsv])
+    chk.call(data, tod_nano_tx, cfg[:header_rsv]) if data
 
     # age out the allocated timestamps id's
     ts_timestamp_age_out()
