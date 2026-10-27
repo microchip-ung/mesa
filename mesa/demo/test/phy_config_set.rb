@@ -94,13 +94,27 @@ def wait_for_link_down(idx, timeout = 5)
     return false
 end
 
-# Wait for the link to come up, optionally at an expected speed and duplex.
+# Wait for the link to come up, optionally at an expected speed and duplex, then set up the port
+# as the application would on the link event and wait for the PC end of the link as well.
 def wait_for_link(idx, speed = nil, fdx = nil, timeout = 30)
     ts_begin = Time.now
     status = nil
     while (Time.now - ts_begin) < timeout
         status = $ts.dut.call("meba_phy_status_poll", $ts.dut.p[idx])
         if status["link"] == true && (speed == nil || status["speed"] == speed) && (fdx == nil || status["fdx"] == fdx)
+            # Run the MAC at the speed and duplex the PHY linked up at
+            conf = $ts.dut.call "mesa_port_conf_get", $ts.dut.p[idx]
+            conf["speed"] = status["speed"]
+            conf["fdx"] = status["fdx"]
+            $ts.dut.call "mesa_port_conf_set", $ts.dut.p[idx], conf
+
+            # Give the MAC side (QSGMII/SGMII) time to resync
+            sleep(1)
+
+            port_forward(idx, true)
+
+            # The PC renegotiates too, and the DUT PHY linking up says nothing about the far end
+            $ts.pc.run("poll_interface_state.rb -u -t 30 #{$ts.pc.p[idx]}")
             return status
         end
         sleep(0.2)
@@ -132,9 +146,6 @@ test "admin.enable" do
         $ts.dut.call "meba_phy_conf_set", $ts.dut.p[idx], conf
 
         wait_for_link(idx)
-        port_forward(idx, true)
-        # The PC renegotiates too, and the DUT PHY linking up says nothing about the far end
-        $ts.pc.run("poll_interface_state.rb -u -t 30 #{$ts.pc.p[idx]}")
 
         send_traffic(idx)
     end
@@ -156,13 +167,6 @@ test "force speed and duplex" do
             wait_for_link_down(idx)
             wait_for_link(idx, spd_entry[:speed], spd_entry[:dpx])
 
-            conf = $ts.dut.call "mesa_port_conf_get", $ts.dut.p[idx]
-            conf["speed"] = spd_entry[:speed]
-            conf["fdx"] = spd_entry[:dpx]
-            $ts.dut.call "mesa_port_conf_set", $ts.dut.p[idx], conf
-
-            port_forward(idx, true)
-
             send_traffic(idx)
         end
     end
@@ -179,13 +183,6 @@ test "restore the speed to default" do
 
         wait_for_link_down(idx)
         wait_for_link(idx, "MESA_SPEED_1G", true)
-
-        conf = $ts.dut.call "mesa_port_conf_get", $ts.dut.p[idx]
-        conf["speed"] = "MESA_SPEED_1G"
-        conf["fdx"] = true
-        $ts.dut.call "mesa_port_conf_set", $ts.dut.p[idx], conf
-
-        port_forward(idx, true)
 
         send_traffic(idx)
     end
@@ -256,13 +253,9 @@ test "aneg advertise register" do
         end
 
         $ts.dut.call "meba_phy_conf_set", port, orig
-        wait_for_link(idx)
+        wait_for_link_down(idx)
+        wait_for_link(idx, "MESA_SPEED_1G", true)
 
-        conf = $ts.dut.call "mesa_port_conf_get", port
-        conf["speed"] = "MESA_SPEED_1G"
-        $ts.dut.call "mesa_port_conf_set", port, conf
-
-        sleep 1
         send_traffic(idx)
     end
 end
@@ -285,13 +278,6 @@ test "aneg speed" do
 
             wait_for_link_down(idx)
             wait_for_link(idx, spd_entry[:speed], spd_entry[:dpx])
-
-            conf = $ts.dut.call "mesa_port_conf_get", $ts.dut.p[idx]
-            conf["speed"] = spd_entry[:speed]
-            conf["fdx"] = spd_entry[:dpx]
-            $ts.dut.call "mesa_port_conf_set", $ts.dut.p[idx], conf
-
-            port_forward(idx, true)
 
             send_traffic(idx)
         end
@@ -327,12 +313,6 @@ test "aneg no restart" do
         $ts.dut.call "meba_phy_conf_set", port, conf
         wait_for_link(idx, "MESA_SPEED_1G", true)
 
-        conf = $ts.dut.call "mesa_port_conf_get", port
-        conf["speed"] = "MESA_SPEED_1G"
-        conf["fdx"] = true
-        $ts.dut.call "mesa_port_conf_set", port, conf
-        port_forward(idx, true)
-
         # Applying the same config again must not restart aneg, even without the flag
         conf = $ts.dut.call "meba_phy_conf_get", port
         $ts.dut.call "meba_phy_conf_set", port, conf
@@ -367,13 +347,6 @@ test "aneg no restart" do
         wait_for_link_down(idx)
         wait_for_link(idx, "MESA_SPEED_1G", true)
 
-        conf = $ts.dut.call "mesa_port_conf_get", $ts.dut.p[idx]
-        conf["speed"] = "MESA_SPEED_1G"
-        conf["fdx"] = true
-        $ts.dut.call "mesa_port_conf_set", $ts.dut.p[idx], conf
-
-        port_forward(idx, true)
-
         send_traffic(idx)
     end
 end
@@ -388,13 +361,6 @@ test "restore the aneg advertisement to default" do
 
         wait_for_link_down(idx)
         wait_for_link(idx, "MESA_SPEED_1G", true)
-
-        conf = $ts.dut.call "mesa_port_conf_get", $ts.dut.p[idx]
-        conf["speed"] = "MESA_SPEED_1G"
-        conf["fdx"] = true
-        $ts.dut.call "mesa_port_conf_set", $ts.dut.p[idx], conf
-
-        port_forward(idx, true)
     end
 end
 
