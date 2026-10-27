@@ -1429,16 +1429,6 @@ def get_test_setup(setup, labels= {}, mesa_args = "", topo_name = "default")
         run "/easytest/easytest/test-setup-server/et fpga-upload /opt/mscc/#{$FPGAs[fpga_key][:n]}-#{ver}/#{$FPGAs[fpga_key][:f]}#{ver}.bit", ["no_nest"]
     end
 
-    hist_name = "#{file_base_name}@#{labels["platform"]}_history"
-
-    # default values - if not explictly defined
-    labels["name"]      = "#{file_base_name}@#{Time.now.to_i}"   if labels["name"].nil?
-    labels["historyid"] = hist_name        if labels["historyid"].nil?
-    labels["full_name"] = labels["name"]   if labels["full_name"].nil?
-    labels["severity"]  = "normal"         if labels["severity"].nil?
-    labels["owner"]     = "none"           if labels["owner"].nil?
-    labels["desc"]      = "no description" if labels["desc"].nil?
-
     # Git/Jenkins version info
     labels["git_sha"]      = git_info "git rev-parse --short HEAD",       "GIT_SHA_SHORT"
     labels["git_sha_full"] = git_info "git rev-parse HEAD",               "GIT_SHA_FULL"
@@ -1449,6 +1439,20 @@ def get_test_setup(setup, labels= {}, mesa_args = "", topo_name = "default")
     else
         labels["build_id"] = "0"
     end
+
+    # Qualify the ids with a non-master branch, like the parentSuite label in xml2allure.rb
+    plat_id = labels["platform"]
+    plat_id += "@#{labels["git_branch"]}" if labels["git_branch"] != "master"
+
+    hist_name = "#{file_base_name}@#{plat_id}_history"
+
+    # default values - if not explictly defined
+    labels["name"]      = "#{file_base_name}@#{Time.now.to_i}"   if labels["name"].nil?
+    labels["historyid"] = hist_name        if labels["historyid"].nil?
+    labels["full_name"] = labels["name"]   if labels["full_name"].nil?
+    labels["severity"]  = "normal"         if labels["severity"].nil?
+    labels["owner"]     = "none"           if labels["owner"].nil?
+    labels["desc"]      = "no description" if labels["desc"].nil?
 
     # Can not be overwritten
     labels["filename"]  = file_base_name
@@ -1461,10 +1465,10 @@ def get_test_setup(setup, labels= {}, mesa_args = "", topo_name = "default")
 
     if $options[:test_uuid]
         labels["uuid"] = $options[:test_uuid]
-        labels["historyid"] = "#{$options[:test_uuid]}@#{labels["platform"]}_history"
+        labels["historyid"] = "#{$options[:test_uuid]}@#{plat_id}_history"
     end
 
-    labels["uuid"] = "#{labels["filename"]}@#{labels["test_suite"]}@#{labels["platform"]}@#{Time.now.to_i}"
+    labels["uuid"] = "#{labels["filename"]}@#{labels["test_suite"]}@#{plat_id}@#{Time.now.to_i}"
 
     labels.each do |k, v|
         xml_tag "label", v.to_s, {"name" => k}

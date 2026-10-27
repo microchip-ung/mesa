@@ -12,6 +12,7 @@ require 'optparse'
 $cur_test = nil
 $testruns = []
 $env_prop_db = {}
+$env_prop_all = {}
 
 def check_status s
     if not ["unknown", "broken", "failed", "skipped", "passed"].include? s
@@ -340,6 +341,8 @@ class Sample < ::Ox::Sax
             $cur_test.label a[:name], e[:data]
 
             if ["git_sha", "git_sha_full", "git_id", "git_branch", "build_id"].include? a[:name]
+                # Keep every distinct value, a session may span several branches
+                ($env_prop_all[a[:name]] ||= []) << e[:data] if e[:data]
                 if $env_prop_db[a[:name]].nil?
                     $env_prop_db[a[:name]] = e[:data]
                 else
@@ -574,6 +577,8 @@ File.write("#{logs_path}/executor.json", executor.to_json)
 
 open(env_file, 'w') { |f|
     $env_prop_db.each do |key,value|
+       all = $env_prop_all[key]
+       value = all.uniq.join(", ") if all and all.uniq.size > 1
        f.puts "#{key}=#{value}"
     end
 }
