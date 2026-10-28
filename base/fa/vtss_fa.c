@@ -520,18 +520,21 @@ static u32 fa_target_bw(vtss_state_t *vtss_state)
     case VTSS_TARGET_7558:
     case VTSS_TARGET_7558TSN: u = 201000U; break;
     // Laguna:
-    case VTSS_TARGET_LAN9691VAO: u = 46000U; break;
+    case VTSS_TARGET_LAN9691VAO:    u = 46000U; break;
+    case VTSS_TARGET_LAN9691REDVAO:
     case VTSS_TARGET_LAN9694RED:
     case VTSS_TARGET_LAN9694TSN:
-    case VTSS_TARGET_LAN9694:    u = 48000U; break;
+    case VTSS_TARGET_LAN9694:       u = 48000U; break;
+    case VTSS_TARGET_LAN9692REDVAO:
     case VTSS_TARGET_LAN9696RED:
     case VTSS_TARGET_LAN9696TSN:
     case VTSS_TARGET_LAN9692VAO:
-    case VTSS_TARGET_LAN9696:    u = 66000U; break;
+    case VTSS_TARGET_LAN9696:       u = 66000U; break;
+    case VTSS_TARGET_LAN9693REDVAO:
     case VTSS_TARGET_LAN9698RED:
     case VTSS_TARGET_LAN9698TSN:
     case VTSS_TARGET_LAN9693VAO:
-    case VTSS_TARGET_LAN9698:    u = 102000U; break;
+    case VTSS_TARGET_LAN9698:       u = 102000U; break;
     // Laika:
     case VTSS_TARGET_P64H: u = 240000U; break;
     default:               u = 0U; break;
@@ -759,6 +762,9 @@ static vtss_rc fa_core_clock_config(vtss_state_t *vtss_state)
     case VTSS_TARGET_LAN9698TSN:
     case VTSS_TARGET_LAN9693VAO:
     case VTSS_TARGET_LAN9698:
+    case VTSS_TARGET_LAN9691REDVAO:
+    case VTSS_TARGET_LAN9692REDVAO:
+    case VTSS_TARGET_LAN9693REDVAO:
         if (f == VTSS_CORE_CLOCK_DEFAULT) {
             freq = VTSS_CORE_CLOCK_328MHZ; // Default laguna clock
         } else if (f != VTSS_CORE_CLOCK_328MHZ) {
@@ -991,20 +997,35 @@ static vtss_rc vtss_fa_verify_target(vtss_state_t *vtss_state)
     return VTSS_RC_OK;
 #else
     vtss_rc rc = VTSS_RC_ERROR;
-    u32     chip_id = vtss_state->misc.chip_id.part_number;
+    u32     part = vtss_state->misc.chip_id.part_number;
+    u32     chip_id = part;
+
+    // Treat REDVAO devices like RED devices
+    if (part == (u32)VTSS_TARGET_LAN9691REDVAO) {
+        chip_id = (u32)VTSS_TARGET_LAN9694RED;
+    } else if (part == (u32)VTSS_TARGET_LAN9692REDVAO) {
+        chip_id = (u32)VTSS_TARGET_LAN9696RED;
+    } else if (part == (u32)VTSS_TARGET_LAN9693REDVAO) {
+        chip_id = (u32)VTSS_TARGET_LAN9698RED;
+    } else {
+        // Empty on purpose
+    }
 
     switch (vtss_state->create.target) {
-    case VTSS_TARGET_LAN9698RED: // Laguna-100-RED
+    case VTSS_TARGET_LAN9698RED:    // Laguna-100-RED
+    case VTSS_TARGET_LAN9693REDVAO: // Laguna-100-RED-VAO
         if (chip_id == (u32)VTSS_TARGET_LAN9698RED) {
             rc = VTSS_RC_OK;
         }
         break;
-    case VTSS_TARGET_LAN9696RED: // Laguna-60-RED
+    case VTSS_TARGET_LAN9696RED:    // Laguna-60-RED
+    case VTSS_TARGET_LAN9692REDVAO: // Laguna-65-RED-VAO
         if (chip_id == (u32)VTSS_TARGET_LAN9696RED || chip_id == (u32)VTSS_TARGET_LAN9698RED) {
             rc = VTSS_RC_OK;
         }
         break;
-    case VTSS_TARGET_LAN9694RED: // Laguna-40-RED
+    case VTSS_TARGET_LAN9694RED:    // Laguna-40-RED
+    case VTSS_TARGET_LAN9691REDVAO: // Laguna-40-RED-VAO
         if (chip_id == (u32)VTSS_TARGET_LAN9694RED || chip_id == (u32)VTSS_TARGET_LAN9696RED ||
             chip_id == (u32)VTSS_TARGET_LAN9698RED) {
             rc = VTSS_RC_OK;
@@ -1076,8 +1097,7 @@ static vtss_rc vtss_fa_verify_target(vtss_state_t *vtss_state)
     }
 
     if (rc == VTSS_RC_ERROR) {
-        VTSS_E("Chip:'0x%x' does not support the target:'0x%x'", chip_id,
-               vtss_state->create.target);
+        VTSS_E("Chip:'0x%x' does not support the target:'0x%x'", part, vtss_state->create.target);
     }
     return rc;
 #endif
@@ -2696,6 +2716,9 @@ static vtss_rc fa_feature_init(vtss_state_t *vtss_state)
     case VTSS_TARGET_LAN9694RED:
     case VTSS_TARGET_LAN9696RED:
     case VTSS_TARGET_LAN9698RED:
+    case VTSS_TARGET_LAN9691REDVAO:
+    case VTSS_TARGET_LAN9692REDVAO:
+    case VTSS_TARGET_LAN9693REDVAO:
         vtss_state->vtss_features[FEATURE_MAC_INDEX_TABLE] = TRUE;
         vtss_state->vtss_features[FEATURE_QOS_FRAME_PREEMPTION] = TRUE;
         vtss_state->vtss_features[FEATURE_SYNCE] = TRUE;

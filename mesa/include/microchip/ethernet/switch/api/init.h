@@ -70,6 +70,9 @@ typedef enum {
     MESA_TARGET_LAN9693VAO = 0x9693,    // Laguna-100-VAO: +80G Automotive TSN Ethernet switch */
     MESA_TARGET_LAN9698TSN = 0x9699,    // Laguna-100-TSN: +80G TSN Ethernet switch */
     MESA_TARGET_LAN9698RED = 0x969C,    // Laguna-100-RED: +80G TSN Ethernet switch with PRP/HSR */
+    MESA_TARGET_LAN9691REDVAO = 0x969D, // Laguna-40-RED-VAO:  +40G Automotive TSN with PRP/HSR
+    MESA_TARGET_LAN9692REDVAO = 0x969E, // Laguna-65-RED-VAO:  +65G Automotive TSN with PRP/HSR
+    MESA_TARGET_LAN9693REDVAO = 0x969F, // Laguna-100-RED-VAO: +80G Automotive TSN with PRP/HSR
 } mesa_target_type_t;
 
 // Create structure
