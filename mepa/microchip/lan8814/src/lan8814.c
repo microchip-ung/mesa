@@ -788,8 +788,12 @@ static mepa_rc lan8814_reset_(mepa_device_t *dev, const mepa_reset_param_t *rst_
             data->init_done = TRUE;
             data->rep_cnt = (data->rep_cnt != 0U) ? data->rep_cnt : 1U;
             if (lan8814_is_lan8814(dev)) {
-                data->crc_workaround = TRUE;
-                data->aneg_after_link_up = FALSE;
+                // Rev D of HW fix the crc issue. Therefore it is not needed
+                // anymore the workaround
+                if (data->dev.rev < LAN8814_REV_D) {
+                    data->crc_workaround = TRUE;
+                    data->aneg_after_link_up = FALSE;
+                }
             }
         }
         (void)lan8814_port_reset_(dev);
