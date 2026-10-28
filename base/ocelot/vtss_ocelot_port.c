@@ -97,6 +97,20 @@ vtss_rc vtss_cil_port_clause_37_status_get(vtss_state_t                       *v
                     SRVL_BF(DEV_PCS1G_CFG_STATUS_PCS1G_ANEG_STATUS_ANEG_COMPLETE, value);
             }
         }
+    } else if (vtss_state->port.conf[port_no].if_type == VTSS_PORT_INTERFACE_SGMII_CISCO) {
+        /* SGMII aneg can hang in sync without completing, restart it */
+        SRVL_RD(VTSS_DEV_PCS1G_CFG_STATUS_PCS1G_ANEG_CFG(tgt), &aneg_ena);
+        if ((aneg_ena & VTSS_F_DEV_PCS1G_CFG_STATUS_PCS1G_ANEG_CFG_ANEG_ENA) &&
+            !status->autoneg.complete && in_sync) {
+            SRVL_WRM_SET(VTSS_DEV_PCS1G_CFG_STATUS_PCS1G_ANEG_CFG(tgt),
+                         VTSS_F_DEV_PCS1G_CFG_STATUS_PCS1G_ANEG_CFG_ANEG_RESTART_ONE_SHOT);
+            VTSS_MSLEEP(50);
+            SRVL_RD(VTSS_DEV_PCS1G_CFG_STATUS_PCS1G_ANEG_STATUS(tgt), &value);
+            status->autoneg.complete =
+                SRVL_BF(DEV_PCS1G_CFG_STATUS_PCS1G_ANEG_STATUS_ANEG_COMPLETE, value);
+        }
+    } else {
+        /* No Action Required */
     }
 
     /* Return partner advertisement ability */
