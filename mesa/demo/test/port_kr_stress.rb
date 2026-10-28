@@ -27,16 +27,7 @@ check_capabilities do
 end
 
 repeat_test = 10
-plist = []
-if $ts.dut.looped_port_list != nil && $ts.dut.looped_port_list_10g != nil
-    plist = $ts.dut.looped_port_list + $ts.dut.looped_port_list_10g
-elsif $ts.dut.looped_port_list != nil
-    plist = $ts.dut.looped_port_list
-    $ts.dut.looped_port_list_10g = []
-elsif $ts.dut.looped_port_list_10g != nil
-    plist = $ts.dut.looped_port_list_10g
-    $ts.dut.looped_port_list = []
-end
+plist = dut_loop_ports
 
 kr_ports = []
 test "Config" do
@@ -94,6 +85,13 @@ test "Config-vlan" do
     $ts.dut.run "mesa-cmd vlan pvid #{vlan3p} 3"
     $ts.dut.run "mesa-cmd vlan uvid #{vlan2p} pvid"
     $ts.dut.run "mesa-cmd vlan uvid #{vlan3p} pvid"
+
+    # Disable flow control on front ports
+    $ts.dut.run("mesa-cmd port flow control #{$ts.dut.p[0] + 1},#{$ts.dut.p[1] + 1} disable")
+    test_sleep(5)
+    if (!dut_port_state_up([$ts.dut.p[0], $ts.dut.p[1]]))
+        t_e("front ports are down")
+    end
 end
 
 ############ TRAINING ################

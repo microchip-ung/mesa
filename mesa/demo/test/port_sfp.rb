@@ -20,7 +20,7 @@ $ts = get_test_setup("mesa_pc_b2b_2x", {}, "", "loop")
 # 6. Repeat for each supported speed.
 # 7. Repeat for each looped port pair in the setup.
 #--------------------------------------------------------------------------------
-plist = ($ts.dut.looped_port_list || []) + ($ts.dut.looped_port_list_10g || [])
+plist = dut_loop_ports
 
 check_capabilities do
     assert(plist.length > 1, "Two front ports must be looped")

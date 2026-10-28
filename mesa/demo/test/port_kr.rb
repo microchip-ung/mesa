@@ -42,16 +42,7 @@ def kr_status_poll(idx, grp, timeout)
     end
 end
 
-plist = []
-if $ts.dut.looped_port_list != nil && $ts.dut.looped_port_list_10g != nil
-    plist = $ts.dut.looped_port_list + $ts.dut.looped_port_list_10g
-elsif $ts.dut.looped_port_list != nil
-    plist = $ts.dut.looped_port_list
-    $ts.dut.looped_port_list_10g = []
-elsif $ts.dut.looped_port_list_10g != nil
-    plist = $ts.dut.looped_port_list_10g
-    $ts.dut.looped_port_list = []
-end
+plist = dut_loop_ports
 
 $kr_ports = []
 test "Config" do

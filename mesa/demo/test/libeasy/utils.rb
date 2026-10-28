@@ -164,6 +164,11 @@ def loop_pair_check(loop_10g = false)
     return port_list
 end
 
+# Return all looped front ports, the 1G loop pairs followed by the 10G loop pairs
+def dut_loop_ports
+    ($ts.dut.looped_port_list || []) + ($ts.dut.looped_port_list_10g || [])
+end
+
 def check_val(name, val, exp, fmt)
     v = (fmt % val);
     e = (fmt % exp);
