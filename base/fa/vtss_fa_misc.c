@@ -667,6 +667,7 @@ vtss_rc vtss_cil_misc_mdio_conf_set(struct vtss_state_s          *vtss_state,
     }
 
     switch (vtss_state->init_conf.core_clock.freq) {
+    case VTSS_CORE_CLOCK_144MHZ: clk = 144000000U; break;
     case VTSS_CORE_CLOCK_180MHZ: clk = 180000000U; break;
     case VTSS_CORE_CLOCK_250MHZ: clk = 250000000U; break;
     case VTSS_CORE_CLOCK_328MHZ: clk = 328000000U; break;

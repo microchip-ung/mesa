@@ -2061,6 +2061,11 @@ static vtss_rc fa_init(vtss_state_t *vtss_state)
          * default 50, i.e. 278,205 ns */
         loc_base = 278; /* ns */
         break;
+    case VTSS_CORE_CLOCK_144MHZ:
+        /* system clock is 6,944 ns (144 MHz) and LOC_BASE_TICK_CNT is
+         * default 50, i.e. 347,2 ns */
+        loc_base = 347; /* ns */
+        break;
     }
 
     /* Configure LOC periods used for CCM LOC: */

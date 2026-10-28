@@ -273,6 +273,7 @@ static const char *vtss_core_freq_to_txt(vtss_core_clock_freq_t freq)
             : freq == VTSS_CORE_CLOCK_328MHZ ? "328MHZ"
             : freq == VTSS_CORE_CLOCK_500MHZ ? "500MHZ"
             : freq == VTSS_CORE_CLOCK_625MHZ ? "625MHZ"
+            : freq == VTSS_CORE_CLOCK_144MHZ ? "144MHZ"
                                              : "?");
 }
 

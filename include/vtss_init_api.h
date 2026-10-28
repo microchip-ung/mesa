@@ -495,6 +495,7 @@ typedef struct {
 /** \brief Core clock frequency */
 typedef enum {
     VTSS_CORE_CLOCK_DEFAULT, /**< Defaults to the highest supported frequency */
+    VTSS_CORE_CLOCK_144MHZ,  /**< 144.79 MHz core (Hallberg) */
     VTSS_CORE_CLOCK_180MHZ,  /**< 179.7234374 MHz core (Laguna) */
     VTSS_CORE_CLOCK_250MHZ,  /**< 250MHZ core clock frequency (FA) */
     VTSS_CORE_CLOCK_328MHZ,  /**< 328.19095313549 MHz core (Laguna) */

@@ -359,6 +359,7 @@ u32 vtss_fa_clk_period(vtss_core_clock_freq_t c)
     u = (1000000000U / FA_CORE_CLK_KHZ);
 #else
     switch (c) {
+    case VTSS_CORE_CLOCK_144MHZ: u = 6944U; break;
     case VTSS_CORE_CLOCK_180MHZ: u = 5564U; break;
     case VTSS_CORE_CLOCK_250MHZ: u = 4000U; break;
     case VTSS_CORE_CLOCK_328MHZ: u = 3047U; break;
@@ -823,9 +824,7 @@ static vtss_rc fa_core_clock_config(vtss_state_t *vtss_state)
     case VTSS_TARGET_LAN93240:
     case VTSS_TARGET_LAN93241:
     case VTSS_TARGET_LAN93220:
-    case VTSS_TARGET_LAN93221:
-        // TBD
-        break;
+    case VTSS_TARGET_LAN93221: freq = VTSS_CORE_CLOCK_144MHZ; break;
 
     default:
         VTSS_E("Target (%x) not supported", vtss_state->create.target);
@@ -1389,7 +1388,9 @@ static i32 clock2bw(vtss_core_clock_freq_t freq)
 #if defined(VTSS_OPT_FPGA)
     return (FA_CORE_CLK_KHZ / 3U);
 #else
-    if (freq == VTSS_CORE_CLOCK_250MHZ) {
+    if (freq == VTSS_CORE_CLOCK_144MHZ) {
+        return 48000; /* 144000 / 3 = 48Gb */
+    } else if (freq == VTSS_CORE_CLOCK_250MHZ) {
         return 83000; /* 250000 / 3 = 83Gb */
     } else if (freq == VTSS_CORE_CLOCK_328MHZ) {
         return 109375; /* 328125 / 3 = 109Gb */
