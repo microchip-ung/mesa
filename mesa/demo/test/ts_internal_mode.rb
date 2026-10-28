@@ -140,6 +140,24 @@ def check_ts_diff(diff, err_msg)
     t_e(err_msg) if ((diff < 0) || (diff > $max_diff))
 end
 
+# Forcing the port mode restarts the loop link: wait for the PHY link to drop, then for PHY link and forwarding on both loop ports
+def wait_loop_ports_up
+    ports = [$loop_port0, $loop_port1]
+    ts_begin = Time.now
+    while (Time.now - ts_begin) < 5
+        break if ports.any? { |p| $ts.dut.call("meba_phy_status_poll", p)["link"] != true }
+        sleep(0.2)
+    end
+
+    # The forwarding state lags the PHY, so a stale "up" is only trusted once the PHY link is back
+    ts_begin = Time.now
+    while (Time.now - ts_begin) < 20
+        return if ports.all? { |p| $ts.dut.call("meba_phy_status_poll", p)["link"] == true && $ts.dut.call("mesa_port_state_get", p) }
+        sleep(0.2)
+    end
+    t_e("Loop ports did not come back up")
+end
+
 def transmit_sync_frame(ts_id, header_rsv)
     frame_hdr = frame_create("00:02:03:04:05:06", "00:08:09:0a:0b:0c")
     frame = tx_ifh_create($loop_port0, "MESA_PACKET_PTP_ACTION_TWO_STEP", ts_id << 16) + frame_hdr.dup + sync_pdu_create(header_rsv)
@@ -190,6 +208,7 @@ end
 test "conf" do
     $ts.dut.run("mesa-cmd port mode #{$loop_port0+1} 1000fdx")
     $ts.dut.run("mesa-cmd port mode #{$loop_port1+1} 1000fdx")
+    wait_loop_ports_up()
 
     # disable VLAN 1 to avoid looping
     $ts.dut.call("mesa_vlan_port_members_set", 1, "")
