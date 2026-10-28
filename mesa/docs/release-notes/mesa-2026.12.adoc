@@ -1,0 +1,26 @@
+// Copyright (c) 2004-2022 Microchip Technology Inc. and its subsidiaries.
+// SPDX-License-Identifier: MIT
+
+= MESA-2026.12
+
+== MESA-2026.12
+
+|===
+|Version:          |MESA-2026.12
+|Previous Version: |MESA-2026.09
+|Date:             |2026-12-31
+|Description:      |Roadmap release
+|===
+
+=== New LAN969x variants
+
+The following LAN969x variants have been added:
+
+[cols="1,1,4"]
+|===
+|NAME           |Chip ID   |Description
+
+|LAN9691REDVAO  |`0x969D`  |40G Automotive TSN Ethernet switch with PRP/HSR
+|LAN9692REDVAO  |`0x969E`  |65G Automotive TSN Ethernet switch with PRP/HSR
+|LAN9693REDVAO  |`0x969F`  |100G Automotive TSN Ethernet switch with PRP/HSR
+|===
