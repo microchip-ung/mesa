@@ -193,6 +193,17 @@ vtss_rc vtss_cil_port_clause_37_status_get(vtss_state_t                       *v
                 status->autoneg.complete = (value & DEV_PCS1G_ANEG_STATUS_ANEG_COMPLETE_M ? 1 : 0);
             }
         }
+    } else if (if_type == VTSS_PORT_INTERFACE_SGMII_CISCO) {
+        /* SGMII aneg can hang in sync without completing, restart it */
+        REG_RD(DEV_PCS1G_ANEG_CFG(port), &aneg_ena);
+        if ((aneg_ena & DEV_PCS1G_ANEG_CFG_ENA_M) && !status->autoneg.complete && in_sync) {
+            REG_WRM_SET(DEV_PCS1G_ANEG_CFG(port), DEV_PCS1G_ANEG_CFG_RESTART_ONE_SHOT_M);
+            VTSS_MSLEEP(50);
+            REG_RD(DEV_PCS1G_ANEG_STATUS(port), &value);
+            status->autoneg.complete = (value & DEV_PCS1G_ANEG_STATUS_ANEG_COMPLETE_M ? 1 : 0);
+        }
+    } else {
+        /* No Action Required */
     }
 
     /* Return partner advertisement ability */
