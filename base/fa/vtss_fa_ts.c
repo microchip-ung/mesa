@@ -1788,6 +1788,10 @@ static vtss_rc fa_ts_init(vtss_state_t *vtss_state)
             nominal_tod_increment = 0x2C834656FFBDCFFA;
         }
         break;
+    /* The 144MHz core clock gives a period of 6.906 ns */
+    /* 1 ns is 0x0800000000000000. */
+    /* 0x0800000000000000 * 6.906 gives 0x373F7CED91687200 */
+    case VTSS_CORE_CLOCK_144MHZ: nominal_tod_increment = 0x373F7CED91687200; break;
     default: VTSS_D("MISRA NON empty default"); break;
     }
 

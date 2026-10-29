@@ -845,6 +845,16 @@ static vtss_rc fa_core_clock_config(vtss_state_t *vtss_state)
 #elif defined(VTSS_ARCH_LAN932X)
     // TBD
     pol_upd_int = 555;
+
+    REG_WRM(VTSS_DEVCPU_PTP_PTP_DOM_CFG, VTSS_F_DEVCPU_PTP_PTP_DOM_CFG_PTP_ENA(0),
+            VTSS_M_DEVCPU_PTP_PTP_DOM_CFG_PTP_ENA);
+
+    // Time of day clock configuration (is re-written in TS module)
+    // The 144MHz core clock has a period of 6.906ns, 6.906 * 2^59
+    REG_WR(VTSS_DEVCPU_PTP_CLK_PER_CFG(0, 0), 0x91687200U);
+    REG_WR(VTSS_DEVCPU_PTP_CLK_PER_CFG(0, 1), 0x373f7cedU);
+    REG_WRM(VTSS_DEVCPU_PTP_PTP_DOM_CFG, VTSS_F_DEVCPU_PTP_PTP_DOM_CFG_PTP_ENA(1),
+            VTSS_M_DEVCPU_PTP_PTP_DOM_CFG_PTP_ENA);
 #elif defined(VTSS_ARCH_SPARX5)
     {
         u32 clk_div;
