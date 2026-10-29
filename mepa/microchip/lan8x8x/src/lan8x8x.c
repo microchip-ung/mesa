@@ -1892,7 +1892,8 @@ static mepa_rc lan8x8x_reset(mepa_device_t *dev, const mepa_reset_param_t *rst_c
                 (rst_conf->reset_point != MEPA_RESET_POINT_PRE)) {
                 rc = MEPA_RC_OK;
                 is_reset = PHY_FALSE;
-            } else {
+            } else if ((rst_conf->media_intf == MESA_PHY_MEDIA_IF_T1_100FX) ||
+                       (rst_conf->media_intf == MESA_PHY_MEDIA_IF_T1_1000FX)) {
                 rc = lan8x8x_check_media(dev, rst_conf->media_intf, data->conf.speed);
                 if (rc == MEPA_RC_OK) {
                     //re-configure media interface
@@ -1905,6 +1906,8 @@ static mepa_rc lan8x8x_reset(mepa_device_t *dev, const mepa_reset_param_t *rst_c
                     //Invalid media type
                     is_reset = PHY_FALSE;
                 }
+            } else {
+                //Not a T1 media type, keep the media type detected at probe
             }
         }
         if (is_reset == PHY_TRUE) {
