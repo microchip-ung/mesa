@@ -2859,16 +2859,27 @@ static BOOL hb_pin_mux_supported(u32 chip_port, vtss_port_pin_mux_t pin_mux)
     }
 }
 
-/* Map DEFAULT to the chip-port's primary alternate for ports that have no real
- * default pinout. All other ports / values pass through unchanged. */
-static vtss_port_pin_mux_t hb_pin_mux_resolve(u32 chip_port, vtss_port_pin_mux_t pin_mux)
+/* Map DEFAULT to the chip-port's primary alternate for the interfaces that have
+ * no real default pinout, i.e. OA3P on ports 6/7 and RMII on ports 13/14. All
+ * other ports / interfaces / values pass through unchanged. */
+static vtss_port_pin_mux_t hb_pin_mux_resolve(u32                   chip_port,
+                                              vtss_port_interface_t if_type,
+                                              vtss_port_pin_mux_t   pin_mux)
 {
     if (pin_mux == VTSS_PORT_PIN_MUX_DEFAULT) {
         switch (chip_port) {
         case 6U:
-        case 7U:  return VTSS_PORT_PIN_MUX_ALT1;
+        case 7U:
+            if (if_type == VTSS_PORT_INTERFACE_OA3P) {
+                return VTSS_PORT_PIN_MUX_ALT1;
+            }
+            break;
         case 13U:
-        case 14U: return VTSS_PORT_PIN_MUX_ALT3;
+        case 14U:
+            if (if_type == VTSS_PORT_INTERFACE_RMII) {
+                return VTSS_PORT_PIN_MUX_ALT3;
+            }
+            break;
         default:
             // Empty on purpose
             break;
@@ -2912,7 +2923,7 @@ static vtss_rc hb_port_eio_set(vtss_state_t         *vtss_state,
 {
     u32                 port = VTSS_CHIP_PORT(port_no);
     vtss_port_pin_mux_t pin_mux =
-        hb_pin_mux_resolve(port, vtss_state->port.hw_conf[port_no].pin_mux);
+        hb_pin_mux_resolve(port, if_type, vtss_state->port.hw_conf[port_no].pin_mux);
     u32 eio_mask = 0U, eio1_mask = 0U;
     u32 eio_mode = 0U, eio1_mode = 0U;
 
@@ -3012,7 +3023,7 @@ static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
 
     /* Normalise DEFAULT to the chip-port's primary alternate (where applicable)
      * so all downstream lookups see one canonical value. */
-    pin_mux = hb_pin_mux_resolve(port, hw->pin_mux);
+    pin_mux = hb_pin_mux_resolve(port, p->if_type, hw->pin_mux);
 
     if (!hb_port_if_allowed(vtss_state, port, p->if_type, pin_mux, p->speed)) {
         VTSS_E("port %u: interface %d / pin_mux %d / speed %d not supported on Hallberg target 0x%x",
@@ -4769,7 +4780,8 @@ vtss_rc vtss_cil_port_hw_conf_set(struct vtss_state_s *vtss_state, const vtss_po
             return VTSS_RC_ERROR;
         }
         if (!hb_port_if_allowed(vtss_state, port, hw->if_type,
-                                hb_pin_mux_resolve(port, hw->pin_mux), VTSS_SPEED_UNDEFINED)) {
+                                hb_pin_mux_resolve(port, hw->if_type, hw->pin_mux),
+                                VTSS_SPEED_UNDEFINED)) {
             VTSS_E("port %u: interface %d / pin_mux %d not supported on Hallberg target 0x%x", port,
                    hw->if_type, hw->pin_mux, vtss_state->create.target);
             return VTSS_RC_ERROR;
