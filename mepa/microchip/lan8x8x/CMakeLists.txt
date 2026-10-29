@@ -30,12 +30,11 @@ if (${MEPA_lan8x8x_static_mem})
 endif()
 
 ##
-## Enable internal PHY driver instances
+## Enable internal PHY driver instances. The driver is shared by all the MEPA
+## libraries, so the internal PHYs must always be supported. Their PHY IDs only
+## exist in the LAN932X internal PHYs, so this does not affect other platforms.
 ##
-option(MEPA_lan8x8x_intphy "Add LAN8X8X Internal PHY support in libmeba" OFF)
-if (${MEPA_lan8x8x_intphy})
-	list(APPEND MEPA_lan8x8x_custom_defs -DMEPA_HAS_LAN8X8X_INTPHY)
-endif()
+list(APPEND MEPA_lan8x8x_custom_defs -DMEPA_HAS_LAN8X8X_INTPHY)
 
 ##
 ## Driver combinations
