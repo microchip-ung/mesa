@@ -631,3 +631,97 @@ test "ipmc-cpu-join" do
         $ts.pc.try(cmd)
     end
 end
+
+test "MESA-1179-x2-pag-action-slots" do
+    break # Commented out for now (exits here)
+    iport = $ts.dut.p[0]
+    eport = $ts.dut.p[1]
+    rules = 6
+    vid = 10
+    clvid = 34
+    pag = 1
+    frames = 10
+    ace_id = 1
+
+    $ts.dut.p.each do |port|
+        c = $ts.dut.call("mesa_vlan_port_conf_get", port)
+        c["port_type"] = "MESA_VLAN_PORT_TYPE_UNAWARE"
+        c["pvid"] = 4096
+        c["untagged_vid"] = 4096
+        $ts.dut.call("mesa_vlan_port_conf_set", port, c)
+    end
+    $ts.dut.call("mesa_vlan_port_members_set", clvid, port_idx_list_str([0, 1]))
+
+    c = $ts.dut.call("mesa_vcl_port_conf_get", iport)
+    c["key_type"] = "MESA_VCAP_KEY_TYPE_DOUBLE_TAG"
+    c["dmac_dip"] = true
+    $ts.dut.call("mesa_vcl_port_conf_set", iport, c)
+
+    cnt = []
+    iflow = []
+    rules.times do |k|
+        cnt[k] = $ts.dut.call("mesa_ingress_cnt_alloc", 1)
+        iflow[k] = $ts.dut.call("mesa_iflow_alloc")
+        c = $ts.dut.call("mesa_iflow_conf_get", iflow[k])
+        c["cnt_enable"] = true
+        c["cnt_id"] = cnt[k]
+        $ts.dut.call("mesa_iflow_conf_set", iflow[k], c)
+    end
+
+    ace = $ts.dut.call("mesa_ace_init", "MESA_ACE_TYPE_ANY")
+    ace["id"] = ace_id
+    ace["port_list"] = "#{iport}"
+    ace["policy"]["value"] = pag
+    ace["policy"]["mask"] = 0xff
+    $ts.dut.call("mesa_ace_add", 0, ace)
+
+    [nil, 0, 1, 2, 3, 4, 5].each do |pag_rule|
+        t_i("PAG on rule #{pag_rule.nil? ? 'none' : pag_rule}")
+
+        rules.times do |k|
+            vce = $ts.dut.call("mesa_vce_init", "MESA_VCE_TYPE_ANY")
+            vce["id"] = (k + 1)
+            vce["key"]["port_list"] = "#{iport}"
+            tag = vce["key"]["tag"]
+            tag["tagged"] = "MESA_VCAP_BIT_1"
+            tag["s_tag"] = "MESA_VCAP_BIT_ANY"
+            tag["vid"]["value"] = (vid + k)
+            tag["vid"]["mask"] = 0xfff
+            vce["action"]["vid"] = clvid
+            vce["action"]["flow_id"] = iflow[k]
+            vce["action"]["policy_no"] = pag if (k == pag_rule)
+            $ts.dut.call("mesa_vce_add", 0, vce)
+        end
+
+        rules.times do |k|
+            rules.times { |j| $ts.dut.call("mesa_ingress_cnt_clear", cnt[j], 0) }
+            $ts.dut.call("mesa_port_counters_clear", eport)
+            $ts.dut.call("mesa_ace_counter_clear", ace_id)
+            $ts.pc.run("sudo ef tx #{$ts.pc.p[0]} rep #{frames} eth dmac 2 smac 1 ctag vid #{vid + k}")
+            flows = []
+            rules.times do |j|
+                n = $ts.dut.call("mesa_ingress_cnt_get", cnt[j], 0)["rx_green"]["frames"]
+                flows.push("#{j}:#{n}") if (n > 0)
+            end
+            tx = $ts.dut.call("mesa_port_counters_get", eport)["rmon"]["tx_etherStatsPkts"]
+            hits = $ts.dut.call("mesa_ace_counter_get", ace_id)
+            ok = (flows == ["#{k}:#{frames}"] && tx == frames &&
+                  hits == ((k == pag_rule) ? frames : 0))
+            msg = "rule #{k}: #{ok ? 'works' : 'BROKEN'}, iflow [#{flows.join(', ')}], " \
+                  "eport tx #{tx}, PAG #{pag} hits #{hits}"
+            if (ok)
+                t_i(msg)
+            else
+                t_e(msg)
+            end
+        end
+
+        rules.times { |k| $ts.dut.call("mesa_vce_del", k + 1) }
+    end
+
+    $ts.dut.call("mesa_ace_del", ace_id)
+    rules.times do |k|
+        $ts.dut.call("mesa_iflow_free", iflow[k])
+        $ts.dut.call("mesa_ingress_cnt_free", cnt[k])
+    end
+end
