@@ -332,6 +332,11 @@ static mepa_port_interface_t rgmii_id_convert(mepa_port_interface_t interface)
 // them over MDIO.
 static mepa_callout_t meba_mdio_callout;
 
+// Same callouts as meba_inst->mepa_callout, but without MDIO access. Used for
+// the PHYs which have an APB base address, as they are not on a MDIO bus, so
+// the PHY ID is not probed over MDIO first.
+static mepa_callout_t meba_apb_callout;
+
 void meba_phy_driver_init(meba_inst_t inst)
 {
     mepa_rc               rc;
@@ -359,6 +364,13 @@ void meba_phy_driver_init(meba_inst_t inst)
     meba_mdio_callout = inst->mepa_callout;
     meba_mdio_callout.apb_read = NULL;
     meba_mdio_callout.apb_write = NULL;
+
+    meba_apb_callout = inst->mepa_callout;
+    meba_apb_callout.mmd_read = NULL;
+    meba_apb_callout.mmd_read_inc = NULL;
+    meba_apb_callout.mmd_write = NULL;
+    meba_apb_callout.miim_read = NULL;
+    meba_apb_callout.miim_write = NULL;
 
     MEPA_TRACE_FUNCTION = inst->iface.trace;
 
@@ -405,7 +417,7 @@ void meba_phy_driver_init(meba_inst_t inst)
             // Only the PHYs with an APB base address are accessed over APB
             apb_base =
                 inst->phy_device_ctx[port_no].apb_base_addr[MEPA_REGACC_APB_PORT_BASE_ADDR_IDX];
-            callout = (apb_base != 0) ? &inst->mepa_callout : &meba_mdio_callout;
+            callout = (apb_base != 0) ? &meba_apb_callout : &meba_mdio_callout;
 
             inst->phy_devices[port_no] =
                 mepa_create(callout, &(inst->phy_device_ctx[port_no]), &board_conf);
