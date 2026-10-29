@@ -4061,8 +4061,8 @@ static vtss_rc hb_rgmii_setup(vtss_state_t         *vtss_state,
 
         spd = (speed == VTSS_SPEED_10M ? 0U : speed == VTSS_SPEED_100M ? 1U : 2U);
 
-        if (mode == VTSS_PORT_INTERFACE_RGMII || mode == VTSS_PORT_INTERFACE_RGMII_ID ||
-            mode == VTSS_PORT_INTERFACE_RGMII_TXID) {
+        /* RGMII means no internal delay in the MAC, the PHY adds the delays */
+        if (mode == VTSS_PORT_INTERFACE_RGMII_ID || mode == VTSS_PORT_INTERFACE_RGMII_TXID) {
             tx_delay = TRUE;
         }
 
@@ -4072,7 +4072,7 @@ static vtss_rc hb_rgmii_setup(vtss_state_t         *vtss_state,
 
         REG_WRM(VTSS_HSIO_WRAP_GMII_CFG(idx),
                 VTSS_F_HSIO_WRAP_GMII_CFG_GMIIMODE(gmiimode) |
-                    VTSS_F_HSIO_WRAP_GMII_CFG_GMII_GTX_DELAY(tx_delay ? 1U : 0U) |
+                    VTSS_F_HSIO_WRAP_GMII_CFG_GMII_GTX_DELAY(tx_delay ? 2U : 1U) |
                     VTSS_F_HSIO_WRAP_GMII_CFG_PAD_RX_DELAY(rx_delay ? 1U : 0U) |
                     VTSS_F_HSIO_WRAP_GMII_CFG_TX_CLK_SEL(hb_xmii_tx_clk_sel(vtss_state, port_no,
                                                                             mode)) |
