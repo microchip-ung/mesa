@@ -619,6 +619,9 @@ static mesa_rc lan932x_reset(meba_inst_t inst, meba_reset_point_t reset)
         rst_conf.media_intf = MESA_PHY_MEDIA_IF_CU;
         rst_conf.reset_point = MEPA_RESET_POINT_PRE;
         for (port_no = 0; port_no < board->port_cnt; port_no++) {
+            if (board->phy_devices[port_no] == NULL) {
+                continue; // No PHY on this port, e.g. SFP
+            }
             if ((rc = meba_phy_reset(inst, port_no, &rst_conf)) != MESA_RC_OK) {
                 T_E(inst, "Could not pre reset phy %d", port_no);
             }
@@ -628,6 +631,9 @@ static mesa_rc lan932x_reset(meba_inst_t inst, meba_reset_point_t reset)
         rst_conf.media_intf = MESA_PHY_MEDIA_IF_CU;
         rst_conf.reset_point = MEPA_RESET_POINT_POST;
         for (port_no = 0; port_no < board->port_cnt; port_no++) {
+            if (board->phy_devices[port_no] == NULL) {
+                continue; // No PHY on this port, e.g. SFP
+            }
             if ((rc = meba_phy_reset(inst, port_no, &rst_conf)) != MESA_RC_OK) {
                 T_E(inst, "Could not post reset phy %d", port_no);
             }
