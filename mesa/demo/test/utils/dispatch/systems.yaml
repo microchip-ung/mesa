@@ -77,6 +77,10 @@ systems:
     dut: lan969x
     branch: master
     image: arm64/mesa/demo/arm64_lan9698RED.itb
+  - system: dk-t37-5
+    dut: lan932x
+    branch: master.hallberg-7
+    image: arm/mesa/demo/armv7_lan932x_overlay.tar.gz
   - system: dk-t38-0
     dut: lan932x
     branch: master.hallberg-7
