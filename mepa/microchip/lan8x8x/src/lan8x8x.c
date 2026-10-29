@@ -221,8 +221,9 @@ static mepa_rc lan8x8x_read_capabilities(mepa_device_t *const dev)
     mepa_rc rc;
 
     if (IS_LAN932X(dev->drv->id) == ONE) {
+        // Only the 1000BASE-T1 PHYs (LAN888X_I) support 1G
         priv->t1_cap.cap.dis_1000 = PHY_TRUE;
-        if (IS_LAN878X_I(dev->drv->id) == ONE) {
+        if (IS_LAN888X_I(dev->drv->id) == ONE) {
             priv->t1_cap.cap.dis_1000 = PHY_FALSE;
         }
         priv->t1_cap.cap.dis_macsec = PHY_TRUE;
