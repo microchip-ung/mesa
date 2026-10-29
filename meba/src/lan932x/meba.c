@@ -478,6 +478,55 @@ static mesa_rc lan932x_phy_reset_release(meba_inst_t inst, mesa_gpio_no_t gpio_n
     return MESA_RC_OK;
 }
 
+// The internal PHYs are SI_1000T1_PHY_0-3 followed by SI_100T1_PHY_0-1, 64KB
+// apart, and HSIO_WRAP:PHY_CFG[0-5] holds the reset of each of them. The
+// addresses are 32-bit word addresses.
+#define LAN932X_INT_PHY_BASE           0x02020000
+#define LAN932X_INT_PHY_SIZE           0x00010000
+#define LAN932X_INT_PHY_CNT            6
+#define LAN932X_HSIO_WRAP              (0x02010000 >> 2)
+#define LAN932X_PHY_RESET_CFG(phy)     (LAN932X_HSIO_WRAP + 113 + (phy) * 4)
+#define LAN932X_PHY_RESET_CFG_SOFT_RST 0x1
+
+// The internal PHYs are held in reset after power up. Release only the ones
+// that are used by the board, before they are probed.
+static mesa_rc lan932x_int_phy_reset_release(meba_inst_t inst)
+{
+    meba_board_state_t *board = INST2BOARD(inst);
+    mesa_port_no_t      port_no;
+    uint32_t            base, phy;
+    mesa_bool_t         released = false;
+    mesa_rc             rc = MESA_RC_OK;
+
+    for (port_no = 0; port_no < board->port_cnt; port_no++) {
+        if (meba_port_map[port_no].mac_if != MESA_PORT_INTERFACE_INTERNAL_T1) {
+            continue;
+        }
+        base = meba_port_map[port_no].apb_offsets[MEPA_REGACC_APB_PORT_BASE_ADDR_IDX];
+        phy = (base - LAN932X_INT_PHY_BASE) / LAN932X_INT_PHY_SIZE;
+        if (base < LAN932X_INT_PHY_BASE || phy >= LAN932X_INT_PHY_CNT) {
+            T_E(inst, "Port %u: invalid internal PHY base address 0x%08x", port_no, base);
+            rc = MESA_RC_ERROR;
+            continue;
+        }
+        if (mesa_reg_write_masked(NULL, 0, LAN932X_PHY_RESET_CFG(phy), 0,
+                                  LAN932X_PHY_RESET_CFG_SOFT_RST) != MESA_RC_OK) {
+            T_E(inst, "Port %u: could not release the reset of internal PHY %u", port_no, phy);
+            rc = MESA_RC_ERROR;
+            continue;
+        }
+        T_I(inst, "Port %u: released the reset of internal PHY %u", port_no, phy);
+        released = true;
+    }
+
+    if (released) {
+        // Give the PHYs time to come out of reset before they are probed
+        usleep(100000);
+    }
+
+    return rc;
+}
+
 static mesa_rc lan932x_board_init(meba_inst_t inst)
 {
     meba_board_state_t *board = INST2BOARD(inst);
@@ -518,6 +567,10 @@ static mesa_rc lan932x_board_init(meba_inst_t inst)
         rc = LAN932X_MIIM_PINS_SET(inst, lan932x_ncs26003_miim_pins);
         break;
     default: break;
+    }
+
+    if (lan932x_int_phy_reset_release(inst) != MESA_RC_OK) {
+        rc = MESA_RC_ERROR;
     }
 
     return rc;
