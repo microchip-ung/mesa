@@ -1640,11 +1640,6 @@ static mepa_rc lan8x8x_fill_probe_data(mepa_driver_t *drv,
 {
     mepa_rc rc;
 
-    data->apb_idx = MEPA_REGACC_APB_BASE_ADDR_IDX_MAX;
-    if (IS_LAN932X(dev->drv->id) == ONE) {
-        data->apb_idx = MEPA_REGACC_APB_PORT_BASE_ADDR_IDX;
-    }
-
     data->ctx_status = PHY_TRUE;
     data->port_no = conf->numeric_handle;
 
@@ -1660,6 +1655,11 @@ static mepa_rc lan8x8x_fill_probe_data(mepa_driver_t *drv,
     data->conf.fdx = PHY_TRUE;
     //mac-if aneg must be enabled always
     data->conf.mac_if_aneg_ena = PHY_TRUE;
+
+    data->apb_idx = MEPA_REGACC_APB_BASE_ADDR_IDX_MAX;
+    if (IS_LAN932X(dev->drv->id) == ONE) {
+        data->apb_idx = MEPA_REGACC_APB_PORT_BASE_ADDR_IDX;
+    }
 
     //Read OTP capabilities
     rc = lan8x8x_read_capabilities(dev);
