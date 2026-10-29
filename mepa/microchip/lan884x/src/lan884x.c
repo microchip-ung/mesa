@@ -281,6 +281,10 @@ static mepa_rc pfe_config_rgmii_delay(mepa_device_t *dev, mepa_port_interface_t 
     u16 rxcdll_val, txcdll_val;
     mepa_rc rc;
 
+    // This is a HACK for lan932x. Please remove it once you figure out the
+    // problem
+    return MEPA_RC_OK;
+
     // Note:
     // Extra phy delay in CONTROL_PAD_SKEW, RX_DATA_PAD_SKEW, TX_DATA_PAD_SKEW, CLK_PAD_SKEW
     // currently not supported
