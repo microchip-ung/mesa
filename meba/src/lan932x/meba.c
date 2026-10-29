@@ -718,17 +718,25 @@ static const struct {
 };
 
 // Detect the board, and from it the target, from the 'lan932x_board' u-boot
-// environment variable. Defaults to the FPGA if the variable is not present.
+// environment variable. If the variable is not present, defaults to the FPGA
+// for the FPGA build of the API, otherwise to the first SVB setup.
 static void lan932x_board_detect(meba_inst_t inst, meba_board_state_t *board)
 {
-    char   buf[32] = {};
-    size_t i, len;
+    char        buf[32] = {};
+    size_t      i, len;
+    const char *def;
 
-    board->type = BOARD_TYPE_LAN932X_FPGA;
+    if (mesa_capability(NULL, MESA_CAP_MISC_FPGA)) {
+        board->type = BOARD_TYPE_LAN932X_FPGA;
+        def = "FPGA";
+    } else {
+        board->type = BOARD_TYPE_LAN932X_SVB_SETUP1;
+        def = "svb_setup1";
+    }
     inst->props.target = MESA_TARGET_LAN93240;
 
     if (inst->iface.conf_get("lan932x_board", buf, sizeof(buf) - 1, NULL) != MESA_RC_OK) {
-        T_I(inst, "lan932x_board not set, assuming FPGA");
+        T_I(inst, "lan932x_board not set, assuming %s", def);
         return;
     }
 
@@ -747,7 +755,7 @@ static void lan932x_board_detect(meba_inst_t inst, meba_board_state_t *board)
         }
     }
 
-    T_E(inst, "Unknown lan932x_board '%s', assuming FPGA", buf);
+    T_E(inst, "Unknown lan932x_board '%s', assuming %s", buf, def);
 }
 
 meba_inst_t meba_initialize(size_t callouts_size, const meba_board_interface_t *callouts)
