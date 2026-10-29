@@ -278,12 +278,13 @@ static mesa_rc pfe_if_get(mepa_device_t *dev, mesa_port_speed_t speed,
 
 static mepa_rc pfe_config_rgmii_delay(mepa_device_t *dev, mepa_port_interface_t interface)
 {
-    u16 rxcdll_val, txcdll_val;
-    mepa_rc rc;
-
+#if 1
     // This is a HACK for lan932x. Please remove it once you figure out the
     // problem
     return MEPA_RC_OK;
+#else
+    u16 rxcdll_val, txcdll_val;
+    mepa_rc rc;
 
     // Note:
     // Extra phy delay in CONTROL_PAD_SKEW, RX_DATA_PAD_SKEW, TX_DATA_PAD_SKEW, CLK_PAD_SKEW
@@ -330,6 +331,7 @@ static mepa_rc pfe_config_rgmii_delay(mepa_device_t *dev, mepa_port_interface_t 
     return pfe_mmd_reg_wr(dev, PFE_MMD_COMMON_CTRL_REG,
                           PFE_TXC_DLL_CTRL,
                           txcdll_val, DISABLE_DLL_MASK);
+#endif
 }
 
 static mepa_rc pfe_if_set(mepa_device_t *dev,
