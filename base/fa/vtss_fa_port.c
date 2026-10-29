@@ -179,7 +179,12 @@ static u32 fla_port_dev_index(vtss_state_t *vtss_state, u32 port, BOOL modes)
     }
 #endif
 #if defined(VTSS_ARCH_LAN932X)
-    idx = port;
+    if (VTSS_PORT_IS_10G(port) || VTSS_PORT_IS_5G(port)) {
+        // DEV10G_0/1 are chip ports 0/4, DEV5G_0/1 are chip ports 1/5
+        idx = (port < 4U) ? 0U : 1U;
+    } else {
+        idx = port;
+    }
 #endif
     return idx;
 }
@@ -398,6 +403,10 @@ u32 vtss_to_pcs5g(vtss_state_t *vtss_state, u32 port)
     case 10: t = VTSS_TO_PCS5G_BR_10; break;
     case 11: t = VTSS_TO_PCS5G_BR_11; break;
     case 12: t = VTSS_TO_PCS5G_BR_64; break;
+#endif
+#if defined(VTSS_ARCH_LAN932X) && defined(VTSS_TO_PCS5G_BR_0)
+    case 0: t = VTSS_TO_PCS5G_BR_0; break;
+    case 1: t = VTSS_TO_PCS5G_BR_1; break;
 #endif
     default: VTSS_E("illegal 5G port number %d", port); break;
     }
