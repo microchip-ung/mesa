@@ -303,7 +303,7 @@ vtss_rc vtss_fa_wrm(vtss_state_t *vtss_state, u32 addr, u32 value, u32 mask);
  * @addr is the 32-bit (byte) address on that bus. */
 vtss_rc lag_reg_indirect_access(vtss_state_t *vtss_state, u32 addr, u32 *value, BOOL is_write);
 #endif
-void vtss_fa_reg_error(const char *file, int line, char *txt);
+void vtss_fa_reg_error(const char *file, int line, const char *func, char *txt);
 
 // @param dsg - fa or la
 // @param t   - target base offset
@@ -315,16 +315,24 @@ void vtss_fa_reg_error(const char *file, int line, char *txt);
 // @param gc  - group repl count
 // @param rc  - register repl count
 
-static inline u32 fa_ioreg(u32 t, u32 o, u32 gi, u32 gw, u32 ri, u32 rw, u32 gc, u32 rc)
+static inline u32 fa_ioreg_(u32 t, u32 o, u32 gi, u32 gw, u32 ri, u32 rw, u32 gc, u32 rc,
+                            const char *file, int line, const char *func)
 {
 #if VTSS_OPT_TRACE
     if ((gi >= gc) || (ri >= rc)) {
-        vtss_fa_reg_error(__FILE__, __LINE__, "Illegal register address!");
+        vtss_fa_reg_error(file, line, func, "Illegal register address!");
         return 0xffffffff;
     }
+#else
+    (void)file;
+    (void)line;
+    (void)func;
 #endif
     return (t + (o) + ((gi) * (gw)) + (ri) + (rw));
 }
+
+#define fa_ioreg(t, o, gi, gw, ri, rw, gc, rc)                                                     \
+    fa_ioreg_(t, o, gi, gw, ri, rw, gc, rc, __FILE__, __LINE__, __func__)
 
 #define IOREG(t, o, gi, gw, ri, rw, gc, rc) fa_ioreg(t, o, gi, gw, ri, rw, gc, rc)
 

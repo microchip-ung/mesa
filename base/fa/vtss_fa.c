@@ -36,11 +36,16 @@
     (TAXI_SLOT_UNUSED + 1U) // It's OK to use a value greater than the max,
                             // because it gives the same when writing
 
-void vtss_fa_reg_error(const char *file, int line, char *txt)
+void vtss_fa_reg_error(const char *file, int line, const char *func, char *txt)
 {
 #if VTSS_OPT_TRACE
     vtss_callout_trace_printf(VTSS_TRACE_LAYER, VTSS_TRACE_GROUP_DEFAULT, VTSS_TRACE_LEVEL_ERROR,
-                              file, line, file, txt);
+                              file, line, func, "%s", txt);
+#else
+    (void)file;
+    (void)line;
+    (void)func;
+    (void)txt;
 #endif
 }
 
