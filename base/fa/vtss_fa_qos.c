@@ -4929,8 +4929,10 @@ static vtss_rc debug_tas_conf_print(vtss_state_t *vtss_state,
             pr("        %s: %u\n", "LINK_SPEED", VTSS_X_HSCH_TAS_PROFILE_CONFIG_LINK_SPEED(value));
             pr("        %s: 0x%X\n", "SCH_TRAFFIC_QUEUES",
                VTSS_X_HSCH_TAS_PROFILE_CONFIG_SCH_TRAFFIC_QUEUES(value));
-            pr("        %s: %u\n", "HOLDADVANCE", VTSS_X_HSCH_TAS_PROFILE_CONFIG_HOLDADVANCE(value));
-            pr("        %s: %u\n", "TAS_PORT_DLY", VTSS_X_HSCH_TAS_PROFILE_CONFIG_TAS_PORT_DLY(value));
+            pr("        %s: %u\n", "HOLDADVANCE",
+               VTSS_X_HSCH_TAS_PROFILE_CONFIG_HOLDADVANCE(value));
+            pr("        %s: %u\n", "TAS_PORT_DLY",
+               VTSS_X_HSCH_TAS_PROFILE_CONFIG_TAS_PORT_DLY(value));
             pr("        %s: %u\n", "TAS_CLOSE_DLY",
                VTSS_X_HSCH_TAS_PROFILE_CONFIG_TAS_CLOSE_DLY(value));
 #if defined(VTSS_X_HSCH_TAS_PROFILE_CONFIG_TAS_CBSHP_ENA)

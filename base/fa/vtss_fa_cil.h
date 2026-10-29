@@ -315,8 +315,17 @@ void vtss_fa_reg_error(const char *file, int line, const char *func, char *txt);
 // @param gc  - group repl count
 // @param rc  - register repl count
 
-static inline u32 fa_ioreg_(u32 t, u32 o, u32 gi, u32 gw, u32 ri, u32 rw, u32 gc, u32 rc,
-                            const char *file, int line, const char *func)
+static inline u32 fa_ioreg_(u32         t,
+                            u32         o,
+                            u32         gi,
+                            u32         gw,
+                            u32         ri,
+                            u32         rw,
+                            u32         gc,
+                            u32         rc,
+                            const char *file,
+                            int         line,
+                            const char *func)
 {
 #if VTSS_OPT_TRACE
     if ((gi >= gc) || (ri >= rc)) {
