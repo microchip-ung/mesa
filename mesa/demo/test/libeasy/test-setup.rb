@@ -1289,6 +1289,8 @@ class Mesa_Pc_b2b
       elsif conf["external_controller"]
         t_i "Power cycle board from external controller"
         @pc.run conf["power_control"]
+        # for some reason we need this delay, need to figure out why
+        sleep 1
         return
       else
         trigger_reboot_dut conf
