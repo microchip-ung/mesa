@@ -422,6 +422,7 @@ def ts_adjtimer_limits
             "MESA_CORE_CLOCK_500MHZ" => [9499999, 951500, 948000],
             "MESA_CORE_CLOCK_328MHZ" => [6231998, 624184, 621888],
             "MESA_CORE_CLOCK_250MHZ" => [4749999, 476000, 474000],
+            "MESA_CORE_CLOCK_144MHZ" => [2749999, 276000, 274000],
         }[ts_core_clock]
     else
         adj_max, diff_high, diff_low = 11874999, 1190000, 1185000

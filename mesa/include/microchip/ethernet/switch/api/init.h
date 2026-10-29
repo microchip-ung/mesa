@@ -393,6 +393,7 @@ typedef enum {
     MESA_CORE_CLOCK_328MHZ,  // 328.125MHZ (laguna) */
     MESA_CORE_CLOCK_500MHZ,  // 500MHZ core clock frequency
     MESA_CORE_CLOCK_625MHZ,  // 625MHZ core clock frequency
+    MESA_CORE_CLOCK_144MHZ,  // 144.79MHZ (hallberg)
 } mesa_core_clock_freq_t CAP(INIT_CORE_CLOCK);
 
 typedef enum {

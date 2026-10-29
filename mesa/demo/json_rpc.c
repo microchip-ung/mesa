@@ -2282,6 +2282,7 @@ static const char *string_mesa_core_clock_freq_t(mesa_core_clock_freq_t *parm)
             : *parm == MESA_CORE_CLOCK_328MHZ ? "MESA_CORE_CLOCK_328MHZ"
             : *parm == MESA_CORE_CLOCK_500MHZ ? "MESA_CORE_CLOCK_500MHZ"
             : *parm == MESA_CORE_CLOCK_625MHZ ? "MESA_CORE_CLOCK_625MHZ"
+            : *parm == MESA_CORE_CLOCK_144MHZ ? "MESA_CORE_CLOCK_144MHZ"
                                               : "MESA_CORE_CLOCK_DEFAULT");
 }
 
