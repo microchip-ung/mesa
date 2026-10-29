@@ -4890,51 +4890,54 @@ static vtss_rc debug_tas_conf_print(vtss_state_t *vtss_state,
         REG_RD(VTSS_HSCH_TAS_LIST_CFG, &value);
         profile_idx = VTSS_X_HSCH_TAS_LIST_CFG_LIST_PORT_NUM(value);
 
-        /* Read max SDU configuration in the profile */
-        pr("        %s: ", "QMAXSDU_VAL");
-        for (i = 0U; i < VTSS_QUEUE_ARRAY_SIZE; ++i) {
-            REG_RD(VTSS_HSCH_TAS_QMAXSDU_CFG(profile_idx, i), &value);
-            pr("%u-", VTSS_X_HSCH_TAS_QMAXSDU_CFG_QMAXSDU_VAL(value));
-        }
-        pr("\n");
-        pr("        %s: ", "QMAXSDU_LSB");
-        for (i = 0U; i < VTSS_QUEUE_ARRAY_SIZE; ++i) {
+        /* An unused list can point to a profile that does not exist */
+        if (profile_idx < RT_TAS_NUMBER_OF_PROFILES) {
+            /* Read max SDU configuration in the profile */
+            pr("        %s: ", "QMAXSDU_VAL");
+            for (i = 0U; i < VTSS_QUEUE_ARRAY_SIZE; ++i) {
+                REG_RD(VTSS_HSCH_TAS_QMAXSDU_CFG(profile_idx, i), &value);
+                pr("%u-", VTSS_X_HSCH_TAS_QMAXSDU_CFG_QMAXSDU_VAL(value));
+            }
+            pr("\n");
+            pr("        %s: ", "QMAXSDU_LSB");
+            for (i = 0U; i < VTSS_QUEUE_ARRAY_SIZE; ++i) {
 #if defined(VTSS_HSCH_TAS_QMAXSDU_DISC_CFG)
-            REG_RD(VTSS_HSCH_TAS_QMAXSDU_DISC_CFG(profile_idx, i), &value);
-            value = VTSS_X_HSCH_TAS_QMAXSDU_DISC_CFG_QMAXSDU_LSB(value);
+                REG_RD(VTSS_HSCH_TAS_QMAXSDU_DISC_CFG(profile_idx, i), &value);
+                value = VTSS_X_HSCH_TAS_QMAXSDU_DISC_CFG_QMAXSDU_LSB(value);
 #else
-            REG_RD(VTSS_HSCH_QMAXSDU_DISC_CFG(profile_idx, i), &value);
-            value = VTSS_X_HSCH_QMAXSDU_DISC_CFG_QMAXSDU_LSB(value);
+                REG_RD(VTSS_HSCH_QMAXSDU_DISC_CFG(profile_idx, i), &value);
+                value = VTSS_X_HSCH_QMAXSDU_DISC_CFG_QMAXSDU_LSB(value);
 #endif
-            pr("%u-", value);
-        }
-        pr("\n");
-        pr("        %s: ", "QMAXSDU_DISC_ENA");
-        for (i = 0U; i < VTSS_QUEUE_ARRAY_SIZE; ++i) {
+                pr("%u-", value);
+            }
+            pr("\n");
+            pr("        %s: ", "QMAXSDU_DISC_ENA");
+            for (i = 0U; i < VTSS_QUEUE_ARRAY_SIZE; ++i) {
 #if defined(VTSS_HSCH_TAS_QMAXSDU_DISC_CFG)
-            REG_RD(VTSS_HSCH_TAS_QMAXSDU_DISC_CFG(profile_idx, i), &value);
-            value = VTSS_X_HSCH_TAS_QMAXSDU_DISC_CFG_QMAXSDU_DISC_ENA(value);
+                REG_RD(VTSS_HSCH_TAS_QMAXSDU_DISC_CFG(profile_idx, i), &value);
+                value = VTSS_X_HSCH_TAS_QMAXSDU_DISC_CFG_QMAXSDU_DISC_ENA(value);
 #else
-            REG_RD(VTSS_HSCH_QMAXSDU_DISC_CFG(profile_idx, i), &value);
-            value = VTSS_X_HSCH_QMAXSDU_DISC_CFG_QMAXSDU_DISC_ENA(value);
+                REG_RD(VTSS_HSCH_QMAXSDU_DISC_CFG(profile_idx, i), &value);
+                value = VTSS_X_HSCH_QMAXSDU_DISC_CFG_QMAXSDU_DISC_ENA(value);
 #endif
-            pr("%u-", value);
-        }
-        pr("\n");
+                pr("%u-", value);
+            }
+            pr("\n");
 
-        /* Read scheduled configuration in the profile */
-        REG_RD(VTSS_HSCH_TAS_PROFILE_CONFIG(profile_idx), &value);
-        pr("        %s: %u\n", "LINK_SPEED", VTSS_X_HSCH_TAS_PROFILE_CONFIG_LINK_SPEED(value));
-        pr("        %s: 0x%X\n", "SCH_TRAFFIC_QUEUES",
-           VTSS_X_HSCH_TAS_PROFILE_CONFIG_SCH_TRAFFIC_QUEUES(value));
-        pr("        %s: %u\n", "HOLDADVANCE", VTSS_X_HSCH_TAS_PROFILE_CONFIG_HOLDADVANCE(value));
-        pr("        %s: %u\n", "TAS_PORT_DLY", VTSS_X_HSCH_TAS_PROFILE_CONFIG_TAS_PORT_DLY(value));
-        pr("        %s: %u\n", "TAS_CLOSE_DLY",
-           VTSS_X_HSCH_TAS_PROFILE_CONFIG_TAS_CLOSE_DLY(value));
+            /* Read scheduled configuration in the profile */
+            REG_RD(VTSS_HSCH_TAS_PROFILE_CONFIG(profile_idx), &value);
+            pr("        %s: %u\n", "LINK_SPEED", VTSS_X_HSCH_TAS_PROFILE_CONFIG_LINK_SPEED(value));
+            pr("        %s: 0x%X\n", "SCH_TRAFFIC_QUEUES",
+               VTSS_X_HSCH_TAS_PROFILE_CONFIG_SCH_TRAFFIC_QUEUES(value));
+            pr("        %s: %u\n", "HOLDADVANCE", VTSS_X_HSCH_TAS_PROFILE_CONFIG_HOLDADVANCE(value));
+            pr("        %s: %u\n", "TAS_PORT_DLY", VTSS_X_HSCH_TAS_PROFILE_CONFIG_TAS_PORT_DLY(value));
+            pr("        %s: %u\n", "TAS_CLOSE_DLY",
+               VTSS_X_HSCH_TAS_PROFILE_CONFIG_TAS_CLOSE_DLY(value));
 #if defined(VTSS_X_HSCH_TAS_PROFILE_CONFIG_TAS_CBSHP_ENA)
-        pr("        %s: %u\n", "TAS_CBSHP_ENA",
-           VTSS_X_HSCH_TAS_PROFILE_CONFIG_TAS_CBSHP_ENA(value));
+            pr("        %s: %u\n", "TAS_CBSHP_ENA",
+               VTSS_X_HSCH_TAS_PROFILE_CONFIG_TAS_CBSHP_ENA(value));
 #endif
+        }
 #endif
 
         REG_RD(VTSS_HSCH_TAS_LIST_CFG, &value);
