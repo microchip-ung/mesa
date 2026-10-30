@@ -49,7 +49,9 @@
  *   4. Check the reference clock: CHIP_TOP:HW_STAT.REFCLK_SEL (strap,
  *      0 = 25 MHz, 1 = 100 MHz) and CHIP_TOP:SD_REF_CLK_CFG.SD_REF_DIV2_ENA.
  *      A wrong reference gives the right dividers for the wrong clock, so
- *      the TX PLL may lock while the line rate is off.
+ *      the TX PLL may lock while the line rate is off. The SerDes take the
+ *      CML reference input: TXPLL_CONTROL_0.TXREFCLK_SEL = 2 and
+ *      LANEA_DATAPATH_0.RXPLL_REFCLK_SELA = 1.
  *   5. Check SD_LANE_<n>:SICR_SD_CFG.LANE_40BIT: 0 in XFI modes, 1 otherwise.
  */
 
@@ -447,6 +449,20 @@ static vtss_rc hb_sd_lane_cfg(vtss_state_t       *vtss_state,
     REG_WRM(VTSS_SICR_SERDES_TXPLL_CONTROL_0(tgt), VTSS_F_SICR_SERDES_TXPLL_CONTROL_0_TXPLL_PD(1),
             VTSS_M_SICR_SERDES_TXPLL_CONTROL_0_TXPLL_PD);
 
+    /* 1b. Reference clock: the CML input (REFCMLINP/N_R) for both the TX PLL
+     *     (TXREFCLK_SEL=2) and the RX CDR (RXPLL_REFCLK_SELA=1), as d_init
+     *     does on silicon (cml_clk_en=1, ffl_sd10g.py config_lane) and as the
+     *     SiCr route_clks() default. Written while the TX PLL is powered down
+     *     (appnote 4.1 steps 2-3). */
+    REG_WRM(VTSS_SICR_SERDES_TXPLL_REFCLK_CTRL_0(tgt),
+            VTSS_F_SICR_SERDES_TXPLL_REFCLK_CTRL_0_REFCMLINEN_R(1) |
+                VTSS_F_SICR_SERDES_TXPLL_REFCLK_CTRL_0_REFCMLOUTEN_L(1),
+            VTSS_M_SICR_SERDES_TXPLL_REFCLK_CTRL_0_REFCMLINEN_R |
+                VTSS_M_SICR_SERDES_TXPLL_REFCLK_CTRL_0_REFCMLOUTEN_L);
+    REG_WRM(VTSS_SICR_SERDES_TXPLL_CONTROL_0(tgt),
+            VTSS_F_SICR_SERDES_TXPLL_CONTROL_0_TXREFCLK_SEL(2),
+            VTSS_M_SICR_SERDES_TXPLL_CONTROL_0_TXREFCLK_SEL);
+
     /* 2. Parallel interface to the PCS: 32-bit in XFI modes, 40-bit
      *    otherwise. A wrong width gives a locked SerDes with no PCS sync.
      *    Also release the SerDes wrapper reset (SERDES_RST, 1 after chip
@@ -482,10 +498,10 @@ static vtss_rc hb_sd_lane_cfg(vtss_state_t       *vtss_state,
             VTSS_M_SICR_SERDES_LANEA_TXPWR_CTRL_0_TXPDA |
                 VTSS_M_SICR_SERDES_LANEA_TXPWR_CTRL_0_TXPCLK_ENA);
 
-    /* 5. RX PLL (CDR): CMOS reference input (RXPLL_REFCLK_SELA=0, the
-     *    validation default; 1 would select the CML input), dividers */
+    /* 5. RX PLL (CDR): reference from the TX PLL CML input
+     *    (RXPLL_REFCLK_SELA=1, TXPLL_FREF_TO_CORE, see step 1b), dividers */
     REG_WRM(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt),
-            VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_RXPLL_REFCLK_SELA(0),
+            VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_RXPLL_REFCLK_SELA(1),
             VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_RXPLL_REFCLK_SELA);
     REG_WRM(VTSS_SICR_SERDES_RXA_CDR_DIVIDERS_0(tgt),
             VTSS_F_SICR_SERDES_RXA_CDR_DIVIDERS_0_RXPLL_FBDIVA(d.rx_fbdiv) |
