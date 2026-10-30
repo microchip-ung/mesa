@@ -276,12 +276,6 @@ vtss_rc vtss_mac_sec_secy_conf_del(const vtss_inst_t inst, vtss_mac_sec_port_t p
                 }
             }
 
-            // Clear counters
-            rc2 = vtss_cil_mac_sec_secy_port_counters_get(vtss_state, e, NULL);
-            if (rc2 != VTSS_RC_OK) {
-                rc = rc2;
-            }
-
             // Delete SecY
             l = &vtss_state->mac_sec.lport_table[e->lport];
             l->secy_cnt--;
@@ -290,6 +284,12 @@ vtss_rc vtss_mac_sec_secy_conf_del(const vtss_inst_t inst, vtss_mac_sec_port_t p
             }
             e->enable = FALSE;
             rc2 = vtss_cil_mac_sec_secy_conf_set(vtss_state, e);
+            if (rc2 != VTSS_RC_OK) {
+                rc = rc2;
+            }
+
+            // Clear counters after disabling the SecY, so frames received meanwhile are not counted
+            rc2 = vtss_cil_mac_sec_secy_port_counters_get(vtss_state, e, NULL);
             if (rc2 != VTSS_RC_OK) {
                 rc = rc2;
             }

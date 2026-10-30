@@ -3708,6 +3708,13 @@ static BOOL fa_port_flush_needed(vtss_state_t *vtss_state, const vtss_port_no_t 
         return FALSE;
     }
 
+#if defined(VTSS_FEATURE_MAC_SEC)
+    // MACsec must not be enabled/disabled with frames in flight
+    if (vtss_state->mac_sec.enable[port_no] != vtss_state->port.current_mac_sec[port_no]) {
+        return TRUE;
+    }
+#endif
+
     // MAC/PCS/Serdes setup changes
     return conf->if_type != vtss_state->port.current_if_type[port_no] ||
            conf->speed != vtss_state->port.current_speed[port_no] ||
@@ -4946,6 +4953,9 @@ vtss_rc vtss_cil_port_conf_set(struct vtss_state_s *vtss_state, const vtss_port_
     vtss_state->port.current_if_type[port_no] = vtss_state->port.conf[port_no].if_type;
     vtss_state->port.current_mt[port_no] = vtss_state->port.conf[port_no].serdes.media_type;
     vtss_state->port.current_pd[port_no] = FALSE;
+#if defined(VTSS_FEATURE_MAC_SEC)
+    vtss_state->port.current_mac_sec[port_no] = vtss_state->mac_sec.enable[port_no];
+#endif
 #if defined(VTSS_FEATURE_QOS_TAS)
     /* Time Aware Scheduling setup depends on link speed */
     VTSS_RC(vtss_fa_qos_tas_port_conf_update(vtss_state, port_no));
