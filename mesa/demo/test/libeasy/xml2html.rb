@@ -515,8 +515,9 @@ def prev_status(series)
     last && last[1]
 end
 
-# Classifies a current failure from its history: [:new | :flaky | :persistent, description].
+# Classifies a current failure from its history: [:new | :flaky | :persistent, description], or :fail with no earlier run.
 def fail_class(series)
+    return [:fail, "FAIL"] if $HIST.empty?
     hist = series.select { |_, st, _| st }.map { |rec, st, _| [when_s(rec["ts"]), st == "b" || st == "u" ? "f" : st] }
     return [:new, "first run"] if hist.empty?
     streak = hist.reverse.take_while { |_, st| st == "f" }.size
@@ -810,7 +811,8 @@ def fail_lists(entries)
     out = +"<div class=\"ftools\"><span class=\"cl\">show</span>"
     FAIL_GROUPS.each do |cls, word, desc|
         n = groups.count { |e| cls == :fail ? ![:broken, :unknown].include?(script_class(e)) : script_class(e) == cls }
-        out << "<label class=\"fchip #{cls}\"#{cls == :fail ? " hidden" : ""} title=\"#{esc(desc)}\"><input type=\"checkbox\" class=\"fk\" value=\"#{cls}\" checked>" \
+        hide = cls == :fail ? $HIST.any? : [:new, :flaky, :persistent].include?(cls) && $HIST.empty?
+        out << "<label class=\"fchip #{cls}\"#{hide ? " hidden" : ""} title=\"#{esc(desc)}\"><input type=\"checkbox\" class=\"fk\" value=\"#{cls}\" checked>" \
                "<span class=\"fw\">#{word}</span><b id=\"s-#{cls}\">#{n}</b><span class=\"fu\" id=\"sw-#{cls}\">#{n == 1 ? "script" : "scripts"}</span></label>"
     end
     out << "</div><div class=\"mtools\"><button id=\"fexp\" class=\"copy\">expand all</button><button id=\"fcol\" class=\"copy\">collapse all</button>"
@@ -1341,10 +1343,9 @@ APP_JS = <<~'JS'
 
     var rfrom = $("rfrom"), rto = $("rto"), fdut = $("fdut"), fbr = $("fbr"), mf = $("mfilter"), mo = $("mfail");
     var ronly = $("ronly");
-    // With "this run only" the range is empty: no earlier run is shown or used for a verdict.
+    // With "this run only", or no earlier run at all, the range is empty: no earlier run is shown or used for a verdict.
     function range() {
-      if (ronly && ronly.checked) return { a: H.length, b: H.length - 1, none: true };
-      if (!rfrom) return { a: 0, b: H.length - 1 };
+      if (!rfrom || (ronly && ronly.checked)) return { a: H.length, b: H.length - 1, none: true };
       var a = +rfrom.value, b = +rto.value;
       return a <= b ? { a: a, b: b } : { a: b, b: a };
     }
