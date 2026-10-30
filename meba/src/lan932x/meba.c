@@ -255,6 +255,24 @@ static void port_entry_map(meba_port_entry_t *entry, port_map_t *map)
     entry->poe_port = 0;
 }
 
+// The PHYs of a QSGMII quad share the QSGMII block, which is accessed through
+// the PHY of the first port of the quad. Other ports are their own base port.
+static mesa_port_no_t lan932x_phy_base_port(port_map_t *map, mesa_port_no_t port_no)
+{
+    mesa_port_no_t base;
+
+    if (map[port_no].mac_if != MESA_PORT_INTERFACE_QSGMII) {
+        return port_no;
+    }
+    for (base = 0; base < port_no; base++) {
+        if (map[base].mac_if == MESA_PORT_INTERFACE_QSGMII &&
+            map[base].chip_port / 4 == map[port_no].chip_port / 4) {
+            break;
+        }
+    }
+    return base;
+}
+
 static void lan932x_init_port_table(meba_inst_t inst, int port_cnt, port_map_t *map)
 {
     meba_board_state_t *board = INST2BOARD(inst);
@@ -264,6 +282,7 @@ static void lan932x_init_port_table(meba_inst_t inst, int port_cnt, port_map_t *
     board->port_cnt = port_cnt;
     for (port_no = 0; port_no < port_cnt; port_no++) {
         port_entry_map(&board->port[port_no].map, &map[port_no]);
+        board->port[port_no].map.phy_base_port = lan932x_phy_base_port(map, port_no);
     }
 }
 
