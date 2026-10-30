@@ -795,13 +795,21 @@ FAIL_GROUPS = [[:new, "new", "failed now, passed in the selected runs or never r
                [:flaky, "flaky", "failed now, and both passed and failed in the selected runs"],
                [:persistent, "persistent", "failed now and in every selected run"]].freeze
 
+# Chip a failing script counts in: broken or unknown by its file status, else the most urgent class of its failed tests.
+def script_class(e)
+    return :broken if e[:fst] == "b"
+    return :unknown if e[:fst] == "u"
+    cls = e[:failing].map { |x| x[:cls] }
+    [:new, :flaky, :persistent, :fail].find { |c| cls.include?(c) } || :fail
+end
+
 # Failures grouped per DUT/branch/file; each test expands into its run history (filled in by the page script).
 def fail_lists(entries)
     groups = entries.select { |e| e[:failing].any? }
     groups = groups.sort_by { |e| [-e[:failing].count { |x| x[:cls] == :new }, -e[:failing].size, e[:suite], e[:file], e[:col]] }
     out = +"<div class=\"ftools\"><span class=\"cl\">show</span>"
     FAIL_GROUPS.each do |cls, word, desc|
-        n = groups.count { |e| e[:failing].any? { |x| cls == :fail ? ![:broken, :unknown].include?(x[:cls]) : x[:cls] == cls } }
+        n = groups.count { |e| cls == :fail ? ![:broken, :unknown].include?(script_class(e)) : script_class(e) == cls }
         out << "<label class=\"fchip #{cls}\"#{cls == :fail ? " hidden" : ""} title=\"#{esc(desc)}\"><input type=\"checkbox\" class=\"fk\" value=\"#{cls}\" checked>" \
                "<span class=\"fw\">#{word}</span><b id=\"s-#{cls}\">#{n}</b><span class=\"fu\" id=\"sw-#{cls}\">#{n == 1 ? "script" : "scripts"}</span></label>"
     end
@@ -809,7 +817,7 @@ def fail_lists(entries)
     out << " <span class=\"note\">click a file to list its failing, broken or unknown tests, click a test for its run history</span></div>"
     out << "<div id=\"fails\">"
     groups.each_with_index do |e, i|
-        out << "<details class=\"fg\" data-o=\"#{i}\" #{col_attrs(e)}><summary>" \
+        out << "<details class=\"fg\" data-o=\"#{i}\" data-fst=\"#{e[:fst]}\" #{col_attrs(e)}><summary>" \
                "<span class=\"gcol\">#{esc(e[:sys])} <span class=\"fam\">#{esc(e[:fam])}</span> <span class=\"br\">#{esc(e[:br])}</span></span> " \
                "<a href=\"#{esc(e[:page])}\">#{esc(e[:suite])}/#{esc(e[:file])}</a> <span class=\"gc\"></span>" \
                "#{spark_html(hist_series(e[:filekey]), e[:fst], e[:filekey], nil)}</summary><div class=\"fgb\">"
@@ -997,10 +1005,10 @@ def write_index(entries, outdir, title, link)
             "<span class=\"c-unknown\">#{n["u"].to_i} unknown</span></div>"
     if $HIST.any?
         body << "<div class=\"diff\" id=\"vsline\">scripts vs #{when_s($HIST.last["ts"])}: "
-        body << "<a href=\"#fails\"><span class=\"tr new\"><span id=\"ds-new\">#{entries.count { |e| e[:new_fail] > 0 }}</span> new fail</span></a> "
+        body << "<a href=\"#fails\"><span class=\"tr new\"><span id=\"ds-new\">#{entries.count { |e| e[:failing].any? && script_class(e) == :new }}</span> new fail</span></a> "
         body << "<a href=\"#fails\"><span class=\"tr broken\"><span id=\"ds-broken\">#{entries.count { |e| e[:fst] == "b" }}</span> broken</span></a> "
         body << "<a href=\"#fails\"><span class=\"tr unknown\"><span id=\"ds-unknown\">#{entries.count { |e| e[:fst] == "u" }}</span> unknown</span></a> "
-        body << "<a href=\"#fails\"><span class=\"tr flaky\"><span id=\"ds-flaky\">#{entries.count { |e| e[:failing].any? { |x| x[:cls] == :flaky } }}</span> flaky fail</span></a> "
+        body << "<a href=\"#fails\"><span class=\"tr flaky\"><span id=\"ds-flaky\">#{entries.count { |e| e[:failing].any? && script_class(e) == :flaky }}</span> flaky fail</span></a> "
         body << "<span class=\"tr fixed\"><span id=\"ds-fixed\">#{entries.count { |e| e[:fixed] > 0 }}</span> fixed</span></div>"
     end
     body << "<h2>Failures</h2>"
@@ -1434,18 +1442,18 @@ APP_JS = <<~'JS'
         c.parentNode.hidden = c.value === "fail" ? !n.none : c.value !== "broken" && c.value !== "unknown" && !!n.none;
       });
       groups.forEach(function (g) {
-        var gc = { "new": 0, flaky: 0, persistent: 0, fail: 0, broken: 0, unknown: 0 }, shown = 0, ok = match(g);
-        Array.prototype.forEach.call(g.querySelectorAll("details.ft"), function (t) {
+        var gc = { "new": 0, flaky: 0, persistent: 0, fail: 0, broken: 0, unknown: 0 }, ok = match(g), tests = g.querySelectorAll("details.ft");
+        Array.prototype.forEach.call(tests, function (t) {
           var tr = t.querySelector(".trs");
-          var k = tr.dataset.c === "b" ? "broken" : tr.dataset.c === "u" ? "unknown" : failClass(tr.dataset.s, n)[0];
-          gc[k]++;
-          t.hidden = !want[k];
-          if (want[k]) shown++;
+          gc[tr.dataset.c === "b" ? "broken" : tr.dataset.c === "u" ? "unknown" : failClass(tr.dataset.s, n)[0]]++;
         });
-        if (ok) for (var k in gc) if (gc[k]) scnt[k]++;
-        g.hidden = !ok || !shown;
-        g._new = want["new"] ? gc["new"] : 0;
-        g._n = shown;
+        // Same as script_class in xml2html.rb: a script is in one chip by its own status, as in Allure, and lists all its tests.
+        var sk = g.dataset.fst === "b" ? "broken" : g.dataset.fst === "u" ? "unknown" :
+          ["new", "flaky", "persistent", "fail"].filter(function (k) { return gc[k]; })[0] || "fail";
+        if (ok) scnt[sk]++;
+        g.hidden = !ok || !want[sk];
+        g._new = sk === "new" ? 1 : 0;
+        g._n = tests.length;
         // "N failing" in red, "M broken" in purple, "K unknown" in grey, then the kinds in the filter order: new, flaky, persistent.
         var nf = gc["new"] + gc.flaky + gc.persistent + gc.fail, o = "";
         if (nf) o += '<b class="c-fail">' + nf + " failing</b>";
@@ -1480,7 +1488,9 @@ APP_JS = <<~'JS'
             if (v.k === "fixed") fx = true;
             if (v.k === "flaky" || v.k === "flakyp" || v.fl) fl = true;
           });
-          if (nw) stot.nw++; if (ff) stot.fl++; if (fx) stot.fx++; if (td.classList.contains("c-b")) stot.bk++; if (td.classList.contains("c-u")) stot.uk++;
+          // A broken or unknown script counts there only, not also as a new or flaky fail.
+          var isF = td.classList.contains("c-f");
+          if (isF && nw) stot.nw++; if (isF && ff && !nw) stot.fl++; if (fx) stot.fx++; if (td.classList.contains("c-b")) stot.bk++; if (td.classList.contains("c-u")) stot.uk++;
           td.querySelector(".mk").innerHTML = (nw ? '<b class="mn">N</b>' : "") + (fl ? '<b class="mf">~</b>' : "");
           var isFail = td.classList.contains("c-f"), h = td.dataset.h || "";
           tot.n++; if (isFail) tot.f++; if (td.classList.contains("c-s")) tot.s++; if (td.classList.contains("c-b")) tot.b++; if (td.classList.contains("c-u")) tot.u++;
