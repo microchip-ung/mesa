@@ -17,6 +17,7 @@ require 'net/http'
 require 'json'
 require 'optparse'
 require 'pathname'
+require 'zlib'
 require_relative 'test_session'
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -234,6 +235,18 @@ def run_html(session_dir, history_in)
     log_local("  URL:     file://#{File.expand_path(html_dir)}/index.html")
 end
 
+def gzip_web_files(dir)
+    files  = Dir.glob("#{dir}/**/*.{html,json}")
+    before = after = 0
+    files.each do |f|
+        Zlib::GzipWriter.open("#{f}.gz", Zlib::BEST_COMPRESSION) { |gz| gz.write(File.binread(f)) }
+        before += File.size(f)
+        after  += File.size("#{f}.gz")
+        File.unlink(f)
+    end
+    log_local("Gzipped #{files.size} html/json file(s): #{before / 1024} KiB -> #{after / 1024} KiB")
+end
+
 def upload_session(session_dir, keyfile = nil, report_only: false)
     project    = "#{PUBLISH_PROJECT}/#{branch_name}"
     session    = File.basename(session_dir)
@@ -338,6 +351,7 @@ if $options[:publish]
         FileUtils.cp_lr("#{session_dir}/allure/report", "#{pub}/allure")
         FileUtils.cp_lr("#{session_dir}/#{HTML_DIR}", "#{pub}/#{HTML_DIR}") if html_ok
         write_report_index(pub, session_name, "allure/", html_url)
+        gzip_web_files(pub)
     else
         write_report_index(session_dir, session_name, "allure/report/", html_url)
     end
