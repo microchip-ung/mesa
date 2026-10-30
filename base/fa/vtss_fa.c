@@ -364,7 +364,7 @@ u32 vtss_fa_clk_period(vtss_core_clock_freq_t c)
     u = (1000000000U / FA_CORE_CLK_KHZ);
 #else
     switch (c) {
-    case VTSS_CORE_CLOCK_144MHZ: u = 6944U; break;
+    case VTSS_CORE_CLOCK_144MHZ: u = 6906U; break;
     case VTSS_CORE_CLOCK_180MHZ: u = 5564U; break;
     case VTSS_CORE_CLOCK_250MHZ: u = 4000U; break;
     case VTSS_CORE_CLOCK_328MHZ: u = 3047U; break;
@@ -848,8 +848,8 @@ static vtss_rc fa_core_clock_config(vtss_state_t *vtss_state)
     // See POL_UPD_INT_CFG
     pol_upd_int = FA_FPGA_POL_UPD_INT;
 #elif defined(VTSS_ARCH_LAN932X)
-    // TBD
-    pol_upd_int = 555;
+    // Hallberg default clock
+    pol_upd_int = 362;
 
     REG_WRM(VTSS_DEVCPU_PTP_PTP_DOM_CFG, VTSS_F_DEVCPU_PTP_PTP_DOM_CFG_PTP_ENA(0),
             VTSS_M_DEVCPU_PTP_PTP_DOM_CFG_PTP_ENA);
