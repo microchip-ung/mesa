@@ -53,6 +53,9 @@
  *      CML reference input: TXPLL_CONTROL_0.TXREFCLK_SEL = 2 and
  *      LANEA_DATAPATH_0.RXPLL_REFCLK_SELA = 1.
  *   5. Check SD_LANE_<n>:SICR_SD_CFG.LANE_40BIT: 0 in XFI modes, 1 otherwise.
+ *   6. Check LANEA_DATAPATH_0.TXDATA_INVERTEDA / RXDATA_INVERTEDA against the
+ *      board (MEBA_PORT_CAP_SERDES_TX_INVERT / RX_INVERT). A swapped pair
+ *      gives a locked SerDes with no PCS sync.
  */
 
 #define HB_SD_CNT        2U        /* Number of SD10G SerDes */
@@ -74,6 +77,8 @@ typedef struct {
     BOOL        fx100;    /* Disable the RX phase detector and enable the FX100 sampler */
     BOOL        xfi;      /* XFI uses the 32-bit parallel lane interface */
     BOOL        div2;     /* Wants the SD ref-clk /2 divider on a 100 MHz reference */
+    BOOL        tx_inv;   /* Invert the TX data (port conf serdes.tx_invert) */
+    BOOL        rx_inv;   /* Invert the RX data (port conf serdes.rx_invert) */
 } hb_sd_mode_t;
 
 /* PLL divider settings (filled by hb_sd_div_calc). Each field is written
@@ -488,10 +493,13 @@ static vtss_rc hb_sd_lane_cfg(vtss_state_t       *vtss_state,
     REG_WRM(VTSS_SICR_SERDES_TXPLL_CONTROL_0(tgt), VTSS_F_SICR_SERDES_TXPLL_CONTROL_0_TXPLL_PD(0),
             VTSS_M_SICR_SERDES_TXPLL_CONTROL_0_TXPLL_PD);
 
-    /* 4. TX datapath: serializer width, TX driver on, TX parallel clock on */
+    /* 4. TX datapath: serializer width and polarity, TX driver on, TX
+     *    parallel clock on */
     REG_WRM(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt),
-            VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_SERMODEA(m->bit_mode),
-            VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_SERMODEA);
+            VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_SERMODEA(m->bit_mode) |
+                VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_TXDATA_INVERTEDA(m->tx_inv),
+            VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_SERMODEA |
+                VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_TXDATA_INVERTEDA);
     REG_WRM(VTSS_SICR_SERDES_LANEA_TXPWR_CTRL_0(tgt),
             VTSS_F_SICR_SERDES_LANEA_TXPWR_CTRL_0_TXPDA(0) |
                 VTSS_F_SICR_SERDES_LANEA_TXPWR_CTRL_0_TXPCLK_ENA(1),
@@ -520,12 +528,14 @@ static vtss_rc hb_sd_lane_cfg(vtss_state_t       *vtss_state,
             VTSS_F_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_LOCK_OVERRIDEA(m->fx100 ? 1 : 0),
             VTSS_M_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_LOCK_OVERRIDEA);
 
-    /* 6. RX datapath: deserializer width, RX termination on with trim 4,
-     *    peak detector on, RX bias and channel powered up, and finally the
-     *    deserializer out of reset. The link can come up from here. */
+    /* 6. RX datapath: deserializer width and polarity, RX termination on with
+     *    trim 4, peak detector on, RX bias and channel powered up, and finally
+     *    the deserializer out of reset. The link can come up from here. */
     REG_WRM(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt),
-            VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_DESMODEA(m->bit_mode),
-            VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_DESMODEA);
+            VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_DESMODEA(m->bit_mode) |
+                VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_RXDATA_INVERTEDA(m->rx_inv),
+            VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_DESMODEA |
+                VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_RXDATA_INVERTEDA);
     REG_WRM(VTSS_SICR_SERDES_LANEA_TRIM_0(tgt),
             VTSS_F_SICR_SERDES_LANEA_TRIM_0_RXTENA(1) | VTSS_F_SICR_SERDES_LANEA_TRIM_0_RXRTRIMA(4),
             VTSS_M_SICR_SERDES_LANEA_TRIM_0_RXTENA | VTSS_M_SICR_SERDES_LANEA_TRIM_0_RXRTRIMA);
@@ -583,7 +593,12 @@ vtss_rc vtss_fa_sd_cfg(vtss_state_t *vtss_state, vtss_port_no_t port_no, vtss_se
             continue;
         }
         VTSS_RC(hb_sd_mode_get(mode, vtss_state->port.conf[p].speed, &m));
-        VTSS_I("serdes %u (chip port %u): %s", sd_indx, VTSS_CHIP_PORT(p), m.name);
+        /* In the multi-channel modes the polarity is taken from the port that
+         * configures the SerDes, so it must be the same on all of them */
+        m.tx_inv = vtss_state->port.conf[p].serdes.tx_invert;
+        m.rx_inv = vtss_state->port.conf[p].serdes.rx_invert;
+        VTSS_I("serdes %u (chip port %u): %s, tx_inv %u, rx_inv %u", sd_indx, VTSS_CHIP_PORT(p),
+               m.name, m.tx_inv, m.rx_inv);
         /* done != 0: the other SerDes was configured earlier in this call */
         VTSS_RC(hb_sd_lane_cfg(vtss_state, sd_indx, &m, done != 0U));
         done |= VTSS_BIT(sd_indx);
