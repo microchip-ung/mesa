@@ -448,10 +448,14 @@ static vtss_rc hb_sd_lane_cfg(vtss_state_t       *vtss_state,
             VTSS_M_SICR_SERDES_TXPLL_CONTROL_0_TXPLL_PD);
 
     /* 2. Parallel interface to the PCS: 32-bit in XFI modes, 40-bit
-     *    otherwise. A wrong width gives a locked SerDes with no PCS sync. */
+     *    otherwise. A wrong width gives a locked SerDes with no PCS sync.
+     *    Also release the SerDes wrapper reset (SERDES_RST, 1 after chip
+     *    reset), as d_init release_all_serdes_rst does. */
     REG_WRM(VTSS_SD_LANE_TARGET_SICR_SD_CFG(lane_tgt),
-            VTSS_F_SD_LANE_TARGET_SICR_SD_CFG_LANE_40BIT(m->xfi ? 0 : 1),
-            VTSS_M_SD_LANE_TARGET_SICR_SD_CFG_LANE_40BIT);
+            VTSS_F_SD_LANE_TARGET_SICR_SD_CFG_LANE_40BIT(m->xfi ? 0 : 1) |
+                VTSS_F_SD_LANE_TARGET_SICR_SD_CFG_SERDES_RST(0),
+            VTSS_M_SD_LANE_TARGET_SICR_SD_CFG_LANE_40BIT |
+                VTSS_M_SD_LANE_TARGET_SICR_SD_CFG_SERDES_RST);
 
     /* 3. TX PLL: dividers and serializer post divider, then power up */
     REG_WRM(VTSS_SICR_SERDES_TXPLL_DIVIDER_1(tgt),
