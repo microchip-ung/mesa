@@ -221,12 +221,14 @@ def run_suites(system, image, out, tests_to_run, total_timeout)
     branch = $options[:branch] || %x{git rev-parse --abbrev-ref HEAD}.strip
     log_local("Test branch: #{branch} (#{$options[:branch] ? 'explicit' : 'from HEAD'})")
 
-    total_deadline = Time.now + total_timeout
+    # Stop at whichever comes first: this batch's budget or the caller's absolute --deadline
+    total_deadline = [Time.now + total_timeout, $options[:deadline]].compact.min
+    log_local("Suites must finish by: #{total_deadline}")
 
     tests_to_run.each_with_index do |(suite, suite_secs), index|
         # Check the batch budget BEFORE posting, so we never start a suite on the
         # server only to bail in the first poll and leave it running (orphaned).
-        raise "Total timeout (#{total_timeout}s) for all suites exceeded" if Time.now >= total_deadline
+        raise "Deadline #{total_deadline} for all suites reached, not starting '#{suite}'" if Time.now >= total_deadline
 
         per_suite_timeout = suite_secs || PER_SUITE_TIMEOUT_SECS
         if suite_secs.nil?
@@ -236,7 +238,7 @@ def run_suites(system, image, out, tests_to_run, total_timeout)
         log_subsection_header("Streaming log from remote server")
 
         loop do
-            raise "Total timeout (#{total_timeout}s) for all suites exceeded" if Time.now >= total_deadline
+            raise "Deadline #{total_deadline} for all suites reached while '#{suite}' was running" if Time.now >= total_deadline
             break if poll_server(uri, out)  # true once the suite finished and its tar was extracted
             sleep(1)                        # still running — avoid hammering the server
         end
@@ -354,6 +356,12 @@ OptionParser.new do |opts|
             "Exact commit SHA the remote server should check out " \
             "(default: working tree HEAD)") do |v|
         $options[:sha] = v
+    end
+
+    opts.on("--deadline epoch",
+            "Absolute time (epoch seconds) after which no suite is started or waited on, " \
+            "on top of -t. Lets the caller finish before its own timeout.") do |v|
+        $options[:deadline] = Time.at(v.to_i)
     end
 
     opts.on("--force-release",

@@ -10,7 +10,10 @@ def TEST_NIGHTLY_BRANCH_NAME    = 'master.nightly'
 def TEST_HALLBERG_BRANCH_NAME   = 'master.hallberg-7'
 def TEST_NIGHTLY_TIME_HOUR      = 20
 def TEST_NIGHTLY_TIME_MIN       = 0
-def PIPELINE_TIMEOUT_HOURS      = 8
+def PIPELINE_TIMEOUT_HOURS      = 10
+def TEST_STAGE_TIMEOUT_HOURS    = 9
+// Dispatch stops this long before the test stage timeout, so results are copied back before Jenkins kills it.
+def TEST_PACKUP_MINS            = 20
 // Fallback for branches that omit a `total_timeout:` field in their suites.yaml.
 def DEFAULT_TOTAL_TIMEOUT_SECS  = 18000  // 5 hours, whole-batch budget
 // Label of the lab agent (jenkins-local-agent) that runs the easytest dispatch.
@@ -31,7 +34,7 @@ def ET_AGENT_LABEL              = 'dk-et-mesa'
 //   suites.yaml  — per-branch test recipe (suite list, timeout). Read via
 //                  `git show origin/<branch>:.../suites.yaml` for each
 //                  system, so each branch controls what runs on its DUTs.
-def runTestsOnAllSystems = { suiteType, sessionDir ->
+def runTestsOnAllSystems = { suiteType, sessionDir, deadline ->
 
     // Top level systems configuration is read always from master branch
     def systems = readYaml(file: 'mesa/demo/test/utils/dispatch/systems.yaml').systems
@@ -44,6 +47,12 @@ def runTestsOnAllSystems = { suiteType, sessionDir ->
             // Per-entry catchError — neither a sibling DUT nor the other branch on this DUT must abort
             catchError(buildResult: 'FAILURE', stageResult: 'FAILURE', message: "Tests failed for ${s.system} (${s.dut}) on ${s.branch}") {
                 container('pod-mesa-base') {
+
+                    // No time left for this branch: skip it rather than reserve and upload for nothing
+                    if (System.currentTimeMillis() / 1000 >= deadline) {
+                        unstable("Deadline reached, skipping ${s.system} (${s.dut}) on ${s.branch}")
+                        return
+                    }
 
                     // Pull suite list from this DUT's branch via `git show` — branches diverge in suites
                     def suitesTextRaw = sh(
@@ -89,6 +98,7 @@ def runTestsOnAllSystems = { suiteType, sessionDir ->
                         suiteArgs,
                         shaArg,
                         "-b \"${s.branch}\"",
+                        "--deadline ${deadline}",
                         // Reclaim a DUT someone left reserved.
                         "--force-release",
                     ]
@@ -414,13 +424,15 @@ pipeline {
             options {
                 // Explicit stage-level cap so an abort here is clearly attributed
                 // to the test stage rather than the generic pipeline timeout.
-                timeout(time: 7, unit: 'HOURS')
+                timeout(time: TEST_STAGE_TIMEOUT_HOURS, unit: 'HOURS')
             }
             steps {
                 catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
                     script {
                         def sessionDir = "easytest-logs/nightly-${env.BUILD_NUMBER}"
-                        runTestsOnAllSystems("nightly", sessionDir)
+                        // Epoch seconds at which every DUT lane must stop starting or waiting on suites
+                        def deadline   = (long) (System.currentTimeMillis() / 1000) + TEST_STAGE_TIMEOUT_HOURS * 3600 - TEST_PACKUP_MINS * 60
+                        runTestsOnAllSystems("nightly", sessionDir, deadline)
                     }
                 }
             }
