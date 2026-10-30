@@ -779,20 +779,27 @@ BOOL fa_is_high_speed_device(vtss_state_t *vtss_state, vtss_port_no_t port_no)
 
 BOOL vtss_fa_port_is_high_speed(vtss_state_t *vtss_state, u32 port)
 {
-    u32 value = 0U, mask = 0U;
+    u32 value = 0U;
+#if !defined(VTSS_ARCH_LAN932X)
+    u32 mask = 0U;
+#endif
 
     if (VTSS_PORT_IS_2G5(port)) {
         return FALSE;
     }
 
+#if defined(VTSS_ARCH_LAN932X)
+    // There are no DEV*_MODES registers, the shadow device is only selected in
+    // the DSM (see vtss_cil_port_conf_set())
+    REG_RD(VTSS_DSM_DEV_TX_STOP_WM_CFG(port), &value);
+    return (VTSS_X_DSM_DEV_TX_STOP_WM_CFG_DEV10G_SHADOW_ENA(value) != 0U ? FALSE : TRUE);
+#else
     if (VTSS_PORT_IS_5G(port)) {
-#if !defined(VTSS_ARCH_LAIKA) && !defined(VTSS_ARCH_LAN932X)
+#if !defined(VTSS_ARCH_LAIKA)
         REG_RD(VTSS_PORT_CONF_DEV5G_MODES, &value);
 #endif
     } else if (VTSS_PORT_IS_10G(port)) {
-#if !defined(VTSS_ARCH_LAN932X)
         REG_RD(VTSS_PORT_CONF_DEV10G_MODES, &value);
-#endif
     } else if (VTSS_PORT_IS_25G(port)) {
 #if defined(VTSS_FEATURE_SD_25G)
         REG_RD(VTSS_PORT_CONF_DEV25G_MODES, &value);
@@ -802,6 +809,7 @@ BOOL vtss_fa_port_is_high_speed(vtss_state_t *vtss_state, u32 port)
     }
     mask = VTSS_BIT(fla_port_dev_index(vtss_state, port, TRUE));
     return ((value & mask) > 0U ? FALSE : TRUE);
+#endif
 }
 
 static u16 wm_enc(u16 value)
