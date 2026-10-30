@@ -592,5 +592,26 @@ end
 puts "Calling #{allurecmd}"
 system(allurecmd) #generating the allure Final report
 
+# Greys out the "@<branch>" of non-master suite names in the trees and the overview widgets, after Allure renders them escaped.
+branch_tag = <<~'EOS'
+    <style>.et-br { color:#999; font-weight:normal; }</style>
+    <script>
+      new MutationObserver(function () {
+        document.querySelectorAll(".node__name, .widget__table .table__col").forEach(function (el) {
+          if (el.querySelector(".et-br")) return;
+          var m = el.textContent.trim().match(/^(.+?)(@\S+)$/);
+          if (!m) return;
+          var br = document.createElement("span");
+          br.className = "et-br";
+          br.textContent = m[2];
+          el.textContent = m[1];
+          el.appendChild(br);
+        });
+      }).observe(document.getElementById("content"), { childList: true, subtree: true });
+    </script>
+EOS
+index_file = "#{reports_path}/index.html"
+File.write(index_file, File.read(index_file).sub("</body>", "#{branch_tag}</body>")) if File.file?(index_file)
+
 puts ">>Report Link => \e[42m #{options[:reports_url]}#{foldername} \e[0m"
 
