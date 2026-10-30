@@ -101,7 +101,14 @@ def macsec_test(t)
     # Loop port
     idx_loop = fld_get(t, :loop, nil)
     if (idx_loop != nil)
-        $ts.dut.run("mesa-cmd port loopback #{$ts.dut.p[idx_loop] + 1} near-end")
+        port = $ts.dut.p[idx_loop]
+        c = $ts.dut.call("meba_capability", port, "MEPA_CAP_LOOPBACK")
+        if ((c & 0x2) == 0)
+            t_i("port #{port} does not support near-end loopback")
+            test_skip
+            return
+        end
+        $ts.dut.run("mesa-cmd port loopback #{port + 1} near-end")
         test_sleep(10)
     end
 
