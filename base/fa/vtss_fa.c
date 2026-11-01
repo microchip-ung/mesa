@@ -39,8 +39,15 @@
 void vtss_fa_reg_error(const char *file, int line, const char *func, char *txt)
 {
 #if VTSS_OPT_TRACE
+#if defined(VTSS_OPSYS_VELOCITYSP)
+    /* The VelocitySP callout takes an already formatted message, not a
+     * format string and arguments. */
+    vtss_callout_trace_printf(VTSS_TRACE_LAYER, VTSS_TRACE_GROUP_DEFAULT, VTSS_TRACE_LEVEL_ERROR,
+                              file, line, func, txt);
+#else
     vtss_callout_trace_printf(VTSS_TRACE_LAYER, VTSS_TRACE_GROUP_DEFAULT, VTSS_TRACE_LEVEL_ERROR,
                               file, line, func, "%s", txt);
+#endif
 #else
     (void)file;
     (void)line;
