@@ -140,19 +140,20 @@ def check_ts_diff(diff, err_msg)
     t_e(err_msg) if ((diff < 0) || (diff > $max_diff))
 end
 
-# Forcing the port mode restarts the loop link: wait for the PHY link to drop, then for PHY link and forwarding on both loop ports
+# Forcing the port mode restarts the loop link: wait for it to drop and come back, PHY ports via the PHY, others via forwarding
 def wait_loop_ports_up
     ports = [$loop_port0, $loop_port1]
+    phy_ports = ports.select { |p| $ts.dut.try_ignore("meba_phy_status_poll", p) != nil }
     ts_begin = Time.now
     while (Time.now - ts_begin) < 5
-        break if ports.any? { |p| $ts.dut.call("meba_phy_status_poll", p)["link"] != true }
+        break if phy_ports.empty? || phy_ports.any? { |p| $ts.dut.call("meba_phy_status_poll", p)["link"] != true }
         sleep(0.2)
     end
 
     # The forwarding state lags the PHY, so a stale "up" is only trusted once the PHY link is back
     ts_begin = Time.now
     while (Time.now - ts_begin) < 20
-        return if ports.all? { |p| $ts.dut.call("meba_phy_status_poll", p)["link"] == true && $ts.dut.call("mesa_port_state_get", p) }
+        return if ports.all? { |p| (!phy_ports.include?(p) || $ts.dut.call("meba_phy_status_poll", p)["link"] == true) && $ts.dut.call("mesa_port_state_get", p) }
         sleep(0.2)
     end
     t_e("Loop ports did not come back up")
