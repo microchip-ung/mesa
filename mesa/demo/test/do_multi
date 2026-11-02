@@ -40,42 +40,21 @@ _multi_platform_info() {
     esac
 }
 
-# Auto-detect a platform code from a bare <ts>, via the Family (and, for the one ambiguous
-# case, VSC) column `et status <ts>` already reports - independent of reservation state, so
-# this works whether the DUT is currently free or busy. Prints the platform code on stdout
-# and returns 0, or prints an error on stderr and returns 1 if the family is unmapped or
-# genuinely ambiguous (mr and mc are both "lan966x" at VSC 9662 - indistinguishable here).
+# Map a bare <ts> to its platform code from a fixed table of known test servers; all Maserati boards use mc.
+# Prints the platform code on stdout, or an error on stderr and returns 1 for an unknown <ts>.
 _multi_detect_platform() {
     local ts=$1
-    local line family vsc
-    # A single-ts query prints the resolved server address in the Name column, not the
-    # short name given on the command line - so match on the table shape (skip the header
-    # and the dashes separator) rather than trying to match $ts against the Name field.
-    line=$(et status "$ts" 2>/dev/null | grep -vE '^Name\s|^-+\s' | head -n 1)
-    if [ -z "$line" ]; then
-        echo "Could not query 'et status $ts' to auto-detect its platform - use the explicit <platform> <ts> syntax for this DUT" >&2
-        return 1
-    fi
-    vsc=$(echo "$line" | awk '{print $7}')
-    family=$(echo "$line" | awk '{print $8}')
-    case "$family" in
-        luton26) echo ca ;;
-        luton10) echo ca1 ;;
-        ocelot)  echo oc ;;
-        servalt) echo st ;;
-        jr2)     echo j2 ;;
-        fireant) echo fa ;;
-        laguna|lan969x) echo la ;;
-        lan966x)
-            if [ "$vsc" == "9668" ]; then
-                echo m8
-            else
-                echo "Cannot auto-detect platform for $ts (family lan966x, VSC $vsc is mr or mc - indistinguishable) - use the explicit <platform> <ts> syntax for this DUT" >&2
-                return 1
-            fi
-            ;;
+    case "$ts" in
+        dk-t35-3) echo ca ;;
+        dk-t35-4) echo ca1 ;;
+        dk-t35-1) echo oc ;;
+        dk-t35-2) echo st ;;
+        dk-t34-0) echo j2 ;;
+        dk-t34-6|dk-t35-0|dk-t36-0|dk-t36-1|dk-t36-4) echo mc ;;
+        dk-t34-3|dk-t34-4|dk-t34-5) echo fa ;;
+        dk-t34-1|dk-t36-2|dk-t36-3|dk-t37-0|dk-t37-1|dk-t37-2|dk-t37-3) echo la ;;
         *)
-            echo "Unknown/unsupported family '$family' for $ts - use the explicit <platform> <ts> syntax for this DUT" >&2
+            echo "Unknown test server '$ts' - use the explicit <platform> <ts> syntax for this DUT" >&2
             return 1
             ;;
     esac
@@ -217,8 +196,8 @@ _multi_on_interrupt() {
 
 # ./do_multi [<platform>] <ts> [[<platform>] <ts> ...] <test_script> [brief|clean|keep|short|skip|wait|--await|--await=N]
 #
-# <ts> alone auto-detects its platform from `et status <ts>` (see _multi_detect_platform);
-# give an explicit <platform> before a <ts> to override that, or when it's ambiguous (mr/mc).
+# <ts> alone looks up its platform in a fixed server table (see _multi_detect_platform);
+# give an explicit <platform> before a <ts> to override that, or for a server not in the table.
 #
 # Builds once per required target, reserves+uploads+runs all listed DUTs in parallel (each
 # isolated in its own .multi-work/ directory so concurrent local EasyTest topology files don't
@@ -280,9 +259,7 @@ run_multi() {
     fi
 
     # Each entry is either an explicit "<platform> <ts>" pair, or a bare "<ts>" whose
-    # platform is auto-detected from `et status <ts>`'s Family column (see
-    # _multi_detect_platform - mr/mc are the one case that still needs to be explicit,
-    # since they're indistinguishable from status alone).
+    # platform is looked up in the fixed server table (see _multi_detect_platform).
     local platforms=() tss=() tags=() imgs=() dirs=() names=()
     local i=0 p t tag
     while (( i < ${#args[@]} )); do
