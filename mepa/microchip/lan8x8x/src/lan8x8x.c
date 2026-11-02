@@ -2446,11 +2446,19 @@ static uint32_t lan8x8x_capability_priv(mepa_device_t *dev, uint32_t capability)
 
 static uint32_t lan8x8x_capability(mepa_device_t *dev, uint32_t capability)
 {
+    lan8x8x_data_t *data = (lan8x8x_data_t *)(dev->data);
     uint32_t c;
 
-    MEPA_ENTER(dev);
-    c = lan8x8x_capability_priv(dev, capability);
-    MEPA_EXIT(dev);
+    //Wait for init_done to set
+    if (!data->init_done) {
+        T_D(MEPA_TRACE_GRP_GEN, "PHY port=%u not initialized, no capability %u\n",
+            data->port_no, capability);
+        c = 0U;
+    } else {
+        MEPA_ENTER(dev);
+        c = lan8x8x_capability_priv(dev, capability);
+        MEPA_EXIT(dev);
+    }
 
     return c;
 }
@@ -2484,6 +2492,12 @@ static mepa_rc lan8x8x_info_get(mepa_device_t *dev,
 
     if ((dev != NULL) && (phy_info != NULL)) {
         const lan8x8x_data_t *const data = (const lan8x8x_data_t *const)dev->data;
+
+        //Wait for init_done to set
+        if (!data->init_done) {
+            T_D(MEPA_TRACE_GRP_GEN, "PHY port=%u not initialized, no phy info\n", data->port_no);
+            return rc;
+        }
 
         MEPA_ENTER(dev);
         lan8x8x_info_common(dev, phy_info);
