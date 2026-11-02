@@ -3049,6 +3049,9 @@ static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
     // Ports 0-7
     tgt = (port < 4U ? VTSS_TO_PORT_CONF_0 : VTSS_TO_PORT_CONF_1);
 
+    /* SD_MODE on silicon, as used by the validation bring-up (d_init sdmux_cfg):
+     * 0 = XFI (DEV10G), 1 = SGMII/1000BASE-X/100FX (DEV2G5), 2 = QSGMII,
+     * 3 = USXGMII. The CML field description has 0 and 1 swapped. */
     switch (p->if_type) {
     case VTSS_PORT_INTERFACE_SGMII:
     case VTSS_PORT_INTERFACE_SGMII_2G5:
@@ -3056,8 +3059,13 @@ static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
     case VTSS_PORT_INTERFACE_SERDES:
     case VTSS_PORT_INTERFACE_VAUI:
     case VTSS_PORT_INTERFACE_100FX:
+        /* Single-lane SERDES mode 8b10b, SerDes connected to DEV2G5 */
+        REG_WR(VTSS_PORT_CONF_SD_MODES(tgt), VTSS_F_PORT_CONF_SD_MODES_SD_MODE(1));
+        REG_WR(VTSS_PORT_CONF_QSGMII_CFG(tgt), 0);
+        REG_WR(VTSS_PORT_CONF_USXGMII_CFG(tgt), 0);
+        break;
     case VTSS_PORT_INTERFACE_SFI:
-        /* Single-lane SERDES mode 8b10b */
+        /* Single-lane SERDES mode 64b66b, SerDes connected to DEV10G */
         REG_WR(VTSS_PORT_CONF_SD_MODES(tgt), VTSS_F_PORT_CONF_SD_MODES_SD_MODE(0));
         REG_WR(VTSS_PORT_CONF_QSGMII_CFG(tgt), 0);
         REG_WR(VTSS_PORT_CONF_USXGMII_CFG(tgt), 0);
