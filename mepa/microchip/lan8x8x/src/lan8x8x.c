@@ -2023,11 +2023,26 @@ static mepa_rc lan8x8x_if_set(mepa_device_t *dev, mepa_port_interface_t mac_if)
     if (dev != NULL) {
         rc = MEPA_RC_ERR_PARM;
 
-        if (((mac_if >= MESA_PORT_INTERFACE_RGMII) &&
-             (mac_if <= MESA_PORT_INTERFACE_RGMII_TXID)) ||
+        // The internal PHYs of LAN932X have no MAC interface to set up
+        if ((IS_LAN932X(dev->drv->id) == ONE) &&
+            (mac_if == MESA_PORT_INTERFACE_INTERNAL_T1)) {
+            return MEPA_RC_OK;
+        }
+
+        // A LAN878X strapped for MII or RMII keeps the interface read from
+        // the straps, there is nothing to set up for it
+        if ((IS_LAN878X(dev->drv->id) == ONE) &&
+            ((mac_if == MESA_PORT_INTERFACE_MII) || (mac_if == MESA_PORT_INTERFACE_RMII))) {
+            const lan8x8x_data_t *const data = (const lan8x8x_data_t *const)dev->data;
+
+            return (data->mac_if == mac_if) ? MEPA_RC_OK : rc;
+        }
+
+        if (phy_interface_rgmii(mac_if) ||
             (mac_if == MESA_PORT_INTERFACE_SGMII)) {
             lan8x8x_data_t *const data = (lan8x8x_data_t *const)dev->data;
 
+            // The MAC interface must match the one the PHY is strapped for
             if (((data->t1_cap.is_sgmii) &&
                  (mac_if != MESA_PORT_INTERFACE_SGMII)) ||
                 ((!data->t1_cap.is_sgmii) &&
