@@ -3072,7 +3072,7 @@ static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
         break;
     case VTSS_PORT_INTERFACE_USXGMII:
         /* USXGMII: single-port mode 64b66b */
-        REG_WR(VTSS_PORT_CONF_SD_MODES(tgt), VTSS_F_PORT_CONF_SD_MODES_SD_MODE(1));
+        REG_WR(VTSS_PORT_CONF_SD_MODES(tgt), VTSS_F_PORT_CONF_SD_MODES_SD_MODE(3));
         REG_WR(VTSS_PORT_CONF_QSGMII_CFG(tgt), 0);
         REG_WR(VTSS_PORT_CONF_USXGMII_CFG(tgt), VTSS_F_PORT_CONF_USXGMII_CFG_TX_ENA(1) |
                                                     VTSS_F_PORT_CONF_USXGMII_CFG_RX_ENA(1) |
@@ -3080,7 +3080,7 @@ static vtss_rc hb_port_mux_set(vtss_state_t *vtss_state, const vtss_port_no_t po
         break;
     case VTSS_PORT_INTERFACE_DXGMII_10G:
         /* DXGMII-10G: 2x5G multichannel 64b66b (Mode 'U'). */
-        REG_WR(VTSS_PORT_CONF_SD_MODES(tgt), VTSS_F_PORT_CONF_SD_MODES_SD_MODE(1));
+        REG_WR(VTSS_PORT_CONF_SD_MODES(tgt), VTSS_F_PORT_CONF_SD_MODES_SD_MODE(3));
         REG_WR(VTSS_PORT_CONF_QSGMII_CFG(tgt), 0);
         REG_WR(VTSS_PORT_CONF_USXGMII_CFG(tgt), VTSS_F_PORT_CONF_USXGMII_CFG_TX_ENA(1) |
                                                     VTSS_F_PORT_CONF_USXGMII_CFG_RX_ENA(1) |
