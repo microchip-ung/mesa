@@ -43,11 +43,13 @@
 #define T1_APB_1G_IEEE_PCS_CTRL1               T1_APB_1G_IEEE_PCS
 #define T1_APB_1G_IEEE_PCS_STS1                (uint16_t)(T1_APB_1G_IEEE_PCS + 0x1U)
 #define T1_APB_1G_E100T1_PCS                   (uint16_t)(0xC00U)
+#define T1_APB_1G_E100T1_REMOTE_LPBK           T1_APB_1G_E100T1_PCS
 
 #define T1_APB_1G_E1000T1_PCS                  (uint16_t)(0xCC0U)
 #define T1_APB_1G_E1000T1_PCS_EN_REG           T1_APB_1G_E1000T1_PCS
 #define T1_APB_1G_E1000T1_PCS_E1000M_STS       (uint16_t)(T1_APB_1G_E1000T1_PCS + 0x8U)
 #define T1_APB_1G_E1000T1_REMOTE_LPBK          (T1_APB_1G_E1000T1_PCS + 0x11U)
+#define T1_APB_REMOTE_LPBK_EN                  0x1U // Remote loopback enable, in both REMOTE_LPBK registers
 
 #define T1_APB_1G_IEEE_ANEG                     (uint16_t)(0x1800U)
 #define T1_APB_1G_IEEE_ANEG_CTL                 (uint16_t)(T1_APB_1G_IEEE_ANEG + 0x80U)

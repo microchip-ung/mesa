@@ -381,6 +381,10 @@ static mepa_rc lan8x8x_intphy_setup_lpbk(mepa_device_t *const dev, const mepa_lo
     lan8x8x_data_t *const data = (lan8x8x_data_t *const)dev->data;
     mepa_rc rc = MEPA_RC_OK;
     uint32_t reg = T1_APB_1G_IEEE_PMA_PMD;
+    // Far-end (remote) loopback register: the 1000BASE-T1 PHYs use the
+    // E1000T1 PCS, the 100BASE-T1 PHYs the E100T1 PCS
+    uint32_t far_reg = ((IS_LAN888X_I(dev->drv->id) == ONE) ?
+                        T1_APB_1G_E1000T1_REMOTE_LPBK : T1_APB_1G_E100T1_REMOTE_LPBK);
     // misra_c_2025_rule_2_5_violation
     uint32_t val = 0U;
 
@@ -393,19 +397,20 @@ static mepa_rc lan8x8x_intphy_setup_lpbk(mepa_device_t *const dev, const mepa_lo
             val = MDIO_PMA_CTRL1_LOOPBACK;
             data->loopback.near_end_ena = PHY_TRUE;
         } else if (loopback->far_end_ena == PHY_TRUE) {
-            reg = T1_APB_1G_IEEE_PCS;
-            val = MDIO_PCS_CTRL1_LOOPBACK;
+            reg = far_reg;
+            val = T1_APB_REMOTE_LPBK_EN;
             data->loopback.far_end_ena = PHY_TRUE;
+            T_I(MEPA_TRACE_GRP_GEN, "PHY port=%u Far-end Loopback!\n", data->port_no);
         } else {
             //misra_c_2023_rule_15_7_violation
         }
     }
 
     if (val == 0U) {
-        // Disable loopback
+        // Disable loopback: clear the bits the enable path sets
         rc =  phy_apb_reg_clear_bits(dev, data->apb_idx, APB_BYTE_OFST(T1_APB_1G_IEEE_PMA_PMD), MDIO_PMA_CTRL1_LOOPBACK);
         if (rc == MEPA_RC_OK) {
-            rc =  phy_apb_reg_clear_bits(dev, data->apb_idx, APB_BYTE_OFST(T1_APB_1G_IEEE_PCS), MDIO_PCS_CTRL1_LOOPBACK);
+            rc =  phy_apb_reg_clear_bits(dev, data->apb_idx, APB_BYTE_OFST(far_reg), T1_APB_REMOTE_LPBK_EN);
         }
     } else {
         // Enable loopback
@@ -3304,6 +3309,7 @@ static mepa_rc lan8x8x_int_debug_info(mepa_device_t *dev,
         {"E1000T1_PCS_EN_REG",        MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_E1000T1_PCS_EN_REG},
         {"E1000T1_PCS_E1000M_STS",    MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_E1000T1_PCS_E1000M_STS},
         {"E1000T1_REMOTE_LPBK",       MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_E1000T1_REMOTE_LPBK},
+        {"E100T1_REMOTE_LPBK",        MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_E100T1_REMOTE_LPBK},
         {"IEEE_ANEG_CTL",             MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_IEEE_ANEG_CTL},
         {"IEEE_ANEG_STS",             MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_IEEE_ANEG_STS},
         {"IEEE_ANEG_ADV_L",           MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_IEEE_ANEG_ADV_L},
