@@ -191,7 +191,7 @@ def mrp_add()
     $mrp_conf["in_rc_mode"]   = $state[:ic_mode] == :rc ? true : false
     $ts.dut.call("mesa_mrp_add", 0, $mrp_conf)
 
-    if ($cap_family == chip_family_to_id("MESA_CHIP_FAMILY_LAN969X"))
+    if (cap_get("MRP_V1") > 0)
         voe_idx = $ts.dut.call("mesa_mrp_voe_index_get", 0)
 
         if (voe_idx["p_voe_idx"] != MESA_VOE_IDX_NONE)
@@ -230,7 +230,7 @@ def mrp_flow_del(port_idx, voe_idx)
 end
 
 def mrp_del()
-    if ($cap_family == chip_family_to_id("MESA_CHIP_FAMILY_LAN969X"))
+    if (cap_get("MRP_V1") > 0)
         voe_idx = $ts.dut.call("mesa_mrp_voe_index_get", 0)
 
         if (voe_idx["p_voe_idx"] != MESA_VOE_IDX_NONE)

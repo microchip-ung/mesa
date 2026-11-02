@@ -77,15 +77,6 @@ COUNTER_NONE = 0xFFFFFFFF
 LBM_TRANSACTION_ID_NONE = 0xFFFFFFFF
 IGNORE = 0xFFFFFFFF
 
-FAMILY_UNKNOWN = 0
-FAMILY_CARACAL = 2
-FAMILY_SERVAL  = 4
-FAMILY_SERVALT = 6
-FAMILY_JAGUAR2 = 7
-FAMILY_OCELOT  = 8
-FAMILY_SPARX5  = 9
-FAMILY_LAN966X = 10
-
 MC_ADDR = [0x01,0x80,0xC2,0x00,0x00,0x30]
 MC_ADDR_INV = [0x01,0x80,0xC3,0x00,0x00,0x30]
 UC_ADDR = [0,0,0,0,5,6]
@@ -597,12 +588,8 @@ def tx_ifh_create(vid, port = 0, oam_type = "MESA_PACKET_OAM_TYPE_NONE", voi = f
     t_i("tx_ifh_create.  vid = #{vid}  port = #{port}  oam_type = #{oam_type}  voi #{voi}  up #{up}  iflow #{iflow}  pcp #{pcp}")
 
     tx_info = $ts.dut.call("mesa_packet_tx_info_init")
-    if ($cap_family == chip_family_to_id("MESA_CHIP_FAMILY_SPARX5")) ||
-       ($cap_family == chip_family_to_id("MESA_CHIP_FAMILY_LAN969X"))
-        tx_info["dst_port"] = port
-    else
-        tx_info["dst_port_mask"] = up ? 0 : (0x01 << port)
-    end
+    tx_info["dst_port"] = port
+    tx_info["dst_port_mask"] = (0x01 << port)
     tx_info["switch_frm"] = up ? true : false
     tx_info["masquerade_port"] = up ? port : PORT_NO_NONE
     tx_info["pdu_offset"] = 14
@@ -612,15 +599,7 @@ def tx_ifh_create(vid, port = 0, oam_type = "MESA_PACKET_OAM_TYPE_NONE", voi = f
     tx_info["tag"]["vid"] = vid
     tx_info["iflow_id"] = up ? IFLOW_ID_NONE : iflow
 
-    if ($cap_family == chip_family_to_id("MESA_CHIP_FAMILY_SPARX5")) || ($cap_family == chip_family_to_id("MESA_CHIP_FAMILY_LAN969X"))
-        ifh = $ts.dut.call("mesa_packet_tx_hdr_encode", tx_info, 36)
-    else
-        if ($cap_family == chip_family_to_id("MESA_CHIP_FAMILY_LAN966X"))
-            ifh = $ts.dut.call("mesa_packet_tx_hdr_encode", tx_info, 28)
-        else
-            ifh = $ts.dut.call("mesa_packet_tx_hdr_encode", tx_info, 32)
-        end
-    end
+    ifh = $ts.dut.call("mesa_packet_tx_hdr_encode", tx_info, cap_get("PACKET_TX_IFH_SIZE"))
 
     $tx_ifh = "sp-jr2 dmac ff:ff:ff:ff:ff:ff smac fe:ff:ff:ff:ff:ff id #{$cap_epid} data hex #{ifh[0].take(ifh[1]).pack("c*").unpack("H*").first} "   #sp-jr2 is the same as lp-oc1
 
@@ -633,8 +612,10 @@ def rx_ifh_create(isdx=IGNORE, port=IGNORE)
     t_i("rx_ifh_create")
 
     $ifh = "sp-jr2 ign id #{$cap_epid} "    #sp-jr2 is the same as lp-oc1
-    if (($cap_family == FAMILY_SERVALT) || ($cap_family == FAMILY_JAGUAR2) || ($cap_family == FAMILY_SPARX5))
-        $ifh += ($cap_family != FAMILY_SPARX5) ? "ifh-jr2 ign " : "ifh-fa ign "
+    id = cap_get("MISC_CHIP_FAMILY")
+    fam = chip_id_to_family(id).split("_").last
+    if (fam == "SERVALT" || fam == "JAGUAR2" || fam == "SPARX5")
+        $ifh += (fam == "SPARX5" ? "ifh-fa ign " : "ifh-jr2 ign ")
         if (isdx != IGNORE)
             $ifh += "vm1-isdx #{isdx} "
         end
@@ -642,16 +623,16 @@ def rx_ifh_create(isdx=IGNORE, port=IGNORE)
             $ifh += "f-src-port #{$port_map[port]["chip_port"]} "
         end
     end
-    if (($cap_family == FAMILY_SERVAL) || ($cap_family == FAMILY_OCELOT))
+    if (fam == "SERVAL" || fam == "OCELOT")
         $ifh += "efh-oc1 ign "
     end
-    if ($cap_family == FAMILY_LAN966X)
+    if (fam == "LAN966X")
         $ifh += "ifh-mas ign "
         if (port != IGNORE)
             $ifh += "src-port #{$port_map[port]["chip_port"]} "
         end
     end
-    if ($cap_family == chip_family_to_id("MESA_CHIP_FAMILY_LAN969X"))
+    if (fam == "LAN969X" || fam == "LAN932X")
         $ifh += "ifh-la ign "
         if (port != IGNORE)
             $ifh += "f-src-port #{$port_map[port]["chip_port"]} "
