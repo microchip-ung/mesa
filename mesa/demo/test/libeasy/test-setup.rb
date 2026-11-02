@@ -14,9 +14,12 @@ require "packetfu"
 require 'yaml'
 
 CMD_TIMEOUT_SECS = (ENV["ET_CMD_TIMEOUT_SECS"] || 300).to_i
-# Exit status of the stdin size guard, and how many times stdin is sent before giving up
+# Exit status of the stdin size guard and of a command the DUT shell lost, and how long a DUT command may take to start
 STDIN_CORRUPT_EXIT = 222
-STDIN_SEND_ATTEMPTS = 3
+CMD_LOST_EXIT = 223
+CMD_START_TIMEOUT_SECS = (ENV["ET_CMD_START_TIMEOUT_SECS"] || 30).to_i
+# How many times a DUT command/stdin is sent or the console resynced before giving up
+GENERIC_MAX_ATTEMPTS = 3
 
 class CliIO
     attr_accessor :timeout
@@ -389,6 +392,9 @@ class MesaDut
                 @out_partial.delete($1.to_i) if @out_partial
                 msg = {:type => :res, :pid => $1.to_i, :ts => ts, :data => $3}
 
+            when /^\s*ET-SYNC-(\d+)\s*$/
+                msg = {:type => :sync, :pid => nil, :ts => ts, :data => $1.to_i}
+
             else
                 # none-matched lines are matched as console messages in the xml
                 # stream
@@ -430,8 +436,8 @@ class MesaDut
         end
     end
 
-    def pid_for_cmd cmd
-        # Search for PID, give up if the command never starts
+    def pid_for_cmd(cmd, timeout)
+        # Search for PID, return nil if the command does not start within timeout
         start = Time.now
         while true
             poll_input
@@ -442,10 +448,56 @@ class MesaDut
                 @buf.delete_at i
                 return res
             end
-            if CMD_TIMEOUT_SECS > 0 and (Time.now - start) > CMD_TIMEOUT_SECS
-                raise "Console unresponsive: '#{cmd}' did not start within #{CMD_TIMEOUT_SECS}s"
+            if timeout > 0 and (Time.now - start) > timeout
+                # A garbled RUN marker must not cause a resend, so adopt the first output of an unknown pid
+                l = @buf.find {|x| [:out, :err, :res].include?(x[:type]) and @background_jobs[x[:pid]].nil?}
+                return {:type => :run, :pid => l[:pid], :ts => l[:ts], :data => cmd} if l
+                return nil
             end
         end
+    end
+
+    # Bring the DUT shell back to a clean prompt (open quote, stuck base64decode, half line)
+    def resync
+        GENERIC_MAX_ATTEMPTS.times do
+            @resync_id = (@resync_id || 0) + 1
+            @io.write("\x03")
+            sleep(0.2)
+            @io.send_return
+            @io.send("echo ET-SYNC-#{@resync_id}")
+            deadline = Time.now + 5
+            while Time.now < deadline
+                poll_input
+                if @buf.any? {|l| l[:type] == :sync and l[:data] == @resync_id}
+                    # Drop anything left over from the lost command
+                    @buf.clear
+                    @io.flush_input
+                    return true
+                end
+            end
+        end
+        return false
+    end
+
+    # Send a command with the given block, resync and resend if the DUT shell never started it
+    def start_cmd(cmd, method = nil)
+        GENERIC_MAX_ATTEMPTS.times do |i|
+            ts_begin = Time.now
+            yield
+            pid = pid_for_cmd(cmd, CMD_START_TIMEOUT_SECS)
+            return pid if pid
+            break if i == GENERIC_MAX_ATTEMPTS - 1
+            t_i("DUT console lost '#{cmd}', resyncing and resending (#{i + 1}/#{GENERIC_MAX_ATTEMPTS - 1})")
+            if method
+                # Log the lost attempt as a resent run, so the reports do not count it as a failure
+                xml_tag_start("#{method}", {"on" => "dut", "cmd" => cmd, "ts" => xml_ts(ts_begin), "pid" => 0})
+                xml_tag("#{method}_end", nil, {"pid" => 0, "ts_rel" => xml_ts_diff(ts_begin, Time.now), "ts" => xml_ts(Time.now), "on" => "dut",
+                                                "exitstatus" => CMD_LOST_EXIT, "resend" => "console lost command"})
+                xml_tag_end("#{method}")
+            end
+            break if !resync
+        end
+        raise "Console unresponsive: '#{cmd}' did not start within #{CMD_START_TIMEOUT_SECS}s, #{GENERIC_MAX_ATTEMPTS} attempts"
     end
 
     def poll_cmd_output pid
@@ -467,9 +519,7 @@ class MesaDut
 
     def bg name, cmd, flags = []
         # Issue the command
-        @io.send "er -b -l /tmp/console-er -- #{cmd}"
-
-        pid = pid_for_cmd cmd
+        pid = start_cmd(cmd) { @io.send("er -b -l /tmp/console-er -- #{cmd}") }
         ts_begin = Time.now
         xml_tag "bg", nil, {"on" => "dut", "name" => name, "cmd" => cmd, "ts" => xml_ts(ts_begin), "pid" => pid[:pid]}
         @background_jobs[pid[:pid]] = {:ts_begin => ts_begin, :out => "", :err => "", :in => "", :name => name, :on => "dut"}
@@ -488,35 +538,35 @@ class MesaDut
 
     def execute cmd, method, stdin = nil
         res = nil
-        STDIN_SEND_ATTEMPTS.times do |i|
+        GENERIC_MAX_ATTEMPTS.times do |i|
             res = execute_once(cmd, method, stdin)
             break if (stdin.nil? || res[:res] != STDIN_CORRUPT_EXIT)
-            t_i("DUT console corrupted stdin for '#{cmd}', resending (#{i + 1}/#{STDIN_SEND_ATTEMPTS})")
+            t_i("DUT console corrupted stdin for '#{cmd}', resending (#{i + 1}/#{GENERIC_MAX_ATTEMPTS})")
         end
-        raise "DUT console corrupted stdin #{STDIN_SEND_ATTEMPTS} times for '#{cmd}'" if (stdin && res[:res] == STDIN_CORRUPT_EXIT)
+        raise "DUT console corrupted stdin #{GENERIC_MAX_ATTEMPTS} times for '#{cmd}'" if (stdin && res[:res] == STDIN_CORRUPT_EXIT)
         method_apply_result method, res[:res]
         return res
     end
 
     def execute_once cmd, method, stdin
         # Issue the command
-        if stdin
-            data = stdin + "\n"
-            lines64 = Base64.encode64(data).split "\n"
-            @io.send "base64decode /tmp/input-buf"
-            lines64.each do |l|
-                @io.send l
+        pid = start_cmd(cmd, method) do
+            if stdin
+                data = stdin + "\n"
+                lines64 = Base64.encode64(data).split "\n"
+                @io.send "base64decode /tmp/input-buf"
+                lines64.each do |l|
+                    @io.send l
+                end
+                @io.send ""
+                @io.send ""
+                # Refuse to run the command if the decoded input does not have the size that was sent
+                guard = "[ \\$(wc -c < /tmp/input-buf) -eq #{data.bytesize} ] || exit #{STDIN_CORRUPT_EXIT}; "
+                @io.send "er -l /tmp/console-er -- sh -c \"#{guard}#{cmd}\" < /tmp/input-buf"
+            else
+                @io.send "er -l /tmp/console-er -- sh -c \"#{cmd}\""
             end
-            @io.send ""
-            @io.send ""
-            # Refuse to run the command if the decoded input does not have the size that was sent
-            guard = "[ \\$(wc -c < /tmp/input-buf) -eq #{data.bytesize} ] || exit #{STDIN_CORRUPT_EXIT}; "
-            @io.send "er -l /tmp/console-er -- sh -c \"#{guard}#{cmd}\" < /tmp/input-buf"
-        else
-            @io.send "er -l /tmp/console-er -- sh -c \"#{cmd}\""
         end
-
-        pid = pid_for_cmd cmd
 
         ts_begin = Time.now
         xml_tag_start "#{method}", {"on" => "dut", "cmd" => cmd, "ts" => xml_ts(ts_begin),
@@ -560,7 +610,7 @@ class MesaDut
                 when :res
                     attrs["exitstatus"] = l[:data].to_i
                     # Tell the log parser that this attempt is resent, so it is not counted as a failure
-                    attrs["resend"] = "1" if (stdin && attrs["exitstatus"] == STDIN_CORRUPT_EXIT)
+                    attrs["resend"] = "corrupted stdin" if (stdin && attrs["exitstatus"] == STDIN_CORRUPT_EXIT)
                     xml_tag "#{method}_end", nil, attrs
                     xml_tag_end "#{method}"
                     return { :out => res_out, :err => res_err, :res => l[:data].to_i }

@@ -304,7 +304,7 @@ class HtmlDoc < ::Ox::Sax
             # Attempt is resent by the test framework, so it is not a failure
             @run_resend = (@run_exit != 0 && a[:resend] != nil)
             if @run_resend
-                emit("RES", "res-warn", "#{msg} (corrupted stdin, resent)")
+                emit("RES", "res-warn", "#{msg} (#{a[:resend] == "1" ? "corrupted stdin" : a[:resend]}, resent)")
             else
                 emit("RES", (@run_exit == 0 ? "res-ok" : "res-fail"), msg)
             end

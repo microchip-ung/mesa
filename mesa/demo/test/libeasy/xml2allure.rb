@@ -475,7 +475,7 @@ class Sample < ::Ox::Sax
                 $cur_test.sec_end "passed", ts
             elsif a[:resend]
                 # Attempt is resent by the test framework, so it is not a failure
-                $cur_test.param("RESEND", "corrupted stdin")
+                $cur_test.param("RESEND", (a[:resend] == "1" ? "corrupted stdin" : a[:resend]))
                 $cur_test.sec_end("passed", ts)
             else
                 $cur_test.sec_end "failed", ts

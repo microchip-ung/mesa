@@ -216,7 +216,7 @@ class EtXML < ::Ox::Sax
             if a[:exitstatus].to_i == 0
                 pr msg, "RES".green.bold
             elsif a[:resend]
-                pr "#{msg} (corrupted stdin, resent)", "RES".brown
+                pr("#{msg} (#{a[:resend] == "1" ? "corrupted stdin" : a[:resend]}, resent)", "RES".brown)
             else
                 pr msg, "RES".bg_red
                 junit_failure()
@@ -224,7 +224,9 @@ class EtXML < ::Ox::Sax
 
         when :run_err_end, :try_err_end
             msg = "Exit #{a[:exitstatus].to_i}, took #{a[:ts_rel]} secs"
-            if a[:exitstatus].to_i != 0
+            if a[:resend]
+                pr("#{msg} (#{a[:resend] == "1" ? "corrupted stdin" : a[:resend]}, resent)", "RES".brown)
+            elsif a[:exitstatus].to_i != 0
                 pr msg, "RES".green.bold  # non-zero is expected
             else
                 pr msg, "RES".bg_red      # exit 0 is unexpected for run_err
