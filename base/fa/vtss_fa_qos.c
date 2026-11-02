@@ -3457,6 +3457,15 @@ static BOOL tas_current_end_time_calc(vtss_state_t     *vtss_state,
     return TRUE;
 }
 
+static vtss_rc tas_list_cancel(vtss_state_t *vtss_state, u32 list_index)
+{
+    if (list_index == TAS_LIST_IDX_NONE) {
+        return VTSS_RC_OK;
+    }
+    tas_list_state_write(vtss_state, list_index, TAS_LIST_STATE_ADMIN);
+    return (tas_list_free(vtss_state, list_index));
+}
+
 static void tas_gcl_state_update(vtss_state_t *vtss_state, const vtss_port_no_t port_no)
 {
     u32                   next_state;
@@ -3467,9 +3476,9 @@ static void tas_gcl_state_update(vtss_state_t *vtss_state, const vtss_port_no_t 
         next_state = tas_list_state_read(vtss_state, gcl_state->next_list_idx);
         if ((next_state == TAS_LIST_STATE_OPERATING) ||
             (next_state == TAS_LIST_STATE_ADMIN)) { /* Start next list is done or terminated */
-            (void)tas_list_free(vtss_state, gcl_state->curr_list_idx); /* Free any possible
-                                                                          valid lists */
-            (void)tas_list_free(vtss_state, gcl_state->trunk_list_idx);
+            /* Force obsolete lists to ADMIN before freeing them, a TOD jump can leave them TERMINATING */
+            (void)tas_list_cancel(vtss_state, gcl_state->curr_list_idx);
+            (void)tas_list_cancel(vtss_state, gcl_state->trunk_list_idx);
             if (gcl_state->stop_ongoing) { /* The next list is a stop list */
                 (void)tas_list_free(vtss_state, gcl_state->next_list_idx);
                 tas_list_state_write(vtss_state, gcl_state->next_list_idx, TAS_LIST_STATE_ADMIN);
@@ -3486,15 +3495,6 @@ static void tas_gcl_state_update(vtss_state_t *vtss_state, const vtss_port_no_t 
             gcl_state->new_list_scheduled = FALSE; /* Start of new list is NOT ongoing */
         }
     }
-}
-
-static vtss_rc tas_list_cancel(vtss_state_t *vtss_state, u32 list_index)
-{
-    if (list_index == TAS_LIST_IDX_NONE) {
-        return VTSS_RC_OK;
-    }
-    tas_list_state_write(vtss_state, list_index, TAS_LIST_STATE_ADMIN);
-    return (tas_list_free(vtss_state, list_index));
 }
 
 #if defined(VTSS_ARCH_SPARX5)
