@@ -175,6 +175,35 @@ def check_equal_prio_tx(counters, eg, prio_list)
     end
 end
 
+# Report TAS lists that are active in HW but not owned by any port in the driver SW state
+def tas_zombie_check(where)
+    return if ($cap_family != chip_family_to_id("MESA_CHIP_FAMILY_SPARX5"))
+    out = $ts.dut.run("mesa-cmd deb api cil qos action 7")[:out]
+    sw = []
+    hw = {}
+    section = nil
+    cur = nil
+    out.each_line do |l|
+        section = :sw if (l.start_with?("GCLs allocated:"))
+        section = :hw if (l.start_with?("GCL register configuration:"))
+        f = l.split
+        if ((section == :sw) && (f.length >= 4) && (f[0] =~ /^\d+$/) && (f[3] =~ /^\d+$/))
+            sw << f[3].to_i
+        elsif ((section == :sw) && (f[0] =~ /^(trunk|next)$/) && (f[1] =~ /^\d+$/))
+            sw << f[1].to_i
+        elsif ((section == :hw) && (l =~ /^GCL Index: (\d+)/))
+            cur = $1.to_i
+            hw[cur] = "?"
+        elsif ((section == :hw) && cur && (l =~ /LIST_STATE: (\S+)/))
+            hw[cur] = $1
+        end
+    end
+    zombies = hw.keys - sw
+    t_i("TAS lists after #{where}: SW #{sw.uniq.sort} HW #{hw}")
+    t_e("TAS zombie list(s) #{zombies} after #{where}: active in HW, free in SW") if (zombies.length > 0)
+    return zombies
+end
+
 def tas_reset
     stopped = []
     tas_port_list().each do |port|
@@ -240,7 +269,11 @@ def start_gcl(conf, eg, ig, frame_size, cycle_time, domain)
     conf["base_time"]["seconds"] = tod[0]["seconds"] + 4
     conf["gate_enabled"] = true
     conf["config_change"] = true
-    $ts.dut.call("mesa_qos_tas_port_conf_set", $ts.dut.p[eg], conf)
+    begin
+        $ts.dut.call("mesa_qos_tas_port_conf_set", $ts.dut.p[eg], conf)
+    ensure
+        tas_zombie_check("start GCL base #{conf["base_time"]["seconds"]}")
+    end
 
     base_time_seconds = conf["base_time"]["seconds"]
 
@@ -254,6 +287,7 @@ def start_gcl(conf, eg, ig, frame_size, cycle_time, domain)
     t_i("Check GCL is started")
     status = $ts.dut.call("mesa_qos_tas_port_status_get", $ts.dut.p[eg])
     t_e("GCL unexpected config_pending = #{status["config_pending"]}") if (status["config_pending"] == true)
+    tas_zombie_check("GCL started")
 
     $ts.dut.run("mesa-cmd mac flush")
     $ts.pc.run("sudo ef tx #{$ts.pc.p[eg]} eth dmac 00:00:00:00:01:02 smac 00:00:00:00:01:01 ipv4 dscp 0")
@@ -279,6 +313,7 @@ def stop_gcl(conf, eg)
     t_i("Check GCL is stopped")
     status = $ts.dut.call("mesa_qos_tas_port_status_get", $ts.dut.p[eg])
     t_e("GCL unexpected config_pending = #{status["config_pending"]}") if (status["config_pending"] == true)
+    tas_zombie_check("GCL stopped")
 end
 
 ################################################
@@ -398,6 +433,7 @@ def time_jump_test(eg, ig, domain, stop_before_restart)
         $ts.dut.call("mesa_ts_domain_timeofday_set", domain, tod[0])
 
         sleep 1
+        tas_zombie_check("TOD jump #{jump[:txt]}")
 
         stop_gcl(conf, eg) if (stop_before_restart)
 
