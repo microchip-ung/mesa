@@ -6,7 +6,7 @@
 set -e
 
 if (( $# < 2 )); then
-   echo "Usage: $0 all|fam|ca1/ca2/oc/st/j2/mr/mc/m8/fa/la/hb/hs [<test_server>] <test_script> [brief|clean|keep|short|skip|wait]"
+   echo "Usage: $0 all|fam|ca1/ca2/oc/st/j2/mr/mc/m8/fa/la/hb/hf [<test_server>] <test_script> [brief|clean|keep|short|skip|wait]"
    exit
 fi
 
@@ -26,7 +26,7 @@ platform_list=$platform
 case $platform in
     all)
         # All platforms
-        platform_list="ca1 ca2 oc st j2 mr mc m8 fa la hb hs"
+        platform_list="ca1 ca2 oc st j2 mr mc m8 fa la hb"
         ;;
 
     fam)
@@ -38,7 +38,7 @@ case $platform in
         build_list="mipsel"
         ;;
 
-    mr|mc|m8|hb|hs)
+    mr|mc|m8|hb|hf)
         build_list="arm"
         ;;
 
@@ -210,14 +210,14 @@ for platform in $platform_list; do
             fi
             ;;
 
-        hb)
+        hf)
             ts=dk-t38-0
             img=armv7_lan932x_fpga.itb
             dir=build-arm
             name=Hallberg-FPGA
             ;;
 
-        hs)
+        hb)
             ts=dk-t37-5
             img=armv7_lan932x_overlay.tar.gz
             dir=build-arm
