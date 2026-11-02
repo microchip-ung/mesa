@@ -986,6 +986,10 @@ static mepa_rc lan8x8x_phy_reset(mepa_device_t *dev)
     mepa_rc rc;
     uint32_t val;
 
+    // The reset clears the speed specific settings. poll_int sets them up
+    // again once aneg has resolved a speed.
+    data->aneg_speed = MESA_SPEED_UNDEFINED;
+
     // CL22 soft-reset to let the link re-train
     rc = lan8x8x_reg_set_bits(dev, data->apb_idx, MII_BMCR, 0U, MII_BMCR, BMCR_RESET);
     if (rc != MEPA_RC_OK) {
@@ -1343,31 +1347,53 @@ static mepa_bool_t lan8x8x_speed_config(mepa_device_t *const dev, mesa_port_spee
     mepa_bool_t valid = PHY_TRUE;
 
     if (speed == MEPA_SPEED_100M) {
-        (void) lan8x8x_reg_wr32(dev, data->apb_idx,
-                                T1_APB_1G_E100T1_PMD_ADPLL_CFG_0,
-                                MDIO_MMD_PMAPMD,
-                                T1_1G_E100T1_PMD_ADPLL_CFG_0, 0x600E2804U);
+        if (IS_LAN932X(dev->drv->id) == ONE) {
+            // AFE Config
+            (void) lan8x8x_reg_wr32(dev, data->apb_idx,
+                                    T1_APB_1G_E100T1_PMA_ADFE_CFG3,
+                                    MDIO_MMD_PMAPMD,
+                                    T1_1G_E100T1_PMA_ADFE_CFG3, 0x10043U);
 
-        // AFE Config
+            if (IS_LAN888X_I(dev->drv->id) == ONE) {
+                (void) lan8x8x_reg_wr32(dev, data->apb_idx,
+                                        T1_APB_1G_E1000T1_PMD_LCPLL_CFG_0,
+                                        MDIO_MMD_PMAPMD,
+                                        T1_1G_E1000T1_PMD_LCPLL_CFG_0, 0x5FE34C08U);
+            }
+        } else {
+            (void) lan8x8x_reg_wr32(dev, data->apb_idx,
+                                    T1_APB_1G_E100T1_PMD_ADPLL_CFG_0,
+                                    MDIO_MMD_PMAPMD,
+                                    T1_1G_E100T1_PMD_ADPLL_CFG_0, 0x600E2804U);
+
+            // AFE Config
+            (void) lan8x8x_reg_wr32(dev, data->apb_idx,
+                                    T1_APB_1G_E100T1_PMA_ADFE_CFG3,
+                                    MDIO_MMD_PMAPMD,
+                                    T1_1G_E100T1_PMA_ADFE_CFG3, 0x43U);
+        }
+
         (void) lan8x8x_reg_wr32(dev, data->apb_idx,
                                 T1_APB_1G_E100T1_PMA_ADFE_CFG2,
                                 MDIO_MMD_PMAPMD,
                                 T1_1G_E100T1_PMA_ADFE_CFG2, 0x14F4040CU);
-
-        (void) lan8x8x_reg_wr32(dev, data->apb_idx,
-                                T1_APB_1G_E100T1_PMA_ADFE_CFG3,
-                                MDIO_MMD_PMAPMD,
-                                T1_1G_E100T1_PMA_ADFE_CFG3, 0x43U);
     } else if (speed == MEPA_SPEED_1G) {
-        (void) lan8x8x_reg_wr32(dev, data->apb_idx,
-                                T1_APB_1G_E1000T1_PMD_LCPLL_CFG_0,
-                                MDIO_MMD_PMAPMD,
-                                T1_1G_E1000T1_PMD_LCPLL_CFG_0, 0x5FE34C08U);
+        if (IS_LAN932X(dev->drv->id) == ONE) {
+            (void) lan8x8x_reg_wr32(dev, data->apb_idx,
+                                    T1_APB_1G_E1000T1_PMA_ADFE_CFG3,
+                                    MDIO_MMD_PMAPMD,
+                                    T1_1G_E1000T1_PMA_ADFE_CFG3, 0x10043U);
+        } else {
+            (void) lan8x8x_reg_wr32(dev, data->apb_idx,
+                                    T1_APB_1G_E1000T1_PMD_LCPLL_CFG_0,
+                                    MDIO_MMD_PMAPMD,
+                                    T1_1G_E1000T1_PMD_LCPLL_CFG_0, 0x5FE34C08U);
 
-        (void) lan8x8x_reg_wr32(dev, data->apb_idx,
-                                T1_APB_1G_E1000T1_PMA_ADFE_CFG3,
-                                MDIO_MMD_PMAPMD,
-                                T1_1G_E1000T1_PMA_ADFE_CFG3, 0x1043U);
+            (void) lan8x8x_reg_wr32(dev, data->apb_idx,
+                                    T1_APB_1G_E1000T1_PMA_ADFE_CFG3,
+                                    MDIO_MMD_PMAPMD,
+                                    T1_1G_E1000T1_PMA_ADFE_CFG3, 0x1043U);
+        }
     } else {
         valid = PHY_FALSE;
     }
@@ -2675,7 +2701,6 @@ static mepa_rc lan8x8x_debug_info(mepa_device_t *dev,
 static mepa_rc lan8x8x_poll_int(mepa_device_t *dev, mepa_status_t *status)
 {
     lan8x8x_data_t *const data = (lan8x8x_data_t *const)dev->data;
-    mepa_port_speed_t old_speed = status->speed;
     mepa_rc rc;
     uint8_t master_slave;
     uint32_t val;
@@ -2740,9 +2765,18 @@ static mepa_rc lan8x8x_poll_int(mepa_device_t *dev, mepa_status_t *status)
             return rc;
         }
 
-        if (IS_LAN888X(dev->drv->id) == ONE) {
-            if ((status->speed != old_speed) && (old_speed != MESA_SPEED_UNDEFINED)) {
+        // The speed specific settings depend on the speed aneg resolved, so
+        // set them up again when it resolves to another speed than before.
+        // The previous speed is kept in the driver data, the status passed
+        // in by the caller is not guaranteed to hold the previous poll.
+        if ((IS_LAN888X(dev->drv->id) == ONE) ||
+            (IS_LAN888X_I(dev->drv->id) == ONE)) {
+            if ((status->speed != MESA_SPEED_UNDEFINED) &&
+                (status->speed != data->aneg_speed)) {
+                T_I(MEPA_TRACE_GRP_GEN, "PHY port=%u aneg speed %d -> %d\n",
+                    data->port_no, data->aneg_speed, status->speed);
                 (void) lan8x8x_speed_config(dev, status->speed);
+                data->aneg_speed = status->speed;
             }
         }
 

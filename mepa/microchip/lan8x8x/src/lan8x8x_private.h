@@ -100,6 +100,9 @@ typedef struct {
     mepa_regacc_apb_idx_t   apb_idx;
     mepa_bool_t             init_done;
     mepa_bool_t             link_status;
+    // Speed the speed specific settings were last configured for after
+    // auto-negotiation, MESA_SPEED_UNDEFINED until aneg has resolved one
+    mepa_port_speed_t       aneg_speed;
     mepa_port_no_t          port_no;
     mepa_port_interface_t   mac_if;
     mepa_media_interface_t  media_intf;
