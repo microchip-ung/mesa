@@ -119,4 +119,6 @@ mepa_rc phy_apb_reg_poll(mepa_device_t *const dev,
                          mepa_regacc_apb_idx_t const devad,
                          uint32_t const addr, uint32_t match, uint32_t mask,
                          uint8_t cond, uint32_t to, uint32_t *val);
+
+mepa_bool_t phy_interface_rgmii(mesa_port_interface_t mac_if);
 #endif //PHY_LIB_H

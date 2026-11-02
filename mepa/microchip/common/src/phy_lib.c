@@ -441,3 +441,22 @@ mepa_rc phy_apb_reg_poll(mepa_device_t *const dev,
 
     return MEPA_RC_INCOMPLETE;
 }
+
+mepa_bool_t phy_interface_rgmii(mesa_port_interface_t mac_if)
+{
+    mepa_bool_t rc;
+
+    switch (mac_if) {
+    case MESA_PORT_INTERFACE_RGMII:
+    case MESA_PORT_INTERFACE_RGMII_ID:
+    case MESA_PORT_INTERFACE_RGMII_RXID:
+    case MESA_PORT_INTERFACE_RGMII_TXID:
+        rc = PHY_TRUE;
+        break;
+    default:
+        rc = PHY_FALSE;
+        break;
+    }
+
+    return rc;
+}
