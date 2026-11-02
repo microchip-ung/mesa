@@ -153,6 +153,17 @@ static inline uint32_t LAN8X8X_SQI_GET(uint32_t v)
 #define OTP_STRAP_READ_SPEED_SEL        BIT(2)
 #define OTP_STRAP_READ_AUTO_NEG_EN      BIT(1)
 #define OTP_STRAP_READ_MST_SLV_SEL      BIT(0)
+// LAN878X MAC mode strap, bits 5:4 (GENMASK takes offset and width)
+#define OTP_STRAP_READ_LAN878X_MAC_MODE_POS     4U
+#define OTP_STRAP_READ_LAN878X_MAC_MODE_M       GENMASK(OTP_STRAP_READ_LAN878X_MAC_MODE_POS, 2U)
+static inline uint8_t OTP_STRAP_READ_LAN878X_GET_MAC_MODE(uint16_t x)
+{
+    return (uint8_t)(((x) & OTP_STRAP_READ_LAN878X_MAC_MODE_M) >> OTP_STRAP_READ_LAN878X_MAC_MODE_POS);
+}
+#define OTP_STRAP_MAC_MODE_MII      0x0U
+#define OTP_STRAP_MAC_MODE_REVMII   0x1U
+#define OTP_STRAP_MAC_MODE_RMII     0x2U
+#define OTP_STRAP_MAC_MODE_RGMII    0x3U
 
 #define T1_OTP_RO                       (0xF040U)
 
@@ -168,6 +179,15 @@ static inline uint32_t LAN8X8X_SQI_GET(uint32_t v)
 #define OTP_STRAP_SPEED_SEL             BIT(4)
 #define OTP_STRAP_AUTO_NEG_EN           BIT(1)
 #define OTP_STRAP_MST_SLV_SEL           BIT(0)
+// LAN878X MAC mode OTP strap, bits 3:2 (GENMASK takes offset and width).
+// These bits are reserved on LAN888X.
+#define OTP_STRAP_LAN878X_MAC_MODE_POS  2U
+#define OTP_STRAP_LAN878X_MAC_MODE_M    GENMASK(OTP_STRAP_LAN878X_MAC_MODE_POS, 2U)
+
+static inline uint8_t OTP_STRAP_LAN878X_GET_MAC_MODE(uint32_t x)
+{
+    return (uint8_t)(((x) & OTP_STRAP_LAN878X_MAC_MODE_M) >> OTP_STRAP_LAN878X_MAC_MODE_POS);
+}
 
 // Cable Diagonistics Registers
 #define LAN878X_CD_CFG     (T1_1G_TOP_CTRL + 0x18U)

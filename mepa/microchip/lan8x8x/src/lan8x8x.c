@@ -218,6 +218,7 @@ static mepa_rc lan8x8x_read_capabilities(mepa_device_t *const dev)
     mepa_bool_t     speed_sel = PHY_FALSE;
     mepa_bool_t     auto_neg = PHY_FALSE;
     mepa_bool_t     is_master = PHY_FALSE;
+    uint8_t         mac_mode = OTP_STRAP_MAC_MODE_RGMII;
     mepa_rc rc;
 
     if (IS_LAN932X(dev->drv->id) == ONE) {
@@ -284,10 +285,6 @@ static mepa_rc lan8x8x_read_capabilities(mepa_device_t *const dev)
         priv->t1_cap.cap.dis_macsec = PHY_TRUE;
     }
 
-    if (priv->t1_cap.is_sgmii == PHY_TRUE) {
-        priv->mac_if = MESA_PORT_INTERFACE_SGMII;
-    }
-
     //Read STRAPs
     rc = phy_mmd_reg_rd(dev, MDIO_MMD_VEND1, OTP_STRAP_OVERRIDE, &val);
     if (rc != MEPA_RC_OK) {
@@ -307,6 +304,10 @@ static mepa_rc lan8x8x_read_capabilities(mepa_device_t *const dev)
         if ((val & OTP_STRAP_MST_SLV_SEL) != 0U) {
             is_master = PHY_TRUE;
         }
+        if (IS_LAN878X(dev->drv->id) == ONE) {
+            //Read mac interface
+            mac_mode = OTP_STRAP_LAN878X_GET_MAC_MODE(val);
+        }
     } else {
         rc = phy_mmd_reg_rd(dev, MDIO_MMD_VEND1, OTP_STRAP_READ_REG, &val);
         if (rc != MEPA_RC_OK) {
@@ -324,6 +325,30 @@ static mepa_rc lan8x8x_read_capabilities(mepa_device_t *const dev)
 
         if ((val & OTP_STRAP_READ_MST_SLV_SEL) != 0U) {
             is_master = PHY_TRUE;
+        }
+
+        if (IS_LAN878X(dev->drv->id) == ONE) {
+            //Read mac interface
+            mac_mode = OTP_STRAP_READ_LAN878X_GET_MAC_MODE(val);
+        }
+    }
+
+    //phy mac interface
+    if (priv->t1_cap.is_sgmii == PHY_TRUE) {
+        priv->mac_if = MESA_PORT_INTERFACE_SGMII;
+    } else {
+        switch (mac_mode) {
+        case OTP_STRAP_MAC_MODE_MII:
+            priv->mac_if = MESA_PORT_INTERFACE_MII;
+            break;
+        case OTP_STRAP_MAC_MODE_REVMII:
+        case OTP_STRAP_MAC_MODE_RMII:
+            // Reverse MII is handled as RMII
+            priv->mac_if = MESA_PORT_INTERFACE_RMII;
+            break;
+        default:
+            priv->mac_if = MESA_PORT_INTERFACE_RGMII_RXID;
+            break;
         }
     }
 
@@ -625,15 +650,22 @@ static mepa_rc lan8x8x_config_mac(mepa_device_t *dev)
             return MEPA_RC_INV_STATE;
         }
         rc = lan8x8x_sgmii_init(dev);
+        if (rc != MEPA_RC_OK) {
+            return rc;
+        }
         clk = 0xc0U;
-    } else {
+    } else if (phy_interface_rgmii(data->mac_if)) {
         if (data->t1_cap.is_sgmii) {
             return MEPA_RC_INV_STATE;
         }
         rc = lan8x8x_rgmii_init(dev);
-    }
-    if (rc != MEPA_RC_OK) {
-        return rc;
+        if (rc != MEPA_RC_OK) {
+            return rc;
+        }
+    } else if (IS_LAN878X(dev->drv->id) != ONE) {
+        return MEPA_RC_ERR_KR_CONF_NOT_SUPPORTED;
+    } else {
+        //misra_c_2025_rule_15_7_violation
     }
 
     //UNG_EWOOD-599: clock source setting as workaround for SGMII issue
