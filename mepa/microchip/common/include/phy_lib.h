@@ -12,6 +12,12 @@ struct phy_reg_dbg {
     u16 reg;
 };
 
+struct phy_apb_reg_dbg {
+    const char            *string;
+    mepa_regacc_apb_idx_t idx;
+    uint32_t              reg;
+};
+
 typedef struct {
     mepa_bool_t     dis_macsec;
     mepa_bool_t     dis_100;
@@ -78,6 +84,11 @@ void phy_reg_dump(struct mepa_device *dev,
                   lmu_ss_t *const ss,
                   const struct phy_reg_dbg *const regs,
                   const uint8_t reglen, const uint8_t is_ms);
+
+void phy_apb_reg_dump(struct mepa_device *dev,
+                      lmu_ss_t *const ss,
+                      const struct phy_apb_reg_dbg *const regs,
+                      const uint8_t reglen);
 
 mepa_rc phy_apb_reg_rd(mepa_device_t *const phydev,
                        mepa_regacc_apb_idx_t const dev,

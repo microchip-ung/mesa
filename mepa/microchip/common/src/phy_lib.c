@@ -300,6 +300,19 @@ static void phy_dbg_pr(mepa_device_t *const dev,
     return;
 }
 
+static void phy_apb_dbg_pr(mepa_device_t *const dev,
+                           lmu_ss_t *const ss,
+                           const struct phy_apb_reg_dbg *const reg)
+{
+    uint32_t value = 0;
+
+    if (phy_apb_reg_rd(dev, reg->idx, (reg->reg * 4U), &value) != MEPA_RC_OK) {
+        pr("%-45s:\t[0X%02X].[0X%04X]\t=\tREAD ERROR \r\n", reg->string, (uint32_t)reg->idx, reg->reg);
+        return;
+    }
+    pr("%-45s:\t[0X%02X].[0X%04X]\t=\t0X%08X \r\n", reg->string, (uint32_t)reg->idx, reg->reg, value);
+}
+
 //Register dump
 void phy_reg_dump(struct mepa_device *dev,
                   lmu_ss_t *const ss,
@@ -316,6 +329,22 @@ void phy_reg_dump(struct mepa_device *dev,
     for (i = 0; i < reglen; i++) {
         phy_dbg_pr(dev, ss, regs[i].mmd, regs[i].reg,
                    regs[i].string, is_ms);
+    }
+}
+
+//APB register dump
+void phy_apb_reg_dump(struct mepa_device *dev,
+                      lmu_ss_t *const ss,
+                      const struct phy_apb_reg_dbg *const regs,
+                      const uint8_t reglen)
+{
+    uint8_t i;
+
+    pr("************ APB Register Dump for PHY-0x%x ************ \r\n", dev->drv->id);
+
+    pr("%-45s:\tIDX.REG\t\t=\tVALUE \r\n", "REG_NAME");
+    for (i = 0; i < reglen; i++) {
+        phy_apb_dbg_pr(dev, ss, &regs[i]);
     }
 }
 
