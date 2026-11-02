@@ -3248,6 +3248,61 @@ static mepa_rc lan8x8x_cable_diag_get(mepa_device_t *dev, mepa_cable_diag_result
 }
 
 #ifdef MEPA_HAS_LAN8X8X_INTPHY
+static mepa_rc lan8x8x_int_debug_info(mepa_device_t *dev,
+                                      lmu_ss_t *const ss,
+                                      const mepa_debug_info_t   *const info)
+{
+    static const struct phy_apb_reg_dbg lan8x8x_regs[] = {
+        {"IEEE_PMA_PMD_CTRL_1",       MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_IEEE_PMA_PMD_CTRL_1},
+        {"IEEE_PMA_PMD_STS_1",        MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_IEEE_PMA_PMD_STS_1},
+        {"IEEE_PMA_PMD_BT1_CTRL",     MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_IEEE_PMA_PMD_BT1_CTRL},
+        {"IEEE_PMA_PMD_BT1_STAT",     MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_IEEE_PMA_PMD_BT1_STAT},
+        {"E100T1_PMD_ADPLL_CFG_0",    MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_E100T1_PMD_ADPLL_CFG_0},
+        {"E1000T1_PMD_LCPLL_CFG_0",   MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_E1000T1_PMD_LCPLL_CFG_0},
+        {"E100T1_PMA",                MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_E100T1_PMA},
+        {"E100T1_PMA_SQI",            MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_E100T1_PMA_SQI},
+        {"E1000T1_PMA",               MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_E1000T1_PMA},
+        {"E1000T1_PMA_SQI",           MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_E1000T1_PMA_SQI},
+        {"TOP_CTRL",                  MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_TOP_CTRL},
+        {"TOP_CTRL_CONFIG",           MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_TOP_CTRL_CONFIG},
+        {"IRQ_FUNC_STS",              MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_IRQ_FUNC_STS},
+        {"IRQ_FUNC_MSK",              MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_IRQ_FUNC_MSK},
+        {"IEEE_PCS_CTRL1",            MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_IEEE_PCS_CTRL1},
+        {"IEEE_PCS_STS1",             MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_IEEE_PCS_STS1},
+        {"E1000T1_PCS_EN_REG",        MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_E1000T1_PCS_EN_REG},
+        {"E1000T1_PCS_E1000M_STS",    MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_E1000T1_PCS_E1000M_STS},
+        {"E1000T1_REMOTE_LPBK",       MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_E1000T1_REMOTE_LPBK},
+        {"IEEE_ANEG_CTL",             MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_IEEE_ANEG_CTL},
+        {"IEEE_ANEG_STS",             MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_IEEE_ANEG_STS},
+        {"IEEE_ANEG_ADV_L",           MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_IEEE_ANEG_ADV_L},
+        {"IEEE_ANEG_ADV_M",           MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_IEEE_ANEG_ADV_M},
+        {"IEEE_ANEG_LP_L",            MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_IEEE_ANEG_LP_L},
+        {"IEEE_ANEG_LP_M",            MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_1G_IEEE_ANEG_LP_M},
+        {"AUTONEG_STATUS",            MEPA_REGACC_APB_PORT_BASE_ADDR_IDX, T1_APB_AUTONEG_STATUS},
+    };
+
+    mepa_rc rc = MEPA_RC_ERROR;
+
+    if ((dev != NULL) && (ss != NULL) && (info != NULL)) {
+        //PHY Debugging
+        switch (info->group) {
+        case MEPA_DEBUG_GROUP_ALL:
+        case MEPA_DEBUG_GROUP_PHY: {
+            MEPA_ENTER(dev);
+            phy_apb_reg_dump(dev, ss, lan8x8x_regs,
+                             (uint8_t)(sizeof(lan8x8x_regs) / sizeof((lan8x8x_regs)[0])));
+            rc = MEPA_RC_OK;
+            MEPA_EXIT(dev);
+        }
+        break;
+        default:
+            rc = MEPA_RC_OK;
+            break;
+        }
+    }
+    return rc;
+}
+
 static mepa_rc lan8x8x_int_info_get(mepa_device_t *dev,
                                     mepa_phy_info_t *const phy_info)
 {
@@ -3352,6 +3407,7 @@ static void fill_int_driver_info(uint32_t id, uint32_t mask, mepa_driver_t *drv_
     drv_inst->mepa_driver_cable_diag_start_async = &lan8x8x_cable_diag_start_async;
     drv_inst->mepa_driver_cable_diag_stop_async  = &lan8x8x_cable_diag_stop_async;
     drv_inst->mepa_driver_cable_diag_poll        = &lan8x8x_cable_diag_poll;
+    drv_inst->mepa_driver_debug_info_dump        = &lan8x8x_int_debug_info;
 }
 #endif
 
