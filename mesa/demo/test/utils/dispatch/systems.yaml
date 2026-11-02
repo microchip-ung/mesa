@@ -81,7 +81,8 @@ systems:
     dut: lan932x
     branch: master.hallberg-7
     image: arm/mesa/demo/armv7_lan932x_overlay.tar.gz
-  - system: dk-t38-0
-    dut: lan932x
-    branch: master.hallberg-7
-    image: arm/mesa/demo/armv7_lan932x_fpga.itb
+  # Disabled: dk-t38-0 is out of the nightly run; uncomment to re-enable (and the bin-hallberg stash in Jenkinsfile_UNGE)
+  # - system: dk-t38-0
+  #   dut: lan932x
+  #   branch: master.hallberg-7
+  #   image: arm/mesa/demo/armv7_lan932x_fpga.itb

@@ -313,7 +313,9 @@ pipeline {
                             """
                             sh "tar -xf ws.tar && rm ws.tar"
                             sh "./.cmake/create_cmake_project.rb --internal -vfnb arm arm"
-                            stash name: "bin-hallberg", includes: "arm/mesa/demo/armv7_lan932x_fpga.itb,arm/mesa/demo/armv7_lan932x_overlay.tar.gz"
+                            // dk-t38-0 disabled: swap the two stash lines to also stash its FPGA image again
+                            // stash name: "bin-hallberg", includes: "arm/mesa/demo/armv7_lan932x_fpga.itb,arm/mesa/demo/armv7_lan932x_overlay.tar.gz"
+                            stash name: "bin-hallberg", includes: "arm/mesa/demo/armv7_lan932x_overlay.tar.gz"
                         }
                     }
                 }
