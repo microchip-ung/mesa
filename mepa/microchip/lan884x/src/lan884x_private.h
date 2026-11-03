@@ -30,6 +30,16 @@ typedef enum {
     PHY_INTERFACE_MODE_RGMII_TXID, // RGMII with Internal RX delay
 } phy_interface_t;
 
+// Clock Pad Skew Register (MMD 2 reg 8): 5-bit RXC and TXC skew. 7 is the
+// default and means no adjustment, lower values give less delay, higher more.
+#define PFE_CLK_PAD_SKEW             8
+#define PFE_CLK_PAD_SKEW_RXC(x)      (((uint16_t)(x)) & 0x1fU)
+#define PFE_CLK_PAD_SKEW_RXC_MASK    0x001fU
+#define PFE_CLK_PAD_SKEW_TXC(x)      ((((uint16_t)(x)) & 0x1fU) << 5U)
+#define PFE_CLK_PAD_SKEW_TXC_MASK    0x03e0U
+#define PFE_CLK_PAD_SKEW_DEFAULT     7U
+#define PFE_CLK_PAD_SKEW_MAX         0x1fU
+
 #define DISABLE_DLL_TX_BIT LAN8814_BIT(14)
 #define DISABLE_DLL_RX_BIT LAN8814_BIT(14)
 #define DISABLE_DLL_MASK LAN8814_BIT(14)
@@ -52,6 +62,10 @@ typedef struct {
     mepa_port_speed_t        speed_status;
     mepa_bool_t              fdx_status;
     mesa_port_interface_t    mac_if;
+    // RGMII clock pad skews set through the tunables. Kept here because a
+    // soft reset sets the Clock Pad Skew Register back to its default.
+    uint8_t                  rx_clk_skew;
+    uint8_t                  tx_clk_skew;
 } lan884x_data_t;
 
 #endif

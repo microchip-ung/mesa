@@ -131,6 +131,8 @@ static mepa_device_t *pfe_probe(mepa_driver_t *drv,
     data = dev->data;
     data->port_no = board_conf->numeric_handle;
     data->events = 0;
+    data->rx_clk_skew = PFE_CLK_PAD_SKEW_DEFAULT;
+    data->tx_clk_skew = PFE_CLK_PAD_SKEW_DEFAULT;
 
     T_I(MEPA_TRACE_GRP_GEN, "pfe driver probed for port %d", data->port_no);
     return dev;
@@ -369,6 +371,17 @@ static uint32_t pfe_capability(mepa_device_t *dev, uint32_t capability)
     return c;
 }
 
+// Write the RGMII clock pad skews kept in the device data to the PHY
+static mepa_rc pfe_clk_skew_apply(mepa_device_t *dev)
+{
+    lan884x_data_t *data = (lan884x_data_t *)dev->data;
+
+    return pfe_mmd_reg_wr(dev, PFE_MMD_COMMON_CTRL_REG, PFE_CLK_PAD_SKEW,
+                          PFE_CLK_PAD_SKEW_RXC(data->rx_clk_skew) |
+                              PFE_CLK_PAD_SKEW_TXC(data->tx_clk_skew),
+                          PFE_CLK_PAD_SKEW_RXC_MASK | PFE_CLK_PAD_SKEW_TXC_MASK);
+}
+
 static mepa_rc pfe_reset(mepa_device_t *dev, const mepa_reset_param_t *rst_conf)
 {
     lan884x_data_t *data = (lan884x_data_t *)dev->data;
@@ -380,6 +393,9 @@ static mepa_rc pfe_reset(mepa_device_t *dev, const mepa_reset_param_t *rst_conf)
         // the MAC interface. Therfore after a reset of the PHY it is required
         // to set again the interface to set the correct delays.
         (void)pfe_if_set(dev, data->mac_if);
+        // The soft reset also sets the clock pad skews back to the default,
+        // so write the ones set through the tunables again
+        (void)pfe_clk_skew_apply(dev);
     }
     MEPA_MSLEEP(1);
 
@@ -654,6 +670,76 @@ static mepa_rc pfe_debug_info_dump(struct mepa_device *dev,
     return rc;
 }
 
+// Tunables: the RGMII RX and TX clock pad skews (Clock Pad Skew Register, MMD 2
+// reg 8, 5 bits each). The value is the raw register field: 7 is the default
+// (no adjustment), lower values give less delay and higher values more. See the
+// LAN8840 datasheet, RGMII Pad Skew Registers, for the delay of each step.
+static mepa_rc pfe_tunable_bulk_set(mepa_device_t *dev, uint32_t size, const mepa_tunable_t *tunables)
+{
+    lan884x_data_t *data = (lan884x_data_t *)dev->data;
+    mepa_rc         rc = MEPA_RC_OK;
+    uint32_t        i;
+
+    // Check all entries first, so that nothing is written if one is not valid
+    for (i = 0U; i < size; i++) {
+        if (tunables[i].link_id != MESA_LINK_ID_PHY_HOST) {
+            return MEPA_RC_NOT_IMPLEMENTED;
+        }
+
+        if ((tunables[i].type != MESA_TUNABLE_RGMII_RX_CLK_SKEW) &&
+            (tunables[i].type != MESA_TUNABLE_RGMII_TX_CLK_SKEW)) {
+            return MEPA_RC_NOT_IMPLEMENTED;
+        }
+
+        if (tunables[i].val > PFE_CLK_PAD_SKEW_MAX) {
+            return MEPA_RC_ERR_PARM;
+        }
+    }
+
+    MEPA_ENTER(dev);
+    for (i = 0U; i < size; i++) {
+        if (tunables[i].type == MESA_TUNABLE_RGMII_RX_CLK_SKEW) {
+            data->rx_clk_skew = (uint8_t)tunables[i].val;
+        } else {
+            data->tx_clk_skew = (uint8_t)tunables[i].val;
+        }
+    }
+    rc = pfe_clk_skew_apply(dev);
+    MEPA_EXIT(dev);
+
+    return rc;
+}
+
+static mepa_rc pfe_tunable_get(mepa_device_t *dev, mepa_link_id_t link, mepa_tunable_type_t type, uint32_t *val)
+{
+    uint16_t reg;
+    mepa_rc  rc;
+
+    if (link != MESA_LINK_ID_PHY_HOST) {
+        return MEPA_RC_NOT_IMPLEMENTED;
+    }
+
+    if ((type != MESA_TUNABLE_RGMII_RX_CLK_SKEW) && (type != MESA_TUNABLE_RGMII_TX_CLK_SKEW)) {
+        return MEPA_RC_NOT_IMPLEMENTED;
+    }
+
+    // Read the register, so the value shows what the PHY really uses
+    MEPA_ENTER(dev);
+    rc = pfe_mmd_reg_rd(dev, PFE_MMD_COMMON_CTRL_REG, PFE_CLK_PAD_SKEW, &reg);
+    MEPA_EXIT(dev);
+    if (rc != MEPA_RC_OK) {
+        return rc;
+    }
+
+    if (type == MESA_TUNABLE_RGMII_RX_CLK_SKEW) {
+        *val = (uint32_t)reg & PFE_CLK_PAD_SKEW_RXC_MASK;
+    } else {
+        *val = ((uint32_t)reg & PFE_CLK_PAD_SKEW_TXC_MASK) >> 5U;
+    }
+
+    return MEPA_RC_OK;
+}
+
 mepa_drivers_t mepa_lan884x_driver_init(void)
 {
     static const int nr_pfeiffer_drivers = 1;
@@ -678,6 +764,8 @@ mepa_drivers_t mepa_lan884x_driver_init(void)
             .mepa_driver_phy_info_get = pfe_info_get,
             .mepa_driver_debug_info_dump = pfe_debug_info_dump,
             .mepa_driver_aneg_restart = pfe_aneg_restart,
+            .mepa_driver_tunable_bulk_set = pfe_tunable_bulk_set,
+            .mepa_driver_tunable_get = pfe_tunable_get,
         },
     };
 
