@@ -17,18 +17,19 @@ $port0 = 0
 $port1 = 1
 $vlan = 100
 $pcb = $ts.dut.pcb
-$exp_corr = 0
+$exp_cf = [0, 2000]
 
 COPPER_PHY = 135
 
 CLOCK_TO_CORR = {
-    "MESA_CORE_CLOCK_250MHZ" => 2,
-    "MESA_CORE_CLOCK_328MHZ" => 3,
+    "MESA_CORE_CLOCK_250MHZ" => [0, 3000],
+    "MESA_CORE_CLOCK_328MHZ" => [0, 4000],
+    "MESA_CORE_CLOCK_144MHZ" => [5000, 6000],
 }
 
 FAMILY_TO_CORR = {
-    chip_family_to_id("MESA_CHIP_FAMILY_JAGUAR2") => 2,
-    chip_family_to_id("MESA_CHIP_FAMILY_LAN966X") => 2,
+    chip_family_to_id("MESA_CHIP_FAMILY_JAGUAR2") => [0, 3000],
+    chip_family_to_id("MESA_CHIP_FAMILY_LAN966X") => [0, 3000],
 }
 
 ################################################
@@ -147,9 +148,9 @@ test "conf" do
     misc = $ts.dut.call("mesa_misc_get")
 
     if (cap_get("INIT_CORE_CLOCK") != 0)
-        $exp_corr = CLOCK_TO_CORR.fetch(misc["core_clock_freq"], 1)
+        $exp_cf = CLOCK_TO_CORR.fetch(misc["core_clock_freq"], $exp_cf)
     else
-        $exp_corr = FAMILY_TO_CORR.fetch(cap_get("MISC_CHIP_FAMILY"), 1)
+        $exp_cf = FAMILY_TO_CORR.fetch(cap_get("MISC_CHIP_FAMILY"), $exp_cf)
     end
 
     # Measure the baseline correction once and configure the asymmetry delay once, reused by all tests below
@@ -164,10 +165,10 @@ def no_asym_delay_check_cf
     elsif ($pcb == "8281-SVB") || ($pcb == "6849-Sunrise")
         bad_cf = ($lowest_corr_none > 7010) || ($lowest_corr_none < 0)
     else
-        bad_cf = ($lowest_corr_none < 0) || (($lowest_corr_none / 1000) > $exp_corr)
+        bad_cf = ($lowest_corr_none < $exp_cf[0]) || ($lowest_corr_none >= $exp_cf[1])
     end
 
-    cf_check(bad_cf, "Unexpected CF including egress delay. lowest_corr_none = #{$lowest_corr_none}  $exp_corr = #{$exp_corr}")
+    cf_check(bad_cf, "Unexpected CF including egress delay. lowest_corr_none = #{$lowest_corr_none}  expected [#{$exp_cf[0]}, #{$exp_cf[1]}) ns")
 end
 
 def sub_asym_delay_from_cf_egress
