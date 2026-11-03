@@ -1746,8 +1746,10 @@ static const char *link_id_txt(mepa_link_id_t link)
 static const char *tunable_type_txt(mepa_tunable_type_t type)
 {
     switch (type) {
-    case MESA_TUNABLE_TX_AMPL: return "tx-ampl";
-    default:                   return "unknown";
+    case MESA_TUNABLE_TX_AMPL:           return "tx-ampl";
+    case MESA_TUNABLE_RGMII_RX_CLK_SKEW: return "rx-clk-skew";
+    case MESA_TUNABLE_RGMII_TX_CLK_SKEW: return "tx-clk-skew";
+    default:                             return "unknown";
     }
 }
 
@@ -2067,7 +2069,9 @@ static cli_parm_t cli_parm_table[] = {
      "2          : PHY line (media) side", CLI_PARM_FLAG_NONE, cli_parm_link_id},
     {"<tunable>",
      "Tunable type (mesa_tunable_type_t):\n"
-     "0          : Tx amplitude", CLI_PARM_FLAG_NONE, cli_parm_tunable},
+     "0          : Tx amplitude\n"
+     "1          : RGMII RX clock pad skew (link_id 1)\n"
+     "2          : RGMII TX clock pad skew (link_id 1)", CLI_PARM_FLAG_NONE, cli_parm_tunable},
     {"<tunable_val>", "Tunable value written directly into the PHY, default: Show current value",
      CLI_PARM_FLAG_NONE | CLI_PARM_FLAG_SET, cli_parm_tunable_val},
     {"near-end|far-end|facility|equipment",
