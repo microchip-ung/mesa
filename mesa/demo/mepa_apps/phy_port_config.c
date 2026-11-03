@@ -400,7 +400,8 @@ static void cli_cmd_force_speed(cli_req_t *req)
         conf.speed = mreq->speed;
         conf.fdx = mreq->fdx;
         if (phy_family.family == PHY_FAMILY_VIPER || phy_family.family == PHY_FAMILY_TESLA ||
-            phy_family.family == PHY_FAMILY_LAN8814) {
+            phy_family.family == PHY_FAMILY_LAN8814 || phy_family.family == PHY_FAMILY_LAN887X ||
+            phy_family.family == PHY_FAMILY_LAN8X8X) {
             conf.flow_control = 1;
             conf.admin.enable = 1;
             conf.mac_if_aneg_ena = 1;

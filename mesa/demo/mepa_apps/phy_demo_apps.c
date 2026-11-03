@@ -71,6 +71,32 @@ mepa_rc phy_family_detect(meba_inst_t      meba_instance,
         phy_info->family = PHY_FAMILY_LAN8842;
         phy_info->family_name = "Pfiffer";
         break;
+    case PHY_TYPE_8870:
+    case PHY_TYPE_8871:
+    case PHY_TYPE_8872:
+        phy_info->family = PHY_FAMILY_LAN887X;
+        phy_info->family_name = "Molineux";
+        break;
+    case PHY_TYPE_8881:
+    case PHY_TYPE_8882:
+    case PHY_TYPE_8883:
+    case PHY_TYPE_8884:
+        phy_info->family = PHY_FAMILY_LAN8X8X;
+        phy_info->family_name = "Ewood";
+        break;
+    case PHY_TYPE_888X_I:
+        phy_info->family = PHY_FAMILY_LAN8X8X;
+        phy_info->family_name = "Etna";
+        break;
+    case PHY_TYPE_878X_I:
+        phy_info->family = PHY_FAMILY_LAN8X8X;
+        phy_info->family_name = "Gramos";
+        break;
+    case PHY_TYPE_8781:
+    case PHY_TYPE_8782:
+        phy_info->family = PHY_FAMILY_LAN8X8X;
+        phy_info->family_name = "Goodison";
+        break;
 
     default: cli_printf("\nPHY Connected is not supported in application\n"); return MEPA_RC_ERROR;
     }

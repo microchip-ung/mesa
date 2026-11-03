@@ -43,6 +43,23 @@
 #define PHY_TYPE_9031 9031
 #define PHY_TYPE_9131 9131
 
+/* Molineux PHY Part number */
+#define PHY_TYPE_8870 8870
+#define PHY_TYPE_8871 8871
+#define PHY_TYPE_8872 8872
+
+/* Ewood/Goodison PHY Part number */
+#define PHY_TYPE_8881 8881
+#define PHY_TYPE_8882 8882
+#define PHY_TYPE_8883 8883
+#define PHY_TYPE_8884 8884
+#define PHY_TYPE_8781 8781
+#define PHY_TYPE_8782 8782
+
+/* Etna/Gramos PHY Model Number */
+#define PHY_TYPE_888X_I 47
+#define PHY_TYPE_878X_I 46
+
 #define MASK_8BIT  0xFF
 #define MASK_16BIT 0xFFFF             /* 16 Bit Mask value */
 #define MASK_32BIT 0xFFFFFFFF         /* 32 Bit Mask value */
@@ -56,6 +73,8 @@ typedef enum {
     PHY_FAMILY_MALIBU_25G,
     PHY_FAMILY_KSZ,
     PHY_FAMILY_LAN8842,
+    PHY_FAMILY_LAN887X,
+    PHY_FAMILY_LAN8X8X,
 } phy_family_t;
 
 typedef struct {
