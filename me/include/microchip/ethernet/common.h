@@ -669,6 +669,8 @@ typedef int (*mesa_debug_printf_t)(const char *fmt, ...) MESA_ATTR_PRINTF(1, 2);
 // device.
 typedef enum {
     MESA_TUNABLE_TX_AMPL,
+    MESA_TUNABLE_RGMII_RX_CLK_SKEW, // RGMII RX clock (RXC) pad skew, PHY output
+    MESA_TUNABLE_RGMII_TX_CLK_SKEW, // RGMII TX clock (TXC) pad skew, PHY input
 
     MESA_TUNABLE_LAST,
 } mesa_tunable_type_t;
