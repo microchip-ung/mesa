@@ -19,7 +19,8 @@ _multi_platform_info() {
         mr)     _M_IMG=armv7_lan9662.itb         ; _M_DIR=build-arm    ; _M_NAME=Maserati-4-port ;;
         mc)     _M_IMG=armv7_lan966x.itb         ; _M_DIR=build-arm    ; _M_NAME=Maserati-4-port ;;
         me|m8)  _M_IMG=armv7_lan966x.itb         ; _M_DIR=build-arm    ; _M_NAME=Maserati-8-port ;;
-        hb)     _M_IMG=armv7_lan932x_fpga.itb    ; _M_DIR=build-arm    ; _M_NAME=Hallberg-FPGA ;;
+        hf)     _M_IMG=armv7_lan932x_fpga.itb    ; _M_DIR=build-arm    ; _M_NAME=Hallberg-FPGA ;;
+        hb)     _M_IMG=armv7_lan932x_overlay.tar.gz ; _M_DIR=build-arm ; _M_NAME=Hallberg ;;
         fa)
             _M_IMG=arm64_vsc7558TSN.itb
             _M_DIR=build-arm64
@@ -54,6 +55,8 @@ _multi_detect_platform() {
         dk-t34-6|dk-t35-0|dk-t36-0|dk-t36-1|dk-t36-4) echo mc ;;
         dk-t34-3|dk-t34-4|dk-t34-5) echo fa ;;
         dk-t34-1|dk-t36-2|dk-t36-3|dk-t37-0|dk-t37-1|dk-t37-2|dk-t37-3) echo la ;;
+        dk-t37-5) echo hb ;;
+        dk-t38-0) echo hf ;;
         *)
             echo "Unknown test server '$ts' - use the explicit <platform> <ts> syntax for this DUT" >&2
             return 1
@@ -265,7 +268,7 @@ run_multi() {
     local i=0 p t tag
     while (( i < ${#args[@]} )); do
         case "${args[$i]}" in
-            ca|ca1|ca2|oc|st|j2|mr|mc|m8|me|fa|la|hb)
+            ca|ca1|ca2|oc|st|j2|mr|mc|m8|me|fa|la|hb|hf)
                 p="${args[$i]}"
                 if (( i + 1 >= ${#args[@]} )); then
                     echo "Missing <ts> after platform $p"
