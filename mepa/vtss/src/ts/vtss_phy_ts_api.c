@@ -689,69 +689,69 @@ static  u32 latency_egr_1g[MEPA_TS_CLOCK_FREQ_MAX - 1 /* don't support 500MHz */
 
 /* Latency values for copper PHYs, MACSEC = OFF */
 static  u32 latency_ingr_gen2_1g[MEPA_TS_CLOCK_FREQ_MAX - 1 /* don't support 500MHz */][3] = {
-    {  235, 304, 2023 /* 1000,100,10 speeds */},
-    {  235, 304, 2023 /* 1000,100,10 speeds */},
-    {  235, 304, 2023 /* 1000,100,10 speeds */},
-    {  235, 304, 2023 /* 1000,100,10 speeds */},
+    [MEPA_TS_CLOCK_FREQ_125M]   = {  235, 304, 2023 /* 1000,100,10 speeds */},
+    [MEPA_TS_CLOCK_FREQ_15625M] = {  235, 304, 2023 /* 1000,100,10 speeds */},
+    [MEPA_TS_CLOCK_FREQ_200M]   = {  235, 304, 2023 /* 1000,100,10 speeds */},
+    [MEPA_TS_CLOCK_FREQ_250M]   = {  235, 304, 2023 /* 1000,100,10 speeds */},
 };
 static  u32 latency_egr_gen2_1g[MEPA_TS_CLOCK_FREQ_MAX - 1 /* don't support 500MHz */][3] = {
-    { 1245, 12516, 125444  /* 1000,100,10 speeds */},
-    { 1245, 12516, 125444  /* 1000,100,10 speeds */},
-    { 1245, 12516, 125444  /* 1000,100,10 speeds */},
-    { 1245, 12516, 125444  /* 1000,100,10 speeds */},
+    [MEPA_TS_CLOCK_FREQ_125M]   = { 1245, 12516, 125444  /* 1000,100,10 speeds */},
+    [MEPA_TS_CLOCK_FREQ_15625M] = { 1245, 12516, 125444  /* 1000,100,10 speeds */},
+    [MEPA_TS_CLOCK_FREQ_200M]   = { 1245, 12516, 125444  /* 1000,100,10 speeds */},
+    [MEPA_TS_CLOCK_FREQ_250M]   = { 1245, 12516, 125444  /* 1000,100,10 speeds */},
 };
 
 /* Latency values for fiber PHYs, MACSEC = OFF*/
 static  u32 latency_ingr_gen2_1g_fbr[MEPA_TS_CLOCK_FREQ_MAX - 1 /* don't support 500MHz */][2] = {
-    {  133, 197 /* 1000,100 speeds */},
-    {  133, 197 /* 1000,100 speeds */},
-    {  133, 197 /* 1000,100 speeds */},
-    {  133, 197 /* 1000,100 speeds */},
+    [MEPA_TS_CLOCK_FREQ_125M]   = {  133, 197 /* 1000,100 speeds */},
+    [MEPA_TS_CLOCK_FREQ_15625M] = {  133, 197 /* 1000,100 speeds */},
+    [MEPA_TS_CLOCK_FREQ_200M]   = {  133, 197 /* 1000,100 speeds */},
+    [MEPA_TS_CLOCK_FREQ_250M]   = {  133, 197 /* 1000,100 speeds */},
 };
 static  u32 latency_egr_gen2_1g_fbr[MEPA_TS_CLOCK_FREQ_MAX - 1 /* don't support 500MHz */][2] = {
-    { 1250, 12537 },
-    { 1250, 12537 },
-    { 1250, 12537 },
-    { 1250, 12537 },
+    [MEPA_TS_CLOCK_FREQ_125M]   = { 1250, 12537 },
+    [MEPA_TS_CLOCK_FREQ_15625M] = { 1250, 12537 },
+    [MEPA_TS_CLOCK_FREQ_200M]   = { 1250, 12537 },
+    [MEPA_TS_CLOCK_FREQ_250M]   = { 1250, 12537 },
 };
 
 /* Latency values for copper PHYs, MACSEC = ON */
 static  u32 latency_ingr_gen2_1g_macsec[MEPA_TS_CLOCK_FREQ_MAX - 1 /* don't support 500MHz */][3] = {
-    {  2492, 22300, 222009  /* 1000,100,10 speeds */},
-    {  2492, 22300, 222009  /* 1000,100,10 speeds */},
-    {  2492, 22300, 222009  /* 1000,100,10 speeds */},
-    {  2492, 22300, 222009  /* 1000,100,10 speeds */},
+    [MEPA_TS_CLOCK_FREQ_125M]   = {  2492, 22300, 222009  /* 1000,100,10 speeds */},
+    [MEPA_TS_CLOCK_FREQ_15625M] = {  2492, 22300, 222009  /* 1000,100,10 speeds */},
+    [MEPA_TS_CLOCK_FREQ_200M]   = {  2492, 22300, 222009  /* 1000,100,10 speeds */},
+    [MEPA_TS_CLOCK_FREQ_250M]   = {  2492, 22300, 222009  /* 1000,100,10 speeds */},
 };
 
 static  u32 latency_egr_gen2_1g_macsec[MEPA_TS_CLOCK_FREQ_MAX - 1 /* don't support 500MHz */][3] = {
-    { 3414, 34760, 347844 /* 1000,100,10 speeds */},
-    { 3414, 34760, 347844 /* 1000,100,10 speeds */},
-    { 3414, 34760, 347844 /* 1000,100,10 speeds */},
-    { 3414, 34760, 347844 /* 1000,100,10 speeds */},
+    [MEPA_TS_CLOCK_FREQ_125M]   = { 3414, 34760, 347844 /* 1000,100,10 speeds */},
+    [MEPA_TS_CLOCK_FREQ_15625M] = { 3414, 34760, 347844 /* 1000,100,10 speeds */},
+    [MEPA_TS_CLOCK_FREQ_200M]   = { 3414, 34760, 347844 /* 1000,100,10 speeds */},
+    [MEPA_TS_CLOCK_FREQ_250M]   = { 3414, 34760, 347844 /* 1000,100,10 speeds */},
 };
 
 
 /* Latency values for fiber PHYs, MACSEC = ON */
 static  u32 latency_ingr_gen2_1g_fbr_macsec[MEPA_TS_CLOCK_FREQ_MAX - 1 /* don't support 500MHz */][2] = {
-    {  2383, 22192  /* 1000,100 speeds */},
-    {  2383, 22192  /* 1000,100 speeds */},
-    {  2383, 22192  /* 1000,100 speeds */},
-    {  2383, 22192  /* 1000,100 speeds */},
+    [MEPA_TS_CLOCK_FREQ_125M]   = {  2383, 22192  /* 1000,100 speeds */},
+    [MEPA_TS_CLOCK_FREQ_15625M] = {  2383, 22192  /* 1000,100 speeds */},
+    [MEPA_TS_CLOCK_FREQ_200M]   = {  2383, 22192  /* 1000,100 speeds */},
+    [MEPA_TS_CLOCK_FREQ_250M]   = {  2383, 22192  /* 1000,100 speeds */},
 };
 
 static  u32 latency_egr_gen2_1g_fbr_macsec[MEPA_TS_CLOCK_FREQ_MAX - 1 /* don't support 500MHz */][2] = {
-    { 3420, 34780 /* 1000,100 speeds */},
-    { 3420, 34780 /* 1000,100 speeds */},
-    { 3420, 34780 /* 1000,100 speeds */},
-    { 3420, 34780 /* 1000,100 speeds */},
+    [MEPA_TS_CLOCK_FREQ_125M]   = { 3420, 34780 /* 1000,100 speeds */},
+    [MEPA_TS_CLOCK_FREQ_15625M] = { 3420, 34780 /* 1000,100 speeds */},
+    [MEPA_TS_CLOCK_FREQ_200M]   = { 3420, 34780 /* 1000,100 speeds */},
+    [MEPA_TS_CLOCK_FREQ_250M]   = { 3420, 34780 /* 1000,100 speeds */},
 };
 
 /* Stall latency when MACSEC =ON */
 static  u32 stall_latency_egr_gen2_1g[MEPA_TS_CLOCK_FREQ_MAX - 1 /* don't support 500MHz */][3] = {
-    { 1536, 15360 , 153600/* 1000,100,10 speeds */},
-    { 1536, 15360 , 153600},
-    { 1536, 15360 , 153600},
-    { 1536, 15360 , 153600},
+    [MEPA_TS_CLOCK_FREQ_125M]   = { 1536, 15360 , 153600/* 1000,100,10 speeds */},
+    [MEPA_TS_CLOCK_FREQ_15625M] = { 1536, 15360 , 153600},
+    [MEPA_TS_CLOCK_FREQ_200M]   = { 1536, 15360 , 153600},
+    [MEPA_TS_CLOCK_FREQ_250M]   = { 1536, 15360 , 153600},
 };
 #endif /* VTSS_CHIP_CU_PHY */
 
