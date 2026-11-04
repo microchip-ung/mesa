@@ -78,8 +78,8 @@ static mepa_rc lan866x_delete(mepa_device_t *dev)
         return MEPA_RC_ERR_PARM;
     }
 #ifdef MEPA_LAN866X_STATIC_MEM
-    memset(dev, 0, sizeof(mepa_device_t));
     memset(dev->data, 0, sizeof(phy_data_t));
+    memset(dev, 0, sizeof(mepa_device_t));
 #else
     rc = mepa_delete_int(dev);
 #endif
@@ -163,8 +163,7 @@ static mepa_device_t *lan866x_probe(mepa_driver_t *drv,
     xrcv_phy_id = ((uint32_t)val1 << 16) | val2;
 
     if ((xrcv_phy_id & LAN8679_PHY_ID_MASK) != LAN8679_PHY_ID) {
-        MEPA_RC_GOTO(rc, lan866x_delete(pdev));
-        return NULL;
+        goto error;
     }
 
     pdata->init_done = true;
@@ -174,6 +173,7 @@ static mepa_device_t *lan866x_probe(mepa_driver_t *drv,
     return pdev;
 
 error:
+    (void)lan866x_delete(pdev);
     return NULL;
 }
 
