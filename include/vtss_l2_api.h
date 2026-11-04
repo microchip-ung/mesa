@@ -57,7 +57,7 @@ extern "C" {
     By default, automatic learning and ageing is enabled.
 */
 #if VTSS_OPT_LIGHT
-#define VTSS_MAC_ADDRS 128U /**< Number of MAC addresses */
+#define VTSS_MAC_ADDRS 256U /**< Number of MAC addresses */
 #elif defined(VTSS_ARCH_JAGUAR_2)
 #define VTSS_MAC_ADDRS 32768U /**< Number of MAC addresses */
 #elif defined(VTSS_ARCH_LAN969X)
