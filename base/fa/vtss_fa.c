@@ -795,8 +795,7 @@ static vtss_rc fa_core_clock_config(vtss_state_t *vtss_state)
     vtss_state->init_conf.core_clock.freq = freq;
 
 #if defined(VTSS_ARCH_LAIKA)
-    // Laika only
-    pol_upd_int = 780;
+    pol_upd_int = 1830;
 #elif defined(VTSS_ARCH_SPARX5)
     {
         u32 clk_div;
