@@ -5123,9 +5123,27 @@ vtss_rc vtss_cil_port_status_get(struct vtss_state_s      *vtss_state,
         } else
 #endif
         {
-            /* Perform CTLE training at link-up for 10G/25G when KR-Aneg is not
-             * enabled */
-            if (conf->speed == VTSS_SPEED_10G || conf->speed == VTSS_SPEED_25G) {
+            /* Perform CTLE training at link-up for 5G/10G/25G when KR-Aneg is
+             * not enabled */
+            if (conf->speed == VTSS_SPEED_5G || conf->speed == VTSS_SPEED_10G ||
+                conf->speed == VTSS_SPEED_25G) {
+#if defined(VTSS_ARCH_LAN932X)
+                /* The Hallberg SerDes needs its RX equalization (RxCal) before
+                 * the PCS can get block lock, so it runs as soon as the CDR has
+                 * locked, without waiting for the link (it returns
+                 * VTSS_RC_INCOMPLETE until then). It runs again only when an up
+                 * link goes down: while the link is coming up the sticky never
+                 * reads idle only, so clearing on that would re-run RxCal on
+                 * every poll. */
+                (void)rx_link;
+                if (vtss_state->port.link[port_no] && !status->link) {
+                    vtss_state->port.ctle_done &=
+                        ~VTSS_BIT64(vtss_fa_sd_lane_indx(vtss_state, port_no));
+                }
+                vtss_state->port.link[port_no] = status->link;
+                if ((vtss_state->port.ctle_done &
+                     VTSS_BIT64(vtss_fa_sd_lane_indx(vtss_state, port_no))) == 0ULL) {
+#else
                 if (rx_link != VTSS_M_DEV10G_MAC_TX_MONITOR_STICKY_IDLE_STATE_STICKY) {
                     vtss_state->port.ctle_done &=
                         ~VTSS_BIT64(vtss_fa_sd_lane_indx(vtss_state, port_no));
@@ -5133,6 +5151,7 @@ vtss_rc vtss_cil_port_status_get(struct vtss_state_s      *vtss_state,
                 if (status->link &&
                     (vtss_state->port.ctle_done &
                      VTSS_BIT64(vtss_fa_sd_lane_indx(vtss_state, port_no))) == 0ULL) {
+#endif
                     if (vtss_cil_port_kr_ctle_adjust(vtss_state, port_no) == VTSS_RC_OK) {
                         VTSS_NSLEEP(300000); /* wait 300us while the link stabilize */
                         REG_WR(VTSS_DEV10G_MAC_TX_MONITOR_STICKY(tgt), 0xFFFFFFFFU);

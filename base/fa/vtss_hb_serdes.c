@@ -417,6 +417,189 @@ static vtss_rc hb_sd_lock_chk(vtss_state_t *vtss_state, u32 sd)
     return VTSS_RC_OK;
 }
 
+/* XFI (5G/10G) TX emphasis and RX equalization.
+ *
+ * At 5G/10G the reset values (TX driver without emphasis, CDR receive path,
+ * RxCal held in reset) do not give a usable link over a DAC: the CDR locks,
+ * but the 10G PCS gets no block lock. The settings follow the SiCr bring-up
+ * in the validation framework (sicr_control.bring_up with the 10GDAC preset):
+ *  - TX: the driver coefficient FSM with maximum amplitude and the FFE taps
+ *    below, which gave an error free PRBS31 link over the bench DAC.
+ *  - RX: the DFE and eye monitor paths powered up, RX data from the DFE path,
+ *    and RxCal enabled and out of reset, so hb_sd_rx_cal() can tune CTLE and
+ *    DFE once the CDR has locked.
+ * Only the DAC medium has been tested. The other modes are not changed. */
+#define HB_SD_XFI_TX_AMPL 0U  /* DRVR_COEFF_AMPL: 0 = maximum, ~1000 mVppd */
+#define HB_SD_XFI_TX_CM1  2U  /* Pre-cursor tap c-1 */
+#define HB_SD_XFI_TX_C0   52U /* Main tap c0 */
+#define HB_SD_XFI_TX_CP1  4U  /* Post-cursor tap c+1 */
+#define HB_SD_DONE_POLLS  10U /* TX FSM / RxCal done polls, 1 ms apart */
+
+static vtss_rc hb_sd_xfi_eq_cfg(vtss_state_t *vtss_state, u32 sd, const hb_sd_mode_t *m)
+{
+    u32 tgt = hb_sd_tgt(sd), value = 0U, i;
+    u32 coeff = (HB_SD_XFI_TX_CP1 << 12U) | (HB_SD_XFI_TX_C0 << 6U) | HB_SD_XFI_TX_CM1;
+    u32 ctle_freq = (m->rate > 6000000U ? 3U : 2U);
+
+    if (!m->xfi) {
+        /* Other modes: put back the reset values of what XFI changes below, so
+         * that a mode change (e.g. XFI -> SGMII 2G5) ends in the same state as
+         * configuring the mode straight after reset: receive from the CDR path,
+         * DFE and eye monitor paths powered down, RxCal disabled and held in
+         * reset, and the TX driver without the coefficient FSM. */
+        REG_WRM(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt),
+                VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_RXDATA_SELECTA(0),
+                VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_RXDATA_SELECTA);
+        REG_WRM(VTSS_SICR_SERDES_LANEA_POWERDOWN_0(tgt),
+                VTSS_F_SICR_SERDES_LANEA_POWERDOWN_0_PDDFEA(1) |
+                    VTSS_F_SICR_SERDES_LANEA_POWERDOWN_0_PDEMA(1),
+                VTSS_M_SICR_SERDES_LANEA_POWERDOWN_0_PDDFEA |
+                    VTSS_M_SICR_SERDES_LANEA_POWERDOWN_0_PDEMA);
+        REG_WRM(VTSS_SICR_SERDES_RXA_DESCAL_CFG_0(tgt),
+                VTSS_F_SICR_SERDES_RXA_DESCAL_CFG_0_RXCAL_C_ENABLEA(0),
+                VTSS_M_SICR_SERDES_RXA_DESCAL_CFG_0_RXCAL_C_ENABLEA);
+        REG_WRM(VTSS_SICR_SERDES_RXA_DESCAL_CFG_1(tgt),
+                VTSS_F_SICR_SERDES_RXA_DESCAL_CFG_1_RXCAL_RESETA(1),
+                VTSS_M_SICR_SERDES_RXA_DESCAL_CFG_1_RXCAL_RESETA);
+        REG_WRM(VTSS_SICR_SERDES_TXA_DRVR_FSM_0(tgt),
+                VTSS_F_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_ENA(0) |
+                    VTSS_F_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_UPDATEA(0),
+                VTSS_M_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_ENA |
+                    VTSS_M_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_UPDATEA);
+        return VTSS_RC_OK;
+    }
+
+    /* RX: DFE and eye monitor paths on, receive data from the DFE path */
+    REG_WRM(VTSS_SICR_SERDES_LANEA_POWERDOWN_0(tgt),
+            VTSS_F_SICR_SERDES_LANEA_POWERDOWN_0_PDDFEA(0) |
+                VTSS_F_SICR_SERDES_LANEA_POWERDOWN_0_PDEMA(0),
+            VTSS_M_SICR_SERDES_LANEA_POWERDOWN_0_PDDFEA |
+                VTSS_M_SICR_SERDES_LANEA_POWERDOWN_0_PDEMA);
+    REG_WRM(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt),
+            VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_RXDATA_SELECTA(1),
+            VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_RXDATA_SELECTA);
+
+    /* RxCal owns the CTLE, is enabled for the rate's CTLE band (2 = 5G,
+     * 3 = 10G) and is taken out of reset (the reset value is 1, and a run
+     * request is then ignored) */
+    REG_WRM(VTSS_SICR_SERDES_RXA_DESCAL_OVR_0(tgt),
+            VTSS_F_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_CDRCTLEA(0) |
+                VTSS_F_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_DFEEMCTLEA(0),
+            VTSS_M_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_CDRCTLEA |
+                VTSS_M_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_DFEEMCTLEA);
+    REG_WRM(VTSS_SICR_SERDES_RXA_DESCAL_CFG_0(tgt),
+            VTSS_F_SICR_SERDES_RXA_DESCAL_CFG_0_RXCAL_C_ENABLEA(1) |
+                VTSS_F_SICR_SERDES_RXA_DESCAL_CFG_0_RXCAL_C_CTLE_FREQUENCYA(ctle_freq),
+            VTSS_M_SICR_SERDES_RXA_DESCAL_CFG_0_RXCAL_C_ENABLEA |
+                VTSS_M_SICR_SERDES_RXA_DESCAL_CFG_0_RXCAL_C_CTLE_FREQUENCYA);
+    REG_WRM(VTSS_SICR_SERDES_RXA_DESCAL_CFG_1(tgt),
+            VTSS_F_SICR_SERDES_RXA_DESCAL_CFG_1_RXCAL_RESETA(0),
+            VTSS_M_SICR_SERDES_RXA_DESCAL_CFG_1_RXCAL_RESETA);
+
+    /* Vertical eye scan as the appnote recommends: upper half, H0 min 0 */
+    REG_WRM(VTSS_SICR_SERDES_RXCAL_TRIM_RXCALA_3(tgt),
+            VTSS_F_SICR_SERDES_RXCAL_TRIM_RXCALA_3_RXCAL_C_EYE_HALFMODEA(1),
+            VTSS_M_SICR_SERDES_RXCAL_TRIM_RXCALA_3_RXCAL_C_EYE_HALFMODEA);
+    REG_WRM(VTSS_SICR_SERDES_RXCAL_TRIM_EYEA_0(tgt),
+            VTSS_F_SICR_SERDES_RXCAL_TRIM_EYEA_0_RXCAL_C_EYE_H0_MINA(0),
+            VTSS_M_SICR_SERDES_RXCAL_TRIM_EYEA_0_RXCAL_C_EYE_H0_MINA);
+    REG_WRM(VTSS_SICR_SERDES_RXCAL_RXCAL_CTRLA_0(tgt),
+            VTSS_F_SICR_SERDES_RXCAL_RXCAL_CTRLA_0_RXCAL_TC_BYP_CTRLA(0),
+            VTSS_M_SICR_SERDES_RXCAL_RXCAL_CTRLA_0_RXCAL_TC_BYP_CTRLA);
+
+    /* TX: taps and amplitude through the driver coefficient FSM, which starts
+     * on a rising edge of UPDATE and reports on the latched DONEL */
+    REG_WRM(VTSS_SICR_SERDES_TXA_DRVR_FSM_0(tgt),
+            VTSS_F_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_ENA(1) |
+                VTSS_F_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_VALA(coeff) |
+                VTSS_F_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_AMPLA(HB_SD_XFI_TX_AMPL) |
+                VTSS_F_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_UPDATEA(0),
+            VTSS_M_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_ENA |
+                VTSS_M_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_VALA |
+                VTSS_M_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_AMPLA |
+                VTSS_M_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_UPDATEA);
+    REG_WRM(VTSS_SICR_SERDES_TXA_DRVR_FSM_0(tgt),
+            VTSS_F_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_UPDATEA(1),
+            VTSS_M_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_UPDATEA);
+    for (i = 0U; i < HB_SD_DONE_POLLS; i++) {
+        REG_RD(VTSS_SICR_SERDES_TXA_DRVR_FSM_RSP_0(tgt), &value);
+        if (VTSS_X_SICR_SERDES_TXA_DRVR_FSM_RSP_0_DRVR_COEFF_DONELA(value) != 0U) {
+            break;
+        }
+        VTSS_MSLEEP(1);
+    }
+    if (i == HB_SD_DONE_POLLS) {
+        VTSS_E("serdes %u: TX driver coefficient update did not complete", sd);
+    } else if (VTSS_X_SICR_SERDES_TXA_DRVR_FSM_RSP_0_DRVR_COEFF_RJCTA(value) != 0U) {
+        VTSS_E("serdes %u: TX driver coefficients rejected", sd);
+    } else {
+        VTSS_D("serdes %u: TX ampl %u, c-1/c0/c+1 %u/%u/%u", sd, HB_SD_XFI_TX_AMPL,
+               HB_SD_XFI_TX_CM1, HB_SD_XFI_TX_C0, HB_SD_XFI_TX_CP1);
+    }
+    return VTSS_RC_OK;
+}
+
+/* Run the RxCal sequence on an XFI SerDes once its CDR has locked: DC offset,
+ * channel alignment, CTLE, DFE H1, H2-4, H5, full area eye FOM, DFE fine
+ * tuning and eye re-centring (the appnote's first example sequence, as the
+ * SiCr bring-up uses it). Returns VTSS_RC_INCOMPLETE when the CDR is not
+ * locked yet, so the caller tries again later.
+ * RXCAL_TS_ERRORS bit 3 is set on every 10G calibration over the bench DAC
+ * while the result is good (SiCr open issue B8), so it is only traced. */
+static vtss_rc hb_sd_rx_cal(vtss_state_t *vtss_state, u32 sd)
+{
+    u32 tgt = hb_sd_tgt(sd), value = 0U, i;
+
+    REG_RD(VTSS_SICR_SERDES_RXA_FREQUENCY_DET_0(tgt), &value);
+    if (VTSS_X_SICR_SERDES_RXA_FREQUENCY_DET_0_RXPLL_LOCKA(value) == 0U) {
+        return VTSS_RC_INCOMPLETE;
+    }
+
+    /* Pulse the RxCal core reset, so the errors are from this run only */
+    REG_WRM(VTSS_SICR_SERDES_RXA_DESCAL_CFG_1(tgt),
+            VTSS_F_SICR_SERDES_RXA_DESCAL_CFG_1_RXCAL_RESETA(1),
+            VTSS_M_SICR_SERDES_RXA_DESCAL_CFG_1_RXCAL_RESETA);
+    REG_WRM(VTSS_SICR_SERDES_RXA_DESCAL_CFG_1(tgt),
+            VTSS_F_SICR_SERDES_RXA_DESCAL_CFG_1_RXCAL_RESETA(0),
+            VTSS_M_SICR_SERDES_RXA_DESCAL_CFG_1_RXCAL_RESETA);
+
+    /* Pulse RESETDES to pre-align the DFE and EM dividers for the channel
+     * alignment step (appnote 8.2.1) */
+    REG_WRM(VTSS_SICR_SERDES_TOP_PD_RST_0(tgt), VTSS_F_SICR_SERDES_TOP_PD_RST_0_RESETDESA(1),
+            VTSS_M_SICR_SERDES_TOP_PD_RST_0_RESETDESA);
+    REG_WRM(VTSS_SICR_SERDES_TOP_PD_RST_0(tgt), VTSS_F_SICR_SERDES_TOP_PD_RST_0_RESETDESA(0),
+            VTSS_M_SICR_SERDES_TOP_PD_RST_0_RESETDESA);
+
+    /* Run the sequence once: TI_RUN rising edge, then back to 0 */
+    REG_WR(VTSS_SICR_SERDES_RXCAL_RXCAL_CTRLA_1(tgt), 0xBD876521U);
+    REG_WR(VTSS_SICR_SERDES_RXCAL_RXCAL_CTRLA_2(tgt), 0x00000004U);
+    REG_WRM(VTSS_SICR_SERDES_RXCAL_RXCAL_CTRLA_3(tgt),
+            VTSS_F_SICR_SERDES_RXCAL_RXCAL_CTRLA_3_RXCAL_TI_RUNA(0),
+            VTSS_M_SICR_SERDES_RXCAL_RXCAL_CTRLA_3_RXCAL_TI_RUNA);
+    REG_WRM(VTSS_SICR_SERDES_RXCAL_RXCAL_CTRLA_3(tgt),
+            VTSS_F_SICR_SERDES_RXCAL_RXCAL_CTRLA_3_RXCAL_TI_RUNA(1),
+            VTSS_M_SICR_SERDES_RXCAL_RXCAL_CTRLA_3_RXCAL_TI_RUNA);
+    REG_WRM(VTSS_SICR_SERDES_RXCAL_RXCAL_CTRLA_3(tgt),
+            VTSS_F_SICR_SERDES_RXCAL_RXCAL_CTRLA_3_RXCAL_TI_RUNA(0),
+            VTSS_M_SICR_SERDES_RXCAL_RXCAL_CTRLA_3_RXCAL_TI_RUNA);
+
+    /* A full sequence takes a few ms on silicon */
+    for (i = 0U; i < HB_SD_DONE_POLLS; i++) {
+        VTSS_MSLEEP(1);
+        REG_RD(VTSS_SICR_SERDES_RXCAL_MON_STSA_0(tgt), &value);
+        if (VTSS_X_SICR_SERDES_RXCAL_MON_STSA_0_RXCAL_TS_DONEA(value) != 0U) {
+            break;
+        }
+    }
+    if (i == HB_SD_DONE_POLLS) {
+        VTSS_I("serdes %u: RxCal did not complete", sd);
+        return VTSS_RC_INCOMPLETE;
+    }
+    VTSS_I("serdes %u: RxCal done, errors 0x%x", sd,
+           VTSS_X_SICR_SERDES_RXCAL_MON_STSA_0_RXCAL_TS_ERRORSA(value));
+    return VTSS_RC_OK;
+}
+
 /* Configure one SerDes for a mode. Register sequence and values follow
  * ffl_sd10g22.tcl config_lane (and sd10g_guc_fx100.tcl for FX100).
  * Every field written is listed below; all of them are plain read/write, so
@@ -549,6 +732,9 @@ static vtss_rc hb_sd_lane_cfg(vtss_state_t       *vtss_state,
     REG_WRM(VTSS_SICR_SERDES_TOP_PD_RST_0(tgt), VTSS_F_SICR_SERDES_TOP_PD_RST_0_RESETDESA(0),
             VTSS_M_SICR_SERDES_TOP_PD_RST_0_RESETDESA);
 
+    /* 6b. XFI: TX emphasis and the DFE receive path (see hb_sd_xfi_eq_cfg) */
+    VTSS_RC(hb_sd_xfi_eq_cfg(vtss_state, sd, m));
+
     /* 7. PLL lock check (trace only, never fails the configuration) */
     VTSS_RC(hb_sd_lock_chk(vtss_state, sd));
 
@@ -602,6 +788,10 @@ vtss_rc vtss_fa_sd_cfg(vtss_state_t *vtss_state, vtss_port_no_t port_no, vtss_se
         /* done != 0: the other SerDes was configured earlier in this call */
         VTSS_RC(hb_sd_lane_cfg(vtss_state, sd_indx, &m, done != 0U));
         done |= VTSS_BIT(sd_indx);
+        /* The configuration resets the RX equalization, so XFI runs RxCal
+         * again (see fa_serdes_ctle_adjust) */
+        vtss_state->port.ctle_done &= ~VTSS_BIT64(vtss_fa_sd_lane_indx(vtss_state, p));
+        vtss_state->port.link[p] = FALSE;
     }
     return VTSS_RC_OK;
 }
@@ -674,6 +864,7 @@ vtss_rc fa_kr_coef2status(vtss_state_t                   *vtss_state,
 }
 #endif
 
+#if defined(VTSS_OPT_FPGA)
 vtss_rc fa_serdes_ctle_adjust(vtss_state_t *vtss_state,
                               lmu_ss_t     *ss,
                               u32           port_no,
@@ -684,6 +875,29 @@ vtss_rc fa_serdes_ctle_adjust(vtss_state_t *vtss_state,
 {
     return VTSS_RC_OK;
 }
+#else
+/* RX equalization of the SerDes of an XFI (5G/10G) port: runs RxCal, see
+ * hb_sd_rx_cal(). The other modes have no RX equalization, and the read-only
+ * request (ro) has no CTLE values to report on Hallberg. Returns
+ * VTSS_RC_INCOMPLETE until the calibration has run, so the caller tries again. */
+vtss_rc fa_serdes_ctle_adjust(vtss_state_t *vtss_state,
+                              lmu_ss_t     *ss,
+                              u32           port_no,
+                              BOOL          ro,
+                              u32          *vga,
+                              u32          *eqr,
+                              u32          *eqc)
+{
+    u32 sd_indx, sd_type;
+
+    /* XFI is SFI at 5G or 10G (see hb_sd_mode_get) */
+    if (ro || vtss_state->port.conf[port_no].if_type != VTSS_PORT_INTERFACE_SFI ||
+        vtss_fa_port2sd(vtss_state, port_no, &sd_indx, &sd_type) != VTSS_RC_OK) {
+        return VTSS_RC_OK;
+    }
+    return hb_sd_rx_cal(vtss_state, sd_indx);
+}
+#endif
 
 vtss_rc fa_debug_serdes_set(vtss_state_t                         *vtss_state,
                             const vtss_port_no_t                  port_no,
