@@ -363,7 +363,7 @@ TS_ONE_STEP_CF_WIN = {
 }
 
 # Max lowest one-step SYNC correction field in ns through the switch over UDP, plus the extra delay per IP version on PHY ports
-TS_ONE_STEP_UDP_CF_MAX = { default: 3160, family: { "LAN966X" => 3400 } }
+TS_ONE_STEP_UDP_CF_MAX = { default: 3160, clock: { "MESA_CORE_CLOCK_144MHZ" => 5600 }, family: { "LAN966X" => 3400 } }
 TS_ONE_STEP_UDP_CF_PHY_OFFSET = { "ipv4" => 740, "ipv6" => 940 }
 
 # Tolerance [high, low] in ns of a TOD offset seen on the 1PPS input pin
