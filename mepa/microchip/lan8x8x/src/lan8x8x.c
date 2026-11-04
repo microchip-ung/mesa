@@ -28,6 +28,8 @@ static mepa_rc lan8x8x_reg_wr(mepa_device_t *const dev,
 
     if (IS_LAN932X(dev->drv->id) == ONE) {
         rc = phy_apb_reg_wr(dev, apb_idx, APB_BYTE_OFST(apb_offset), value);
+    } else if (mmd == 0U) {
+        rc = phy_reg_wr(dev, mmd_offset, (uint16_t)value);
     } else {
         rc = phy_mmd_reg_wr(dev, mmd, mmd_offset, (uint16_t)value);
     }
@@ -67,7 +69,11 @@ static mepa_rc lan8x8x_reg_rd(mepa_device_t *const dev,
     } else {
         uint16_t val;
 
-        rc = phy_mmd_reg_rd(dev, mmd, mmd_offset, &val);
+        if (mmd == 0U) {
+            rc = phy_reg_rd(dev, mmd_offset, &val);
+        } else {
+            rc = phy_mmd_reg_rd(dev, mmd, mmd_offset, &val);
+        }
         *value = val;
     }
 
@@ -103,6 +109,8 @@ static mepa_rc lan8x8x_reg_mod(mepa_device_t *const dev,
 
     if (IS_LAN932X(dev->drv->id) == ONE) {
         rc = phy_apb_reg_modify(dev, apb_idx, APB_BYTE_OFST(apb_offset), mask, value);
+    } else if (mmd == 0U) {
+        rc = phy_reg_modify(dev, mmd_offset, (uint16_t) mask, (uint16_t) value);
     } else {
         rc = phy_mmd_reg_modify(dev, mmd, mmd_offset,
                                 (uint16_t) mask, (uint16_t) value);
