@@ -4111,9 +4111,10 @@ static vtss_rc fa_l2_port_map_set(vtss_state_t *vtss_state)
     /* Set MAC age time to default value */
     VTSS_RC(vtss_cil_l2_mac_table_age_time_set(vtss_state));
 
-    /* Enable frame aging */
+    /* Enable frame aging, set tick to 0.5 sec */
     REG_WR(VTSS_QSYS_FRM_AGING,
-           VTSS_F_QSYS_FRM_AGING_MAX_AGE(500000U / 4U)); /* Set tick to 0.5 sec */
+           VTSS_F_QSYS_FRM_AGING_MAX_AGE(500000000U /
+                                         vtss_fa_clk_period(vtss_state->init_conf.core_clock.freq)));
     for (port = 0U; port < RT_CHIP_PORTS; port++) {
         /* Enable aging in disassembler for each port */
         REG_WRM(VTSS_DSM_BUF_CFG(port), VTSS_F_DSM_BUF_CFG_AGING_ENA(1),
