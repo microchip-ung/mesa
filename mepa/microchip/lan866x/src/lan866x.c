@@ -152,6 +152,10 @@ static mepa_device_t *lan866x_probe(mepa_driver_t *drv,
     pdata->dev.part_number = (uint8_t)LAN866X_MODEL(val2);
     pdata->dev.revision = (uint8_t)LAN866X_REV(val2);
 
+    // Temp workaround by adding 2-dummy reads as first two xrcv access are failing after POR
+    (void)lan866x_xrcv_clause22_read(pdev, LAN8679_PHY_ID1_REG, &val1);
+    (void)lan866x_xrcv_clause22_read(pdev, LAN8679_PHY_ID1_REG, &val1);
+
     // Get Tranceiver PHY ID
     MEPA_RC_GOTO(rc, lan866x_xrcv_clause22_read(pdev, LAN8679_PHY_ID1_REG, &val1));
     MEPA_RC_GOTO(rc, lan866x_xrcv_clause22_read(pdev, LAN8679_PHY_ID2_REG, &val2));
