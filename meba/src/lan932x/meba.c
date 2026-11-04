@@ -60,10 +60,11 @@ typedef struct {
 
 static port_map_t *meba_port_map = NULL;
 
+// The boards have no SFP signal detect (LOS) input to the chip, so signal
+// detect is not enabled and the PCS links up on its own lock
 #define LAN932X_CAP_10G_FDX                                                                        \
     (MEBA_PORT_CAP_10G_FDX | MEBA_PORT_CAP_5G_FDX | MEBA_PORT_CAP_SFP_2_5G |                       \
-     MEBA_PORT_CAP_FLOW_CTRL | MEBA_PORT_CAP_SD_ENABLE | MEBA_PORT_CAP_SFP_DETECT |                \
-     MEBA_PORT_CAP_SFP_ONLY)
+     MEBA_PORT_CAP_FLOW_CTRL | MEBA_PORT_CAP_SFP_DETECT | MEBA_PORT_CAP_SFP_ONLY)
 
 #define LAN932x_CAP_100M                                                                           \
     (MEBA_PORT_CAP_AUTONEG | MEBA_PORT_CAP_100M_FDX | MEBA_PORT_CAP_10M_FDX |                      \
