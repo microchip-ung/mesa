@@ -1213,9 +1213,6 @@ static vtss_rc fa_int_phy_reset_release(vtss_state_t *vtss_state)
     for (i = 0U; i < FA_INT_PHY_CNT; i++) {
         REG_WRM_CLR(VTSS_HSIO_WRAP_PHY_RESET_CFG(i), VTSS_M_HSIO_WRAP_PHY_RESET_CFG_PHY_SOFT_RESET);
     }
-
-    /* Give the PHYs time to come out of reset before they are probed */
-    VTSS_MSLEEP(100);
     return VTSS_RC_OK;
 }
 #endif
