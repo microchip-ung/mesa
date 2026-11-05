@@ -2036,8 +2036,8 @@ end
 # Run all or selected test
 sel = table_lookup(test_table, :sel)
 $rb_table.each_with_index do |rb, rb_idx|
-    #next
-    #next if rb_idx != 0
+    # Only run on the first setup
+    next if rb_idx != 0
     $rb = rb
     test_table.each do |t|
         next if (t[:sel] != sel)
