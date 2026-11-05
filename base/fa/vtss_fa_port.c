@@ -5696,6 +5696,7 @@ vtss_rc vtss_cil_port_serdes_prbs_conf_set(struct vtss_state_s                  
     } else {
         return VTSS_RC_ERROR;
     }
+    vtss_state->port.prbs_chk_restart[port_no] = conf->enable;
     return VTSS_RC_OK;
 }
 
@@ -5703,14 +5704,30 @@ vtss_rc vtss_cil_port_serdes_prbs_status_get(struct vtss_state_s                
                                              const vtss_port_no_t                  port_no,
                                              vtss_port_serdes_prbs_status_t *const status)
 {
-    u32 sd_indx, sd_type;
-    u32 s, e1, e2, e3, e4, err_cnt;
+    u32  sd_indx, sd_type;
+    u32  s, e1, e2, e3, e4, err_cnt;
+    BOOL restart = vtss_state->port.prbs_chk_restart[port_no];
 
     VTSS_RC(vtss_fa_port2sd(vtss_state, port_no, &sd_indx, &sd_type));
+
+    /* A checker enabled before the link partner sends PRBS counts errors and never gets
+     * BIST_OK. At the first status read after enable, restart the checker if not OK */
+    vtss_state->port.prbs_chk_restart[port_no] = FALSE;
 
     if (sd_type == FA_SERDES_TYPE_10G) {
         u32 sd_tgt = VTSS_TO_SD10G_LANE(sd_indx);
         u32 cfg;
+        if (restart) {
+            REG_RD(VTSS_SD10G_LANE_TARGET_LANE_E0(sd_tgt), &s);
+            if (VTSS_X_SD10G_LANE_TARGET_LANE_E0_BIST_RUN(s) != 0U &&
+                VTSS_X_SD10G_LANE_TARGET_LANE_E0_BIST_OK(s) == 0U) {
+                REG_WRM_CLR(VTSS_SD10G_LANE_TARGET_LANE_77(sd_tgt),
+                            VTSS_M_SD10G_LANE_TARGET_LANE_77_R_BIST_CHK);
+                REG_WRM_SET(VTSS_SD10G_LANE_TARGET_LANE_77(sd_tgt),
+                            VTSS_M_SD10G_LANE_TARGET_LANE_77_R_BIST_CHK);
+                VTSS_MSLEEP(1);
+            }
+        }
         REG_RD(VTSS_SD10G_LANE_TARGET_LANE_E0(sd_tgt), &s);
         REG_RD(VTSS_SD10G_LANE_TARGET_LANE_E1(sd_tgt), &e1);
         REG_RD(VTSS_SD10G_LANE_TARGET_LANE_E2(sd_tgt), &e2);
@@ -5730,6 +5747,17 @@ vtss_rc vtss_cil_port_serdes_prbs_status_get(struct vtss_state_s                
     } else if (sd_type == FA_SERDES_TYPE_25G) {
         u32 sd25g_tgt = VTSS_TO_SD25G_LANE(sd_indx);
         u32 cfg;
+        if (restart) {
+            REG_RD(VTSS_SD25G_TARGET_LANE_E0(sd25g_tgt), &s);
+            if (VTSS_X_SD25G_TARGET_LANE_E0_LN_BIST_RUN(s) != 0U &&
+                VTSS_X_SD25G_TARGET_LANE_E0_LN_BIST_OK(s) == 0U) {
+                REG_WRM_CLR(VTSS_SD25G_TARGET_LANE_34(sd25g_tgt),
+                            VTSS_M_SD25G_TARGET_LANE_34_LN_R_BIST_CHK);
+                REG_WRM_SET(VTSS_SD25G_TARGET_LANE_34(sd25g_tgt),
+                            VTSS_M_SD25G_TARGET_LANE_34_LN_R_BIST_CHK);
+                VTSS_MSLEEP(1);
+            }
+        }
         REG_RD(VTSS_SD25G_TARGET_LANE_E0(sd25g_tgt), &s);
         REG_RD(VTSS_SD25G_TARGET_LANE_E1(sd25g_tgt), &e1);
         REG_RD(VTSS_SD25G_TARGET_LANE_E2(sd25g_tgt), &e2);

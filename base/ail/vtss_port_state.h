@@ -459,6 +459,9 @@ typedef struct {
     u64                ctle_done;
     vtss_port_bulk_t   bulk_state;
     u64                bulk_port_mask;
+#if defined(VTSS_FEATURE_SERDES_PRBS_TEST)
+    BOOL prbs_chk_restart[VTSS_PORT_ARRAY_SIZE]; /* Restart PRBS checker at first status read */
+#endif
 #endif
     vtss_serdes_mode_t            serdes_mode[VTSS_PORT_ARRAY_SIZE];
     vtss_port_clause_37_control_t clause_37[VTSS_PORT_ARRAY_SIZE];
