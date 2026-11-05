@@ -1166,6 +1166,11 @@ vtss_rc vtss_cil_ts_status_change(struct vtss_state_s *vtss_state, vtss_port_no_
             REG_RD(VTSS_PORT_CONF_QSGMII_STAT(port / 8), &value);
             delay_var = VTSS_X_PORT_CONF_QSGMII_STAT_DELAY_VAR(value);
         }
+#elif defined(VTSS_ARCH_LAN932X)
+        /* PORT_CONF is two targets (ports 0-3 and 4-7), not a group index */
+        REG_RD(VTSS_PORT_CONF_QSGMII_STAT(port < 4U ? VTSS_TO_PORT_CONF_0 : VTSS_TO_PORT_CONF_1),
+               &value);
+        delay_var = VTSS_X_PORT_CONF_QSGMII_STAT_DELAY_VAR(value);
 #else
         REG_RD(VTSS_PORT_CONF_QSGMII_STAT(port / 4U), &value);
         delay_var = VTSS_X_PORT_CONF_QSGMII_STAT_DELAY_VAR(value);
