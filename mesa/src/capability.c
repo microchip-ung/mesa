@@ -386,6 +386,12 @@ uint32_t mesa_capability(mesa_inst_t inst, mesa_cap_t cap)
 #endif
         break;
 
+    case MESA_CAP_SERDES_PRBS_TEST:
+#if defined(VTSS_FEATURE_SERDES_PRBS_TEST)
+        c = 1;
+#endif
+        break;
+
     // Miscellaneous
     case MESA_CAP_MISC_GPIO_CNT:
 #if defined(VTSS_GPIOS)
