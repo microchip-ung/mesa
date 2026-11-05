@@ -18,7 +18,8 @@ end
 eg = 0
 ig = [1]
 
-CYCLE_FRAMES = 6000
+# LAN932X has a smaller buffer, so a shorter cycle keeps the closed gate backlog below the queue limit
+CYCLE_FRAMES = ($cap_family == chip_family_to_id("MESA_CHIP_FAMILY_LAN932X") ? 3000 : 6000)
 FRAME_SIZE = 500
 CYCLE_TIME = CYCLE_FRAMES * (FRAME_SIZE + 20) * 8    # One bit takes one nano sec to transmit at 1G
 SHAPER_RATE = 500_000
