@@ -1055,11 +1055,12 @@ vtss_rc jr2_sd10g65_prbs_conf_set(vtss_state_t                             *vtss
     JR2_WR(VTSS_SD10G65_DIG_SD10G65_DFT_DFT_TX_CFG(tgt),
            tx_cfg_base | VTSS_F_SD10G65_DIG_SD10G65_DFT_DFT_TX_CFG_DFT_TX_ENA(1));
 
-    /* BIST timing config (values from reference sequence) */
+    /* BIST timing config (values from reference sequence). The sync attempt thresholds are
+     * set to maximum, so the checker keeps trying to sync until the link partner sends PRBS */
     JR2_WR(VTSS_SD10G65_DIG_SD10G65_DFT_DFT_BIST_CFG3(tgt),
-           VTSS_F_SD10G65_DIG_SD10G65_DFT_DFT_BIST_CFG3_MAX_STABLE_ATTEMPTS_CFG(10));
+           VTSS_F_SD10G65_DIG_SD10G65_DFT_DFT_BIST_CFG3_MAX_STABLE_ATTEMPTS_CFG(0xffffffffU));
     JR2_WR(VTSS_SD10G65_DIG_SD10G65_DFT_DFT_BIST_CFG1(tgt),
-           VTSS_F_SD10G65_DIG_SD10G65_DFT_DFT_BIST_CFG1_MAX_UNSTABLE_CYC_CFG(20) |
+           VTSS_F_SD10G65_DIG_SD10G65_DFT_DFT_BIST_CFG1_MAX_UNSTABLE_CYC_CFG(0xffffU) |
                VTSS_F_SD10G65_DIG_SD10G65_DFT_DFT_BIST_CFG1_STABLE_THRES_CFG(10));
     JR2_WR(VTSS_SD10G65_DIG_SD10G65_DFT_DFT_BIST_CFG0(tgt),
            VTSS_F_SD10G65_DIG_SD10G65_DFT_DFT_BIST_CFG0_WAKEUP_DLY_CFG(10) |
@@ -1121,7 +1122,9 @@ vtss_rc jr2_sd10g65_prbs_status_get(vtss_state_t                         *vtss_s
             VTSS_F_SD10G65_DIG_SD10G65_DFT_DFT_RX_CFG_CNT_RST(0),
             VTSS_M_SD10G65_DIG_SD10G65_DFT_DFT_RX_CFG_CNT_RST);
 
-    active = VTSS_BOOL(VTSS_X_SD10G65_DIG_SD10G65_DFT_DFT_MAIN_STAT_ACTIVE(main_stat));
+    /* DFT_MAIN_STAT keeps its last state when DFT is disabled, so check DFT_RX_ENA too */
+    active = (VTSS_BOOL(VTSS_X_SD10G65_DIG_SD10G65_DFT_DFT_RX_CFG_DFT_RX_ENA(rx_cfg)) &&
+              VTSS_BOOL(VTSS_X_SD10G65_DIG_SD10G65_DFT_DFT_MAIN_STAT_ACTIVE(main_stat)));
     no_sync = VTSS_BOOL(VTSS_X_SD10G65_DIG_SD10G65_DFT_DFT_MAIN_STAT_NO_SYNC(main_stat));
     compl_n = VTSS_BOOL(VTSS_X_SD10G65_DIG_SD10G65_DFT_DFT_MAIN_STAT_INCOMPLETE(main_stat));
 
