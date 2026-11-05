@@ -1049,19 +1049,27 @@ $easyframes_sha = "14c98e827fda79e0fe825976a549783bbe596141"
 UBOOT_PROMPTS = ["m => ", "ocelot # ", "luton # ", "jr2 # ", "servalt # ", "=> "]
 
 class Mesa_Pc_b2b
-    attr_accessor :dut, :pc, :links, :ts_rs422, :ts_external_clock_looped, :port_admin, :port_map, :labels
+    attr_accessor :dut, :pc, :links, :ts_rs422, :ts_external_clock_looped, :port_admin, :port_map, :labels, :pc_links
 
-    def initialize conf, mesa_args, port_cnt, topo_name, labels
+    # pc_links: false when the DUT ports are not cabled to the PC (a loop-only setup). The PC
+    # is still used (power control, DUT reboot), but the DUT-to-PC port links are not used, and
+    # 'dut.ports' and 'pc.ports' may be missing in the topology file.
+    def initialize conf, mesa_args, port_cnt, topo_name, labels, pc_links = true
+        @pc_links = pc_links
         #Default topology
+        pc_conf = conf["pc"]
+        pc_conf ||= {} unless pc_links
         dut_url = conf["dut"]["terminal"]
         dut_args = conf["dut"]["mesa_demo_args"]
         dut_ports = conf["dut"]["ports"]
+        dut_ports ||= [] unless pc_links
         dut_looped_ports = conf["dut"]["looped_ports"]
         dut_looped_ports_10g = conf["dut"]["looped_ports_10g"]
         port_admin = conf["dut"]["port_admin"]
         pcb = conf["dut"]["pcb"]
         cap = conf["dut"]["cap"]
-        pc_ports = conf["pc"]["ports"]
+        pc_ports = pc_conf["ports"]
+        pc_ports ||= [] unless pc_links
 
         #Check for any multi topology overwriting
         if (conf["Multi_topo"] != nil)
@@ -1106,8 +1114,8 @@ class Mesa_Pc_b2b
         @links = dut_ports.zip(pc_ports).map{|e| {:dut => e[0], :pc => e[1]}}
         @ts_external_clock_looped = (conf["ts_external_clock_looped"] == true) ? true : false
         @ts_rs422 = (conf["ts_rs422"] == true) ? true : false
-        if conf["pc"].key?("et_idx")
-            @pc.bash_function "export IDX=#{conf["pc"]["et_idx"]}"
+        if pc_conf.key?("et_idx")
+            @pc.bash_function "export IDX=#{pc_conf["et_idx"]}"
         end
 
         #Check for any multi topology commands
@@ -1144,7 +1152,7 @@ class Mesa_Pc_b2b
             @dut.bg "rte", "mera-demo -f #{dut_args}"
         end
 
-        if !$options[:no_init]
+        if !$options[:no_init] && pc_links
             @pc.run "poll_interface_state.rb -t 60 #{pc_ports.join " "}"
 
             t_i "Wait until DUT ports are operational"
@@ -1158,6 +1166,26 @@ class Mesa_Pc_b2b
                         t_f "DUT port #{port} not operational"
                         break;
                     end
+                end
+            end
+        end
+
+        if !$options[:no_init] && !pc_links
+            # No DUT ports to wait for (see above), so wait until the mesa-demo application
+            # answers instead. It is started in the background and needs a moment.
+            t_i "Wait until the DUT application is ready"
+            ts = Time.now.to_i
+            loop do
+                ready = begin
+                    @dut.try_ignore("mesa_capability", "MESA_CAP_PORT_CNT")
+                rescue
+                    nil
+                end
+                break if ready.is_a?(Integer) && ready > 0
+                sleep 1
+                if ((Time.now.to_i - ts) > 60)
+                    t_f "DUT application not ready"
+                    break
                 end
             end
         end
@@ -1320,7 +1348,7 @@ def show_mesa_setup(ts)
         pmap = ts.port_map
 
         max = 0
-        cnt = ts.dut.p.length
+        cnt = ts.pc_links ? ts.dut.p.length : 0 # No DUT-to-PC port links to show in a loop-only setup
         cnt.times do |idx|
             len = ts.pc.p[idx].length
             if (len > max)
@@ -1423,6 +1451,10 @@ def get_test_setup_inner(setup, conf, mesa_args, topo_name, labels)
         return ts
     when "mesa_pc_b2b_2x"
         ts = Mesa_Pc_b2b.new(conf, mesa_args, 2, topo_name, labels)
+        show_mesa_setup(ts)
+        return ts
+    when "mesa_loop_only"
+        ts = Mesa_Pc_b2b.new(conf, mesa_args, 0, topo_name, labels, false)
         show_mesa_setup(ts)
         return ts
     else
