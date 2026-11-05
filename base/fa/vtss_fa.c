@@ -1193,6 +1193,26 @@ static vtss_rc vtss_fa_verify_target(vtss_state_t *vtss_state)
 #endif
 }
 
+#if defined(VTSS_ARCH_LAN932X)
+/* The internal T1 PHYs are held in reset after power up. Release them here, so
+ * they are ready when the PHY drivers probe them, also when running on the
+ * internal CPU where there is no MEBA to do it. */
+#define FA_INT_PHY_CNT 6U
+
+static vtss_rc fa_int_phy_reset_release(vtss_state_t *vtss_state)
+{
+    u32 i;
+
+    for (i = 0U; i < FA_INT_PHY_CNT; i++) {
+        REG_WRM_CLR(VTSS_HSIO_WRAP_PHY_RESET_CFG(i), VTSS_M_HSIO_WRAP_PHY_RESET_CFG_PHY_SOFT_RESET);
+    }
+
+    /* Give the PHYs time to come out of reset before they are probed */
+    VTSS_MSLEEP(100);
+    return VTSS_RC_OK;
+}
+#endif
+
 vtss_rc vtss_cil_init_conf_set(struct vtss_state_s *vtss_state)
 {
     u32 i;
@@ -1293,6 +1313,10 @@ vtss_rc vtss_cil_init_conf_set(struct vtss_state_s *vtss_state)
 
     /* Compare API target with chip part number */
     VTSS_RC(vtss_fa_verify_target(vtss_state));
+
+#if defined(VTSS_ARCH_LAN932X)
+    VTSS_RC(fa_int_phy_reset_release(vtss_state));
+#endif
 
     /* Initialize function groups */
     VTSS_RC(vtss_fa_init_groups(vtss_state, VTSS_INIT_CMD_INIT));
