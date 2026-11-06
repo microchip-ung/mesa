@@ -1614,6 +1614,36 @@ static void cli_cmd_phy_dump(cli_req_t *req)
     }
 }
 
+static void cli_cmd_phy_sqi(cli_req_t *req)
+{
+    mesa_rc        rc;
+    uint32_t       sqi;
+    mesa_port_no_t iport, uport;
+    mesa_bool_t    first = TRUE;
+    uint32_t       port_cnt = mesa_port_cnt(NULL);
+
+    for (iport = 0; iport < port_cnt; iport++) {
+        uport = iport2uport(iport);
+        if (req->port_list[uport] == 0 || meba_global_inst->phy_devices[iport] == NULL) {
+            continue;
+        }
+
+        rc = meba_phy_sqi_read(meba_global_inst, iport, &sqi);
+        if (rc != MESA_RC_OK) {
+            cli_printf("Port %u: %s\n", uport,
+                       rc == MESA_RC_NOT_IMPLEMENTED ? "SQI not supported"
+                                                     : "SQI read failed (link down?)");
+            continue;
+        }
+
+        if (first) {
+            cli_table_header("Port SQI");
+            first = FALSE;
+        }
+        cli_printf("Port %u: %u\n", uport, sqi);
+    }
+}
+
 static void cli_cmd_phy_temp(cli_req_t *req)
 {
     uint32_t       port_cnt = mesa_port_cnt(NULL);
@@ -1848,6 +1878,8 @@ static cli_cmd_t cli_cmd_table[] = {
     {"Debug phy id", "Shows all probed phys", cli_cmd_phy_id},
     {"Debug phy dump [<port_list>]", "Dumps debug info for phy", cli_cmd_phy_dump},
     {"Debug phy temp [<port_list>]", "Shows the chip temperature of the phy", cli_cmd_phy_temp},
+    {"Debug phy sqi [<port_list>]", "Shows the signal quality index (SQI) of the phy",
+     cli_cmd_phy_sqi},
     {"Debug phy trace [<port_list>] [short|medium|long|custom]",
      "Set SerDes trace-length tuning profile", cli_cmd_phy_trace},
     {"Debug Port 10G oper-mode [<port_list>] [lan|1g|repeater]",
