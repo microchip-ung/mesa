@@ -6243,7 +6243,7 @@ static vtss_rc fa_qos_init(vtss_state_t *vtss_state)
          * MAP_CFG_CFG. Initialize every QGRP to the CPU port's base VPORT so that
          * frames arriving from any HQOS flow are forwarded correctly regardless of
          * which QGRP they carry. */
-        for (u32 qgrp = 0; qgrp < VTSS_HQOS_QGRP_CNT; ++qgrp) {
+        for (u32 qgrp = 0; qgrp < FA_QGRP_CNT; ++qgrp) {
             REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(qgrp));
             REG_WR(VTSS_XQS_QMAP_VPORT_TBL(0, port), port * 8U);
         }
@@ -6251,6 +6251,16 @@ static vtss_rc fa_qos_init(vtss_state_t *vtss_state)
         REG_WR(VTSS_XQS_QMAP_VPORT_TBL(0, port), port * 8U);
 #endif
     }
+
+#if defined(VTSS_ARCH_LAN932X) && defined(VTSS_FEATURE_HQOS)
+    // Map all QGRPs of the front ports to their normal mode VPORT
+    for (port = 0U; port < RT_CHIP_PORTS; port++) {
+        for (u32 qgrp = 0; qgrp < FA_QGRP_CNT; ++qgrp) {
+            REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(qgrp));
+            REG_WR(VTSS_XQS_QMAP_VPORT_TBL(0, port), port * 8U);
+        }
+    }
+#endif
 
 #if defined(VTSS_FEATURE_QOS_OT)
     if (vtss_state->vtss_features[FEATURE_QOS_OT]) {

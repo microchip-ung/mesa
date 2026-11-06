@@ -388,9 +388,10 @@ vtss_rc vtss_cmn_qos_map_del(struct vtss_state_s *vtss_state,
 #define VTSS_HSCH_SE_PORT_CFG_BITS 4U
 #define VTSS_HSCH_SE_MASK          0x0FF
 #elif defined(VTSS_ARCH_LAN932X)
-#define VTSS_HSCH_LARGE_CFG_RATIO  3U
-#define VTSS_HSCH_SE_PORT_CFG_BITS 10U
-#define VTSS_HSCH_SE_MASK          0x007
+// HSCH_LARGE_ENA has one bit per 4 L0 SEs, so a port (32 L0 SEs) uses 8 bits
+#define VTSS_HSCH_LARGE_CFG_RATIO  8U
+#define VTSS_HSCH_SE_PORT_CFG_BITS 4U
+#define VTSS_HSCH_SE_MASK          0x0FF
 #endif
 
 // Number of queue shapers in layer 3 is two times the number of L0 elements

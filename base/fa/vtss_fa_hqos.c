@@ -420,7 +420,7 @@ static vtss_rc free_l0_se(vtss_state_t *vtss_state, u32 chip_port, u32 se)
 
     // Configure L0 SE to point to invalid chip port
     REG_WR(VTSS_HSCH_HSCH_L0_CFG(se), VTSS_F_HSCH_HSCH_L0_CFG_NEXT_LAYER(1) |
-                                          VTSS_F_HSCH_HSCH_L0_CFG_NEXT_IDX(70) |
+                                          VTSS_F_HSCH_HSCH_L0_CFG_NEXT_IDX(ALL_PORT_CNT) |
                                           VTSS_F_HSCH_HSCH_L0_CFG_NEXT_INP(0));
 
     return VTSS_RC_OK;
@@ -1818,6 +1818,12 @@ static vtss_rc fa_debug_hqos(vtss_state_t                  *vtss_state,
             pr("L0 SE connected:\n");
 
             for (l0 = 0; l0 < HQOS_CHIP_L0_SE_CNT; ++l0) {
+#if defined(VTSS_ARCH_LAN932X)
+                // Skip GHOSTED L0 SE positions (4n+3) - they don't physically exist in hardware
+                if ((l0 % SE_PERIOD) == SE_INVALID_OFFSET) {
+                    continue;
+                }
+#endif
                 (void)debug_print_l0_se(vtss_state, ss, cport, l0);
             }
         }
