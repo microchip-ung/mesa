@@ -30,13 +30,6 @@ if (${MEPA_lan8x8x_static_mem})
 endif()
 
 ##
-## Enable internal PHY driver instances. The driver is shared by all the MEPA
-## libraries, so the internal PHYs must always be supported. Their PHY IDs only
-## exist in the LAN932X internal PHYs, so this does not affect other platforms.
-##
-list(APPEND MEPA_lan8x8x_custom_defs -DMEPA_HAS_LAN8X8X_INTPHY)
-
-##
 ## Driver combinations
 ##
 MEPA_DRV(LIB_NAME mepa_drv_lan8x8x
@@ -46,10 +39,33 @@ MEPA_DRV(LIB_NAME mepa_drv_lan8x8x
          INCL_PRI ${inc_lan8x8x})
 
 ##
-## driver modules are mutually exclusive
+## Internal & External PHY Driver combinations
 ##
-option(MEPA_lan8x8x "Add LAN8X8X support in libmeba" OFF)
+MEPA_DRV(LIB_NAME mepa_drv_lan8x8x_all
+         DEFS     ${MEPA_lan8x8x_custom_defs} -DMEPA_HAS_LAN8X8X_INTPHY
+         SRCS     ${src_lan8x8x}
+         INCL_PUB ${inc_mepa}
+         INCL_PRI ${inc_lan8x8x})
+
+##
+## Internal & External PHY driver module
+##
+option(MEPA_lan8x8x_all "Add LAN8X8X Internal & External PHY support in libmepa" OFF)
+if (${MEPA_lan8x8x_all})
+    set(mepa_drvs ${mepa_drvs} mepa_drv_lan8x8x_all CACHE INTERNAL "")
+    set(mepa_defs ${mepa_defs} ${MEPA_lan8x8x_defs} CACHE INTERNAL "")
+endif()
+
+##
+## External PHY driver modules
+##
+option(MEPA_lan8x8x "Add LAN8X8X External PHY support in libmepa" OFF)
 if (${MEPA_lan8x8x})
     set(mepa_drvs ${mepa_drvs} mepa_drv_lan8x8x CACHE INTERNAL "")
     set(mepa_defs ${mepa_defs} ${MEPA_lan8x8x_defs} CACHE INTERNAL "")
+endif()
+
+## driver modules are mutually exclusive
+if (${MEPA_lan8x8x} AND ${MEPA_lan8x8x_all})
+    message(FATAL_ERROR "MEPA_lan8x8x and MEPA_lan8x8x_all are mutually exclusive")
 endif()
