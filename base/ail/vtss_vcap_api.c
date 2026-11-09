@@ -2129,8 +2129,9 @@ vtss_rc vtss_vcap_inst_create(struct vtss_state_s *vtss_state)
         obj = &es2->obj;
         obj->type = VTSS_VCAP_TYPE_ES2;
         obj->name = "ES2";
-        if (obj->max_rule_count == 0)
+        if (obj->max_rule_count == 0U) {
             obj->max_rule_count = obj->max_count;
+        }
         for (i = 0; i < obj->max_rule_count; i++) {
             entry = &es2->table[i];
             entry->next = obj->free_list;
@@ -2600,7 +2601,7 @@ void vtss_vcap_debug_print_acl(struct vtss_state_s           *vtss_state,
 #endif /* VTSS_FEATURE_IS2_B */
 
 #if defined(VTSS_FEATURE_ES2)
-    if (a == 0 || a == 5) {
+    if (a == 0U || a == 5U) {
         vtss_vcap_debug_print(ss, info, &vtss_state->vcap.es2.obj, sizeof(vtss_is2_data_t),
                               sizeof(vtss_is2_info_t));
     }

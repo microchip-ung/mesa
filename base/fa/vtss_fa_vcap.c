@@ -4048,11 +4048,13 @@ static vtss_rc fa_es2_entry_add(vtss_state_t     *vtss_state,
     vtss_hace_frame_ipv6_t  *ipv6 = &key->ipv6;
     vtss_vcap_u8_t          *proto = NULL;
     vtss_vcap_udp_tcp_t     *sport, *dport;
-    u32                      addr, i, l4_rng;
+    u32                      addr, offs, i, n = 1U, l4_rng = 0U;
     u32                      type = ES2_X6_TYPE_MAC_ETYPE;
     u32                      mask = fa_u32_mask(ES2_KL_X6_TYPE);
+    u16                      vid_mask = (key->vlan.vid.mask & 0xfffU);
     vtss_vcap_bit_t          oam;
-    BOOL                     tcp, found = 0, smac_dmac = 0;
+    BOOL                     tcp, found = FALSE, smac_dmac = FALSE;
+    vtss_rc                  rc = VTSS_RC_OK;
 
     addr = fa_vcap_entry_addr(vtss_state, VTSS_VCAP_TYPE_ES2, idx);
     VTSS_I("row: %u, col: %u, addr: %u, type: %u", idx->row, idx->col, addr, key->type);
@@ -4063,25 +4065,25 @@ static vtss_rc fa_es2_entry_add(vtss_state_t     *vtss_state,
     data->vcap_type = VTSS_VCAP_TYPE_ES2;
     switch (key->type) {
     case VTSS_ACE_TYPE_ANY:
-        for (i = 0; i < 6; i++) {
-            if (key->dmac.mask[i] != 0 || key->smac.mask[i] != 0) {
-                found = 1;
+        for (i = 0U; i < 6U; i++) {
+            if (key->dmac.mask[i] != 0U || key->smac.mask[i] != 0U) {
+                found = TRUE;
                 break;
             }
         }
         if (found) {
             /* Match ETYPE/LLC/SNAP frames with DMAC/SMAC filtering */
-            smac_dmac = 1;
+            smac_dmac = TRUE;
         } else {
             /* Match all frames */
-            mask = 0;
+            mask = 0U;
         }
         break;
     case VTSS_ACE_TYPE_ETYPE:
-        smac_dmac = 1;
+        smac_dmac = TRUE;
         FA_BIT_SET(ES2, MAC_ETYPE_ETYPE_LEN, VTSS_VCAP_BIT_1);
-        oam = (etype->etype.mask[0] == 0xff && etype->etype.mask[1] == 0xff
-                   ? (etype->etype.value[0] == 0x89 && etype->etype.value[1] == 0x02
+        oam = (etype->etype.mask[0] == 0xffU && etype->etype.mask[1] == 0xffU
+                   ? (etype->etype.value[0] == 0x89U && etype->etype.value[1] == 0x02U
                           ? VTSS_VCAP_BIT_1
                           : VTSS_VCAP_BIT_0)
                    : VTSS_VCAP_BIT_ANY);
@@ -4092,18 +4094,18 @@ static vtss_rc fa_es2_entry_add(vtss_state_t     *vtss_state,
         fa_vcap_key_u16_set(data, ES2_KO_MAC_ETYPE_L2_PAYLOAD_ETYPE_0 + 48, &etype->data);
         break;
     case VTSS_ACE_TYPE_LLC:
-        smac_dmac = 1;
+        smac_dmac = TRUE;
         FA_BIT_SET(ES2, MAC_ETYPE_ETYPE_LEN, VTSS_VCAP_BIT_0);
         fa_vcap_key_u32_set(data, ES2_KO_MAC_ETYPE_L2_PAYLOAD_ETYPE_0 + 32, &llc->llc);
         fa_vcap_key_u32_set(data, ES2_KO_MAC_ETYPE_L2_PAYLOAD_ETYPE_0, &llc->llc_ext);
         break;
     case VTSS_ACE_TYPE_SNAP:
-        smac_dmac = 1;
+        smac_dmac = TRUE;
         FA_BIT_SET(ES2, MAC_ETYPE_ETYPE_LEN, VTSS_VCAP_BIT_0);
-        for (i = 0; i < 3; i++) {
+        offs = ES2_KO_MAC_ETYPE_L2_PAYLOAD_ETYPE_0;
+        for (i = 0U; i < 3U; i++) {
             /* SNAP header */
-            fa_vcap_key_set(data, ES2_KO_MAC_ETYPE_L2_PAYLOAD_ETYPE_0 + 40 + i * 8, 8,
-                            i == 0 ? 0x03 : 0xaa, 0xff);
+            fa_vcap_key_set(data, offs + 40U + i * 8U, 8U, i == 0U ? 0x03U : 0xaaU, 0xffU);
         }
         fa_vcap_key_u40_set(data, ES2_KO_MAC_ETYPE_L2_PAYLOAD_ETYPE_0, &snap->snap);
         break;
@@ -4142,48 +4144,56 @@ static vtss_rc fa_es2_entry_add(vtss_state_t     *vtss_state,
             fa_vcap_key_bytes_set(data, ES2_KO_X6_L3_IP4_SIP, &ipv6->sip.value[12],
                                   &ipv6->sip.mask[12], 4);
         }
-        fa_ace_key_bit_set(data, ES2_KO_X6_L3_TTL_GT0, ipv4 ? ipv4->ttl : ipv6->ttl);
-        FA_BIT_SET(ES2, X6_IP4, ipv4 ? VTSS_VCAP_BIT_1 : VTSS_VCAP_BIT_0);
-        fa_vcap_key_u8_set(data, ES2_KO_X6_L3_TOS, ipv4 ? &ipv4->ds : &ipv6->ds);
+        fa_ace_key_bit_set(data, ES2_KO_X6_L3_TTL_GT0, ipv4 != NULL ? ipv4->ttl : ipv6->ttl);
+        FA_BIT_SET(ES2, X6_IP4, ipv4 != NULL ? VTSS_VCAP_BIT_1 : VTSS_VCAP_BIT_0);
+        fa_vcap_key_u8_set(data, ES2_KO_X6_L3_TOS, ipv4 != NULL ? &ipv4->ds : &ipv6->ds);
 
         if (vtss_vcap_udp_tcp_rule(proto)) {
             /* UDP/TCP protocol match */
             type = ES2_X6_TYPE_IP4_TCP_UDP;
-            tcp = (proto->value == 6 ? 1 : 0);
+            tcp = (proto->value == 6U);
             FA_BIT_SET(ES2, IP4_TCP_UDP_TCP, tcp ? VTSS_VCAP_BIT_1 : VTSS_VCAP_BIT_0);
             FA_KEY_SET(ES2, IP4_TCP_UDP_L4_DPORT, dport->low, dport->high);
             FA_KEY_SET(ES2, IP4_TCP_UDP_L4_SPORT, sport->low, sport->high);
-            l4_rng = ((is2->srange == VTSS_VCAP_RANGE_CHK_NONE ? 0 : (1 << is2->srange)) |
-                      (is2->drange == VTSS_VCAP_RANGE_CHK_NONE ? 0 : (1 << is2->drange)));
+            if (is2->srange != VTSS_VCAP_RANGE_CHK_NONE) {
+                l4_rng |= (n << is2->srange);
+            }
+            if (is2->drange != VTSS_VCAP_RANGE_CHK_NONE) {
+                l4_rng |= (n << is2->drange);
+            }
             FA_KEY_SET(ES2, IP4_TCP_UDP_L4_RNG, l4_rng, l4_rng);
             if (tcp) {
                 fa_ace_key_bit_set(data, ES2_KO_IP4_TCP_UDP_L4_FIN,
-                                   ipv4 ? ipv4->tcp_fin : ipv6->tcp_fin);
+                                   ipv4 != NULL ? ipv4->tcp_fin : ipv6->tcp_fin);
                 fa_ace_key_bit_set(data, ES2_KO_IP4_TCP_UDP_L4_SYN,
-                                   ipv4 ? ipv4->tcp_syn : ipv6->tcp_syn);
+                                   ipv4 != NULL ? ipv4->tcp_syn : ipv6->tcp_syn);
                 fa_ace_key_bit_set(data, ES2_KO_IP4_TCP_UDP_L4_RST,
-                                   ipv4 ? ipv4->tcp_rst : ipv6->tcp_rst);
+                                   ipv4 != NULL ? ipv4->tcp_rst : ipv6->tcp_rst);
                 fa_ace_key_bit_set(data, ES2_KO_IP4_TCP_UDP_L4_PSH,
-                                   ipv4 ? ipv4->tcp_psh : ipv6->tcp_psh);
+                                   ipv4 != NULL ? ipv4->tcp_psh : ipv6->tcp_psh);
                 fa_ace_key_bit_set(data, ES2_KO_IP4_TCP_UDP_L4_ACK,
-                                   ipv4 ? ipv4->tcp_ack : ipv6->tcp_ack);
+                                   ipv4 != NULL ? ipv4->tcp_ack : ipv6->tcp_ack);
                 fa_ace_key_bit_set(data, ES2_KO_IP4_TCP_UDP_L4_URG,
-                                   ipv4 ? ipv4->tcp_urg : ipv6->tcp_urg);
+                                   ipv4 != NULL ? ipv4->tcp_urg : ipv6->tcp_urg);
             }
-        } else if (proto->mask == 0) {
+        } else if (proto->mask == 0U) {
             /* Any IP protocol match */
             type = ES2_X6_TYPE_IP4_TCP_UDP;
-            mask = 0x6; /* Match type 2/3: 01X */
+            mask = 0x6U; /* Match type 2/3: 01X */
         } else {
             /* Non-UDP/TCP protocol match */
             type = ES2_X6_TYPE_IP4_OTHER;
             fa_vcap_key_u8_set(data, ES2_KO_IP4_OTHER_L3_IP_PROTO, proto);
-            fa_vcap_key_u48_set(data, ES2_KO_IP4_OTHER_L3_PAYLOAD_0 + 48,
-                                ipv4 ? &ipv4->data : &ipv6->data);
+            offs = ES2_KO_IP4_OTHER_L3_PAYLOAD_0;
+            fa_vcap_key_u48_set(data, offs + 48U, ipv4 != NULL ? &ipv4->data : &ipv6->data);
         }
         break;
-    default: VTSS_E("unknown type: %u", key->type); return VTSS_RC_ERROR;
+    default:
+        VTSS_E("unknown type: %u", key->type);
+        rc = VTSS_RC_ERROR;
+        break;
     }
+    VTSS_RC(rc);
 
     /* Common fields */
     FA_KEY_SET(ES2, X6_TYPE, type, mask);
@@ -4198,7 +4208,7 @@ static vtss_rc fa_es2_entry_add(vtss_state_t     *vtss_state,
     /* Unused: ES2_KO_X6_EGR_PORT_MASK_SEL */
     FA_KEY_SET(ES2, X6_EGR_PORT_MASK, 0, ~entry->mask[0]);
     fa_ace_key_bit_set(data, ES2_KO_X6_VLAN_TAGGED, key->vlan.tagged);
-    FA_KEY_SET(ES2, X6_XVID, key->vlan.vid.value, key->vlan.vid.mask & 0xfff);
+    FA_KEY_SET(ES2, X6_XVID, key->vlan.vid.value, vid_mask);
     fa_vcap_key_u3_set(data, ES2_KO_X6_PCP, &key->vlan.usr_prio);
     fa_ace_key_bit_set(data, ES2_KO_X6_DEI, key->vlan.cfi);
     /* Unused: ES2_KO_X6_COSID */
@@ -4383,6 +4393,7 @@ static vtss_rc fa_debug_es2(vtss_state_t *vtss_state, fa_vcap_data_t *data)
     vtss_rc     rc = VTSS_RC_OK;
     lmu_ss_t   *ss = data->ss;
     u32         cnt_id, cnt, type;
+    i32         i;
     const char *str;
 
     if (data->vcap_type != VTSS_VCAP_TYPE_ES2) {
@@ -4405,17 +4416,19 @@ static vtss_rc fa_debug_es2(vtss_state_t *vtss_state, fa_vcap_data_t *data)
     case FA_VCAP_TG_HALF:
         FA_DEBUG_HBITS(ES2, "type", TYPE);
         type = FA_HENTRY_GET(ES2, TYPE);
-        str = (type == ES2_X6_TYPE_MAC_ETYPE     ? "etype"
-               : type == ES2_X6_TYPE_ARP         ? "arp"
-               : type == ES2_X6_TYPE_IP4_TCP_UDP ? "ip4_tcp_udp"
-               : type == ES2_X6_TYPE_IP4_OTHER   ? "ip4_other"
-                                                 : NULL);
+        i = (i32)type;
+        str = (i == ES2_X6_TYPE_MAC_ETYPE     ? "etype"
+               : i == ES2_X6_TYPE_ARP         ? "arp"
+               : i == ES2_X6_TYPE_IP4_TCP_UDP ? "ip4_tcp_udp"
+               : i == ES2_X6_TYPE_IP4_OTHER   ? "ip4_other"
+                                              : NULL);
         if (str == NULL) {
             break;
         }
-        pr("(%s) ", fa_mask_bs_get(data, ES2_KO_X6_TYPE, ES2_KL_X6_TYPE) == 0 ? "any" : str);
+        type = fa_mask_bs_get(data, ES2_KO_X6_TYPE, ES2_KL_X6_TYPE);
+        pr("(%s) ", type == 0U ? "any" : str);
         FA_DBG_VCAP(fa_es2_dbg_key_half);
-        if (type == ES2_X6_TYPE_ARP) {
+        if (i == ES2_X6_TYPE_ARP) {
             FA_DBG_VCAP(fa_es2_dbg_key_arp);
             break;
         }
@@ -4423,12 +4436,12 @@ static vtss_rc fa_debug_es2(vtss_state_t *vtss_state, fa_vcap_data_t *data)
         FA_DEBUG_HBITS(ES2, "es0_isdx_key_ena", ES0_ISDX_KEY_ENA);
         FA_DEBUG_HBITS(ES2, "mirror_probe", MIRROR_PROBE);
         pr("\n");
-        if (type == ES2_X6_TYPE_MAC_ETYPE) {
+        if (i == ES2_X6_TYPE_MAC_ETYPE) {
             FA_DBG_VCAP(fa_es2_dbg_key_etype);
             break;
         }
         FA_DBG_VCAP(fa_es2_dbg_key_ip4);
-        if (type == ES2_X6_TYPE_IP4_OTHER) {
+        if (i == ES2_X6_TYPE_IP4_OTHER) {
             FA_DBG_VCAP(fa_es2_dbg_key_ip4_other);
         } else {
             FA_DBG_VCAP(fa_es2_dbg_key_ip4_tcp_udp);
@@ -4532,7 +4545,7 @@ static vtss_rc fa_debug_acl(vtss_state_t                  *vtss_state,
         VTSS_RC(fa_debug_vcap(vtss_state, VTSS_VCAP_TYPE_IS2_B, ss, info, fa_debug_is2));
     }
 #if defined(VTSS_FEATURE_ES2)
-    if (a == 0 || a == 5) {
+    if (a == 0U || a == 5U) {
         VTSS_RC(fa_debug_vcap(vtss_state, VTSS_VCAP_TYPE_ES2, ss, info, fa_debug_es2));
     }
 #endif

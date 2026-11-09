@@ -57,9 +57,7 @@
 #define VTSS_FEATURE_LPM        /* VCAP LPM */
 #define VTSS_FEATURE_IS2        /* VCAP IS2 */
 #define VTSS_FEATURE_IS2_B      /* VCAP IS2_B */
-#if !VTSS_OPT_LIGHT
-#define VTSS_FEATURE_ES2 /* VCAP ES2 */
-#endif
+#define VTSS_FEATURE_ES2        /* VCAP ES2 */
 #if defined(VTSS_ARCH_SPARX5)
 #define VTSS_VCAP_SUPER_BLK_CNT 10U /* Number of VCAP_SUPER blocks */
 #else
@@ -1273,7 +1271,11 @@ typedef struct {
 #endif
 
 #if defined(VTSS_FEATURE_ES2)
+#if VTSS_OPT_LIGHT
+#define VTSS_ES2_CNT 64U /* E-VACL/E-PACL rules */
+#else
 #define VTSS_ES2_CNT VTSS_FA_ES2_CNT
+#endif
 
 /* ES2 information */
 typedef struct {
