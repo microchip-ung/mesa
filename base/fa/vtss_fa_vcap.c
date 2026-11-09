@@ -4008,6 +4008,28 @@ static vtss_rc fa_es2_cnt_set(vtss_state_t *vtss_state, u32 cnt_id, u32 counter)
     return VTSS_RC_OK;
 }
 
+/* Setup ES2 copy to mirror port */
+static void fa_es2_mirror_set(vtss_state_t *vtss_state, fa_vcap_data_t *data)
+{
+    vtss_port_no_t port_no = vtss_state->l2.mirror_conf.port_no;
+    u32            fwd_mode = 0U, chip_port = 0U, qu_num = 0U;
+
+    if (port_no != VTSS_PORT_NO_NONE && vtss_state->l2.tx_forward_aggr[port_no]) {
+        /* Copy to mirror port queue (priority 0, CPU_0 as source) */
+        fwd_mode = 3U;
+        chip_port = VTSS_CHIP_PORT(port_no);
+#if defined(VTSS_ARCH_SPARX5)
+        qu_num = (chip_port * 64U + RT_CHIP_PORT_CPU_0 - 64U + 35840U);
+#else
+        qu_num = (chip_port * 256U + RT_CHIP_PORT_CPU_0);
+#endif
+    }
+    FA_ACT_SET(ES2, BASE_TYPE_FWD_MODE, fwd_mode);
+    FA_ACT_SET(ES2, BASE_TYPE_COPY_PORT_NUM, chip_port);
+    FA_ACT_SET(ES2, BASE_TYPE_COPY_QUEUE_NUM, qu_num);
+    FA_ACT_SET(ES2, BASE_TYPE_MIRROR_PROBE_ID, fwd_mode == 0U ? 0U : FA_MIRROR_PROBE_TX + 1U);
+}
+
 static vtss_rc fa_es2_entry_add(vtss_state_t     *vtss_state,
                                 vtss_vcap_idx_t  *idx,
                                 vtss_vcap_data_t *vcap_data,
@@ -4192,12 +4214,45 @@ static vtss_rc fa_es2_entry_add(vtss_state_t     *vtss_state,
 
     /* Setup action */
     data->type = FA_VCAP_TG_X3;
-    FA_ACT_SET(ES2, BASE_TYPE_FWD_MODE,
-               ace->action.port_action == VTSS_ACL_PORT_ACTION_NONE ? 0 : 1);
+    if (ace->action.port_action != VTSS_ACL_PORT_ACTION_NONE) {
+        FA_ACT_SET(ES2, BASE_TYPE_FWD_MODE, 1U); /* Discard */
+    } else if (is2->action.mirror) {
+        fa_es2_mirror_set(vtss_state, data);
+    } else {
+        // Empty on purpose
+    }
     FA_ACT_SET(ES2, BASE_TYPE_CNT_ID, is2->cnt_id);
     VTSS_RC(fa_es2_cnt_set(vtss_state, is2->cnt_id, counter));
 
     return fa_vcap_entry_cmd(vtss_state, data, addr, data->tg, FA_VCAP_CMD_WRITE, FA_VCAP_SEL_ALL);
+}
+
+/* Update ES2 mirror rules after mirror port change */
+vtss_rc vtss_fa_es2_mirror_update(vtss_state_t *vtss_state)
+{
+    vtss_vcap_obj_t   *obj = &vtss_state->vcap.es2.obj;
+    vtss_vcap_entry_t *cur;
+    vtss_vcap_idx_t    idx;
+    fa_vcap_data_t     fa_data, *data = &fa_data;
+    u32                addr;
+
+    for (cur = obj->used_list; cur != NULL; cur = cur->next) {
+        if (cur->data.u.is2.action.mirror) {
+            VTSS_RC(vtss_vcap_lookup(vtss_state, obj, cur->user, cur->id, NULL, &idx));
+            VTSS_MEMSET(data, 0, sizeof(*data));
+            data->vcap_type = VTSS_VCAP_TYPE_ES2;
+            data->tg = FA_VCAP_TG_X6;
+            data->type = FA_VCAP_TG_X3;
+            addr = fa_vcap_entry_addr(vtss_state, data->vcap_type, &idx);
+            VTSS_I("row: %u, col: %u, addr: %u", idx.row, idx.col, addr);
+            VTSS_RC(fa_vcap_entry_cmd(vtss_state, data, addr, data->tg, FA_VCAP_CMD_READ,
+                                      FA_VCAP_SEL_ACTION));
+            fa_es2_mirror_set(vtss_state, data);
+            VTSS_RC(fa_vcap_entry_cmd(vtss_state, data, addr, data->tg, FA_VCAP_CMD_WRITE,
+                                      FA_VCAP_SEL_ACTION));
+        }
+    }
+    return VTSS_RC_OK;
 }
 
 static vtss_rc fa_es2_entry_del(vtss_state_t *vtss_state, vtss_vcap_idx_t *idx)
@@ -4816,6 +4871,11 @@ vtss_rc vtss_cil_vcap_hace_add(struct vtss_state_s     *vtss_state,
     e->type = type;
     e->ace = *hace;
     data.key_size = key_size;
+#if defined(VTSS_FEATURE_ES2)
+    if (obj->type == VTSS_VCAP_TYPE_ES2 && hace->action.mirror) {
+        is2->action.mirror = TRUE;
+    }
+#endif
     if (hace->action.port_action == VTSS_ACL_PORT_ACTION_REDIR ||
         hace->action.port_action == VTSS_ACL_PORT_ACTION_ADD) {
         is2->action.redir = TRUE;

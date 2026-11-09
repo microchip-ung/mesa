@@ -883,7 +883,7 @@ typedef struct {
     vtss_packet_rx_queue_t     cpu_queue;  /**< CPU queue (I-PACL/I-VACL only) */
     BOOL                       police;     /**< Enable policer (I-PACL/I-VACL only) */
     vtss_acl_policer_no_t      policer_no; /**< Policer number (I-PACL/I-VACL only) */
-    BOOL                       mirror;     /**< Enable mirroring (I-PACL/I-VACL only) */
+    BOOL                       mirror;     /**< Enable mirroring (unused for RACLs) */
     vtss_acl_ptp_action_t      ptp_action; /**< PTP action (I-PACL/I-VACL only) */
     vtss_acl_ptp_action_conf_t ptp;        /**< PTP configuration (I-PACL/I-VACL only) */
     vtss_acl_addr_action_t     addr;       /**< Address update configuration (I-PACL/I-VACL only) */

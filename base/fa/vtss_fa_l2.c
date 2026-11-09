@@ -1260,6 +1260,9 @@ vtss_rc vtss_cil_l2_mirror_conf_set(struct vtss_state_s *vtss_state)
                                                                      ? 0
                                                                      : 1));
     }
+#if defined(VTSS_FEATURE_ES2)
+    VTSS_RC(vtss_fa_es2_mirror_update(vtss_state));
+#endif
     return VTSS_RC_OK;
 }
 

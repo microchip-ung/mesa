@@ -51,6 +51,30 @@ test_table = [
         ]
     },
     {
+        txt: "mirror-evacl",
+        cap: "ACL_HACL",
+        mir: {idx: 3},
+        hace: {id: 1, idx: 1, type: "MESA_ACE_TYPE_ANY", hacl: "EVACL"},
+        frm: [
+            # Learn frame
+            {tx: {idx: 1, eth: "smac 11"}, rx: {idx: [0,2]}},
+            # EVACL
+            {tx: {idx: 0, eth: "dmac 11 ipv4"}, rx: {idx: [1,3]}}
+        ]
+    },
+    {
+        txt: "mirror-epacl",
+        cap: "ACL_HACL",
+        mir: {idx: 3},
+        hace: {id: 1, idx: 1, type: "MESA_ACE_TYPE_IPV4", hacl: "EPACL"},
+        frm: [
+            # Learn frame
+            {tx: {idx: 1, eth: "smac 11"}, rx: {idx: [0,2]}},
+            # EPACL
+            {tx: {idx: 0, eth: "dmac 11 ipv4"}, rx: {idx: [1,3]}}
+        ]
+    },
+    {
         txt: "mirror-tag",
         cap: "L2_MIRROR_TAG",
         mir: {idx: 3, tag: "MESA_MIRROR_TAG_S", vid: 10, pcp: 7},
@@ -181,6 +205,16 @@ def mirror_test(t)
         $ts.dut.call("mesa_ace_add", 0, c)
     end
 
+    # Hierarchical ACL mirroring
+    hace = t[:hace]
+    if (hace != nil)
+        c = $ts.dut.call("mesa_hace_init", hace[:type])
+        c["id"] = hace[:id]
+        c["key"]["port_list"] = "#{$ts.dut.p[hace[:idx]]}"
+        c["action"]["mirror"] = true
+        $ts.dut.call("mesa_hace_add", "MESA_HACL_TYPE_#{hace[:hacl]}", 0, c)
+    end
+
     # Frame test
     frm = fld_get(t, :frm, [])
     frm.each do |f|
@@ -261,6 +295,11 @@ def mirror_test(t)
     # Remove ACL rule
     if (ace != nil)
         ace = $ts.dut.call("mesa_ace_del", ace[:id])
+    end
+
+    # Remove hierarchical ACL rule
+    if (hace != nil)
+        $ts.dut.call("mesa_hace_del", "MESA_HACL_TYPE_#{hace[:hacl]}", hace[:id])
     end
 end
 

@@ -723,6 +723,9 @@ typedef struct {
 typedef struct {
     BOOL redir;                     /* Port redirect flag */
     u8   member[VTSS_PORT_BF_SIZE]; /* Port redirect list */
+#if defined(VTSS_FEATURE_ES2)
+    BOOL mirror; /* ES2 mirror flag */
+#endif
 } vtss_is2_action_t;
 
 typedef struct {
