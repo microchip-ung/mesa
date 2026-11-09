@@ -16,6 +16,8 @@
 # second from a slow (timed) AFI injection, which the peer receives and drops. The pair
 # is checked as plain CSMA/CD. PLCA is not configured by this test.
 #
+# 25G pairs on DAC cables are trained first with 'mesa-cmd port kr aneg'.
+#
 # Success is judged from the port counters only:
 #   - TX(A) == RX(B) and TX(B) == RX(A) for every pair, after the loops are broken
 #   - the achieved rate is close to line rate on every full duplex port
@@ -135,6 +137,18 @@ def pair_report(pairs)
         t_i("#{s.capitalize} pairs: #{keys.join(", ")}") unless keys.empty?
     end
     t_i("Non-looped ports: " + ($leaked.empty? ? "no traffic" : "FAIL, ports #{$leaked.join(", ")} transmitted frames"))
+end
+
+# Train the pairs where both ports are 25G on a DAC cable. Other pairs are left alone.
+# The CLI port numbers are the API port numbers + 1.
+def kr_train(pairs)
+    pairs.each do |a, b|
+        conf = [a, b].map { |p| $ts.dut.call("mesa_port_conf_get", p) }
+        next unless conf.all? { |c| c["speed"] == "MESA_SPEED_25G" &&
+                                    c["serdes"]["media_type"].to_s.start_with?("MESA_SD10G_MEDIA_DAC") }
+        res = $ts.dut.run_ignore("mesa-cmd port kr aneg #{a + 1},#{b + 1} all")
+        pair_error([a, b], "KR training failed, exit status #{res[:res]}") if res[:res] != 0
+    end
 end
 
 # Wait until all 'ports' have been up at the same time, continuously, for 'stable_s'
@@ -277,6 +291,9 @@ test "afi-loopback-test" do
         $pair_fail[pair_key(pr)] = []
         pr.each { |p| $pair_of[p] = pr }
     end
+
+    # Train the 25G DAC pairs. The wait below covers the links coming up again.
+    kr_train(pairs)
 
     # All looped links must be up and stay up before anything is configured. A pair with
     # a link that does not come up fails, and the other pairs are still tested.
