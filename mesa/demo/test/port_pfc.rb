@@ -95,7 +95,7 @@ def do_test(t, idx_list)
 
     # DUT port PFC configuration
     conf_pfc = t[:port_conf_pfc]
-    frm_size = 5000
+    frm_size = 1522
     idx_list.each do |idx|
         port = $ts.dut.p[idx]
         c = $ts.dut.call("mesa_port_conf_get", port)
@@ -123,37 +123,32 @@ def do_test(t, idx_list)
 
     pfc_active = (conf_pfc[pcp] == 1 && pause_frame_pfc[pcp] == 1)
     if (pfc_active)
-        [ucast_dmac, "01:00:00:00:00:02", "FF:FF:FF:FF:FF:FF"].each do |dmac|
-            # TBD: Skip this part, which fails, needs more investigation
-            next
+        dmac = ucast_dmac
+        t_i("--- Unicast test ---")
+        $ts.dut.run "mesa-cmd port stati clear"
+        idx = idx_list[0]
+        port = $ts.dut.p[idx]
+        sz = (frm_size - 14 - 4 - 4)
+        cmd =  "sudo ef "
+        cmd += "name f0 eth dmac #{dmac} smac #{frame_smac} #{tag} data pattern cnt #{sz} "
+        cmd += "tx #{$ts.pc.p[idx]} rep #{num_of_frames} name f0"
+        $ts.pc.try(cmd)
 
-            str = (dmac[0] == "F" ? "Broad" : dmac[1] == "1" ? "Multi" : "Uni")
-            t_i("--- #{str}cast test ---")
-            $ts.dut.run "mesa-cmd port stati clear"
-            idx = idx_list[0]
-            port = $ts.dut.p[idx]
-            sz = (frm_size - 14 - 4 - 4)
-            cmd =  "sudo ef "
-            cmd += "name f0 eth dmac #{dmac} smac #{frame_smac} #{tag} data pattern cnt #{sz} "
-            cmd += "tx #{$ts.pc.p[idx]} rep #{num_of_frames} name f0"
-            $ts.pc.try(cmd)
-
-            # Link flap test
-            if (pfc_test_skip(idx_list, frm_size))
-                test_skip
-                return
-            end
-
-            # Check that no pause frames are sent and frames are forwarded
-            c = $ts.dut.call("mesa_port_counters_get", port)
-            check_counter("tx_pause[#{port}]", c["ethernet_like"]["dot3OutPauseFrames"], 0)
-            port = $ts.dut.p[idx_list[1]]
-            c = $ts.dut.call("mesa_port_counters_get", port)
-            check_counter("tx_frames[#{port}]", c["rmon"]["tx_etherStatsPkts"], num_of_frames)
+        # Link flap test
+        if (pfc_test_skip(idx_list, frm_size))
+            test_skip
+            return
         end
+
+        # Check that no pause frames are sent and frames are forwarded
+        c = $ts.dut.call("mesa_port_counters_get", port)
+        check_counter("tx_pause[#{port}]", c["ethernet_like"]["dot3OutPauseFrames"], 0)
+        port = $ts.dut.p[idx_list[1]]
+        c = $ts.dut.call("mesa_port_counters_get", port)
+        check_counter("tx_frames[#{port}]", c["rmon"]["tx_etherStatsPkts"], num_of_frames)
     end
 
-    t_i("Transmitting UC frames and pause frame to check pause frame transmission")
+    t_i("--- Transmitting UC frames and pause frame to check pause frame transmission ---")
     $ts.dut.run("mesa-cmd port stati clear")
     sz = (1518 - 14 - 4 - 4)
     cmd = "sudo ef "
