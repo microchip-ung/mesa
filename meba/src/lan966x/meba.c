@@ -1113,7 +1113,7 @@ static mesa_rc lan966x_irq_handler(meba_inst_t         inst,
     case MESA_IRQ_EXT0:        return ext0_handler(inst, board, signal_notifier);
     case MESA_IRQ_CU_PHY_0:
     case MESA_IRQ_CU_PHY_1:
-        T_I(inst, "CU_PHY");
+        T_D(inst, "CU_PHY");
         return cu_phy_handler(inst, board, chip_irq, signal_notifier);
     default: break;
     }

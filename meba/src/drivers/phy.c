@@ -11,7 +11,7 @@
 /* Reset the PHY */
 mepa_rc meba_phy_reset(meba_inst_t inst, mepa_port_no_t port_no, const mepa_reset_param_t *rst_conf)
 {
-    T_I(inst, "Called");
+    T_D(inst, "Called");
     if ((port_no < 0) || (port_no >= inst->phy_device_cnt)) {
         return MESA_RC_ERR_INV_PORT_BOARD;
     }
@@ -84,7 +84,7 @@ mepa_rc meba_phy_conf_set(meba_inst_t inst, mepa_port_no_t port_no, const mepa_c
 // Get the current phy port configuration
 mepa_rc meba_phy_conf_get(meba_inst_t inst, mepa_port_no_t port_no, mepa_conf_t *const conf)
 {
-    T_I(inst, "Called port %d", port_no);
+    T_D(inst, "Called port %d", port_no);
     if ((port_no < 0) || (port_no >= inst->phy_device_cnt)) {
         return MESA_RC_ERR_INV_PORT_BOARD;
     }
@@ -97,7 +97,7 @@ mepa_rc meba_phy_fefi_set(meba_inst_t             inst,
                           mepa_port_no_t          port_no,
                           const mepa_fefi_mode_t *fefi_conf)
 {
-    T_I(inst, "Called port %d", port_no);
+    T_D(inst, "Called port %d", port_no);
     if ((port_no < 0) || (port_no >= inst->phy_device_cnt)) {
         return MESA_RC_ERR_INV_PORT_BOARD;
     }
@@ -110,7 +110,7 @@ mepa_rc meba_phy_fefi_get(meba_inst_t             inst,
                           mepa_port_no_t          port_no,
                           mepa_fefi_mode_t *const fefi_conf)
 {
-    T_I(inst, "Called port %d", port_no);
+    T_D(inst, "Called port %d", port_no);
     if ((port_no < 0) || (port_no >= inst->phy_device_cnt)) {
         return MESA_RC_ERR_INV_PORT_BOARD;
     }
@@ -121,7 +121,7 @@ mepa_rc meba_phy_fefi_get(meba_inst_t             inst,
 /* FEFI detection */
 mepa_rc meba_phy_fefi_detect(meba_inst_t inst, mepa_port_no_t port_no, mepa_bool_t *const detect)
 {
-    T_I(inst, "Called port %d", port_no);
+    T_D(inst, "Called port %d", port_no);
     if ((port_no < 0) || (port_no >= inst->phy_device_cnt)) {
         return MESA_RC_ERR_INV_PORT_BOARD;
     }
@@ -172,7 +172,7 @@ mepa_rc meba_phy_if_get(meba_inst_t            inst,
                         mepa_port_interface_t *intf)
 
 {
-    T_I(inst, "Called port %d", port_no);
+    T_D(inst, "Called port %d", port_no);
     if ((port_no < 0) || (port_no >= inst->phy_device_cnt)) {
         return MESA_RC_ERR_INV_PORT_BOARD;
     }
@@ -190,7 +190,7 @@ mepa_rc meba_phy_i2c_read(meba_inst_t       inst,
                           uint8_t           cnt,
                           uint8_t *const    value)
 {
-    T_I(inst, "Called port %d", port_no);
+    T_D(inst, "Called port %d", port_no);
     if ((port_no < 0) || (port_no >= inst->phy_device_cnt)) {
         return MESA_RC_ERR_INV_PORT_BOARD;
     }
@@ -201,7 +201,7 @@ mepa_rc meba_phy_i2c_read(meba_inst_t       inst,
 /* Set the PHY interface based on inputs.*/
 mepa_rc meba_phy_if_set(meba_inst_t inst, mepa_port_no_t port_no, mepa_port_interface_t intf)
 {
-    T_I(inst, "Called port %d", port_no);
+    T_D(inst, "Called port %d", port_no);
     if ((port_no < 0) || (port_no >= inst->phy_device_cnt)) {
         return MESA_RC_ERR_INV_PORT_BOARD;
     }
@@ -218,7 +218,7 @@ mepa_rc meba_phy_i2c_write(meba_inst_t          inst,
                            uint8_t              cnt,
                            const uint8_t *const value)
 {
-    T_I(inst, "Called port %d", port_no);
+    T_D(inst, "Called port %d", port_no);
     if ((port_no < 0) || (port_no >= inst->phy_device_cnt)) {
         return MESA_RC_ERR_INV_PORT_BOARD;
     }
@@ -233,7 +233,7 @@ mepa_rc meba_phy_i2c_clock_select(meba_inst_t                  inst,
                                   const mepa_i2c_clk_select_t *clk_value)
 {
 
-    T_I(inst, "Called port %d", port_no);
+    T_D(inst, "Called port %d", port_no);
     if ((port_no < 0) || (port_no >= inst->phy_device_cnt)) {
         return MESA_RC_ERR_INV_PORT_BOARD;
     }
@@ -785,7 +785,7 @@ mepa_rc meba_phy_framepreempt_get(meba_inst_t        inst,
 // Delete the PHY
 mepa_rc meba_phy_delete(meba_inst_t inst, mepa_port_no_t port_no)
 {
-    T_I(inst, "Called");
+    T_D(inst, "Called");
     if ((port_no < 0) || (port_no >= inst->phy_device_cnt)) {
         return MESA_RC_ERR_INV_PORT_BOARD;
     }
@@ -908,7 +908,7 @@ mepa_rc meba_warmrestart_conf_set(meba_inst_t          inst,
 // For QSGMII Sync configuration
 mepa_rc meba_phy_qsgmii_sync(meba_inst_t inst, const mepa_port_no_t port_no)
 {
-    T_I(inst, "Called port %d", port_no);
+    T_D(inst, "Called port %d", port_no);
     if ((port_no < 0) || (port_no >= inst->phy_device_cnt)) {
         return MESA_RC_ERR_INV_PORT_BOARD;
     }
