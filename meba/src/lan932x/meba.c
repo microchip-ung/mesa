@@ -82,9 +82,8 @@ static port_map_t *meba_port_map = NULL;
 // Internal 100BASE-T1 PHY (Gramos): full duplex only, no flow control
 #define LAN932x_CAP_GRAMOS (MEBA_PORT_CAP_AUTONEG | MEBA_PORT_CAP_100M_FDX | MEBA_PORT_CAP_COPPER)
 
-#define LAN932x_CAP_10M                                                                            \
-    (MEBA_PORT_CAP_AUTONEG | MEBA_PORT_CAP_10M_FDX | MEBA_PORT_CAP_10M_HDX |                       \
-     MEBA_PORT_CAP_FLOW_CTRL | MEBA_PORT_CAP_COPPER)
+// Internal 10BASE-T1S PHY (OA3P): 10M half duplex only, no autoneg, no flow control
+#define LAN932x_CAP_10M (MEBA_PORT_CAP_10M_HDX | MEBA_PORT_CAP_COPPER)
 
 /* clang-format off */
 static port_map_t port_table_fpga[] = {
