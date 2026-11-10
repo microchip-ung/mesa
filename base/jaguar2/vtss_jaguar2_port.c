@@ -897,6 +897,9 @@ vtss_rc vtss_cil_port_conf_get(vtss_state_t           *vtss_state,
 #define MULTIPLIER_BIT 2048
 #endif
 
+/* Chip default of the ingress (port, prio) PFC watermark, in cells */
+#define JR2_PFC_WM_DEFAULT 11
+
 static u16 wm_enc(u16 value)
 {
     if (value > JR2_BUFFER_REFERENCE) {
@@ -928,7 +931,7 @@ u32 vtss_jr2_wm_high_get(vtss_state_t *vtss_state, u32 queue)
 
 static vtss_rc jr2_port_pfc(vtss_state_t *vtss_state, u32 port, vtss_port_conf_t *conf)
 {
-    u32 q, pfc_mask = 0;
+    u32 q, pfc_mask = 0, frm_cells, pfc_wm;
     u32 spd = (conf->speed == VTSS_SPEED_10G)     ? 1
               : (conf->speed == VTSS_SPEED_2500M) ? 2
               : (conf->speed == VTSS_SPEED_1G)    ? 3
@@ -970,6 +973,16 @@ static vtss_rc jr2_port_pfc(vtss_state_t *vtss_state, u32 port, vtss_port_conf_t
     JR2_WRM(VTSS_DSM_CFG_RX_PAUSE_CFG(port),
             VTSS_F_DSM_CFG_RX_PAUSE_CFG_FC_OBEY_LOCAL(VTSS_BOOL(pfc_mask)),
             VTSS_M_DSM_CFG_RX_PAUSE_CFG_FC_OBEY_LOCAL);
+
+    /* Ingress (port, prio) PFC watermark: three max size frames (incl. the 16
+     * byte header) for PFC prios, chip default for the others. The default is
+     * crossed by two queued frames, sending PFC without real congestion. */
+    frm_cells = (conf->max_frame_length + 16 + JR2_BUFFER_CELL_SZ - 1) / JR2_BUFFER_CELL_SZ;
+    pfc_wm = wm_enc((u16)(3 * frm_cells));
+    for (q = 0; q < VTSS_PRIOS; q++) {
+        JR2_WR(VTSS_QRES_RES_CTRL_RES_CFG((4096 + port * VTSS_PRIOS + q)),
+               (pfc_mask & (1 << q)) ? pfc_wm : JR2_PFC_WM_DEFAULT);
+    }
 
     /* Disable Port memory */
     JR2_WR(VTSS_QRES_RES_CTRL_RES_CFG((4096 + port + 512)), 0);
