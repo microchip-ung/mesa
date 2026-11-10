@@ -814,6 +814,167 @@ vtss_rc vtss_fa_serdes_init(vtss_state_t *vtss_state)
     return VTSS_RC_OK;
 }
 
+/* TX_DATA_SELECTA / TXCMOSREF_SEL codes used by the loopbacks */
+#define HB_SD_TXDATA_CORE     0U /* TX data from the core interface */
+#define HB_SD_TXDATA_LPBKFIFO 5U /* TX data from the RX->TX loopback FIFO */
+#define HB_SD_TXREF_CORE      2U /* TXREFCLK_SEL: CML reference input (see hb_sd_lane_cfg) */
+#define HB_SD_TXREF_RXCLK     0U /* TXREFCLK_SEL with TXCMOSREF_SEL = RXCLK_TO_COREA */
+#define HB_SD_TXCMOS_DEFAULT  0U /* TXCMOSREF_SEL reset value: core reference clock */
+#define HB_SD_TXCMOS_RXCLK    3U /* TXCMOSREF_SEL: recovered RX clock (RXCLK_TO_COREA) */
+
+#define HB_SD_TXPLL_RXCLK_REFDIV 4U /* Keeps the phase detector well below the 322 MHz RX clock */
+#define HB_SD_RXPLL_REF_CORE     1U /* RXPLL_REFCLK_SELA: TX PLL reference (see hb_sd_lane_cfg) */
+#define HB_SD_RXPLL_REF_OWN      0U /* RXPLL_REFCLK_SELA: RXPLL_REFCLKA, not the TX PLL reference */
+
+/* TX PLL dividers for the CML reference (the bring-up values) or for the
+ * recovered RX clock. That clock is the line rate divided by the parallel
+ * width, so VCO / reference = width / 2 (times the post divider). The
+ * dividers for the CML reference would not lock to it. */
+static vtss_rc hb_sd_txpll_div_get(vtss_state_t        *vtss_state,
+                                   const vtss_port_no_t port_no,
+                                   BOOL                 rxclk,
+                                   u32                 *refdiv,
+                                   u32                 *fbdiv)
+{
+    hb_sd_mode_t m;
+    hb_sd_div_t  d = {0};
+    BOOL         ref100 = FALSE;
+    u32          ref = 0U, width;
+
+    VTSS_RC(hb_sd_mode_get(vtss_state->port.sd28_mode[vtss_fa_sd_lane_indx(vtss_state, port_no)],
+                           vtss_state->port.conf[port_no].speed, &m));
+    VTSS_RC(hb_sd_ref_get(vtss_state, &ref100, &ref));
+    VTSS_RC(hb_sd_div_calc(ref, m.rate, &d));
+    *refdiv = d.tx_refdiv;
+    *fbdiv = d.tx_fbdiv;
+    if (rxclk) {
+        width = (m.bit_mode == 1U) ? 10U : ((m.bit_mode == 3U) ? 20U : 32U);
+        *refdiv = HB_SD_TXPLL_RXCLK_REFDIV;
+        *fbdiv = (HB_SD_TXPLL_RXCLK_REFDIV * width / 2U)
+                 << (d.tx_postdiv_ena != 0U ? d.tx_postdiv + 1U : 0U);
+    }
+    return VTSS_RC_OK;
+}
+
+/* Switch the TX PLL reference and its dividers. As in the appnote (4.1 steps
+ * 2-3) the select is only changed with the TX PLL powered down; then wait for
+ * lock again. */
+static vtss_rc hb_sd_txref_set(vtss_state_t        *vtss_state,
+                               const vtss_port_no_t port_no,
+                               u32                  sd,
+                               BOOL                 rxclk)
+{
+    u32 tgt = hb_sd_tgt(sd), refdiv = 0U, fbdiv = 0U;
+    u32 refclk_sel = rxclk ? HB_SD_TXREF_RXCLK : HB_SD_TXREF_CORE;
+    u32 cmos_sel = rxclk ? HB_SD_TXCMOS_RXCLK : HB_SD_TXCMOS_DEFAULT;
+
+    VTSS_RC(hb_sd_txpll_div_get(vtss_state, port_no, rxclk, &refdiv, &fbdiv));
+    REG_WRM(VTSS_SICR_SERDES_TXPLL_CONTROL_0(tgt), VTSS_F_SICR_SERDES_TXPLL_CONTROL_0_TXPLL_PD(1),
+            VTSS_M_SICR_SERDES_TXPLL_CONTROL_0_TXPLL_PD);
+    /* The CDR takes the TX PLL reference as its own (RXPLL_REFCLK_SELA=1).
+     * With the recovered clock as TX reference that is a loop, and the TX PLL
+     * does not lock, so the CDR gets its own reference meanwhile. */
+    REG_WRM(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt),
+            VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_RXPLL_REFCLK_SELA(rxclk ? HB_SD_RXPLL_REF_OWN
+                                                                        : HB_SD_RXPLL_REF_CORE),
+            VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_RXPLL_REFCLK_SELA);
+    REG_WRM(VTSS_SICR_SERDES_TXPLL_DIVIDER_1(tgt),
+            VTSS_F_SICR_SERDES_TXPLL_DIVIDER_1_TXPLL_FBDIV(fbdiv),
+            VTSS_M_SICR_SERDES_TXPLL_DIVIDER_1_TXPLL_FBDIV);
+    REG_WRM(VTSS_SICR_SERDES_TXPLL_DIVIDER_2(tgt),
+            VTSS_F_SICR_SERDES_TXPLL_DIVIDER_2_TXPLL_REFDIV(refdiv),
+            VTSS_M_SICR_SERDES_TXPLL_DIVIDER_2_TXPLL_REFDIV);
+    REG_WRM(VTSS_SICR_SERDES_TXPLL_CONTROL_0(tgt),
+            VTSS_F_SICR_SERDES_TXPLL_CONTROL_0_TXREFCLK_SEL(refclk_sel),
+            VTSS_M_SICR_SERDES_TXPLL_CONTROL_0_TXREFCLK_SEL);
+    REG_WRM(VTSS_SICR_SERDES_TXPLL_REFCLK_CTRL_0(tgt),
+            VTSS_F_SICR_SERDES_TXPLL_REFCLK_CTRL_0_TXCMOSREF_SEL(cmos_sel),
+            VTSS_M_SICR_SERDES_TXPLL_REFCLK_CTRL_0_TXCMOSREF_SEL);
+    REG_WRM(VTSS_SICR_SERDES_TXPLL_CONTROL_0(tgt), VTSS_F_SICR_SERDES_TXPLL_CONTROL_0_TXPLL_PD(0),
+            VTSS_M_SICR_SERDES_TXPLL_CONTROL_0_TXPLL_PD);
+    return hb_sd_lock_chk(vtss_state, sd);
+}
+
+/* SerDes loopback (vtss_cil_port_test_conf_set).
+ *  - NEAR_END / EQUIPMENT: serial loopback inside the PMA.
+ *  - FAR_END  / FACILITY:  parallel loopback. The TX PLL is clocked from the
+ *    recovered RX clock (line rate / parallel width) with its own dividers,
+ *    and the RX CDR gets RXPLL_REFCLKA as reference meanwhile, otherwise the
+ *    CDR and the TX PLL would take the reference from each other and the TX
+ *    PLL does not lock.
+ *  - DISABLED: all loopbacks off, and the TX PLL reference and dividers back
+ *    to the CML input if the far-end loopback had changed them.
+ * All the loopbacks are cleared first, so the modes never stack. Polarity and
+ * the PCS signal detect (port conf sd_enable) are left as configured. */
+vtss_rc hb_port_loopback_set(vtss_state_t *vtss_state, const vtss_port_no_t port_no)
+{
+    vtss_port_lb_t lb = vtss_state->port.test_conf[port_no].loopback;
+    u32            sd, sd_type, tgt, test2 = 0U, datapath = 0U, pll = 0U;
+    BOOL           parallel;
+
+    VTSS_RC(vtss_fa_port2sd(vtss_state, port_no, &sd, &sd_type));
+    tgt = hb_sd_tgt(sd);
+
+    /* Test for FAR_END enabled */
+    REG_RD(VTSS_SICR_SERDES_LANEA_TEST2_0(tgt), &test2);
+    parallel = (VTSS_X_SICR_SERDES_LANEA_TEST2_0_LPBKFIFO_ENABLEA(test2) != 0U);
+    /* The reference is also checked: a far-end that failed half way has
+     * switched it without enabling the FIFO */
+    REG_RD(VTSS_SICR_SERDES_TXPLL_CONTROL_0(tgt), &pll);
+    parallel =
+        parallel || (VTSS_X_SICR_SERDES_TXPLL_CONTROL_0_TXREFCLK_SEL(pll) != HB_SD_TXREF_CORE);
+
+    /* 1. Everything off. TX data goes back to the core only when it was the
+     *    loopback FIFO, so a PRBS source selected elsewhere is kept. */
+    REG_WRM(VTSS_SICR_SERDES_LANEA_TEST2_0(tgt),
+            VTSS_F_SICR_SERDES_LANEA_TEST2_0_HSLPBKEN_CDRA(0) |
+                VTSS_F_SICR_SERDES_LANEA_TEST2_0_HSLPBKEN_DFEEMA(0) |
+                VTSS_F_SICR_SERDES_LANEA_TEST2_0_NLPBK_ENA(0) |
+                VTSS_F_SICR_SERDES_LANEA_TEST2_0_LPBKFIFO_ENABLEA(0),
+            VTSS_M_SICR_SERDES_LANEA_TEST2_0_HSLPBKEN_CDRA |
+                VTSS_M_SICR_SERDES_LANEA_TEST2_0_HSLPBKEN_DFEEMA |
+                VTSS_M_SICR_SERDES_LANEA_TEST2_0_NLPBK_ENA |
+                VTSS_M_SICR_SERDES_LANEA_TEST2_0_LPBKFIFO_ENABLEA);
+    REG_RD(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt), &datapath);
+    if (VTSS_X_SICR_SERDES_LANEA_DATAPATH_0_TX_DATA_SELECTA(datapath) == HB_SD_TXDATA_LPBKFIFO) {
+        REG_WRM(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt),
+                VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_TX_DATA_SELECTA(HB_SD_TXDATA_CORE),
+                VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_TX_DATA_SELECTA);
+    }
+    if (parallel) {
+        VTSS_RC(hb_sd_txref_set(vtss_state, port_no, sd, FALSE));
+    }
+
+    /* 2. The requested loopback */
+    switch (lb) {
+    case VTSS_PORT_LB_NEAR_END:
+    case VTSS_PORT_LB_EQUIPMENT:
+        REG_WRM(VTSS_SICR_SERDES_LANEA_TEST2_0(tgt),
+                VTSS_F_SICR_SERDES_LANEA_TEST2_0_HSLPBKEN_CDRA(1) |
+                    VTSS_F_SICR_SERDES_LANEA_TEST2_0_HSLPBKEN_DFEEMA(1),
+                VTSS_M_SICR_SERDES_LANEA_TEST2_0_HSLPBKEN_CDRA |
+                    VTSS_M_SICR_SERDES_LANEA_TEST2_0_HSLPBKEN_DFEEMA);
+        break;
+    case VTSS_PORT_LB_FAR_END:
+    case VTSS_PORT_LB_FACILITY:
+        if (hb_sd_txref_set(vtss_state, port_no, sd, TRUE) != VTSS_RC_OK) {
+            (void)hb_sd_txref_set(vtss_state, port_no, sd, FALSE); /* Back to the CML reference */
+            return VTSS_RC_ERROR;
+        }
+        REG_WRM(VTSS_SICR_SERDES_LANEA_TEST2_0(tgt),
+                VTSS_F_SICR_SERDES_LANEA_TEST2_0_LPBKFIFO_ENABLEA(1),
+                VTSS_M_SICR_SERDES_LANEA_TEST2_0_LPBKFIFO_ENABLEA);
+        REG_WRM(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt),
+                VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_TX_DATA_SELECTA(HB_SD_TXDATA_LPBKFIFO),
+                VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_TX_DATA_SELECTA);
+        break;
+    case VTSS_PORT_LB_DISABLED: break; /* Already off */
+    default:                    VTSS_E("serdes %u: illegal loopback %d", sd, lb); return VTSS_RC_ERROR;
+    }
+    vtss_state->port.link[port_no] = FALSE;
+    return VTSS_RC_OK;
+}
+
 #else  /* VTSS_OPT_FPGA: the FPGA uses its own transceivers (gtwizard), there are                  \
         * no SICR_SERDES/SD_LANE targets, and every port reports no SerDes */
 vtss_rc vtss_fa_port2sd(vtss_state_t *vtss_state, vtss_port_no_t port_no, u32 *sd_indx, u32 *sd_type)
@@ -839,6 +1000,11 @@ vtss_rc vtss_fa_sd_cfg(vtss_state_t *vtss_state, vtss_port_no_t port_no, vtss_se
 }
 
 vtss_rc vtss_fa_serdes_init(vtss_state_t *vtss_state) { return VTSS_RC_OK; }
+
+vtss_rc hb_port_loopback_set(vtss_state_t *vtss_state, const vtss_port_no_t port_no)
+{
+    return VTSS_RC_ERROR;
+}
 #endif /* VTSS_OPT_FPGA */
 
 /* Not supported on Hallberg: no KR, no eye scan, no CTLE tuning and no
