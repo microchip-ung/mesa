@@ -2290,6 +2290,7 @@ static void port_init(meba_inst_t inst)
             /* Internal 100/1000BASE-T1 PHY; driver handled by chip-internal MEPA */
             entry->media_type = MSCC_PORT_TYPE_CU;
             pc->speed = (cap & MEBA_PORT_CAP_1G_FDX) ? MESA_SPEED_1G : MESA_SPEED_100M;
+            pc->autoneg = 1;
             break;
         case MESA_PORT_INTERFACE_RMII:
             /* RMII: 10/100M only */
