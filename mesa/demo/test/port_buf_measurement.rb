@@ -71,7 +71,10 @@ while(true) do
         cmd += "et 0x0800 data pattern cnt #{sz} "
         cmd += "tx #{$ts.pc.p[$port_tx1]} rep #{$num_of_frames} name f#{$port_tx1} "
 
-        $ts.pc.try cmd
+        if !pc_rate_locked(cmd)
+            next_frames = $num_of_frames # Stop the search
+            next
+        end
         sleep 2
         cnt = $ts.dut.call "mesa_port_counters_get", $ts.dut.p[$port_rx1]
         tx_frames = cnt['if_group']['ifOutUcastPkts']

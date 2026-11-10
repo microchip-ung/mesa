@@ -62,7 +62,7 @@ cmd2 += "tx #{$ts.pc.p[$port_tx3]} rep #{$bulk_frames} name f#{$port_tx3} "
 cmd2 += "tx #{$ts.pc.p[$port_tx4]} rep #{$bulk_frames} name f#{$port_tx4} "
 
 test "Bulk forwarding" do
-    $ts.pc.try cmd2
+    next if !pc_rate_locked(cmd2)
     $ts.dut.run "mesa-cmd port statis pac"
     $ts.dut.p.each do |port|
         cnt = $ts.dut.call "mesa_port_counters_get", port

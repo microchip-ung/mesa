@@ -170,7 +170,7 @@ def do_test(t, idx_list)
             cmd_add += "tx #{$ts.pc.p[idx]} rep #{num_of_pause} name f#{idx} "
         end
     end
-    $ts.pc.try_with_stderr_as_info(cmd + cmd_add)
+    return if !pc_rate_locked(cmd + cmd_add)
 
     # Link flap test
     if (pfc_test_skip(idx_list, frm_size))

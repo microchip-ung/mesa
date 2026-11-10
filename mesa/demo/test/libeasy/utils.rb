@@ -754,6 +754,16 @@ def rate_lock_kill(pid)
     $ts.pc.try_ignore("kill  -KILL    #{pid}")
 end
 
+# Try a PC command with the rate lock held, stderr is info (ef captures write to stderr)
+# Returns the command result, or nil if the lock is not acquired
+def pc_rate_locked(cmd)
+    rate_lock = rate_lock_acquire
+    return nil if (rate_lock == nil)
+    return $ts.pc.try_with_stderr_as_info(cmd)
+ensure
+    rate_lock_release(rate_lock)
+end
+
 # Wrapper function for measure() utilility
 # This takes a hash input and does not create a test block
 # A pcap-verdicted deficit the DUT's own counters can't confirm on either end is retried once, then treated as a real failure

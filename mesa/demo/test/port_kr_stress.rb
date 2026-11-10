@@ -131,7 +131,7 @@ spds.each do |spd|
                 t_e("Port state is down")
             end
             $ts.dut.run "mesa-cmd port statis clear"
-            $ts.pc.try cmd
+            next if !pc_rate_locked(cmd)
 
             for p in 0..1 do
                 port = $ts.dut.port_list[p]

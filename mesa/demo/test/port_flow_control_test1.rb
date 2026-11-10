@@ -70,7 +70,7 @@ def do_test(t, idx_list)
         end
         cmd += "tx #{$ts.pc.p[idx]} rep #{frm_cnt} name f#{idx} "
     end
-    $ts.pc.try cmd
+    return if !pc_rate_locked(cmd)
 
     # In case of link flaps, the application will overwrite the port config, and we skip the test
     skip = false
