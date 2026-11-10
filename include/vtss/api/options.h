@@ -362,7 +362,7 @@
 #endif
 
 #endif // !VTSS_OPT_LIGHT
-#if !defined(VTSS_ARCH_LAIKA) && !defined(VTSS_ARCH_LAN932X)
+#if !defined(VTSS_ARCH_LAIKA)
 #define VTSS_FEATURE_SERDES_PRBS_TEST /**< PRBS test for SerDes */
 #endif
 #endif // VTSS_ARCH_FA

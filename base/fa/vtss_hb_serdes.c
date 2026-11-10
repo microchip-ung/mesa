@@ -975,6 +975,151 @@ vtss_rc hb_port_loopback_set(vtss_state_t *vtss_state, const vtss_port_no_t port
     return VTSS_RC_OK;
 }
 
+#if defined(VTSS_FEATURE_SERDES_PRBS_TEST)
+/* SerDes PRBS test (vtss_cil_port_serdes_prbs_*), following the validation
+ * framework (sicr_test_modes.tx_pattern, prbs_check, prbs_insert_error).
+ *
+ *  - Generator: TXPRBSMODE selects the pattern and TX_DATA_SELECT = 1 sends it
+ *    instead of the core data. Disabling gives the TX back to the core.
+ *  - Checker: RXPRBSMODE is set to the same pattern, as the appnote requires
+ *    for a loopback. It counts on the path RXDATA_SELECT picks (CDR, DFE or
+ *    eye monitor), which is left as configured.
+ *  - Counters: READ_ERROR clears the error and sample counters (0 -> 1 -> 0)
+ *    and a following 0 -> 1 latches them for reading. The count is linear.
+ *  - Error injection: INSERT_PRBS_ERROR is dual-edge, every toggle sends one
+ *    error.
+ *  */
+#define HB_SD_TXDATA_PRBS  1U
+#define HB_SD_SERMODE_WIDE 4U /* SERMODE/DESMODE >= 4: 32 and 40 bit lanes */
+
+static vtss_rc hb_prbs_code(vtss_port_serdes_prbs_pattern_t pattern, BOOL wide, u32 *code)
+{
+    switch (pattern) {
+    case VTSS_PORT_SERDES_PATTERN_PRBS7:  *code = 0U; return VTSS_RC_OK;
+    case VTSS_PORT_SERDES_PATTERN_PRBS31: *code = 4U; return VTSS_RC_OK;
+    case VTSS_PORT_SERDES_PATTERN_PRBS15: *code = 2U; break;
+    case VTSS_PORT_SERDES_PATTERN_PRBS23: *code = 3U; break;
+    default:                              return VTSS_RC_ERROR;
+    }
+    if (!wide) {
+        VTSS_E("PRBS15/23 need a 32/40 bit lane (XFI/USXGMII)");
+        return VTSS_RC_ERROR;
+    }
+    return VTSS_RC_OK;
+}
+
+static vtss_port_serdes_prbs_pattern_t hb_prbs_pattern(u32 code)
+{
+    return (code == 2U   ? VTSS_PORT_SERDES_PATTERN_PRBS15
+            : code == 3U ? VTSS_PORT_SERDES_PATTERN_PRBS23
+            : code >= 4U ? VTSS_PORT_SERDES_PATTERN_PRBS31
+                         : VTSS_PORT_SERDES_PATTERN_PRBS7);
+}
+
+/* Clear the error and sample counters */
+static vtss_rc hb_prbs_clear(vtss_state_t *vtss_state, u32 tgt)
+{
+    u32 i;
+
+    for (i = 0U; i < 3U; i++) { /* 0 -> 1 -> 0 */
+        REG_WRM(VTSS_SICR_SERDES_LANEA_TEST3_0(tgt),
+                VTSS_F_SICR_SERDES_LANEA_TEST3_0_READ_ERRORA(i == 1U ? 1U : 0U),
+                VTSS_M_SICR_SERDES_LANEA_TEST3_0_READ_ERRORA);
+    }
+    return VTSS_RC_OK;
+}
+
+vtss_rc vtss_cil_port_serdes_prbs_conf_set(struct vtss_state_s                      *vtss_state,
+                                           const vtss_port_no_t                      port_no,
+                                           const vtss_port_serdes_prbs_conf_t *const conf)
+{
+    u32 sd, sd_type, tgt, datapath = 0U, code = 0U;
+
+    VTSS_RC(vtss_fa_port2sd(vtss_state, port_no, &sd, &sd_type));
+    tgt = hb_sd_tgt(sd);
+    REG_RD(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt), &datapath);
+
+    if (!conf->enable) {
+        /* The TX goes back to the core, unless something else owns it */
+        if (VTSS_X_SICR_SERDES_LANEA_DATAPATH_0_TX_DATA_SELECTA(datapath) == HB_SD_TXDATA_PRBS) {
+            REG_WRM(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt),
+                    VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_TX_DATA_SELECTA(HB_SD_TXDATA_CORE),
+                    VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_TX_DATA_SELECTA);
+        }
+        return VTSS_RC_OK;
+    }
+
+    VTSS_RC(hb_prbs_code(conf->prbs_test_pattern,
+                         VTSS_X_SICR_SERDES_LANEA_DATAPATH_0_SERMODEA(datapath) >=
+                             HB_SD_SERMODE_WIDE,
+                         &code));
+    REG_WRM(VTSS_SICR_SERDES_LANEA_TEST3_0(tgt),
+            VTSS_F_SICR_SERDES_LANEA_TEST3_0_TXPRBSMODEA(code) |
+                VTSS_F_SICR_SERDES_LANEA_TEST3_0_RXPRBSMODEA(code),
+            VTSS_M_SICR_SERDES_LANEA_TEST3_0_TXPRBSMODEA |
+                VTSS_M_SICR_SERDES_LANEA_TEST3_0_RXPRBSMODEA);
+    VTSS_RC(hb_prbs_clear(vtss_state, tgt));
+    REG_WRM(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt),
+            VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_TX_DATA_SELECTA(HB_SD_TXDATA_PRBS),
+            VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_TX_DATA_SELECTA);
+    return VTSS_RC_OK;
+}
+
+vtss_rc vtss_cil_port_serdes_prbs_status_get(struct vtss_state_s                  *vtss_state,
+                                             const vtss_port_no_t                  port_no,
+                                             vtss_port_serdes_prbs_status_t *const status)
+{
+    u32 sd, sd_type, tgt, datapath = 0U, test3 = 0U, cnt = 0U, lock = 0U;
+
+    VTSS_RC(vtss_fa_port2sd(vtss_state, port_no, &sd, &sd_type));
+    tgt = hb_sd_tgt(sd);
+
+    /* Latch the counters (0 -> 1) and read them. READ_ERROR goes back to 0
+     * afterwards, which clears the counters (as the validation code does with
+     * 0 -> 1 -> 0), so the next read covers the time since this one. Writing
+     * 0 first would clear the counters just before they are latched. */
+    REG_WRM(VTSS_SICR_SERDES_LANEA_TEST3_0(tgt),
+            VTSS_F_SICR_SERDES_LANEA_TEST3_0_READ_ERRORA(1),
+            VTSS_M_SICR_SERDES_LANEA_TEST3_0_READ_ERRORA);
+    REG_RD(VTSS_SICR_SERDES_LANEA_TEST4_0(tgt), &cnt);
+    REG_RD(VTSS_SICR_SERDES_LANEA_TEST3_0(tgt), &test3);
+    REG_RD(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt), &datapath);
+    REG_RD(VTSS_SICR_SERDES_RXA_FREQUENCY_DET_0(tgt), &lock);
+    REG_WRM(VTSS_SICR_SERDES_LANEA_TEST3_0(tgt),
+            VTSS_F_SICR_SERDES_LANEA_TEST3_0_READ_ERRORA(0),
+            VTSS_M_SICR_SERDES_LANEA_TEST3_0_READ_ERRORA);
+
+    status->is_active =
+        (VTSS_X_SICR_SERDES_LANEA_DATAPATH_0_TX_DATA_SELECTA(datapath) == HB_SD_TXDATA_PRBS);
+    status->is_sync =
+        (status->is_active && VTSS_X_SICR_SERDES_RXA_FREQUENCY_DET_0_RXPLL_LOCKA(lock) != 0U);
+    status->prbs_err_cnt = VTSS_X_SICR_SERDES_LANEA_TEST4_0_PRBSERR_COUNTA(cnt);
+    status->is_error = (status->prbs_err_cnt != 0U);
+    status->prbs_test_pattern =
+        hb_prbs_pattern(VTSS_X_SICR_SERDES_LANEA_TEST3_0_RXPRBSMODEA(test3));
+    return VTSS_RC_OK;
+}
+
+vtss_rc vtss_cil_port_serdes_prbs_error_inject(struct vtss_state_s *vtss_state,
+                                               const vtss_port_no_t port_no)
+{
+    u32 sd, sd_type, tgt, datapath = 0U;
+
+    VTSS_RC(vtss_fa_port2sd(vtss_state, port_no, &sd, &sd_type));
+    tgt = hb_sd_tgt(sd);
+    REG_RD(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt), &datapath);
+    if (VTSS_X_SICR_SERDES_LANEA_DATAPATH_0_TX_DATA_SELECTA(datapath) != HB_SD_TXDATA_PRBS) {
+        return VTSS_RC_ERROR; /* PRBS must be enabled */
+    }
+    /* Dual-edge: every toggle inserts one error */
+    REG_WRM(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt),
+            VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_INSERT_PRBS_ERRORA(
+                VTSS_X_SICR_SERDES_LANEA_DATAPATH_0_INSERT_PRBS_ERRORA(datapath) ^ 1U),
+            VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_INSERT_PRBS_ERRORA);
+    return VTSS_RC_OK;
+}
+#endif /* VTSS_FEATURE_SERDES_PRBS_TEST */
+
 #else  /* VTSS_OPT_FPGA: the FPGA uses its own transceivers (gtwizard), there are                  \
         * no SICR_SERDES/SD_LANE targets, and every port reports no SerDes */
 vtss_rc vtss_fa_port2sd(vtss_state_t *vtss_state, vtss_port_no_t port_no, u32 *sd_indx, u32 *sd_type)
@@ -1005,6 +1150,28 @@ vtss_rc hb_port_loopback_set(vtss_state_t *vtss_state, const vtss_port_no_t port
 {
     return VTSS_RC_ERROR;
 }
+
+#if defined(VTSS_FEATURE_SERDES_PRBS_TEST)
+vtss_rc vtss_cil_port_serdes_prbs_conf_set(struct vtss_state_s                      *vtss_state,
+                                           const vtss_port_no_t                      port_no,
+                                           const vtss_port_serdes_prbs_conf_t *const conf)
+{
+    return VTSS_RC_ERROR;
+}
+
+vtss_rc vtss_cil_port_serdes_prbs_status_get(struct vtss_state_s                  *vtss_state,
+                                             const vtss_port_no_t                  port_no,
+                                             vtss_port_serdes_prbs_status_t *const status)
+{
+    return VTSS_RC_ERROR;
+}
+
+vtss_rc vtss_cil_port_serdes_prbs_error_inject(struct vtss_state_s *vtss_state,
+                                               const vtss_port_no_t port_no)
+{
+    return VTSS_RC_ERROR;
+}
+#endif
 #endif /* VTSS_OPT_FPGA */
 
 /* Not supported on Hallberg: no KR, no eye scan, no CTLE tuning and no

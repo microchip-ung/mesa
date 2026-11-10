@@ -6770,7 +6770,7 @@ vtss_rc vtss_fa_port_init(vtss_state_t *vtss_state, vtss_init_cmd_t cmd)
     return VTSS_RC_OK;
 }
 
-#if defined(VTSS_FEATURE_SERDES_PRBS_TEST)
+#if defined(VTSS_FEATURE_SERDES_PRBS_TEST) && !defined(VTSS_ARCH_LAN932X)
 
 static u8 fa_prbs_mode(vtss_port_serdes_prbs_pattern_t pattern)
 {
@@ -6943,6 +6943,6 @@ vtss_rc vtss_cil_port_serdes_prbs_error_inject(struct vtss_state_s *vtss_state,
     return VTSS_RC_ERROR; /* 6G SerDes has no BIST engine */
 }
 
-#endif /* VTSS_FEATURE_SERDES_PRBS_TEST */
+#endif /* VTSS_FEATURE_SERDES_PRBS_TEST && !VTSS_ARCH_LAN932X */
 
 #endif /* VTSS_ARCH_FA */
