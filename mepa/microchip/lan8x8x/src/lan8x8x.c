@@ -715,7 +715,8 @@ static mepa_rc lan8x8x_phy_init(mepa_device_t *const dev)
 
 static mepa_rc lan8x8x_check_media(const mepa_device_t *const dev,
                                    mepa_media_interface_t media_if,
-                                   mesa_port_speed_t speed)
+                                   mesa_port_speed_t speed,
+                                   mepa_bool_t speed_100m_fdx)
 {
     const lan8x8x_data_t *const data = (const lan8x8x_data_t *const)dev->data;
     mepa_rc rc = MEPA_RC_ERR_PARM;
@@ -728,7 +729,7 @@ static mepa_rc lan8x8x_check_media(const mepa_device_t *const dev,
         // speed selection based on media type
         if (media_if == MESA_PHY_MEDIA_IF_T1_100FX) {
             if (((speed == MESA_SPEED_AUTO) &&
-                 (data->conf.aneg.speed_100m_fdx != PHY_TRUE)) ||
+                 (speed_100m_fdx != PHY_TRUE)) ||
                 ((speed != MESA_SPEED_AUTO) &&
                  (speed != MESA_SPEED_100M))) {
                 rc = MEPA_RC_ERR_PARM;
@@ -1549,79 +1550,112 @@ static mepa_rc lan8x8x_phy_setup(mepa_device_t *const dev)
 
 static mepa_rc lan8x8x_config_set(mepa_device_t *dev, const mepa_conf_t *config)
 {
-    mepa_rc rc;
+    mepa_rc rc = MEPA_RC_OK;
     lan8x8x_data_t *const data = (lan8x8x_data_t *const)dev->data;
     mepa_bool_t re_config = PHY_FALSE;
+    mepa_bool_t enabling;
 
     T_I(MEPA_TRACE_GRP_GEN,   "PHY port=%u config_set start!\n", data->port_no);
+
+    // handle admin disable
+    if ((data->conf.admin.enable == PHY_TRUE) &&
+        (config->admin.enable == PHY_FALSE)) {
+        data->conf.admin.enable = PHY_FALSE;
+        rc = lan8x8x_reg_set_bits(dev, data->apb_idx,
+                                  T1_APB_1G_IEEE_PMA_PMD_CTRL_1,
+                                  MDIO_MMD_PMAPMD,
+                                  MDIO_CTRL1, BMCR_PDOWN);
+        if (rc != MEPA_RC_OK) {
+            return rc;
+        }
+    }
+
+    // Validate the configuration
     if ((config->fdx != PHY_TRUE) ||
         ((config->speed != MESA_SPEED_100M) &&
          (config->speed != MESA_SPEED_1G) &&
          (config->speed != MESA_SPEED_AUTO))) {
-        rc = MEPA_RC_ERR_PARM;
-    } else {
-        mesa_port_speed_t speed = config->speed;
+        if (config->admin.enable == PHY_FALSE) {
+            // fdx/speed are don't-care while admin disabled
+            return MEPA_RC_OK;
+        }
+        return MEPA_RC_ERR_PARM;
+    }
 
-        data->conf.fdx = PHY_TRUE;
-        data->conf.flow_control = config->flow_control;
-        data->conf.aneg.speed_100m_fdx = config->aneg.speed_100m_fdx;
-        data->conf.aneg.speed_1g_fdx = config->aneg.speed_1g_fdx;
-        data->conf.mac_if_aneg_ena = config->mac_if_aneg_ena;
-
-        // Setup Speed
-        if (data->conf.speed != speed) {
-            //check media/speed/aneg capabilities
-            rc = lan8x8x_check_media(dev, data->media_intf, speed);
-            if (rc != MEPA_RC_OK) {
-                return rc;
+    //check media/speed/aneg capabilities
+    if ((data->conf.speed != config->speed) ||
+        (data->conf.aneg.speed_100m_fdx != config->aneg.speed_100m_fdx)) {
+        rc = lan8x8x_check_media(dev, data->media_intf, config->speed,
+                                 config->aneg.speed_100m_fdx);
+        if (rc != MEPA_RC_OK) {
+            if (config->admin.enable == PHY_FALSE) {
+                // configuration is don't-care while admin disabled
+                return MEPA_RC_OK;
             }
+            return rc;
+        }
+    }
 
-            re_config = PHY_TRUE;
-            data->conf.speed = speed;
+    // Setup Speed
+    if (data->conf.speed != config->speed) {
+        re_config = PHY_TRUE;
+    }
+
+    data->conf.fdx = PHY_TRUE;
+    data->conf.flow_control = config->flow_control;
+    data->conf.aneg.speed_100m_fdx = config->aneg.speed_100m_fdx;
+    data->conf.aneg.speed_1g_fdx = config->aneg.speed_1g_fdx;
+    data->conf.mac_if_aneg_ena = config->mac_if_aneg_ena;
+    data->conf.speed = config->speed;
+
+    // Setup Master/Slave Mode
+    if (data->conf.man_neg != config->man_neg) {
+        re_config = PHY_TRUE;
+        data->conf.man_neg = config->man_neg;
+    }
+
+    // admin disable -> enable
+    enabling = ((data->conf.admin.enable == PHY_FALSE) &&
+                (config->admin.enable == PHY_TRUE)) ? PHY_TRUE : PHY_FALSE;
+
+    // Apply the configuration on config change, or admin disable -> enable
+    if ((config->admin.enable == PHY_TRUE) &&
+        ((re_config == PHY_TRUE) || (enabling == PHY_TRUE))) {
+        //clear power down bit
+        rc = lan8x8x_reg_clear_bits(dev, data->apb_idx,
+                                    T1_APB_1G_IEEE_PMA_PMD_CTRL_1,
+                                    MDIO_MMD_PMAPMD,
+                                    MDIO_CTRL1, BMCR_PDOWN);
+        if (rc != MEPA_RC_OK) {
+            return rc;
         }
 
-        // Setup Master/Slave Mode
-        if (data->conf.man_neg != config->man_neg) {
-            re_config = PHY_TRUE;
-            data->conf.man_neg = config->man_neg;
-        }
-
-        // handle admin enable/disable
-        if (data->conf.admin.enable != config->admin.enable) {
-            re_config = PHY_TRUE;
-            data->conf.admin.enable = config->admin.enable;
-        }
-
-        if (re_config == PHY_TRUE) {
-            //config change and admin enable
-            if (data->conf.admin.enable == PHY_TRUE) {
-                //clear power down bit
-                rc = lan8x8x_reg_clear_bits(dev, data->apb_idx,
+        //Setup PHY
+        rc = lan8x8x_phy_setup(dev);
+        if (rc != MEPA_RC_OK) {
+            if (enabling == PHY_TRUE) {
+                // Admin enable failed, keep the PHY powered down
+                T_E(MEPA_TRACE_GRP_GEN, "PHY port=%u admin enable failed, rc=%d\n",
+                    data->port_no, rc);
+                (void) lan8x8x_reg_set_bits(dev, data->apb_idx,
                                             T1_APB_1G_IEEE_PMA_PMD_CTRL_1,
                                             MDIO_MMD_PMAPMD,
                                             MDIO_CTRL1, BMCR_PDOWN);
-                if (rc != MEPA_RC_OK) {
-                    return rc;
-                }
-
-                //Setup PHY
-                rc = lan8x8x_phy_setup(dev);
-                if (rc != MEPA_RC_OK) {
-                    return rc;
-                }
-            } else {
-                //Power down
-                rc = lan8x8x_reg_set_bits(dev, data->apb_idx,
-                                          T1_APB_1G_IEEE_PMA_PMD_CTRL_1,
-                                          MDIO_MMD_PMAPMD,
-                                          MDIO_CTRL1, BMCR_PDOWN);
-                if (rc != MEPA_RC_OK) {
-                    return rc;
-                }
             }
+            return rc;
         }
 
-        rc = MEPA_RC_OK;
+        // Mark admin enabled only after the PHY is powered up and set up
+        data->conf.admin.enable = PHY_TRUE;
+    } else if ((config->admin.enable == PHY_FALSE) && (re_config == PHY_TRUE)) {
+        // config change while admin disabled, keep the PHY powered down
+        rc = lan8x8x_reg_set_bits(dev, data->apb_idx,
+                                  T1_APB_1G_IEEE_PMA_PMD_CTRL_1,
+                                  MDIO_MMD_PMAPMD,
+                                  MDIO_CTRL1, BMCR_PDOWN);
+        if (rc != MEPA_RC_OK) {
+            return rc;
+        }
     }
 
     T_I(MEPA_TRACE_GRP_GEN,   "PHY port=%u config_set complete! rc=%d\n", data->port_no, rc);
@@ -1971,7 +2005,8 @@ static mepa_rc lan8x8x_reset(mepa_device_t *dev, const mepa_reset_param_t *rst_c
                 is_reset = PHY_FALSE;
             } else if ((rst_conf->media_intf == MESA_PHY_MEDIA_IF_T1_100FX) ||
                        (rst_conf->media_intf == MESA_PHY_MEDIA_IF_T1_1000FX)) {
-                rc = lan8x8x_check_media(dev, rst_conf->media_intf, data->conf.speed);
+                rc = lan8x8x_check_media(dev, rst_conf->media_intf, data->conf.speed,
+                                         data->conf.aneg.speed_100m_fdx);
                 if (rc == MEPA_RC_OK) {
                     //re-configure media interface
                     data->media_intf = rst_conf->media_intf;
@@ -2145,7 +2180,8 @@ static mepa_rc lan8x8x_media_set(mepa_device_t *dev,
 
             if (data->media_intf != media_if) {
                 //check media/speed/aneg capabilities
-                rc = lan8x8x_check_media(dev, media_if, data->conf.speed);
+                rc = lan8x8x_check_media(dev, media_if, data->conf.speed,
+                                         data->conf.aneg.speed_100m_fdx);
                 if (rc == MEPA_RC_OK) {
                     data->media_intf = media_if;
 
