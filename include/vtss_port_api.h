@@ -1180,6 +1180,11 @@ typedef enum {
     VTSS_SERDES_EYE_HEIGHT, /**< Height of the Eye, get function only */
     VTSS_SERDES_POL_INV,    /**< Tx/Rx polarity inversion. serdes_prm[0]=tx_inv,
                                serdes_prm[1]=rx_inv (0/1) */
+    VTSS_SERDES_EYE_ROW,    /**< One row of the eye, get function only.
+                               In: serdes_prm[0]=row (0-127, voltage level).
+                               Out: serdes_prm[1]=bits 31:0, serdes_prm[2]=bits 63:32,
+                               serdes_prm[3]=number of rows (128). Bit 63 is the
+                               first (leftmost) point; 1 = closed, 0 = open. */
 } vtss_serdes_debug_type_t;
 
 /** \brief Serdes debug configuration structure */
