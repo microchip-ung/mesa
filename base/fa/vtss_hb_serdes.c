@@ -1078,15 +1078,13 @@ vtss_rc vtss_cil_port_serdes_prbs_status_get(struct vtss_state_s                
      * afterwards, which clears the counters (as the validation code does with
      * 0 -> 1 -> 0), so the next read covers the time since this one. Writing
      * 0 first would clear the counters just before they are latched. */
-    REG_WRM(VTSS_SICR_SERDES_LANEA_TEST3_0(tgt),
-            VTSS_F_SICR_SERDES_LANEA_TEST3_0_READ_ERRORA(1),
+    REG_WRM(VTSS_SICR_SERDES_LANEA_TEST3_0(tgt), VTSS_F_SICR_SERDES_LANEA_TEST3_0_READ_ERRORA(1),
             VTSS_M_SICR_SERDES_LANEA_TEST3_0_READ_ERRORA);
     REG_RD(VTSS_SICR_SERDES_LANEA_TEST4_0(tgt), &cnt);
     REG_RD(VTSS_SICR_SERDES_LANEA_TEST3_0(tgt), &test3);
     REG_RD(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt), &datapath);
     REG_RD(VTSS_SICR_SERDES_RXA_FREQUENCY_DET_0(tgt), &lock);
-    REG_WRM(VTSS_SICR_SERDES_LANEA_TEST3_0(tgt),
-            VTSS_F_SICR_SERDES_LANEA_TEST3_0_READ_ERRORA(0),
+    REG_WRM(VTSS_SICR_SERDES_LANEA_TEST3_0(tgt), VTSS_F_SICR_SERDES_LANEA_TEST3_0_READ_ERRORA(0),
             VTSS_M_SICR_SERDES_LANEA_TEST3_0_READ_ERRORA);
 
     status->is_active =
@@ -1120,8 +1118,343 @@ vtss_rc vtss_cil_port_serdes_prbs_error_inject(struct vtss_state_s *vtss_state,
 }
 #endif /* VTSS_FEATURE_SERDES_PRBS_TEST */
 
-#else  /* VTSS_OPT_FPGA: the FPGA uses its own transceivers (gtwizard), there are                  \
-        * no SICR_SERDES/SD_LANE targets, and every port reports no SerDes */
+/* SerDes eye, one row at a time (VTSS_SERDES_EYE_ROW). the EM (eye monitor)
+ * sampler is moved in phase and in H0 (the slicer DC level) and the on-chip
+ * data comparator counts mismatches against the main sampler at every point.
+ * Only the EM path moves, so the live DFE data path is not disturbed.
+ *
+ * Every call is self-contained: it sweeps the row and puts the phase, H0 and the
+ * control bits back, so nothing is kept in the API between rows. The eye centre
+ * (RxCal area compute) is measured unless the caller passes one back
+ * (serdes_prm[4] = 1, serdes_prm[5] = centre); the centre used is always
+ * returned. A caller scanning a whole eye passes the centre of its first row
+ * on, so all rows share one reference.
+ *
+ * A small example (error level of each point: 0 = no mismatches, 1..3 = more
+ * mismatches, about a decade of BER each, 3 = most samples wrong):
+ *   H0 (slicer DC level, vertical)
+ *    ^   row   H0 offset      phase (horizontal), steps from the sampling point
+ *    |                        -32 -24 -16  -8   0  +8 +16 +24 +31
+ *    |   127     +63            3   3   3   3   3   3   3   3   3   above the eye:
+ *    |   112     +48            3   3   3   2   1   2   3   3   3   the EM sampler
+ *    |    96     +32            3   3   2   1   0   1   2   3   3   reads wrong
+ *    |    80     +16            3   2   1   0   0   0   1   2   3   bits, the
+ *    |    64       0  <- centre 3   2   1   0   0   0   1   2   3   comparator
+ *    |    48     -16            3   2   1   0   0   0   1   2   3   counts errors
+ *    |    32     -32            3   3   2   1   0   1   2   3   3
+ *    |    16     -48            3   3   3   2   1   2   3   3   3
+ *    |     0     -64            3   3   3   3   3   3   3   3   3
+ *    +--------------------------------------------------------------> phase
+ * The open eye is the 0 points. The levels come back in serdes_prm[6..9] and
+ * the bits in serdes_prm[1..2] are 1 wherever the level is not 0.
+ */
+#define HB_EYE_ROWS      128U
+#define HB_EYE_COLS      64U
+#define HB_EYE_PH_BACK   32U   /* Phase steps from the sampling point to the first column */
+#define HB_EYE_SMPL_CNT  4095U /* DATACMP sample count (12 bit field, 10 samples per count) */
+#define HB_EYE_LVL_WORDS 4U    /* 64 columns of 2 bit error levels */
+#define HB_EYE_LVL1_MAX  40U   /* Level 1: 1..40 mismatches, BER below about 1e-3 */
+#define HB_EYE_LVL2_MAX  4095U /* Level 2: up to 4095, BER below about 1e-1, level 3 above */
+#define HB_EYE_POLLS     1000U /* Done polls, about 1 us apart */
+#define HB_EYE_FOM_POLLS 50U   /* Area compute done polls, 1 ms apart */
+#define HB_EYE_FOM_SEQ   0x3dU /* RxCal: force full area (D), then single eye FOM (3) */
+#define HB_EYE_H0_MAX    63
+
+static i32 hb_sm_to_dec(u32 sm)
+{
+    i32 mag = (i32)(sm & 0x3FU);
+    return ((sm & 0x40U) != 0U) ? -mag : mag;
+}
+
+/* As dec_to_sign_mag() in the validation code: 0 becomes the negative zero */
+static u32 hb_dec_to_sm(i32 dec) { return (dec > 0) ? (u32)dec : (u32)(-dec) + 0x40U; }
+
+/* Register values for the pulses of the eye sweep. They are read once per
+ * sweep, so that every pulse is a single write and not a read-modify-write. */
+typedef struct {
+    u32 tgt;
+    u32 step0, step1; /* RXA_DESCAL_ENABLES_0 with PHSTEP_I_RUN_EM = 0 / 1 */
+    u32 cmp0, cmp1;   /* RXA_EM_CFG_0 with RXCAL_I_RUN_DATACMP = 0 / 1 */
+} hb_eye_ctx_t;
+
+/* One phase step of the EM sampler in the direction set by hb_eye_phase_dir() */
+static vtss_rc hb_eye_phase_step(vtss_state_t *vtss_state, const hb_eye_ctx_t *c)
+{
+    u32 tgt = c->tgt, value = 0U, i;
+
+    REG_WR(VTSS_SICR_SERDES_RXA_DESCAL_ENABLES_0(tgt), c->step0);
+    REG_WR(VTSS_SICR_SERDES_RXA_DESCAL_ENABLES_0(tgt), c->step1);
+    for (i = 0U; i < HB_EYE_POLLS; i++) {
+        REG_RD(VTSS_SICR_SERDES_RXA_DESCAL_STS_0(tgt), &value);
+        if (VTSS_X_SICR_SERDES_RXA_DESCAL_STS_0_PHSTEP_O_DONE_EMA(value) != 0U) {
+            return VTSS_RC_OK;
+        }
+        VTSS_NSLEEP(1000);
+    }
+    VTSS_E("EM phase step did not complete");
+    return VTSS_RC_ERROR;
+}
+
+/* Error level of one point: 0 = no mismatch, 1..3 = about a decade of BER each */
+static u32 hb_eye_grade(u32 errors)
+{
+    if (errors == 0U) {
+        return 0U;
+    }
+    return errors <= HB_EYE_LVL1_MAX ? 1U : (errors <= HB_EYE_LVL2_MAX ? 2U : 3U);
+}
+
+static vtss_rc hb_eye_phase_dir(vtss_state_t *vtss_state, u32 tgt, BOOL up)
+{
+    REG_WRM(VTSS_SICR_SERDES_RXA_DESCAL_OVR_0(tgt),
+            VTSS_F_SICR_SERDES_RXA_DESCAL_OVR_0_PHSTEP_C_DIRECT_EMA(up ? 1U : 0U),
+            VTSS_M_SICR_SERDES_RXA_DESCAL_OVR_0_PHSTEP_C_DIRECT_EMA);
+    return VTSS_RC_OK;
+}
+
+/* One data comparison at the current phase and H0: number of mismatches */
+static vtss_rc hb_eye_compare(vtss_state_t *vtss_state, const hb_eye_ctx_t *c, u32 *errors)
+{
+    u32 tgt = c->tgt, value = 0U, i;
+
+    REG_WR(VTSS_SICR_SERDES_RXA_EM_CFG_0(tgt), c->cmp0);
+    REG_WR(VTSS_SICR_SERDES_RXA_EM_CFG_0(tgt), c->cmp1);
+    for (i = 0U; i < HB_EYE_POLLS; i++) {
+        REG_RD(VTSS_SICR_SERDES_RXA_EM_STS_0(tgt), &value);
+        if (VTSS_X_SICR_SERDES_RXA_EM_STS_0_RXCAL_S_DATACMP_DONEA(value) != 0U) {
+            *errors = VTSS_X_SICR_SERDES_RXA_EM_STS_0_RXCAL_S_DATACMP_VALUEA(value);
+            return VTSS_RC_OK;
+        }
+        VTSS_NSLEEP(1000);
+    }
+    VTSS_E("EM data comparison did not complete");
+    return VTSS_RC_ERROR;
+}
+
+/* Measure the eye (RxCal area compute, no re-centring) and return the
+ * vertical centre code. The sampler must be under RxCal control. */
+static vtss_rc hb_eye_centre(vtss_state_t *vtss_state, u32 tgt, u32 *vcenter)
+{
+    u32 value = 0U, i;
+
+    REG_WR(VTSS_SICR_SERDES_RXCAL_RXCAL_CTRLA_1(tgt), HB_EYE_FOM_SEQ);
+    REG_WR(VTSS_SICR_SERDES_RXCAL_RXCAL_CTRLA_2(tgt), 0U);
+    REG_WRM(VTSS_SICR_SERDES_RXCAL_RXCAL_CTRLA_3(tgt),
+            VTSS_F_SICR_SERDES_RXCAL_RXCAL_CTRLA_3_RXCAL_TI_RUNA(0),
+            VTSS_M_SICR_SERDES_RXCAL_RXCAL_CTRLA_3_RXCAL_TI_RUNA);
+    REG_WRM(VTSS_SICR_SERDES_RXCAL_RXCAL_CTRLA_3(tgt),
+            VTSS_F_SICR_SERDES_RXCAL_RXCAL_CTRLA_3_RXCAL_TI_RUNA(1),
+            VTSS_M_SICR_SERDES_RXCAL_RXCAL_CTRLA_3_RXCAL_TI_RUNA);
+    REG_WRM(VTSS_SICR_SERDES_RXCAL_RXCAL_CTRLA_3(tgt),
+            VTSS_F_SICR_SERDES_RXCAL_RXCAL_CTRLA_3_RXCAL_TI_RUNA(0),
+            VTSS_M_SICR_SERDES_RXCAL_RXCAL_CTRLA_3_RXCAL_TI_RUNA);
+    for (i = 0U; i < HB_EYE_FOM_POLLS; i++) {
+        VTSS_MSLEEP(1); /* also lets a stale done flag from an earlier run drop */
+        REG_RD(VTSS_SICR_SERDES_RXCAL_MON_STSA_0(tgt), &value);
+        if (VTSS_X_SICR_SERDES_RXCAL_MON_STSA_0_RXCAL_TS_DONEA(value) != 0U) {
+            REG_RD(VTSS_SICR_SERDES_RXA_DESCAL_RSLT_0(tgt), &value);
+            *vcenter = VTSS_X_SICR_SERDES_RXA_DESCAL_RSLT_0_RXCAL_S_EYE_VERTICAL_CENTERA(value);
+            return VTSS_RC_OK;
+        }
+    }
+    VTSS_E("Eye area compute did not complete");
+    return VTSS_RC_ERROR;
+}
+
+/* Sweep the phase for one H0 level. The EM sampler is put under user control
+ * with H0 = h0a/h0b (decimal codes) and everything is put back afterwards: the
+ * phase, the H0 override values (raw0/raw1, written while the override is still
+ * on, as the core keeps the override value) and the control bits. */
+static vtss_rc hb_eye_sweep(vtss_state_t *vtss_state,
+                            u32           tgt,
+                            u32           raw0,
+                            u32           raw1,
+                            i32           h0a,
+                            i32           h0b,
+                            u64          *bits,
+                            u32          *lvl)
+{
+    vtss_rc      rc = VTSS_RC_OK;
+    i32          net = 0; /* Net phase steps taken, up is positive */
+    u32          value = 0U, errors = 0U, i, n;
+    BOOL         dir_up;
+    hb_eye_ctx_t c = {0};
+
+    c.tgt = tgt;
+    REG_RD(VTSS_SICR_SERDES_RXA_DESCAL_ENABLES_0(tgt), &value);
+    c.step0 = value & ~VTSS_M_SICR_SERDES_RXA_DESCAL_ENABLES_0_PHSTEP_I_RUN_EMA;
+    c.step1 = c.step0 | VTSS_F_SICR_SERDES_RXA_DESCAL_ENABLES_0_PHSTEP_I_RUN_EMA(1);
+    REG_RD(VTSS_SICR_SERDES_RXA_EM_CFG_0(tgt), &value);
+    c.cmp0 = value & ~VTSS_M_SICR_SERDES_RXA_EM_CFG_0_RXCAL_I_RUN_DATACMPA;
+    c.cmp1 = c.cmp0 | VTSS_F_SICR_SERDES_RXA_EM_CFG_0_RXCAL_I_RUN_DATACMPA(1);
+
+    REG_RD(VTSS_SICR_SERDES_RXA_DESCAL_OVR_0(tgt), &value);
+    dir_up = (VTSS_X_SICR_SERDES_RXA_DESCAL_OVR_0_PHSTEP_C_DIRECT_EMA(value) != 0U);
+
+    REG_WRM(VTSS_SICR_SERDES_RXA_DESCAL_OVR_0(tgt),
+            VTSS_F_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_RUN_DATACMPA(1) |
+                VTSS_F_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_H0EMA(1),
+            VTSS_M_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_RUN_DATACMPA |
+                VTSS_M_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_H0EMA);
+    REG_WRM(VTSS_SICR_SERDES_RXA_CTLE_OFFSET_1(tgt),
+            VTSS_F_SICR_SERDES_RXA_CTLE_OFFSET_1_H0EM0A(hb_dec_to_sm(h0a)) |
+                VTSS_F_SICR_SERDES_RXA_CTLE_OFFSET_1_H0EM1A(hb_dec_to_sm(h0b)),
+            VTSS_M_SICR_SERDES_RXA_CTLE_OFFSET_1_H0EM0A |
+                VTSS_M_SICR_SERDES_RXA_CTLE_OFFSET_1_H0EM1A);
+
+    /* Down to the first column, then up one step per column */
+    rc = hb_eye_phase_dir(vtss_state, tgt, FALSE);
+    for (i = 0U; rc == VTSS_RC_OK && i < HB_EYE_PH_BACK; i++) {
+        net--;
+        rc = hb_eye_phase_step(vtss_state, &c);
+    }
+    if (rc == VTSS_RC_OK) {
+        rc = hb_eye_phase_dir(vtss_state, tgt, TRUE);
+    }
+    for (i = 0U; rc == VTSS_RC_OK && i < HB_EYE_COLS; i++) {
+        rc = hb_eye_compare(vtss_state, &c, &errors);
+        if (rc == VTSS_RC_OK && errors != 0U) {
+            *bits |= (u64)1U << (HB_EYE_COLS - 1U - i);
+            lvl[i / 16U] |= hb_eye_grade(errors) << (2U * (i % 16U));
+        }
+        if (rc == VTSS_RC_OK && (i + 1U) < HB_EYE_COLS) {
+            net++;
+            rc = hb_eye_phase_step(vtss_state, &c);
+        }
+    }
+
+    /* Back to the sampling phase, also after a failure */
+    if (net != 0) {
+        vtss_rc rr = hb_eye_phase_dir(vtss_state, tgt, net < 0);
+        for (n = (u32)(net < 0 ? -net : net); rr == VTSS_RC_OK && n > 0U; n--) {
+            rr = hb_eye_phase_step(vtss_state, &c);
+        }
+        rc = (rc == VTSS_RC_OK) ? rr : rc;
+    }
+    REG_WRM(VTSS_SICR_SERDES_RXA_CTLE_OFFSET_1(tgt),
+            VTSS_F_SICR_SERDES_RXA_CTLE_OFFSET_1_H0EM0A(raw0) |
+                VTSS_F_SICR_SERDES_RXA_CTLE_OFFSET_1_H0EM1A(raw1),
+            VTSS_M_SICR_SERDES_RXA_CTLE_OFFSET_1_H0EM0A |
+                VTSS_M_SICR_SERDES_RXA_CTLE_OFFSET_1_H0EM1A);
+    REG_WRM(VTSS_SICR_SERDES_RXA_DESCAL_OVR_0(tgt),
+            VTSS_F_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_RUN_DATACMPA(0) |
+                VTSS_F_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_H0EMA(0) |
+                VTSS_F_SICR_SERDES_RXA_DESCAL_OVR_0_PHSTEP_C_DIRECT_EMA(dir_up ? 1U : 0U),
+            VTSS_M_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_RUN_DATACMPA |
+                VTSS_M_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_H0EMA |
+                VTSS_M_SICR_SERDES_RXA_DESCAL_OVR_0_PHSTEP_C_DIRECT_EMA);
+    REG_WRM(VTSS_SICR_SERDES_RXA_EM_CFG_0(tgt),
+            VTSS_F_SICR_SERDES_RXA_EM_CFG_0_RXCAL_I_RUN_DATACMPA(0),
+            VTSS_M_SICR_SERDES_RXA_EM_CFG_0_RXCAL_I_RUN_DATACMPA);
+    return rc;
+}
+
+static vtss_rc hb_eye_row(vtss_state_t *vtss_state,
+                          u32           sd,
+                          u32           row,
+                          BOOL          have_centre,
+                          i32          *centre_io,
+                          u64          *bits,
+                          u32          *lvl)
+{
+    u32     tgt = hb_sd_tgt(sd), value = 0U, smpl, dfe_only, vcenter = 0U, raw0, raw1;
+    i32     centre, h0a, h0b;
+    vtss_rc rc;
+
+    *bits = 0U;
+    VTSS_MEMSET(lvl, 0, HB_EYE_LVL_WORDS * sizeof(u32));
+
+    /* The CDR must be locked and the EM path and RxCal powered and enabled */
+    REG_RD(VTSS_SICR_SERDES_LANEA_POWERDOWN_0(tgt), &value);
+    if (VTSS_X_SICR_SERDES_LANEA_POWERDOWN_0_PDEMA(value) != 0U) {
+        VTSS_I("serdes %u: eye needs the EM path (XFI), it is powered down", sd);
+        return VTSS_RC_ERROR;
+    }
+    REG_RD(VTSS_SICR_SERDES_RXA_FREQUENCY_DET_0(tgt), &value);
+    if (VTSS_X_SICR_SERDES_RXA_FREQUENCY_DET_0_RXPLL_LOCKA(value) == 0U) {
+        VTSS_I("serdes %u: eye needs a locked CDR", sd);
+        return VTSS_RC_ERROR;
+    }
+    REG_RD(VTSS_SICR_SERDES_RXA_DESCAL_CFG_0(tgt), &value);
+    if (VTSS_X_SICR_SERDES_RXA_DESCAL_CFG_0_RXCAL_C_ENABLEA(value) == 0U) {
+        VTSS_I("serdes %u: eye needs RxCal enabled", sd);
+        return VTSS_RC_ERROR;
+    }
+    REG_RD(VTSS_SICR_SERDES_RXA_DESCAL_CFG_1(tgt), &value);
+    if (VTSS_X_SICR_SERDES_RXA_DESCAL_CFG_1_RXCAL_RESETA(value) != 0U) {
+        VTSS_I("serdes %u: eye needs RxCal out of reset", sd);
+        return VTSS_RC_ERROR;
+    }
+
+    /* Only the EM path moves (EM_DFE_ONLY = 0), and the comparator uses the
+     * sample count above. Both are put back at the end. */
+    REG_RD(VTSS_SICR_SERDES_RXA_EM_CFG_0(tgt), &value);
+    smpl = VTSS_X_SICR_SERDES_RXA_EM_CFG_0_RXCAL_C_DATACMP_SMPLCNTA(value);
+    REG_RD(VTSS_SICR_SERDES_RXCAL_TRIM_RXCALA_4(tgt), &value);
+    dfe_only = VTSS_X_SICR_SERDES_RXCAL_TRIM_RXCALA_4_RXCAL_I_EM_DFE_ONLYA(value);
+    REG_WRM(VTSS_SICR_SERDES_RXCAL_TRIM_RXCALA_4(tgt),
+            VTSS_F_SICR_SERDES_RXCAL_TRIM_RXCALA_4_RXCAL_I_EM_DFE_ONLYA(0),
+            VTSS_M_SICR_SERDES_RXCAL_TRIM_RXCALA_4_RXCAL_I_EM_DFE_ONLYA);
+    REG_WRM(VTSS_SICR_SERDES_RXA_EM_CFG_0(tgt),
+            VTSS_F_SICR_SERDES_RXA_EM_CFG_0_RXCAL_C_DATACMP_SMPLCNTA(HB_EYE_SMPL_CNT),
+            VTSS_M_SICR_SERDES_RXA_EM_CFG_0_RXCAL_C_DATACMP_SMPLCNTA);
+
+    /* The centre is measured unless the caller passes one measured earlier */
+    rc = VTSS_RC_OK;
+    if (have_centre) {
+        centre = *centre_io;
+    } else {
+        rc = hb_eye_centre(vtss_state, tgt, &vcenter);
+        centre = (i32)vcenter - 63;
+    }
+    if (rc == VTSS_RC_OK) {
+        REG_RD(VTSS_SICR_SERDES_HM_MONA_1(tgt), &value);
+        raw0 = VTSS_X_SICR_SERDES_HM_MONA_1_HM_MON_H0EM0A(value);
+        REG_RD(VTSS_SICR_SERDES_HM_MONA_2(tgt), &value);
+        raw1 = VTSS_X_SICR_SERDES_HM_MONA_2_HM_MON_H0EM1A(value);
+        *centre_io = centre;
+        h0a = hb_sm_to_dec(raw0) + centre + ((i32)row - 64);
+        h0b = hb_sm_to_dec(raw1) + centre + ((i32)row - 64);
+        if (h0a > HB_EYE_H0_MAX || h0a < -HB_EYE_H0_MAX || h0b > HB_EYE_H0_MAX ||
+            h0b < -HB_EYE_H0_MAX) {
+            *bits = ~(u64)0U; /* Beyond the H0 range: closed */
+            VTSS_MEMSET(lvl, 0xFF, HB_EYE_LVL_WORDS * sizeof(u32));
+        } else {
+            rc = hb_eye_sweep(vtss_state, tgt, raw0, raw1, h0a, h0b, bits, lvl);
+        }
+    }
+
+    REG_WRM(VTSS_SICR_SERDES_RXA_EM_CFG_0(tgt),
+            VTSS_F_SICR_SERDES_RXA_EM_CFG_0_RXCAL_C_DATACMP_SMPLCNTA(smpl),
+            VTSS_M_SICR_SERDES_RXA_EM_CFG_0_RXCAL_C_DATACMP_SMPLCNTA);
+    REG_WRM(VTSS_SICR_SERDES_RXCAL_TRIM_RXCALA_4(tgt),
+            VTSS_F_SICR_SERDES_RXCAL_TRIM_RXCALA_4_RXCAL_I_EM_DFE_ONLYA(dfe_only),
+            VTSS_M_SICR_SERDES_RXCAL_TRIM_RXCALA_4_RXCAL_I_EM_DFE_ONLYA);
+    return rc;
+}
+
+/* One row of the eye, see above */
+static vtss_rc hb_kr_eye_row(vtss_state_t  *vtss_state,
+                             vtss_port_no_t port_no,
+                             u32            row,
+                             BOOL           have_centre,
+                             i32           *centre,
+                             u64           *bits,
+                             u32           *lvl)
+{
+    u32 sd, sd_type;
+
+    *bits = 0U;
+    VTSS_MEMSET(lvl, 0, HB_EYE_LVL_WORDS * sizeof(u32));
+    if (row >= HB_EYE_ROWS || vtss_state->port.conf[port_no].if_type != VTSS_PORT_INTERFACE_SFI ||
+        vtss_fa_port2sd(vtss_state, port_no, &sd, &sd_type) != VTSS_RC_OK) {
+        return VTSS_RC_ERROR;
+    }
+    return hb_eye_row(vtss_state, sd, row, have_centre, centre, bits, lvl);
+}
+
+#else /* VTSS_OPT_FPGA: the FPGA uses its own transceivers (gtwizard), there are                   \
+       * no SICR_SERDES/SD_LANE targets, and every port reports no SerDes */
 vtss_rc vtss_fa_port2sd(vtss_state_t *vtss_state, vtss_port_no_t port_no, u32 *sd_indx, u32 *sd_type)
 {
     *sd_indx = 0;
@@ -1151,6 +1484,18 @@ vtss_rc hb_port_loopback_set(vtss_state_t *vtss_state, const vtss_port_no_t port
     return VTSS_RC_ERROR;
 }
 
+static vtss_rc hb_kr_eye_row(vtss_state_t  *vtss_state,
+                             vtss_port_no_t port_no,
+                             u32            row,
+                             BOOL           have_centre,
+                             i32           *centre,
+                             u64           *bits,
+                             u32           *lvl)
+{
+    *bits = 0U;
+    return VTSS_RC_ERROR;
+}
+
 #if defined(VTSS_FEATURE_SERDES_PRBS_TEST)
 vtss_rc vtss_cil_port_serdes_prbs_conf_set(struct vtss_state_s                      *vtss_state,
                                            const vtss_port_no_t                      port_no,
@@ -1174,8 +1519,8 @@ vtss_rc vtss_cil_port_serdes_prbs_error_inject(struct vtss_state_s *vtss_state,
 #endif
 #endif /* VTSS_OPT_FPGA */
 
-/* Not supported on Hallberg: no KR, no eye scan, no CTLE tuning and no
- * SerDes debug commands yet. These return OK without doing anything. */
+/* Not supported on Hallberg: no KR, no CTLE tuning and no SerDes debug
+ * commands yet, except the eye rows (VTSS_SERDES_EYE_ROW). These return OK without doing anything. */
 vtss_rc fa_port_kr_tap_get(vtss_state_t        *vtss_state,
                            const vtss_port_no_t port_no,
                            u16                 *tap_dly,
@@ -1244,6 +1589,21 @@ vtss_rc fa_debug_serdes_get(vtss_state_t                   *vtss_state,
                             const vtss_port_no_t            port_no,
                             vtss_port_serdes_debug_t *const conf)
 {
+    if (conf->debug_type == VTSS_SERDES_EYE_ROW) {
+        u64 bits = 0U;
+        u32 lvl[4], i;
+        i32 centre = (i32)conf->serdes_prm[5];
+        VTSS_RC(hb_kr_eye_row(vtss_state, port_no, conf->serdes_prm[0], conf->serdes_prm[4] != 0U,
+                              &centre, &bits, lvl));
+        for (i = 0U; i < 4U; i++) {
+            conf->serdes_prm[6U + i] = lvl[i];
+        }
+        conf->serdes_prm[4] = 1U;
+        conf->serdes_prm[5] = (u32)centre;
+        conf->serdes_prm[1] = (u32)(bits & 0xFFFFFFFFU);
+        conf->serdes_prm[2] = (u32)(bits >> 32U);
+        conf->serdes_prm[3] = 128U;
+    }
     return VTSS_RC_OK;
 }
 
