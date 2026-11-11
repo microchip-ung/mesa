@@ -14,6 +14,8 @@
 #define KSZ9131_PHY_CHIPID 0x00221642U
 #define KSZ8061_PHY_CHIPID 0x00221570U
 #define KSZ8051_PHY_CHIPID 0x00221550U
+/* The automotive KSZ8051MNL/RNL(V) reports model 0x16 in register 3h */
+#define KSZ8051_AUTO_PHY_CHIPID 0x00221560U
 
 #define AUTONEG_ENABLE      0x01U
 
@@ -673,7 +675,7 @@ static mepa_rc ksz_phy_info_get(mepa_device_t *dev, mepa_phy_info_t *const phy_i
         phy_info->part_number = 8061;
         phy_info->model_name = "KSZ8061";
     }
-    if (dev->drv->id == KSZ8051_PHY_CHIPID) {
+    if ((dev->drv->id == KSZ8051_PHY_CHIPID) || (dev->drv->id == KSZ8051_AUTO_PHY_CHIPID)) {
         phy_info->part_number = 8051;
         phy_info->model_name = "KSZ8051";
     }
@@ -704,7 +706,7 @@ static mepa_rc ksz_clause22_write(mepa_device_t *dev, uint32_t address, uint16_t
 mepa_drivers_t mepa_ksz9031_driver_init(void)
 {
     mepa_drivers_t res;
-    static mepa_driver_t ksz_drivers[4] = {};
+    static mepa_driver_t ksz_drivers[5] = {};
 
     ksz_drivers[0].id = KSZ9031_PHY_CHIPID;
     ksz_drivers[0].mask = 0xfffffff0U;
@@ -784,8 +786,13 @@ mepa_drivers_t mepa_ksz9031_driver_init(void)
     ksz_drivers[3].mepa_driver_capability = ksz8061_capability;
     ksz_drivers[3].mepa_driver_phy_info_get = ksz_phy_info_get;
 
+    /* Same driver as KSZ8051 above (copies all the function pointers), only
+     * the PHY ID of the automotive variant differs */
+    ksz_drivers[4] = ksz_drivers[3];
+    ksz_drivers[4].id = KSZ8051_AUTO_PHY_CHIPID;
+
     res.phy_drv = ksz_drivers;
-    res.count = 4;
+    res.count = 5;
 
     return res;
 }
