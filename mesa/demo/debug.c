@@ -53,6 +53,7 @@ typedef struct {
     mesa_bool_t has_ctle;
     mesa_bool_t has_txeq;
     mesa_bool_t has_pol;
+    mesa_bool_t has_eye;
 
     char pattern[CLI_PATTERN_MAX + 1];
 } debug_cli_req_t;
@@ -294,6 +295,116 @@ static void cli_cmd_debug_i2c(cli_req_t *req)
     }
 }
 
+#define EYE_LINES_MAX 260
+
+/* Print the eye of one port. The API returns one row at a time, so the API
+ * lock is only held for one row. The whole map is read first, so that the
+ * picture can be cut to the eye and made to look like one:
+ *  - '#' is closed and ' ' is open, so the eye is the hole in the wall.
+ *  - Only the columns around the open part are printed.
+ *  - Each column is printed 'xscale' times. A character is about twice as high
+ *    as it is wide, and a step of 4 rows is one line, so a plain print of a
+ *    wide and tall eye looks long and thin. By default 'xscale' is chosen so
+ *    that the open part is about as wide as it is high (at most 4).
+ * Row 127 is printed first. Syntax: eye [<step>[,<xscale>]] */
+static void cli_debug_serdes_eye(mesa_port_no_t iport, mesa_port_no_t uport, debug_cli_req_t *mreq)
+{
+    mesa_port_serdes_debug_t conf;
+    uint32_t step = (mreq->value_cnt > 0 && mreq->value_list[0] > 0) ? mreq->value_list[0] : 4;
+    uint32_t xs = (mreq->value_cnt > 1) ? mreq->value_list[1] : 0; /* 0 = automatic */
+    uint32_t rows = 128, row, n = 0, i, k, c, c0, c1, cmin = 64, cmax = 0, open_lines = 0;
+    uint32_t hi_row = 0, lo_row = 0xffffffff, eye_w, eye_h, cols;
+    uint32_t rno[EYE_LINES_MAX];
+    uint32_t have_ref = 0, ref = 0;
+    uint64_t bits[EYE_LINES_MAX], open;
+    uint8_t  lvl[EYE_LINES_MAX][64]; /* Error level per point, 0 = none, 3 = many */
+    static const char shade[4] = {' ', '.', '+', '#'};
+    char              line[130];
+
+    for (row = rows; row > 0 && n < EYE_LINES_MAX;) {
+        row--;
+        if ((row % step) != 0 && row != rows - 1) {
+            continue;
+        }
+        memset(&conf, 0, sizeof(conf));
+        conf.debug_type = MESA_SERDES_EYE_ROW;
+        conf.serdes_prm[0] = row;
+        conf.serdes_prm[4] = have_ref; /* Reuse the centre of the first row (Hallberg) */
+        conf.serdes_prm[5] = ref;
+        if (mesa_port_serdes_debug_get(NULL, iport, &conf) != MESA_RC_OK) {
+            cli_printf("Eye row %u failed for port %u\n", row, uport);
+            return;
+        }
+        have_ref = conf.serdes_prm[4];
+        ref = conf.serdes_prm[5];
+        rows = conf.serdes_prm[3] > 0 ? conf.serdes_prm[3] : rows;
+        rno[n] = row;
+        bits[n] = ((uint64_t)conf.serdes_prm[2] << 32) | conf.serdes_prm[1];
+        for (c = 0; c < 64; c++) {
+            /* Graded levels (2 bits per column in serdes_prm[6..9]) are returned by
+             * Hallberg, otherwise a closed point is the highest level */
+            lvl[n][c] = have_ref ? (conf.serdes_prm[6 + c / 16] >> (2 * (c % 16))) & 3
+                                 : ((bits[n] >> (63 - c)) & 1) * 3;
+        }
+        n++;
+    }
+
+    /* The open part: bit 63 is the first column and a 0 bit is open */
+    for (k = 0; k < n; k++) {
+        open = ~bits[k];
+        if (open == 0) {
+            continue;
+        }
+        open_lines++;
+        hi_row = hi_row > rno[k] ? hi_row : rno[k];
+        lo_row = lo_row < rno[k] ? lo_row : rno[k];
+        for (c = 0; c < 64; c++) {
+            if ((open >> (63 - c)) & 1) {
+                cmin = cmin < c ? cmin : c;
+                cmax = cmax > c ? cmax : c;
+            }
+        }
+    }
+    if (open_lines == 0) {
+        cmin = 0;
+        cmax = 63;
+    }
+    c0 = cmin > 6 ? cmin - 6 : 0;
+    c1 = cmax + 6 < 63 ? cmax + 6 : 63;
+    cols = c1 - c0 + 1;
+    eye_w = cmax - cmin + 1;
+    eye_h = open_lines * 2;
+    if (xs == 0) {
+        xs = (eye_h + eye_w / 2) / eye_w;
+        xs = xs < 1 ? 1 : (xs > 4 ? 4 : xs);
+        xs = (xs * cols > 78 && cols <= 78) ? 78 / cols : xs;
+    }
+    xs = xs < 1 ? 1 : (xs > 8 ? 8 : xs);
+
+    cli_printf("Port %u eye (' ' = no errors, '.' '+' '#' = more errors), columns %u-%u, x%u\n",
+               uport, c0, c1, xs);
+    for (k = 0; k < n; k++) {
+        for (c = c0, i = 0; c <= c1 && i + xs < sizeof(line); c++) {
+            memset(&line[i], shade[lvl[k][c]], xs);
+            i += xs;
+        }
+        line[i] = 0;
+        cli_printf("%-4u %s\n", rno[k], line);
+    }
+    if (open_lines == 0) {
+        cli_printf("The eye is closed\n");
+        return;
+    }
+    cli_printf("Open: %u columns wide, rows %u-%u (%u lines of step %u)\n", eye_w, lo_row, hi_row,
+               open_lines, step);
+    if (hi_row + step >= rows || lo_row <= step) {
+        cli_printf("The eye reaches the %s of the scanned range, so it is cut there\n",
+                   (hi_row + step >= rows && lo_row <= step) ? "top and bottom"
+                   : (hi_row + step >= rows)                 ? "top"
+                                                             : "bottom");
+    }
+}
+
 static void cli_cmd_debug_serdes(cli_req_t *req)
 {
     mesa_port_no_t           iport, port;
@@ -306,12 +417,19 @@ static void cli_cmd_debug_serdes(cli_req_t *req)
         if (req->port_list[port] == 0)
             continue;
 
+        if (mreq->has_eye) {
+            cli_debug_serdes_eye(iport, port, mreq);
+            continue;
+        }
+
         if (!mreq->has_dfe && !mreq->has_ctle && !mreq->has_txeq && !mreq->has_pol) {
             cli_printf("Usage:\n");
             cli_printf("dfe:  For 10G: h1,h2,h3,h4,h5,0. For 25G: h1,h2,h3,h4,h5,dlev\n");
             cli_printf("ctle: rx_eq (1 value, LAN966X) or eqr,eqc,vga (3 values)\n");
             cli_printf("txeq: pre (C-1), main (C0), post (C+1)\n");
             cli_printf("pol:  <tx_inv>,<rx_inv> (two 0/1 values, e.g. 1,0)\n");
+            cli_printf(
+                "eye:  [<step>[,<xscale>]] print the eye, one line per <step> rows (default 4)\n");
             cli_printf("Syntax:\n");
             cli_printf(
                 "mesa-cmd deb serdes <port> dfe|ctle|txeq|pol <h1,h2,h3,h4,h5,dlev> || <eqr,eqc,vga> || <pre,main,post> || <0/1,0/1>\n");
@@ -411,11 +529,12 @@ static cli_cmd_t cli_cmd_table[] = {
     {"Debug Sym Write <word128> <value32>", "Write one/many switch register(s)",
      cli_cmd_debug_symreg_write},
     {"Debug Sym Query <word128>", "Display the matched register(s)", cli_cmd_debug_symreg_query},
-    {"Debug serdes <port_list> [dfe] [ctle] [txeq] [pol] <value_list>",
+    {"Debug serdes <port_list> [dfe] [ctle] [txeq] [pol] [eye] [<value_list>]",
      "deb serdes <port> dfe h1,h2,h3,h4,h5,0 (10g) or h1,h2,h3,h4,h5,dlev (25g)\n "
      "deb serdes <port> ctle r,c,vga,0 (10g)  or vga_r,vga_c,c,gain (25g)\n "
      "deb serdes <port> txeq pre,main,post\n "
-     "deb serdes <port> pol  <tx_inv>,<rx_inv>  (two 0/1 values, e.g. 1,0)\n ", cli_cmd_debug_serdes, CLI_CMD_FLAG_ALL_PORTS},
+     "deb serdes <port> pol  <tx_inv>,<rx_inv>  (two 0/1 values, e.g. 1,0)\n "
+     "deb serdes <port> eye [<step>[,<xscale>]]  (print the eye)\n ", cli_cmd_debug_serdes, CLI_CMD_FLAG_ALL_PORTS},
     {"Debug PHY cls-45 Read <port_list> <page> <addr16>", "Read PHY clause-45 register",
      cli_cmd_debug_phy_clause45_read, CLI_CMD_FLAG_ALL_PORTS},
     {"Debug PHY cls-45 Write <port_list> <page> <addr16> <value>", "Write PHY clause-45 register",
@@ -482,6 +601,8 @@ static int cli_parm_keyword(cli_req_t *req)
         mreq->has_txeq = 1;
     else if (!strncmp(found, "pol", 3))
         mreq->has_pol = 1;
+    else if (!strncmp(found, "eye", 3))
+        mreq->has_eye = 1;
     else
         cli_printf("no match: %s\n", found);
 
@@ -640,6 +761,8 @@ static cli_parm_t cli_parm_table[] = {
      CLI_PARM_FLAG_NONE, cli_parm_keyword},
     {"pol",
      "Tx/Rx polarity inversion: deb serdes <port> pol <tx_inv>,<rx_inv> (two 0/1 values, e.g. 1,0)", CLI_PARM_FLAG_NONE, cli_parm_keyword},
+    {"eye", "Print the SerDes eye: deb serdes <port> eye [<step>]", CLI_PARM_FLAG_NONE,
+     cli_parm_keyword},
     {"<addr16>", "16-bit address (0-65535)", CLI_PARM_FLAG_NONE, cli_parm_addr_16bit},
 };
 
