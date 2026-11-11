@@ -23,6 +23,13 @@ cmake-targets:
   - id: cmake-target-mepa_drv_lan8814_light
     name: mepa_drv_lan8814_light
     spdx-id: SPDXRef-lan8814-phy
+  # lan8x8x: the base and 'all' builds share one component -> standalone.
+  - id: cmake-target-mepa_drv_lan8x8x
+    name: mepa_drv_lan8x8x
+    spdx-id: SPDXRef-lan8x8x-phy
+  - id: cmake-target-mepa_drv_lan8x8x_all
+    name: mepa_drv_lan8x8x_all
+    spdx-id: SPDXRef-lan8x8x-phy
   # One cmake target, one component -> inline.
   - id: cmake-target-mepa_drv_lan884x
     name: mepa_drv_lan884x
@@ -66,16 +73,6 @@ cmake-targets:
       copyright: Copyright (c) 2004-2020 Microchip Technology Inc. and its subsidiaries.
       use_packet_version: true
       description: Microchip LAN8770 Ethernet PHY driver.
-  - id: cmake-target-mepa_drv_lan8x8x
-    name: mepa_drv_lan8x8x
-    spdx:
-      id: SPDXRef-lan8x8x-phy
-      name: "LIB: Microchip LAN8x8x PHY"
-      directory: lan8x8x
-      license: MIT
-      copyright: Copyright (c) 2004-2023 Microchip Technology Inc. and its subsidiaries.
-      use_packet_version: true
-      description: Microchip LAN8x8x Ethernet PHY driver.
   - id: cmake-target-mepa_drv_vsc8574
     name: mepa_drv_vsc8574
     spdx:
@@ -110,6 +107,14 @@ spdx-elements:
     copyright: Copyright (c) 2004-2023 Microchip Technology Inc. and its subsidiaries.
     use_packet_version: true
     description: Microchip LAN8814 Ethernet PHY driver (also built in the 'light' variant).
+
+  - id: SPDXRef-lan8x8x-phy
+    name: "LIB: Microchip LAN8x8x PHY"
+    directory: lan8x8x
+    license: MIT
+    copyright: Copyright (c) 2004-2023 Microchip Technology Inc. and its subsidiaries.
+    use_packet_version: true
+    description: Microchip LAN8x8x Ethernet PHY driver (also built in the 'all' variant).
 
   - id: SPDXRef-sha256
     name: "LIB: SHA-256"
