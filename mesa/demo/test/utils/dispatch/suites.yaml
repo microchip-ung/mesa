@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 #
 # Per-branch test recipe.  Owns:
-#   - suites_basic   — suites to run on every commit / PR build
+#   - suites_basic   — suites to run on a manual build with TEST_BASIC set
 #   - suites_nightly — suites to run on the scheduled nightly pipeline
 #   - total_timeout  — wall-clock budget (seconds) for the WHOLE batch of suites
 #
@@ -21,7 +21,9 @@
 
 total_timeout: 25200  # whole-batch timeout
 
-suites_basic: []  # Add suites here when basic per-commit tests are desired
+# Quick check that each system boots and forwards. First suite: cap absorbs a possible docker image pull.
+suites_basic:
+  - { suite: suite_basic.rb,      timeout: 3600 }
 
 suites_nightly:
   # First suite: larger cap to absorb a possible one-time docker image pull.

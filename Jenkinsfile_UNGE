@@ -12,6 +12,8 @@ def TEST_NIGHTLY_TIME_HOUR      = 20
 def TEST_NIGHTLY_TIME_MIN       = 0
 def PIPELINE_TIMEOUT_HOURS      = 10
 def TEST_STAGE_TIMEOUT_HOURS    = 9
+// Stage timeout for a manual basic run (TEST_BASIC).
+def TEST_BASIC_TIMEOUT_HOURS    = 3
 // Dispatch stops this long before the test stage timeout, so results are copied back before Jenkins kills it.
 def TEST_PACKUP_MINS            = 20
 // Fallback for branches that omit a `total_timeout:` field in their suites.yaml.
@@ -31,10 +33,14 @@ def ET_AGENT_LABEL              = 'dk-et-mesa'
 //                  from the controller workspace. Authoritative copy lives on
 //                  the branch the controller has checked out at this point
 //                  (master, after the "Prepare for tests (nightly)" stage).
-//   suites.yaml  — per-branch test recipe (suite list, timeout). Read via
-//                  `git show origin/<branch>:.../suites.yaml` for each
-//                  system, so each branch controls what runs on its DUTs.
-def runTestsOnAllSystems = { suiteType, sessionDir, deadline ->
+//   suites.yaml  — per-branch test recipe (suite list, timeout). Read from
+//                  the same commit as the system's image: this build's
+//                  checkout, or origin/<branch> for the TEST_HALLBERG_BRANCH_NAME
+//                  systems, whose images are built from that branch.
+// The nightly takes DUTs someone left reserved (forceRelease) and waits up to 1h for a busy one.
+// A manual run does neither: it skips a busy DUT straight away, without making the build unstable,
+// and likewise skips a branch with no suites of this type.
+def runTestsOnAllSystems = { suiteType, sessionDir, deadline, forceRelease ->
 
     // Top level systems configuration is read always from master branch
     def systems = readYaml(file: 'mesa/demo/test/utils/dispatch/systems.yaml').systems
@@ -44,20 +50,26 @@ def runTestsOnAllSystems = { suiteType, sessionDir, deadline ->
     parallel systems.groupBy { it.system }.collectEntries { system, entries ->
         ["${system} (${entries.first().dut})", {
           entries.each { s ->
+            // Hallberg images and tests come from origin/<hallberg branch>, all others from this checkout.
+            // The nightly resets its checkout to master, so it keeps the systems.yaml branch name.
+            def fromHallberg = (s.branch == TEST_HALLBERG_BRANCH_NAME)
+            def testRev      = fromHallberg ? "origin/${s.branch}" : "HEAD"
+            def testBranch   = (fromHallberg || env.BRANCH_NAME == TEST_NIGHTLY_BRANCH_NAME) ? s.branch : env.BRANCH_NAME
             // Per-entry catchError — neither a sibling DUT nor the other branch on this DUT must abort
-            catchError(buildResult: 'FAILURE', stageResult: 'FAILURE', message: "Tests failed for ${s.system} (${s.dut}) on ${s.branch}") {
+            catchError(buildResult: 'FAILURE', stageResult: 'FAILURE', message: "Tests failed for ${s.system} (${s.dut}) on ${testBranch}") {
                 container('pod-mesa-base') {
 
                     // No time left for this branch: skip it rather than reserve and upload for nothing
                     if (System.currentTimeMillis() / 1000 >= deadline) {
-                        unstable("Deadline reached, skipping ${s.system} (${s.dut}) on ${s.branch}")
+                        unstable("Deadline reached, skipping ${s.system} (${s.dut}) on ${testBranch}")
                         return
                     }
 
-                    // Pull suite list from this DUT's branch via `git show` — branches diverge in suites
+                    // Tests come from the commit the image is built from (testRev), so image and tests match.
+                    // Pull suite list from that commit via `git show` — branches diverge in suites
                     def suitesTextRaw = sh(
                         returnStdout: true,
-                        script: "git show 'origin/${s.branch}:mesa/demo/test/utils/dispatch/suites.yaml'"
+                        script: "git show '${testRev}:mesa/demo/test/utils/dispatch/suites.yaml'"
                     )
 
                     def suitesCfg     = readYaml text: suitesTextRaw
@@ -73,18 +85,24 @@ def runTestsOnAllSystems = { suiteType, sessionDir, deadline ->
                     }.join(" ")
 
                     // Pin SHA so the suite list and the suite files come from the same commit
-                    def systemSha     = sh(returnStdout: true, script: "git rev-parse 'origin/${s.branch}'").trim()
+                    def systemSha     = sh(returnStdout: true, script: "git rev-parse '${testRev}'").trim()
                     def shaArg        = "--sha ${systemSha}"
 
                     // Per-system console log — archived as artifact, survives even if build's main log is lost
                     def logFile       = "${sessionDir}/${s.system}.${s.branch}.console.log"
 
                     // Breadcrumb line per DUT — grep the console for `[<system>]` to see what was dispatched
-                    echo "[${s.system}] branch=${s.branch} sha=${systemSha} suites=${systemSuites.collect { (it instanceof Map) ? it.suite : it }} timeout=${systemTimeout}"
+                    echo "[${s.system}] branch=${testBranch} sha=${systemSha} suites=${systemSuites.collect { (it instanceof Map) ? it.suite : it }} timeout=${systemTimeout}"
 
-                    // Loud failure on empty list — silent skip would mask "forgot to declare suites_${suiteType}"
+                    // Loud failure on empty list — silent skip would mask "forgot to declare suites_${suiteType}".
+                    // A manual run just skips it: there it means the branch has not caught up with master yet.
                     if (systemSuites.isEmpty()) {
-                        unstable("No suites_${suiteType} declared on branch ${s.branch} for ${s.system} (${s.dut})")
+                        def msg = "No suites_${suiteType} declared at ${testRev} (${systemSha}) for ${s.system} (${s.dut}) on ${testBranch}"
+                        if (forceRelease) {
+                            unstable(msg)
+                        } else {
+                            echo "Skipped: ${msg}"
+                        }
                         return
                     }
 
@@ -97,11 +115,15 @@ def runTestsOnAllSystems = { suiteType, sessionDir, deadline ->
                         "-t \"${systemTimeout}\"",
                         suiteArgs,
                         shaArg,
-                        "-b \"${s.branch}\"",
+                        "-b \"${testBranch}\"",
                         "--deadline ${deadline}",
-                        // Reclaim a DUT someone left reserved.
-                        "--force-release",
                     ]
+                    // Reclaim a DUT someone left reserved, or else skip a busy one
+                    if (forceRelease) {
+                        cmdParts << "--force-release"
+                    } else {
+                        cmdParts << "--reserve-timeout 0"
+                    }
                     def cmd = cmdParts.join(' ')
 
                     // The easytest servers are only reachable from the lab, so the dispatch runs on the lab agent
@@ -121,11 +143,14 @@ def runTestsOnAllSystems = { suiteType, sessionDir, deadline ->
                     }
                     unstash "et-out-${s.system}-${s.branch}"
 
-                    // Exit 7 = DUT reservation timeout (env issue, not test failure) — unstable, not error
-                    if (rc == 7) {
-                        unstable("Reserve timed out for ${s.system} (${s.dut}) on ${s.branch}")
+                    // Exit 7 = DUT reservation timeout (env issue, not test failure) — unstable, not error.
+                    // Exit 8 = another user holds the DUT; a manual run just skips it.
+                    if (rc == 8 && !forceRelease) {
+                        echo "Skipped ${s.system} (${s.dut}) on ${testBranch}: reserved by another user"
+                    } else if (rc == 7 || rc == 8) {
+                        unstable("Could not reserve ${s.system} (${s.dut}) on ${testBranch}")
                     } else if (rc != 0) {
-                        error("Tests failed for ${s.system} (${s.dut}) on ${s.branch}")
+                        error("Tests failed for ${s.system} (${s.dut}) on ${testBranch}")
                     }
                 }
             }
@@ -141,9 +166,11 @@ def generateReport = { suiteType, sessionDir ->
     def systems   = readYaml(file: 'mesa/demo/test/utils/dispatch/systems.yaml').systems
     def allSuites = [] as Set
     systems.each { s ->
+        // Same commit as runTestsOnAllSystems reads the suites from
+        def testRev = (s.branch == TEST_HALLBERG_BRANCH_NAME) ? "origin/${s.branch}" : "HEAD"
         def text = sh(
             returnStdout: true,
-            script: "git show 'origin/${s.branch}:mesa/demo/test/utils/dispatch/suites.yaml'"
+            script: "git show '${testRev}:mesa/demo/test/utils/dispatch/suites.yaml'"
         )
         def cfg = readYaml text: text
         allSuites.addAll((cfg["suites_${suiteType}"] ?: []).collect { (it instanceof Map) ? it.suite : it })
@@ -173,6 +200,11 @@ pipeline {
     }
 
     agent { kubernetes { yamlFile '.cmake/pod-base.yaml' } }
+
+    parameters {
+        booleanParam(name: 'TEST_BASIC', defaultValue: false,
+                     description: 'Run suites_basic (basic.rb) on the systems.yaml DUTs, with images built from this branch')
+    }
 
     environment {
         USER = "jenkins-mesa" // Adds info to the User column to easytest
@@ -296,7 +328,12 @@ pipeline {
                     }
                 }
                 stage("hallberg-arm (nightly)") {
-                    when { triggeredBy 'TimerTrigger' }
+                    when {
+                        anyOf {
+                            triggeredBy 'TimerTrigger'
+                            expression { params.TEST_BASIC }
+                        }
+                    }
                     agent { kubernetes { yamlFile '.cmake/pod-build.yaml' } }
                     steps {
                         container('pod-mesa-build') {
@@ -322,7 +359,12 @@ pipeline {
                 // Fireant image from the hallberg branch, for the second dk-t34-3 run. Output
                 // folder must not be arm64 — that is where master's arm64.tar is unpacked.
                 stage("hallberg-arm64 (nightly)") {
-                    when { triggeredBy 'TimerTrigger' }
+                    when {
+                        anyOf {
+                            triggeredBy 'TimerTrigger'
+                            expression { params.TEST_BASIC }
+                        }
+                    }
                     agent { kubernetes { yamlFile '.cmake/pod-build.yaml' } }
                     steps {
                         container('pod-mesa-build') {
@@ -407,7 +449,12 @@ pipeline {
             }
         }
         stage("Prepare tests (nightly)") {
-            when { triggeredBy 'TimerTrigger' }
+            when {
+                anyOf {
+                    triggeredBy 'TimerTrigger'
+                    expression { params.TEST_BASIC }
+                }
+            }
             steps {
                 container('pod-mesa-base') {
                     unstash name: "bin-arm64"
@@ -434,7 +481,7 @@ pipeline {
                         def sessionDir = "easytest-logs/nightly-${env.BUILD_NUMBER}"
                         // Epoch seconds at which every DUT lane must stop starting or waiting on suites
                         def deadline   = (long) (System.currentTimeMillis() / 1000) + TEST_STAGE_TIMEOUT_HOURS * 3600 - TEST_PACKUP_MINS * 60
-                        runTestsOnAllSystems("nightly", sessionDir, deadline)
+                        runTestsOnAllSystems("nightly", sessionDir, deadline, true)
                     }
                 }
             }
@@ -455,6 +502,54 @@ pipeline {
                         script {
                             def sessionDir = "easytest-logs/nightly-${env.BUILD_NUMBER}"
                             generateReport("nightly", sessionDir)
+                        }
+                    }
+                }
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: '**/easytest-logs/**/*', allowEmptyArchive: true
+                }
+            }
+        }
+        stage("Run test suites (basic)") {
+            when {
+                allOf {
+                    not { triggeredBy 'TimerTrigger' }
+                    expression { params.TEST_BASIC }
+                }
+            }
+            options {
+                timeout(time: TEST_BASIC_TIMEOUT_HOURS, unit: 'HOURS')
+            }
+            steps {
+                catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                    script {
+                        def sessionDir = "easytest-logs/basic-${env.BUILD_NUMBER}"
+                        def deadline   = (long) (System.currentTimeMillis() / 1000) + TEST_BASIC_TIMEOUT_HOURS * 3600 - TEST_PACKUP_MINS * 60
+                        runTestsOnAllSystems("basic", sessionDir, deadline, false)
+                    }
+                }
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'easytest-logs/**/*.console.log', allowEmptyArchive: true
+                    junit testResults: '**/easytest-logs/**/*_JUNIT.xml', allowEmptyResults: true
+                }
+            }
+        }
+        stage("Publish report (basic)") {
+            when {
+                allOf {
+                    not { triggeredBy 'TimerTrigger' }
+                    expression { params.TEST_BASIC }
+                }
+            }
+            steps {
+                container('pod-mesa-base') {
+                    catchError(buildResult: 'UNSTABLE', stageResult: 'UNSTABLE') {
+                        script {
+                            generateReport("basic", "easytest-logs/basic-${env.BUILD_NUMBER}")
                         }
                     }
                 }

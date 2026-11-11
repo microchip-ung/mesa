@@ -249,7 +249,8 @@ end
 # Utils
 # ---------------------------------------------------------------------------------------------------------------------
 
-def force_release(system)
+# Returns [state, server, status]: state is "free", "busy", "dead" or nil, status is text for the log
+def dut_status(system)
     # Newer et prints the user instead of "busy" in its table, so read its JSON; older et has no -j
     begin
         entry  = JSON.parse(%x{et -j status #{system} 2>/dev/null}).first || {}
@@ -261,6 +262,11 @@ def force_release(system)
         server = status[/\b(\d{1,3}(?:\.\d{1,3}){3}:\d+)\b/, 1]  # the easytest_server addr
         state  = status[/\b(free|busy|dead)\b/, 1]
     end
+    [state, server, status]
+end
+
+def force_release(system)
+    state, server, status = dut_status(system)
 
     unless state == "busy" && server
         log_local("--force-release: #{system} status='#{state || 'unknown'}', nothing to release")
@@ -364,6 +370,12 @@ OptionParser.new do |opts|
         $options[:deadline] = Time.at(v.to_i)
     end
 
+    opts.on("--reserve-timeout secs",
+            "How long to keep retrying `et reserve` (default #{RESERVE_TIMEOUT_SECS}s). " \
+            "0 tries once and gives up if the DUT is busy.") do |v|
+        $options[:reserve_timeout] = Integer(v)
+    end
+
     opts.on("--force-release",
             "If the DUT is already reserved, force-release it before reserving. " \
             "For nightly use only — recovers a setup someone forgot to release.") do
@@ -391,8 +403,14 @@ if $options[:system]
     begin
         log_section_header("Reserve")
         force_release($options[:system]) if $options[:force_release]
-        if !reserve($options[:system], RESERVE_TIMEOUT_SECS)
+        if !reserve($options[:system], $options[:reserve_timeout] || RESERVE_TIMEOUT_SECS)
             log_local("Reserve timed out")
+            state, _, status = dut_status($options[:system])
+            if state == "busy"
+                # Exit 8 = another user holds the DUT; 7 = it could not be reserved for some other reason
+                log_local("#{$options[:system]} is reserved by another user: #{status}")
+                exit 8
+            end
             exit 7
         end
         reserved = true
