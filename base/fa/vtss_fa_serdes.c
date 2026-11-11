@@ -2709,6 +2709,8 @@ static vtss_rc fa_serdes_10g_normal_eye(vtss_state_t *vtss_state, u32 sd_tgt, lm
     return VTSS_RC_OK;
 }
 
+#define FA_EYE_ACTION_ROW 31U /* One row of the eye as 64 bits, see VTSS_SERDES_EYE_ROW */
+
 /* Read one row (one voltage level) of the SD10G eye as 64 bits. The data is
  * the eight 8-bit words LANE_D1..D8 that fa_serdes_10g_normal_eye() prints,
  * packed so that bit 63 is the first character of the printed row. The level
@@ -2974,12 +2976,58 @@ static vtss_rc fa_serdes_25g_eye_dimension(vtss_state_t  *vtss_state,
     return VTSS_RC_OK;
 }
 
+#if defined(VTSS_FEATURE_SD_25G)
+/* Read one row (one voltage level) of the SD25G eye as 64 bits: the eight 8-bit
+ * words LANE_D0..D7 that fa_serdes_25g_normal_eye() prints, packed so that bit
+ * 63 is the first character of the printed row. The level is selected with the
+ * manual voltage select, so no scan state is kept between rows. The ISCAN
+ * engine must already be enabled. */
+static vtss_rc fa_serdes_25g_eye_row(vtss_state_t *vtss_state, u32 sd_tgt, u32 row, u64 *bits)
+{
+    u32 w[8] = {0U}, val = 0U, cnt = 0U, i;
+    u64 word;
+
+    *bits = 0U;
+    REG_WRM(VTSS_SD25G_TARGET_LANE_20(sd_tgt),
+            VTSS_F_SD25G_TARGET_LANE_20_LN_CFG_MAN_VOLT_SEL_6_0(row),
+            VTSS_M_SD25G_TARGET_LANE_20_LN_CFG_MAN_VOLT_SEL_6_0);
+    REG_WRM_SET(VTSS_SD25G_TARGET_LANE_18(sd_tgt), VTSS_M_SD25G_TARGET_LANE_18_LN_CFG_MAN_VOLT_EN);
+    while (cnt <= 500U) {
+        REG_RD(VTSS_SD25G_TARGET_LANE_DD(sd_tgt), &val);
+        if (VTSS_X_SD25G_TARGET_LANE_DD_LN_ISCAN_DONE(val) > 0U) {
+            break;
+        }
+        VTSS_MSLEEP(1);
+        cnt++;
+    }
+    if (VTSS_X_SD25G_TARGET_LANE_DD_LN_ISCAN_DONE(val) == 0U) {
+        VTSS_E("Eye row %u: timed out after %u ms", row, cnt);
+        return VTSS_RC_ERROR;
+    }
+    REG_RD(VTSS_SD25G_TARGET_LANE_D0(sd_tgt), &w[0]);
+    REG_RD(VTSS_SD25G_TARGET_LANE_D1(sd_tgt), &w[1]);
+    REG_RD(VTSS_SD25G_TARGET_LANE_D2(sd_tgt), &w[2]);
+    REG_RD(VTSS_SD25G_TARGET_LANE_D3(sd_tgt), &w[3]);
+    REG_RD(VTSS_SD25G_TARGET_LANE_D4(sd_tgt), &w[4]);
+    REG_RD(VTSS_SD25G_TARGET_LANE_D5(sd_tgt), &w[5]);
+    REG_RD(VTSS_SD25G_TARGET_LANE_D6(sd_tgt), &w[6]);
+    REG_RD(VTSS_SD25G_TARGET_LANE_D7(sd_tgt), &w[7]);
+    for (i = 0U; i < 8U; i++) {
+        word = (u64)w[i];
+        *bits |= (word & 0xFFU) << (8U * i);
+    }
+    return VTSS_RC_OK;
+}
+#endif
+
 static vtss_rc fa_serdes_25g_eye_setup(vtss_state_t  *vtss_state,
                                        lmu_ss_t      *ss,
                                        u32            action,
                                        vtss_port_no_t port_no,
                                        u32           *ret_val,
-                                       BOOL           ignore_error)
+                                       BOOL           ignore_error,
+                                       u32            row,
+                                       u64           *row_bits)
 {
 
     u32 sd_type, indx, sd_tgt, val, dfe_pd, dfedmx_pd, dfe;
@@ -3092,12 +3140,12 @@ static vtss_rc fa_serdes_25g_eye_setup(vtss_state_t  *vtss_state,
     REG_WRM(VTSS_SD25G_TARGET_CMU_FF(sd_tgt), VTSS_F_SD25G_TARGET_CMU_FF_REGISTER_TABLE_INDEX(0),
             VTSS_M_SD25G_TARGET_CMU_FF_REGISTER_TABLE_INDEX);
 
-    if (action == 2 || action == 3) { // 2 = Draw eye, 3 = Eye height
+    if (action == 2 || action == 3 || action == FA_EYE_ACTION_ROW) { // 2 = Draw eye, 3 = Eye height
         REG_WRM_SET(VTSS_SD25G_TARGET_LANE_28(sd_tgt),
                     VTSS_M_SD25G_TARGET_LANE_28_LN_CFG_ISCAN_MODE_EN);
     }
 
-    if (action == 2) {
+    if (action == 2 || action == FA_EYE_ACTION_ROW) {
         REG_WRM_SET(VTSS_SD25G_TARGET_LANE_0E(sd_tgt), VTSS_M_SD25G_TARGET_LANE_0E_LN_CFG_ISCAN_EN);
     }
     if (action == 3 || action == 4) {
@@ -3105,7 +3153,9 @@ static vtss_rc fa_serdes_25g_eye_setup(vtss_state_t  *vtss_state,
                     VTSS_M_SD25G_TARGET_LANE_2E_LN_CFG_EN_FAST_ISCAN);
     }
 
-    if (action == 2) {
+    if (action == FA_EYE_ACTION_ROW) {
+        rc = fa_serdes_25g_eye_row(vtss_state, sd_tgt, row, row_bits);
+    } else if (action == 2) {
         rc = fa_serdes_25g_normal_eye(vtss_state, sd_tgt, ss);
         VTSS_RC(rc);
     } else {
@@ -3139,6 +3189,10 @@ static vtss_rc fa_serdes_25g_eye_setup(vtss_state_t  *vtss_state,
     REG_WRM_CLR(VTSS_SD25G_TARGET_LANE_0E(sd_tgt), VTSS_M_SD25G_TARGET_LANE_0E_LN_CFG_ISCAN_EN);
     REG_WRM_CLR(VTSS_SD25G_TARGET_LANE_2E(sd_tgt),
                 VTSS_M_SD25G_TARGET_LANE_2E_LN_CFG_EN_FAST_ISCAN);
+    if (action == FA_EYE_ACTION_ROW) {
+        REG_WRM_CLR(VTSS_SD25G_TARGET_LANE_18(sd_tgt),
+                    VTSS_M_SD25G_TARGET_LANE_18_LN_CFG_MAN_VOLT_EN);
+    }
     /* REG_WRM_SET(VTSS_SD25G_TARGET_LANE_0E(sd_tgt), */
     /*             VTSS_M_SD25G_TARGET_LANE_0E_LN_CFG_EN_DFEDIG); */
     if (!VTSS_X_SD25G_TARGET_LANE_0D_LN_CFG_DFECK_EN(dfe)) {
@@ -3420,18 +3474,25 @@ vtss_rc fa_debug_serdes_get(vtss_state_t                   *vtss_state,
     } else if (conf->debug_type == VTSS_SERDES_EYE_HEIGHT) {
         VTSS_RC(fa_kr_eye_height(vtss_state, port_no, 3, &conf->serdes_prm[0]));
     } else if (conf->debug_type == VTSS_SERDES_EYE_ROW) {
-        u64 bits = 0U;
-        u32 sd_indx = 0U, sd_type = 0U, dummy = 0U;
+        u64  bits = 0U;
+        u32  sd_indx = 0U, sd_type = 0U, dummy = 0U;
+        BOOL no_err_trace = FALSE;
 
         if (conf->serdes_prm[0] > 127U) {
             return VTSS_RC_ERROR;
         }
         VTSS_RC(vtss_fa_port2sd(vtss_state, port_no, &sd_indx, &sd_type));
-        if (sd_type != FA_SERDES_TYPE_10G && sd_type != FA_SERDES_TYPE_6G) {
+        if (sd_type == FA_SERDES_TYPE_10G || sd_type == FA_SERDES_TYPE_6G) {
+            VTSS_RC(fa_serdes_10g_eye_setup(vtss_state, NULL, FA_EYE_ACTION_ROW, port_no, &dummy,
+                                            no_err_trace, conf->serdes_prm[0], &bits));
+#if defined(VTSS_FEATURE_SD_25G)
+        } else if (sd_type == FA_SERDES_TYPE_25G) {
+            VTSS_RC(fa_serdes_25g_eye_setup(vtss_state, NULL, FA_EYE_ACTION_ROW, port_no, &dummy,
+                                            no_err_trace, conf->serdes_prm[0], &bits));
+#endif
+        } else {
             return VTSS_RC_ERROR;
         }
-        VTSS_RC(fa_serdes_10g_eye_setup(vtss_state, NULL, FA_EYE_ACTION_ROW, port_no, &dummy, FALSE,
-                                        conf->serdes_prm[0], &bits));
         conf->serdes_prm[1] = (u32)(bits & 0xFFFFFFFFU);
         conf->serdes_prm[2] = (u32)(bits >> 32U);
         conf->serdes_prm[3] = 128U;
@@ -3441,8 +3502,6 @@ vtss_rc fa_debug_serdes_get(vtss_state_t                   *vtss_state,
 
     return VTSS_RC_OK;
 }
-
-#define FA_EYE_ACTION_ROW 31U /* One row of the eye as 64 bits, see VTSS_SERDES_EYE_ROW */
 
 static vtss_rc fa_serdes_10g_eye_setup(vtss_state_t  *vtss_state,
                                        lmu_ss_t      *ss,
@@ -3682,8 +3741,8 @@ vtss_rc fa_debug_chip_serdes(vtss_state_t                  *vtss_state,
             VTSS_RC(rc);
         } else if (VTSS_PORT_IS_25G(VTSS_CHIP_PORT(port_no))) {
 #if defined(VTSS_FEATURE_SD_25G)
-            VTSS_RC(fa_serdes_25g_eye_setup(vtss_state, ss, info->action, port_no, &ret_val,
-                                            FALSE));
+            VTSS_RC(fa_serdes_25g_eye_setup(vtss_state, ss, info->action, port_no, &ret_val, FALSE,
+                                            0U, NULL));
 #endif
         } else {
             // Empty on purpose
@@ -3782,7 +3841,7 @@ vtss_rc fa_kr_eye_height(vtss_state_t *vtss_state, vtss_port_no_t port_no, u32 a
         rc = fa_serdes_10g_eye_setup(vtss_state, NULL, action, port_no, ret_val, TRUE, 0U, NULL);
     } else {
 #if defined(VTSS_FEATURE_SD_25G)
-        rc = fa_serdes_25g_eye_setup(vtss_state, NULL, action, port_no, ret_val, TRUE);
+        rc = fa_serdes_25g_eye_setup(vtss_state, NULL, action, port_no, ret_val, TRUE, 0U, NULL);
 #endif // VTSS_FEATURE_SD_25G
     }
 
