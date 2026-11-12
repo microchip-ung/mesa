@@ -4026,13 +4026,13 @@ static BOOL hb_gmii_cfg_idx(u32 port, vtss_port_interface_t mode, u32 *idx)
 
 /* Set GMII_CFG.GMIIMODE and TX_CLK_SEL of the GMII converter of a port:
  * D4-D7, D14-D17 OA3P                 : MII, clock from the OA3P
- * D8-D11         INTERNAL_T1 (Etna)   : GMII, clock from the PHY
+ * D8-D11         INTERNAL_T1 (Etna)   : GMII at 1G, MII at 10/100M, clock from the PHY
  * D16-D17        INTERNAL_T1 (Gramos) : MII, clock from the PHY
  * D12-D15        MII/RMII/RGMII       : xMII mode of the interface
  * Other ports and interfaces (e.g. SGMII/QSGMII on D4-D7) are not touched.
  * GMII_LINK_SPEED is also set, unless speed is VTSS_SPEED_UNDEFINED (e.g. when
  * called from port_hw_conf_set, before the port speed is known), in which
- * case the current link speed is left untouched. */
+ * case the current link speed is left untouched and the Etna ports use GMII. */
 static vtss_rc hb_gmii_cfg_mode_set(vtss_state_t         *vtss_state,
                                     vtss_port_no_t        port_no,
                                     vtss_port_interface_t mode,
@@ -4051,7 +4051,11 @@ static vtss_rc hb_gmii_cfg_mode_set(vtss_state_t         *vtss_state,
         tx_clk_sel = 1U;
         break;
     case VTSS_PORT_INTERFACE_INTERNAL_T1:
-        gmiimode = (port <= 11U) ? 1U /* GMII */ : 2U /* MII */;
+        /* The Etna PHYs use GMII at 1G and MII at 10/100M. If the speed is
+         * not known yet, use GMII. */
+        gmiimode = (port <= 11U && speed != VTSS_SPEED_10M && speed != VTSS_SPEED_100M)
+                       ? 1U /* GMII */
+                       : 2U /* MII */;
         tx_clk_sel = 1U;
         break;
     default:
