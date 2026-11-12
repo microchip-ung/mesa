@@ -598,7 +598,6 @@ vtss_rc vtss_update_masks(struct vtss_state_s *vtss_state,
             vtss_state->l2.rx_forward[i_port] = rx_forward[i_port];
             vtss_state->l2.vlan_filter_changed = TRUE;
         }
-        vtss_state->l2.learn[i_port] = learn[i_port];
 
         /* Special case - NPI port */
         if (i_port == npi_port) {

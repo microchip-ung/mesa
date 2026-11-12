@@ -100,23 +100,10 @@ vtss_rc vtss_cil_l2_pmap_table_write(struct vtss_state_s *vtss_state,
 vtss_rc vtss_cil_l2_learn_state_set(struct vtss_state_s *vtss_state, const BOOL member[VTSS_PORTS])
 {
     vtss_port_mask_t pmask;
-    vtss_port_no_t   port;
-    BOOL             lrn[VTSS_PORTS];
-#if defined(VTSS_FEATURE_L2_MSTP)
-    vtss_mstp_entry_t *mstp = &vtss_state->l2.mstp_table[0];
-#endif
 
-    for (port = 0U; port < vtss_state->port_count; port++) {
-        // Include MSTP instance 0 state
-        lrn[port] = (member[port]
-#if defined(VTSS_FEATURE_L2_MSTP)
-                     && VTSS_PORT_BF_GET(mstp->lrn, port)
-#endif
-        );
-    }
-
-    vtss_port_mask_get(vtss_state, lrn, &pmask);
-    REG_WRX_PMASK(VTSS_ANA_L3_MSTP_LRN_CFG, 0, pmask);
+    // The port learn state applies to all MSTIs
+    vtss_port_mask_get(vtss_state, member, &pmask);
+    REG_WR_PMASK(VTSS_ANA_L3_PORT_LRN_CTRL, pmask);
     return VTSS_RC_OK;
 }
 
@@ -133,10 +120,6 @@ vtss_rc vtss_cil_l2_mstp_state_set(struct vtss_state_s *vtss_state,
     for (port = 0; port < vtss_state->port_count; port++) {
         fwd[port] = VTSS_PORT_BF_GET(e->fwd, port);
         lrn[port] = VTSS_PORT_BF_GET(e->lrn, port);
-        if (msti == 0U && !vtss_state->l2.learn[port]) {
-            // Include port learn state for MSTI 0
-            lrn[port] = FALSE;
-        }
     }
     vtss_port_mask_get(vtss_state, fwd, &pmask);
     REG_WRX_PMASK(VTSS_ANA_L3_MSTP_FWD_CFG, msti, pmask);

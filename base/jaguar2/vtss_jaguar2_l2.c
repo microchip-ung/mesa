@@ -109,19 +109,10 @@ vtss_rc vtss_cil_l2_pmap_table_write(vtss_state_t  *vtss_state,
 vtss_rc vtss_cil_l2_learn_state_set(vtss_state_t *vtss_state,
                                     const BOOL    member[VTSS_PORT_ARRAY_SIZE])
 {
-    vtss_port_no_t     port;
-    BOOL               lrn[VTSS_PORTS];
-    vtss_mstp_entry_t *mstp = &vtss_state->l2.mstp_table[0];
+    // The port learn state applies to all MSTIs
+    u64 pmask = vtss_jr2_port_mask(vtss_state, member);
 
-    for (port = 0; port < vtss_state->port_count; port++) {
-        // Include MSTP instance 0 state
-        lrn[port] = (member[port] && VTSS_PORT_BF_GET(mstp->lrn, port));
-    }
-
-    /* Setup learn mask */
-    u64 pmask = vtss_jr2_port_mask(vtss_state, lrn);
-
-    JR2_WRX_PMASK(VTSS_ANA_L3_MSTP_MSTP_LRN_CFG, 0, pmask);
+    JR2_WR_PMASK(VTSS_ANA_L3_COMMON_PORT_LRN_CTRL, pmask);
     return VTSS_RC_OK;
 }
 
@@ -137,10 +128,6 @@ vtss_rc vtss_cil_l2_mstp_state_set(vtss_state_t        *vtss_state,
     for (port = 0; port < vtss_state->port_count; port++) {
         fwd[port] = VTSS_PORT_BF_GET(e->fwd, port);
         lrn[port] = VTSS_PORT_BF_GET(e->lrn, port);
-        if (msti == 0 && vtss_state->l2.learn[port] == 0) {
-            // Include port learn state for MSTI 0
-            lrn[port] = 0;
-        }
     }
     pmask = vtss_jr2_port_mask(vtss_state, fwd);
     JR2_WRX_PMASK(VTSS_ANA_L3_MSTP_MSTP_FWD_CFG, msti, pmask);

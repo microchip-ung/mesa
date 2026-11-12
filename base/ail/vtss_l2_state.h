@@ -797,7 +797,6 @@ vtss_rc vtss_cil_l2_rb_proxy_node_id_get_next(struct vtss_state_s          *vtss
 typedef struct {
     /* Aggregated forwarding information */
     BOOL pmap_done;
-    BOOL learn[VTSS_PORT_ARRAY_SIZE];
     BOOL rx_forward[VTSS_PORT_ARRAY_SIZE];
     BOOL tx_forward[VTSS_PORT_ARRAY_SIZE];
     BOOL tx_forward_aggr[VTSS_PORT_ARRAY_SIZE];
