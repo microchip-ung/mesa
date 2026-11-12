@@ -313,7 +313,8 @@ static vtss_rc vtss_mac_table_update(vtss_state_t *vtss_state)
 
     for (cur = vtss_state->l2.mac_list_used; cur != NULL; cur = cur->next) {
         vtss_mach_macl_set(&vid_mac, cur->mach, cur->macl);
-        if (!vtss_ipmc_mac(vtss_state, &vid_mac)) {
+        if (cur->cpu_copy || !vtss_ipmc_mac(vtss_state, &vid_mac)) {
+            /* Entries with CPU copy use a PGID, which is updated separately */
             continue;
         }
         for (port_no = VTSS_PORT_NO_START; port_no < vtss_state->port_count; port_no++) {
