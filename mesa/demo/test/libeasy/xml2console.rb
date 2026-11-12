@@ -147,6 +147,8 @@ class EtXML < ::Ox::Sax
                 pr "#{e[:data]}", "T_D".green
             when "info"
                 pr "#{e[:data]}", "T_I".bg_green
+            when "warn"
+                pr "#{e[:data]}", "T_W".bg_brown
             when "error"
                 pr "#{e[:data]}", "T_E".bg_red
                 junit_failure()

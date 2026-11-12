@@ -543,6 +543,11 @@ def t_i msg
     trace "info", msg
 end
 
+# Warning, the test is not failed
+def t_w msg
+    trace "warn", msg
+end
+
 def t_e msg
     trace "error", msg
     $test_stack[-1][:cnt_err] += 1
