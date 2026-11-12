@@ -815,7 +815,7 @@ static vtss_rc vtss_mac_index_get(vtss_state_t           *vtss_state,
                         vid_mac->mac.addr[i] = ((t->oui >> n) & 0xff);
                         vid_mac->mac.addr[i + 3] = ((k >> n) & 0xff);
                     }
-                    t->idx_get = (j * VTSS_MAC_INDEX_VID_CNT + k);
+                    t->idx_get = (j * VTSS_MAC_INDEX_CNT + k);
                     entry->index_table = 1;
                     return vtss_cil_l2_mac_table_get(vtss_state, entry, pgid);
                 } else {
@@ -832,7 +832,7 @@ static vtss_rc vtss_mac_index_get(vtss_state_t           *vtss_state,
             e = &t->e[j];
             if (e->vid == vid_mac->vid) {
                 if (VTSS_BF_GET(e->valid, oi.idx)) {
-                    t->idx_get = (j * VTSS_MAC_INDEX_VID_CNT + oi.idx);
+                    t->idx_get = (j * VTSS_MAC_INDEX_CNT + oi.idx);
                     entry->index_table = 1;
                     return vtss_cil_l2_mac_table_get(vtss_state, entry, pgid);
                 }
@@ -917,7 +917,7 @@ static vtss_rc vtss_mac_index_add(vtss_state_t                       *vtss_state
         e->cnt++;
         VTSS_BF_SET(e->valid, oi.idx, 1);
     }
-    t->idx_add = (i * VTSS_MAC_INDEX_VID_CNT + oi.idx); // Index to be added
+    t->idx_add = (i * VTSS_MAC_INDEX_CNT + oi.idx); // Index to be added
     return VTSS_RC_OK;
 }
 
