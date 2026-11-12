@@ -28,6 +28,12 @@ test_table = [
         fam:  ["LAN966X", "OCELOT", "CARACAL"],
         txt:  "IPMC entry with copy_to_cpu keeps CPU copy after aggregation change",
     },
+    {
+        id:   "l2-mac-3",
+        fn:   :l2_mac_3,
+        fam:  ["LAN966X", "OCELOT", "CARACAL"],
+        txt:  "Locked IPMC entry re-added as dynamic doesn't come back on aggregation change",
+    },
 ]
 
 #---------- Tests, one self-contained function per defect ---------------------
@@ -45,6 +51,21 @@ def l2_mac_1
     $ts.dut.call("mesa_aggr_port_members_set", 1, "#{p[2]}")
     r = $ts.dut.call("mesa_mac_table_get", vid_mac)
     check_val_str("copy_to_cpu", r["copy_to_cpu"], true)
+end
+
+def l2_mac_3
+    p = $ts.dut.port_list
+    vid_mac = { vid: 1, mac: { addr: [0x01, 0x00, 0x5e, 0x01, 0x02, 0x03] } }
+    e = { vid_mac: vid_mac, copy_to_cpu: false, copy_to_cpu_smac: false,
+          index_table: false, aged: false, cpu_queue: 0 }
+
+    t_i("Add as locked to port index 1,2, then re-add as dynamic to port index 3")
+    $ts.dut.call("mesa_mac_table_add", e.merge(locked: true, destination: "#{p[1]},#{p[2]}"))
+    $ts.dut.call("mesa_mac_table_add", e.merge(locked: false, destination: "#{p[3]}"))
+
+    t_i("An aggregation change must not re-install the old locked entry")
+    $ts.dut.call("mesa_aggr_port_members_set", 1, "#{p[0]}")
+    run_ef_tx_rx_cmd($ts, 0, [3], "eth dmac 01:00:5e:01:02:03 ipv4 dip 225.1.2.3 udp")
 end
 
 #---------- Run the selected test ---------------------------------------------
