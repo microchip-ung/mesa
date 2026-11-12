@@ -293,7 +293,12 @@ static void phy_dbg_pr(mepa_device_t *const dev,
 {
     if (is_ms == 0U) {
         uint16_t value = 0;
-        (void) phy_mmd_reg_rd(dev, mmd, offset, &value);
+
+        if (mmd == 0U) {
+            (void) phy_reg_rd(dev, offset, &value);
+        } else {
+            (void) phy_mmd_reg_rd(dev, mmd, offset, &value);
+        }
         pr("%-45s:\t[0X%02X].[0X%X]\t=\t0X%08X \r\n", str, mmd, offset, value);
     }
 
