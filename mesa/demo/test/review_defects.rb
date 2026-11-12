@@ -34,6 +34,12 @@ test_table = [
         fam:  ["LAN966X", "OCELOT", "CARACAL"],
         txt:  "Locked IPMC entry re-added as dynamic doesn't come back on aggregation change",
     },
+    {
+        id:   "l2-stp-1",
+        fn:   :l2_stp_1,
+        fam:  ["SPARX5", "LAN969X", "JAGUAR2", "SERVALT"],
+        txt:  "Unauthorized port doesn't learn in a VLAN mapped to MSTI 1",
+    },
 ]
 
 #---------- Tests, one self-contained function per defect ---------------------
@@ -66,6 +72,32 @@ def l2_mac_3
     t_i("An aggregation change must not re-install the old locked entry")
     $ts.dut.call("mesa_aggr_port_members_set", 1, "#{p[0]}")
     run_ef_tx_rx_cmd($ts, 0, [3], "eth dmac 01:00:5e:01:02:03 ipv4 dip 225.1.2.3 udp")
+end
+
+def l2_stp_1
+    p = $ts.dut.port_list
+    vid = 10
+
+    t_i("Map VID #{vid} to MSTI 1, port index 0,1 forwarding, port index 0 unauthorized")
+    $ts.dut.call("mesa_vlan_port_members_set", vid, "#{p[0]},#{p[1]}")
+    [0, 1].each do |i|
+        conf = $ts.dut.call("mesa_vlan_port_conf_get", p[i])
+        conf["pvid"] = vid
+        conf["untagged_vid"] = vid
+        $ts.dut.call("mesa_vlan_port_conf_set", p[i], conf)
+    end
+    $ts.dut.call("mesa_mstp_vlan_msti_set", vid, 1)
+    [0, 1].each { |i| $ts.dut.call("mesa_mstp_port_msti_state_set", p[i], 1, "MESA_STP_STATE_FORWARDING") }
+    $ts.dut.call("mesa_auth_port_state_set", p[0], "MESA_AUTH_STATE_NONE")
+
+    t_i("Send from port index 1 (authorized) and port index 0 (unauthorized)")
+    $ts.pc.run("sudo ef tx #{$ts.pc.p[1]} eth smac 00:00:00:00:00:0b")
+    $ts.pc.run("sudo ef tx #{$ts.pc.p[0]} eth smac 00:00:00:00:00:0a")
+
+    e = $ts.dut.try_ignore("mesa_mac_table_get", { vid: vid, mac: { addr: [0, 0, 0, 0, 0, 0x0b] } })
+    check_val_str("SMAC learned on authorized port", !e.nil?, true)
+    e = $ts.dut.try_ignore("mesa_mac_table_get", { vid: vid, mac: { addr: [0, 0, 0, 0, 0, 0x0a] } })
+    check_val_str("SMAC learned on unauthorized port", !e.nil?, false)
 end
 
 #---------- Run the selected test ---------------------------------------------
