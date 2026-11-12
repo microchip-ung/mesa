@@ -483,12 +483,23 @@ static mesa_rc lan932x_miim_pins_set(meba_inst_t                inst,
 // NCS26017: nPHYRESET of the external PHYs is driven by GPIO13 (PROG_13)
 #define LAN932X_NCS26017_PHY_RESET_GPIO 13
 
-// Release the reset of the external PHYs by driving the reset GPIO high
-static mesa_rc lan932x_phy_reset_release(meba_inst_t inst, mesa_gpio_no_t gpio_no)
+// Reset the external PHYs by pulsing the reset GPIO low. The system reset
+// does not reach nPHYRESET, so the PHYs would otherwise keep their state
+// from before the reboot.
+static mesa_rc lan932x_phy_reset_pulse(meba_inst_t inst, mesa_gpio_no_t gpio_no)
 {
-    // Set the output value before enabling the output, to avoid a glitch
-    if (mesa_gpio_write(NULL, 0, gpio_no, true) != MESA_RC_OK ||
+    // Assert the reset
+    if (mesa_gpio_write(NULL, 0, gpio_no, false) != MESA_RC_OK ||
         mesa_gpio_mode_set(NULL, 0, gpio_no, MESA_GPIO_OUT) != MESA_RC_OK) {
+        T_E(inst, "Could not assert the PHY reset on GPIO %u", gpio_no);
+        return MESA_RC_ERROR;
+    }
+
+    // Hold the PHYs in reset
+    usleep(10000);
+
+    // Release the reset
+    if (mesa_gpio_write(NULL, 0, gpio_no, true) != MESA_RC_OK) {
         T_E(inst, "Could not release the PHY reset on GPIO %u", gpio_no);
         return MESA_RC_ERROR;
     }
@@ -528,7 +539,7 @@ static mesa_rc lan932x_board_init(meba_inst_t inst)
         break;
     case BOARD_TYPE_LAN932X_EVB_NCS26017:
         rc = LAN932X_MIIM_PINS_SET(inst, lan932x_ncs26017_miim_pins);
-        if (lan932x_phy_reset_release(inst, LAN932X_NCS26017_PHY_RESET_GPIO) != MESA_RC_OK) {
+        if (lan932x_phy_reset_pulse(inst, LAN932X_NCS26017_PHY_RESET_GPIO) != MESA_RC_OK) {
             rc = MESA_RC_ERROR;
         }
         break;
