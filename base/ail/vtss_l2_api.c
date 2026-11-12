@@ -1026,6 +1026,9 @@ vtss_rc vtss_mac_add(struct vtss_state_s                *vtss_state,
             mac_entry->cpu_copy = cpu_copy;
             mac_entry->cpu_copy_smac = entry->copy_to_cpu_smac;
             mac_entry->cpu_queue = cpu_queue;
+        } else {
+            /* Remove locked entry from state block, if it exists */
+            VTSS_RC(vtss_mac_entry_del(vtss_state, user, &entry->vid_mac));
         }
     }
 
