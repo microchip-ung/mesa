@@ -40,6 +40,12 @@ test_table = [
         fam:  ["SPARX5", "LAN969X", "JAGUAR2", "SERVALT"],
         txt:  "Unauthorized port doesn't learn in a VLAN mapped to MSTI 1",
     },
+    {
+        id:   "l2-mac-4",
+        fn:   :l2_mac_4,
+        cap:  ["L2_MAC_INDEX_TABLE"],
+        txt:  "Index table entries in two VLANs don't overwrite each other",
+    },
 ]
 
 #---------- Tests, one self-contained function per defect ---------------------
@@ -98,6 +104,28 @@ def l2_stp_1
     check_val_str("SMAC learned on authorized port", !e.nil?, true)
     e = $ts.dut.try_ignore("mesa_mac_table_get", { vid: vid, mac: { addr: [0, 0, 0, 0, 0, 0x0a] } })
     check_val_str("SMAC learned on unauthorized port", !e.nil?, false)
+end
+
+def l2_mac_4
+    p = $ts.dut.port_list
+    e = { copy_to_cpu: false, copy_to_cpu_smac: false, locked: true,
+          index_table: true, aged: false, cpu_queue: 0 }
+
+    t_i("VID 10 index 4 to port index 1, then VID 20 index 0 to port index 2")
+    p.each do |port|
+        conf = $ts.dut.call("mesa_vlan_port_conf_get", port)
+        conf["port_type"] = "MESA_VLAN_PORT_TYPE_C"
+        $ts.dut.call("mesa_vlan_port_conf_set", port, conf)
+    end
+    [10, 20].each { |vid| $ts.dut.call("mesa_vlan_port_members_set", vid, p.join(",")) }
+    $ts.dut.call("mesa_mac_table_add", e.merge(destination: "#{p[1]}",
+        vid_mac: { vid: 10, mac: { addr: [2, 4, 6, 0, 0, 4] } }))
+    $ts.dut.call("mesa_mac_table_add", e.merge(destination: "#{p[2]}",
+        vid_mac: { vid: 20, mac: { addr: [2, 4, 6, 0, 0, 0] } }))
+
+    t_i("Each entry must forward to its own port")
+    run_ef_tx_rx_cmd($ts, 0, [1], "eth dmac 02:04:06:00:00:04 ctag vid 10 data pattern cnt 46")
+    run_ef_tx_rx_cmd($ts, 0, [2], "eth dmac 02:04:06:00:00:00 ctag vid 20 data pattern cnt 46")
 end
 
 #---------- Run the selected test ---------------------------------------------
