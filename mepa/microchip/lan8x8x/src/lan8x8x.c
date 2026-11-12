@@ -998,6 +998,8 @@ static mepa_rc lan8x8x_phy_reset(mepa_device_t *dev)
     // again once aneg has resolved a speed.
     data->aneg_speed = MESA_SPEED_UNDEFINED;
 
+    data->init_done = PHY_FALSE;
+
     // CL22 soft-reset to let the link re-train
     rc = lan8x8x_reg_set_bits(dev, data->apb_idx, MII_BMCR, 0U, MII_BMCR, BMCR_RESET);
     if (rc != MEPA_RC_OK) {
@@ -1007,13 +1009,15 @@ static mepa_rc lan8x8x_phy_reset(mepa_device_t *dev)
     rc = lan8x8x_reg_poll(dev, data->apb_idx, MII_BMCR, 0U, MII_BMCR,
                           BMCR_RESET, BMCR_RESET, 0U, 4000U, &val);
     if (rc != MEPA_RC_OK) {
-        T_D(MEPA_TRACE_GRP_GEN, "Reset failed(0x%x! rc=%d\r\n", val, rc);
+        T_E(MEPA_TRACE_GRP_GEN, "Reset failed(0x%x! rc=%d\r\n", val, rc);
+        return rc;
     }
 
     //clear config
     rc = lan8x8x_phy_cfg_clr(dev);
     if (rc != MEPA_RC_OK) {
-        T_D(MEPA_TRACE_GRP_GEN, "config clear failed! rc=%d\r\n", rc);
+        T_E(MEPA_TRACE_GRP_GEN, "config clear failed! rc=%d\r\n", rc);
+        return rc;
     }
 
     // disable aneg
@@ -1046,10 +1050,9 @@ static mepa_rc lan8x8x_phy_reset(mepa_device_t *dev)
                             T1_1G_TOP_CTRL_SOFT_RESET,
                             ZERO, 4000U, &val);
     if (rc != MEPA_RC_OK) {
-        T_D(MEPA_TRACE_GRP_GEN, "CHIP reset failed(0x%x! rc=%d\r\n", val, rc);
+        T_E(MEPA_TRACE_GRP_GEN, "CHIP reset failed(0x%x! rc=%d\r\n", val, rc);
+        return rc;
     }
-
-    data->init_done = PHY_FALSE;
 
     T_I(MEPA_TRACE_GRP_GEN, "reset complete!!\r\n");
 
