@@ -1,0 +1,96 @@
+#!/usr/bin/env ruby
+
+# Copyright (c) 2004-2026 Microchip Technology Inc. and its subsidiaries.
+# SPDX-License-Identifier: MIT
+
+# Tests for fixed review defects, one test per defect ID (<group>-<subgroup>-<n>).
+# One test runs per invocation, so the DUT is freshly initialized and tests don't clean up.
+# Select the test with ET_DEFECT, or else with 'sel: true' on one table entry:
+#   ET_DEFECT=l2-mac-1 ./do mc review_defects.rb
+#   dr "ET_DEFECT=l2-mac-1 ./review_defects.rb | libeasy/xml2console.rb"
+# Not part of any suite, so the nightly test doesn't run it.
+
+require_relative 'libeasy/et'
+
+#---------- Test table --------------------------------------------------------
+# id:   defect ID, also the test name in the report
+# fn:   test function
+# txt:  what the test checks
+# fam:  chip families where the defect is visible, i.e. where to verify the fix (optional).
+#       On other families the test still runs, but with a warning that it can't show the defect.
+# cap:  capabilities that must all be non-zero, else the test is skipped (optional)
+# sel:  true to select the test when ET_DEFECT is not set (optional)
+
+test_table = [
+    {
+        id:   "l2-mac-1",
+        fn:   :l2_mac_1,
+        fam:  ["LAN966X", "OCELOT", "CARACAL"],
+        txt:  "IPMC entry with copy_to_cpu keeps CPU copy after aggregation change",
+    },
+]
+
+#---------- Tests, one self-contained function per defect ---------------------
+
+def l2_mac_1
+    p = $ts.dut.port_list
+    vid_mac = { vid: 1, mac: { addr: [0x01, 0x00, 0x5e, 0x01, 0x02, 0x03] } }
+
+    t_i("Add entry to port index 1 with CPU copy")
+    $ts.dut.call("mesa_mac_table_add", { vid_mac: vid_mac, destination: "#{p[1]}",
+        copy_to_cpu: true, copy_to_cpu_smac: false, locked: true,
+        index_table: false, aged: false, cpu_queue: 0 })
+
+    t_i("Aggregation change must keep the CPU copy")
+    $ts.dut.call("mesa_aggr_port_members_set", 1, "#{p[2]}")
+    r = $ts.dut.call("mesa_mac_table_get", vid_mac)
+    check_val_str("copy_to_cpu", r["copy_to_cpu"], true)
+end
+
+#---------- Run the selected test ---------------------------------------------
+
+# Check the table and selection before get_test_setup, so a mistake doesn't cost a DUT reboot
+def usage(err)
+    $stderr.puts err
+    $stderr.puts "Usage: ET_DEFECT=<id> #{$0}, or 'sel: true' on one table entry. <id> is one of:"
+    yield
+    $global_aborted = true # Else the END block in et.rb exits with 0
+    exit 1
+end
+
+list = proc { test_table.each { |t| $stderr.puts "  #{t[:id].ljust(12)} #{t[:txt]}#{t[:fam] ? " [#{t[:fam].join(", ")}]" : ""}" } }
+missing = test_table.reject { |t| respond_to?(t[:fn], true) }
+usage("Test function missing: #{missing.map { |t| t[:fn] }.join(", ")}", &list) if missing.any?
+bad = test_table.flat_map { |t| t[:fam] || [] }.reject { |f| CHIP_FAMILY_MAP.key?("MESA_CHIP_FAMILY_#{f}") }
+usage("Unknown chip family: #{bad.join(", ")}", &list) if bad.any?
+
+sel = ENV["ET_DEFECT"]
+if sel.nil?
+    s = test_table.select { |t| t[:sel] }
+    usage("More than one entry has 'sel: true'", &list) if s.size > 1
+    sel = s[0]&.dig(:id)
+end
+usage("No test selected", &list) if sel.nil?
+usage("Unknown defect ID: #{sel}", &list) if test_table.none? { |t| t[:id] == sel }
+
+$ts = get_test_setup("mesa_pc_b2b_4x")
+
+test_table.each do |t|
+    next if (t[:id] != sel)
+    test t[:id] do
+        t_i(t[:txt])
+        fam = (t[:fam] ? chip_id_to_family(cap_get("MISC_CHIP_FAMILY")) : nil)
+        if fam && t[:fam].none? { |f| fam == "MESA_CHIP_FAMILY_#{f}" }
+            t_w("Defect not visible on #{fam}, only on #{t[:fam].join(", ")}")
+        end
+        cap = (t[:cap] || []).select { |c| cap_get(c) == 0 }
+        if cap.any?
+            t_i("Missing capabilities: #{cap.join(", ")}")
+            test_skip
+        else
+            send(t[:fn])
+        end
+    end
+end
+
+test_summary
