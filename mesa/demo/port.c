@@ -773,8 +773,8 @@ static void cli_cmd_port_loopback(cli_req_t *req)
             }
             if (do_phy && is_cu) {
                 mepa_loopback_t lb = {};
-                lb.near_end_ena = req->enable && mreq->near_end;
-                lb.far_end_ena = req->enable && mreq->far_end;
+                lb.near_end_ena = !req->disable && mreq->near_end;
+                lb.far_end_ena = !req->disable && mreq->far_end;
                 if (meba_phy_loopback_set(meba_global_inst, iport, &lb) != MESA_RC_OK) {
                     printf("PHY loopback set failed for port %u\n", uport);
                 }
