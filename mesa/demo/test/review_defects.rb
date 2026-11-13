@@ -46,6 +46,12 @@ test_table = [
         cap:  ["L2_MAC_INDEX_TABLE"],
         txt:  "Index table entries in two VLANs don't overwrite each other",
     },
+    {
+        id:   "l2-aggr-1",
+        fn:   :l2_aggr_1,
+        fam:  ["LAN966X", "OCELOT", "CARACAL"],
+        txt:  "Aggregation on UDP ports spreads IPv6 frames over the LAG members",
+    },
 ]
 
 #---------- Tests, one self-contained function per defect ---------------------
@@ -126,6 +132,29 @@ def l2_mac_4
     t_i("Each entry must forward to its own port")
     run_ef_tx_rx_cmd($ts, 0, [1], "eth dmac 02:04:06:00:00:04 ctag vid 10 data pattern cnt 46")
     run_ef_tx_rx_cmd($ts, 0, [2], "eth dmac 02:04:06:00:00:00 ctag vid 20 data pattern cnt 46")
+end
+
+def l2_aggr_1
+    p = $ts.dut.port_list
+
+    t_i("Aggregate port index 2,3 and use only UDP/TCP ports for the aggregation code")
+    $ts.dut.call("mesa_aggr_port_members_set", 1, "#{p[2]},#{p[3]}")
+    conf = $ts.dut.call("mesa_aggr_mode_get")
+    conf["smac_enable"] = false
+    conf["sport_dport_enable"] = true
+    $ts.dut.call("mesa_aggr_mode_set", conf)
+
+    t_i("Two IPv6 frames with different UDP source ports must use different LAG members")
+    pattern = "x_packets"
+    base = ethtool_stat($ts, nil, [], pattern)
+    [16, 17].each { |sport| $ts.pc.run("sudo ef tx #{$ts.pc.p[0]} eth ipv6 udp sport #{sport}") }
+    base, diff = ethtool_stat($ts, base, [], pattern)
+    exp = {}
+    $ts.pc.p.each_with_index do |name, i|
+        exp["#{name}-rx"] = [0, 2, 1, 1][i]
+        exp["#{name}-tx"] = (i == 0 ? 2 : 0)
+    end
+    eval_stats(diff, $ts.pc.p, exp)
 end
 
 #---------- Run the selected test ---------------------------------------------

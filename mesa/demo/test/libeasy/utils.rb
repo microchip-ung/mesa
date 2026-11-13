@@ -316,13 +316,8 @@ def cmd_tx_ifh_push(info={}, pfx = true)
     cmd += "data hex #{ifh[0].take(ifh[1]).pack("c*").unpack("H*").first} "
 end
 
-def ethtool_stat ts, diff = nil, if_list = [], ns = nil, all = false
+def ethtool_stat ts, diff = nil, if_list = [], pattern = ""
     tot = {}
-
-    ns_ = ""
-    if ns
-        ns_ = "ip netns exec #{ns}"
-    end
 
     if (if_list.length == 0)
         if_list = ts.pc.p
@@ -330,7 +325,12 @@ def ethtool_stat ts, diff = nil, if_list = [], ns = nil, all = false
 
     if_list.each do |e|
         begin
-            a = (all ? "" : " | grep -v queue | grep -v os2bmc | grep -v hwt")
+            a = ""
+            if (pattern == "")
+                a = " | grep -v queue | grep -v os2bmc | grep -v hwt"
+            elsif (pattern != "all")
+                a = " | grep #{pattern}"
+            end
             cmd = "sh -c 'ethtool -S #{e}#{a}'"
             ts.pc.run(cmd)[:out].each_line do |l|
                 tot[e] = { "rx" => {}, "tx" => {}} if tot[e].nil?
@@ -470,9 +470,10 @@ def ethtool_show(if_list, cnt)
             e.each_with_index do |c, i|
                 n = c if (c != "")
                 dir = (i == 0 ? "rx" : "tx")
-                str += sprintf("%-22s: %10u   ", "#{dir}_#{n}", cnt[name][dir][n])
+                v = cnt[name][dir][n]
+                str += sprintf("%-22s: %10u   ", "#{dir}_#{n}", v) if (v != nil)
             end
-            t_i(str)
+            t_i(str) if (str != "")
         end
     end
 end
