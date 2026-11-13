@@ -873,7 +873,7 @@ vtss_rc vtss_cil_packet_tx_hdr_encode(vtss_state_t *const                state,
         // Add mirror port if egress mirroring is enabled on port in dst_port_mask
         if (mi_port < state->port_count) {
             for (u32 i = 0; i < state->port_count; i++) {
-                if ((info->dst_port_mask & (1 << i)) && state->l2.mirror_egress[i]) {
+                if ((info->dst_port_mask & VTSS_BIT64(i)) && state->l2.mirror_egress[i]) {
                     // Egress mirroring on a destination port is enabled
                     miroring = TRUE;
                     break;
