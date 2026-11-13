@@ -95,7 +95,8 @@ plist.each_index do |i|
     end
     spds.each do |spd|
         test (txt + "speed-#{spd}") do
-            if (type != "MESA_PORT_INTERFACE_SGMII" && type != "MESA_PORT_INTERFACE_QSGMII")
+            if (type != "MESA_PORT_INTERFACE_SGMII" && type != "MESA_PORT_INTERFACE_QSGMII" &&
+                type != "MESA_PORT_INTERFACE_INTERNAL_T1")
                 $ts.dut.run "mesa-cmd port mode #{lp0 + 1},#{lp1 + 1} #{spd}"
                 test_sleep(5)
             end

@@ -140,8 +140,8 @@ end
 ################################################
 
 test "conf" do
-    $ts.dut.run("mesa-cmd port mode #{$loop_port0+1} 1000fdx")
-    $ts.dut.run("mesa-cmd port mode #{$loop_port1+1} 1000fdx")
+    loop_port_mode_set($loop_port0 + 1, "1000fdx")
+    loop_port_mode_set($loop_port1 + 1, "1000fdx")
     wait_loop_ports_up()
 
     ts_conf_base(flush: true)

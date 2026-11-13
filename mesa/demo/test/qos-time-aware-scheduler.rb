@@ -336,7 +336,7 @@ test "conf" do
     port_list.each do |i|
         t_i("Configure all ports to disable flow control")
         $ts.dut.run("mesa-cmd port flow control #{i+1} disable")
-        $ts.dut.run("mesa-cmd port mode #{i+1} 1000fdx")
+        loop_port_mode_set(i + 1, "1000fdx")
 
         t_i("Configure all ports to C tag aware")
         conf = $ts.dut.call("mesa_vlan_port_conf_get", i)

@@ -25,7 +25,7 @@ test "init" do
     $ts.dut.run("mesa-cmd port max 10240")
     port_list = [$tport, $rport]
     port_list.each do |port|
-        $ts.dut.run("mesa-cmd port mode #{port + 1} 1000fdx")
+        loop_port_mode_set(port + 1, "1000fdx")
     end
 
     # Wait for loop ports to go down and come up again

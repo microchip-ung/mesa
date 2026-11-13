@@ -591,6 +591,15 @@ def dut_port_state_up(ports)
     return true
 end
 
+def loop_port_mode_set(cli_port, mode)
+    type = $ts.dut.call("mesa_port_conf_get", cli_port - 1)["if_type"]
+    if (type == "MESA_PORT_INTERFACE_INTERNAL_T1")
+        t_i("Port #{cli_port}: internal T1 PHY, keeping autoneg (not forcing #{mode})")
+    else
+        $ts.dut.run("mesa-cmd port mode #{cli_port} #{mode}")
+    end
+end
+
 def default_cos2pcp(cos)
   case cos
   when 0

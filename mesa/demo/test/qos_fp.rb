@@ -30,7 +30,7 @@ test "conf" do
     # Setup loop ports in 1Gbps, as frame preemption is not supported for high speeds
     port_list = [$lp0, $lp1]
     port_list.each do |port|
-        $ts.dut.run("mesa-cmd port mode #{port + 1} 1000fdx")
+        loop_port_mode_set(port + 1, "1000fdx")
     end
 
     # Wait for loop ports to go down and come up again
