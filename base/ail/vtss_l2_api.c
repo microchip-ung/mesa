@@ -8098,6 +8098,7 @@ static vtss_rc vtss_vlan_trans_res_check(vtss_state_t *vtss_state,
     vtss_port_no_t                    port_no, port_first, orig_port_first;
     u32                               port_cnt, in_cnt, eg_cnt;
     u32                               orig_port_cnt = 0U;
+    const u8                         *orig_ports = NULL;
     vtss_vcap_key_size_t              key_size;
     vtss_res_t                        res;
     vtss_res_chg_t                   *chg;
@@ -8136,6 +8137,7 @@ static vtss_rc vtss_vlan_trans_res_check(vtss_state_t *vtss_state,
             }
         } else {
             // Count old number of ports in group
+            orig_ports = conf->ports;
             for (port_no = 0U; port_no < vtss_state->port_count; port_no++) {
                 if (VTSS_PORT_BF_GET(conf->ports, port_no)) {
                     if (orig_port_first == VTSS_PORT_NO_NONE) {
@@ -8154,10 +8156,12 @@ static vtss_rc vtss_vlan_trans_res_check(vtss_state_t *vtss_state,
         key_size = vtss_vx_key_size_get(vtss_state, orig_port_first);
         chg->del_key[key_size] += in_cnt;
     }
+    // The new ports are added to the old ports of the group
     port_cnt = 0U;
     port_first = VTSS_PORT_NO_NONE;
     for (port_no = 0U; port_no < vtss_state->port_count; port_no++) {
-        if (VTSS_PORT_BF_GET(ports, port_no)) {
+        if (VTSS_PORT_BF_GET(ports, port_no) ||
+            (orig_ports != NULL && VTSS_PORT_BF_GET(orig_ports, port_no))) {
             if (port_first == VTSS_PORT_NO_NONE) {
                 port_first = port_no;
             }
