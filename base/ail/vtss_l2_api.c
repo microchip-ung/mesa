@@ -8074,6 +8074,19 @@ static vtss_vcap_key_size_t vtss_vx_key_size_get(vtss_state_t *vtss_state, vtss_
     return key_size;
 }
 
+// Initialize resources and return the changes for the vtss_vcap_is1_obj_get() VCAP
+static vtss_res_chg_t *vtss_vt_res_init(vtss_res_t *res)
+{
+    vtss_cmn_res_init(res);
+#if defined(VTSS_ARCH_FA)
+    return &res->clm_a;
+#elif defined(VTSS_FEATURE_CLM)
+    return &res->clm_b;
+#else
+    return &res->is1;
+#endif
+}
+
 static vtss_rc vtss_vlan_trans_res_check(vtss_state_t *vtss_state,
                                          const u16     group_id,
                                          const u8     *ports)
@@ -8089,12 +8102,7 @@ static vtss_rc vtss_vlan_trans_res_check(vtss_state_t *vtss_state,
     vtss_res_t                        res;
     vtss_res_chg_t                   *chg;
 
-    vtss_cmn_res_init(&res);
-#if defined(VTSS_FEATURE_CLM)
-    chg = &res.clm_b;
-#else
-    chg = &res.is1;
-#endif
+    chg = vtss_vt_res_init(&res);
     orig_port_first = VTSS_PORT_NO_NONE;
     for (tmp = port_list->used_list; tmp != NULL; tmp = tmp->next) {
         conf = &tmp->conf;
@@ -8247,12 +8255,7 @@ vtss_rc vtss_cmn_vlan_trans_group_add(struct vtss_state_s                   *vts
     }
 
     // Calculate and check ressources
-    vtss_cmn_res_init(&res);
-#if defined(VTSS_FEATURE_CLM)
-    chg = &res.clm_b;
-#else
-    chg = &res.is1;
-#endif
+    chg = vtss_vt_res_init(&res);
     if (ports_exist == TRUE) {
         port_first = VTSS_PORT_NO_NONE;
         for (port_no = 0U; port_no < vtss_state->port_count; port_no++) {
