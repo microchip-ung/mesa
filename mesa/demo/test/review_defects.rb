@@ -52,6 +52,12 @@ test_table = [
         fam:  ["LAN966X", "OCELOT", "CARACAL"],
         txt:  "Aggregation on UDP ports spreads IPv6 frames over the LAG members",
     },
+    {
+        id:   "l2-sflow-1",
+        fn:   :l2_sflow_1,
+        fam:  ["LAN966X", "OCELOT", "CARACAL"],
+        txt:  "sFlow sampling rate 0 stays 0 after conversion and read back",
+    },
 ]
 
 #---------- Tests, one self-contained function per defect ---------------------
@@ -155,6 +161,19 @@ def l2_aggr_1
         exp["#{name}-tx"] = (i == 0 ? 2 : 0)
     end
     eval_stats(diff, $ts.pc.p, exp)
+end
+
+def l2_sflow_1
+    p = $ts.dut.port_list
+
+    t_i("Converting sampling rate 0 must give 0")
+    rate = $ts.dut.call("mesa_sflow_sampling_rate_convert", false, 0)
+    check_val_str("converted rate", rate, 0)
+
+    t_i("Port index 0 with Rx sampling and rate 0 must read back rate 0")
+    $ts.dut.call("mesa_sflow_port_conf_set", p[0], { type: "MESA_SFLOW_TYPE_RX", sampling_rate: 0 })
+    conf = $ts.dut.call("mesa_sflow_port_conf_get", p[0])
+    check_val_str("read back rate", conf["sampling_rate"], 0)
 end
 
 #---------- Run the selected test ---------------------------------------------
