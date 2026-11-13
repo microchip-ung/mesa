@@ -1998,8 +1998,12 @@ static mepa_rc lan8x8x_reg_read(mepa_device_t *dev, uint32_t addr, uint16_t *con
     mepa_rc rc = MESA_RC_ERROR;
 
     if ((dev != NULL) && (value != NULL)) {
+        lan8x8x_data_t *data = (lan8x8x_data_t *)dev->data;
+        uint32_t        val = 0;
+
         MEPA_ENTER(dev);
-        rc = phy_reg_rd(dev, PHY_REG_ADDR(addr), value);
+        rc = lan8x8x_reg_rd(dev, data->apb_idx, addr, 0U, PHY_REG_ADDR(addr), &val);
+        *value = (uint16_t)val;
         MEPA_EXIT(dev);
     }
 
@@ -2012,8 +2016,10 @@ static mepa_rc lan8x8x_reg_write(mepa_device_t *dev, uint32_t addr, uint16_t val
     mepa_rc rc = MESA_RC_ERROR;
 
     if (dev != NULL) {
+        lan8x8x_data_t *data = (lan8x8x_data_t *)dev->data;
+
         MEPA_ENTER(dev);
-        rc = phy_reg_wr(dev, PHY_REG_ADDR(addr), value);
+        rc = lan8x8x_reg_wr(dev, data->apb_idx, addr, 0U, PHY_REG_ADDR(addr), value);
         MEPA_EXIT(dev);
     }
 
@@ -3517,6 +3523,8 @@ static void fill_int_driver_info(uint32_t id, uint32_t mask, mepa_driver_t *drv_
     drv_inst->mepa_driver_cable_diag_stop_async  = &lan8x8x_cable_diag_stop_async;
     drv_inst->mepa_driver_cable_diag_poll        = &lan8x8x_cable_diag_poll;
     drv_inst->mepa_driver_debug_info_dump        = &lan8x8x_int_debug_info;
+    drv_inst->mepa_driver_clause22_read          = &lan8x8x_reg_read;
+    drv_inst->mepa_driver_clause22_write         = &lan8x8x_reg_write;
 }
 #endif
 
