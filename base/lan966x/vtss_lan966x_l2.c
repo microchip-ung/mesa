@@ -1272,7 +1272,9 @@ static u32 lan966x_sflow_hw_rate(const u32 desired_sw_rate, u32 *const realizabl
                       ? VTSS_ROUNDING_DIVISION(LAN966X_SFLOW_MAX_SAMPLE_RATE + 1, desired_sw_rate)
                       : 0;
     hw_rate = (hw_rate > LAN966X_SFLOW_MIN_SAMPLE_RATE ? hw_rate - 1 : hw_rate);
-    *realizable_sw_rate = VTSS_ROUNDING_DIVISION(LAN966X_SFLOW_MAX_SAMPLE_RATE + 1, hw_rate + 1);
+    *realizable_sw_rate =
+        (desired_sw_rate ? VTSS_ROUNDING_DIVISION(LAN966X_SFLOW_MAX_SAMPLE_RATE + 1, hw_rate + 1)
+                         : 0);
     return hw_rate;
 }
 

@@ -776,7 +776,8 @@ static u32 srvl_sflow_hw_rate(const u32 desired_sw_rate, u32 *const realizable_s
                       ? VTSS_ROUNDING_DIVISION(SRVL_SFLOW_MAX_SAMPLE_RATE + 1, desired_sw_rate)
                       : 0;
     hw_rate = hw_rate > SRVL_SFLOW_MIN_SAMPLE_RATE ? hw_rate - 1 : hw_rate;
-    *realizable_sw_rate = VTSS_ROUNDING_DIVISION(SRVL_SFLOW_MAX_SAMPLE_RATE + 1, hw_rate + 1);
+    *realizable_sw_rate =
+        (desired_sw_rate ? VTSS_ROUNDING_DIVISION(SRVL_SFLOW_MAX_SAMPLE_RATE + 1, hw_rate + 1) : 0);
     return hw_rate;
 }
 
