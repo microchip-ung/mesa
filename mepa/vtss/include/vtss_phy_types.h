@@ -35,6 +35,8 @@ typedef uint8_t            BOOL; /**< Boolean implemented as 8-bit unsigned */
 #define VTSS_PHY_VIPER_ID 0x707C
 #define VTSS_PHY_MALIBU10G_8258_ID 0x8258
 #define VTSS_PHY_MALIBU10G_8254_ID 0x8254
+#define VTSS_PHY_VENICE_8490_ID    0x8490
+#define VTSS_PHY_VENICE_8491_ID    0x8491
 
 /** \brief Error code type */
 typedef int vtss_rc;

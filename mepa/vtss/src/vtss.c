@@ -207,6 +207,9 @@ static vtss_rc vtss_macsec_port_mem_alloc(const mepa_callout_t    *callout,
     } else if(phy_id == VTSS_PHY_MALIBU10G_8258_ID || phy_id == VTSS_PHY_MALIBU10G_8254_ID) { /* Skew number of Malibu10G which supports MACsec */
         VTSS_I("The Connect PHY is Malibu 10G on port no : %d", port_no);
         is_phy_1g = FALSE;
+    } else if (phy_id == VTSS_PHY_VENICE_8490_ID || phy_id == VTSS_PHY_VENICE_8491_ID) { /* Venice variants which support MACsec */
+        VTSS_I("The Connect PHY is Venice 10G on port no : %d", port_no);
+        is_phy_1g = FALSE;
     } else {
         VTSS_I("The PHY is not MACsec capable");
         return MEPA_RC_OK;
@@ -1938,6 +1941,17 @@ static uint32_t venice_10g_capability(struct mepa_device *dev , uint32_t capabil
     }
 
     switch(capability) {
+    case MEPA_CAP_MACSEC_SECY_CNT:
+    case MEPA_CAP_MACSEC_MAX_SC:
+        if (phy_id.part_number == 0x8490 || phy_id.part_number == 0x8491) {
+            c = MEPA_MACSEC_10G_MAX_SA/2;
+        }
+        break;
+    case MEPA_CAP_MACSEC_MAX_SA:
+        if (phy_id.part_number == 0x8490 || phy_id.part_number == 0x8491) {
+            c = MEPA_MACSEC_10G_MAX_SA;
+        }
+        break;
     case MEPA_CAP_SPEED_10G:
         c = 1;
         break;
@@ -2665,6 +2679,7 @@ mepa_drivers_t mepa_venice_driver_init(void)
             .mepa_driver_capability = venice_10g_capability,
             .mepa_driver_phy_info_get = phy_10g_info_get,
             .mepa_ts = &vtss_ts_drivers,
+            .mepa_macsec = &vtss_macsec_drivers,
         }
     };
 
