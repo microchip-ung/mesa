@@ -47,6 +47,56 @@ static u32 wm_dec_bytes(u32 value) { return wm_dec(value, 1); }
 
 static u32 wm_dec_frames(u32 value) { return wm_dec(value, 0); }
 
+/* Default ingress (port, prio) reservation, in cells */
+#define LAN966X_Q_RSRV_DEFAULT (1700U / LAN966X_BUFFER_CELL_SZ)
+
+/* Cells used by a frame, including the 16 byte header */
+#define LAN966X_FRM_CELLS(len)                                                                     \
+    (((len) + 16U + LAN966X_BUFFER_CELL_SZ - 1U) / LAN966X_BUFFER_CELL_SZ)
+
+/* Maximum ingress (port, prio) PFC watermark: three 1522 byte frames */
+#define LAN966X_PFC_WM_MAX (3U * LAN966X_FRM_CELLS(1522U))
+
+/* Source shared watermark index: prio 0-7, then DP=1 and all frames */
+static u32 lan966x_src_shr_idx(u32 i) { return (i < VTSS_PRIOS ? (216U + i) : (246U + i)); }
+
+/* Chip defaults of the source shared watermarks (cells): prio 0-7, DP=1, all */
+static const u16 lan966x_src_shr_default[VTSS_PRIOS + 2U] = {1072, 1104, 1136, 1168, 1200,
+                                                             1216, 1248, 1280, 1280, 1280};
+
+/* PFC is sent when the ingress (port, prio) reservation is exceeded. The
+ * default is crossed by one frame and part of the next, sending PFC without
+ * real congestion. PFC prios use three max size frames (capped to save buffer),
+ * and the extra reservation is taken from the source shared area. */
+static vtss_rc lan966x_pfc_wm_update(vtss_state_t *vtss_state)
+{
+    vtss_port_no_t    port_no;
+    vtss_port_conf_t *conf;
+    u32               q, i, pfc_wm, wm, extra = 0U, shr;
+
+    for (port_no = VTSS_PORT_NO_START; port_no < vtss_state->port_count; port_no++) {
+        conf = &vtss_state->port.conf[port_no];
+        pfc_wm = (3U * LAN966X_FRM_CELLS(conf->max_frame_length));
+        if (pfc_wm > LAN966X_PFC_WM_MAX) {
+            pfc_wm = LAN966X_PFC_WM_MAX;
+        }
+        if (pfc_wm < LAN966X_Q_RSRV_DEFAULT) {
+            pfc_wm = LAN966X_Q_RSRV_DEFAULT;
+        }
+        for (q = 0U; q < VTSS_PRIOS; q++) {
+            wm = (conf->flow_control.pfc[q] ? pfc_wm : LAN966X_Q_RSRV_DEFAULT);
+            extra += (wm - LAN966X_Q_RSRV_DEFAULT);
+            REG_WR(QSYS_RES_CFG(VTSS_CHIP_PORT(port_no) * VTSS_PRIOS + q), wm_enc(wm, FALSE));
+        }
+    }
+    for (i = 0U; i < (VTSS_PRIOS + 2U); i++) {
+        shr = lan966x_src_shr_default[i];
+        REG_WR(QSYS_RES_CFG(lan966x_src_shr_idx(i)),
+               wm_enc(shr > extra ? (shr - extra) : 0U, FALSE));
+    }
+    return VTSS_RC_OK;
+}
+
 u32 vtss_lan966x_wm_high_get(vtss_state_t *vtss_state, u32 queue)
 {
     u32 wm_high;
@@ -779,7 +829,7 @@ static vtss_rc lan966x_port_fc_setup(vtss_state_t *vtss_state, u32 port, vtss_po
     REG_WR(SYS_ATOP_TOT_CFG, wm_enc_bytes(atop_wm));
     REG_WR(SYS_ATOP(port), wm_enc_bytes(rsrv_raw));
 
-    return VTSS_RC_OK;
+    return lan966x_pfc_wm_update(vtss_state);
 }
 
 vtss_rc vtss_cil_port_conf_get(vtss_state_t           *vtss_state,
@@ -1984,8 +2034,8 @@ static vtss_rc lan966x_port_buf_conf_set(vtss_state_t *vtss_state)
     }
     // Set source buffer size for each priority and each port to 1500 bytes */
     for (i = 0; i <= 95; i++) {
-        REG_WR(QSYS_RES_CFG((i)), 1700 / 64);
-        REG_WR(QSYS_RES_CFG((512 + i)), 1700 / 64);
+        REG_WR(QSYS_RES_CFG((i)), LAN966X_Q_RSRV_DEFAULT);
+        REG_WR(QSYS_RES_CFG((512 + i)), LAN966X_Q_RSRV_DEFAULT);
     }
 
     // The CPU will only use its reserved buffer in the shared queue system and
