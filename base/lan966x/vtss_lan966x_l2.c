@@ -97,9 +97,10 @@ vtss_rc vtss_cil_l2_src_table_write(vtss_state_t  *vtss_state,
 vtss_rc vtss_cil_l2_aggr_mode_set(vtss_state_t *vtss_state)
 {
     vtss_aggr_mode_t *mode = &vtss_state->l2.aggr_mode;
+    u32               msk = (ANA_AGGR_CFG_AC_IP4_TCPUDP_ENA_M | ANA_AGGR_CFG_AC_IP6_TCPUDP_ENA_M);
 
     REG_WR(ANA_AGGR_CFG, (mode->sip_dip_enable ? ANA_AGGR_CFG_AC_IP4_SIPDIP_ENA_M : 0) |
-                             (mode->sport_dport_enable ? ANA_AGGR_CFG_AC_IP4_TCPUDP_ENA_M : 0) |
+                             (mode->sport_dport_enable ? msk : 0) |
                              (mode->dmac_enable ? ANA_AGGR_CFG_AC_DMAC_ENA_M : 0) |
                              (mode->smac_enable ? ANA_AGGR_CFG_AC_SMAC_ENA_M : 0));
     return VTSS_RC_OK;
