@@ -4,6 +4,12 @@ kind: Pod
 metadata:
   name: ungsw-mesa-misra-lmstax-env
 spec:
+  # On-demand node: spot nodes can be reclaimed mid-build
+  nodeSelector:
+    karpenter.sh/nodepool: on-demand
+  tolerations:
+  - key: on-demand
+    operator: Exists
   containers:
   - name: velocitysp-builder
     image: artifacts-aws.devops.microchip.com:7996/ung/lmstax/build-env-mchp@sha256:7cc36b9736ec932db2f37b50a0755edfc40e465646a620b0a42b26f1a6ff5594
