@@ -104,6 +104,7 @@ def setup_chk_params(cfg, chk, q)
     chk[:erate] = [cfg[:rate] * 1000]
     chk[:with_pre_tx] = fld_get(chk, :with_pre_tx, true)
     chk[:pcp] = [default_cos2pcp(q)]
+    chk[:prio] = [q]
 end
 
 # Run all or selected test
