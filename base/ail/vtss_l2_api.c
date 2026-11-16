@@ -3567,8 +3567,8 @@ static vtss_rc vtss_xrow_alloc(vtss_state_t *vtss_state, vtss_xrow_header_t *hdr
                     *(col->ref) = idx_new;
                 }
                 row->count += size;
-                for (pi->col_idx++; pi->col_idx < 8U; pi->col_idx++) {
-                    if (row_free->col[col_idx].used) {
+                for (pi->col_idx += size; pi->col_idx < 8U; pi->col_idx += size) {
+                    if (row_free->col[pi->col_idx].used) {
                         break;
                     }
                 }
@@ -3577,6 +3577,7 @@ static vtss_rc vtss_xrow_alloc(vtss_state_t *vtss_state, vtss_xrow_header_t *hdr
 #if VTSS_OPT_TRACE
         txt = "freed row";
 #endif
+        VTSS_MEMSET(row_free->col, 0, sizeof(row_free->col));
         row_free->count = 0U;
         row_idx = pi->row_idx;
         col_idx = 0;
