@@ -4861,22 +4861,32 @@ static mepa_rc lan80xx_cp_rule_id_get(mepa_device_t *dev, mepa_port_no_t  port_n
     u32 i;
     *indx = 0;
     phy25g_phy_state_t *data = (phy25g_phy_state_t *)dev->data;
+    /* Rule ID allocation and index into the individual fields of
+     * CP_MATCH_ENABLE:
+     *   ETYPE & DMAC: rule = [ 0;  1] => indx = [0; 1] (bits [16; 17])
+     *   ETYPE only:   rule = [ 2;  9] => indx = [0; 7] (bits [ 8; 15])
+     *   DMAC only:    rule = [10; 17] => indx = [0; 7] (bits [ 0;  7])
+     *   BPDU:         rule = [18; 18] => indx unused   (bit  19)
+     *   CDP_UDLD:     rule = [19; 19] => indx unused   (bit  20)
+     */
     if (!store) { /* find the index to be deleted */
         if (*rule < LAN80XX_MACSEC_DMAC_AND_ETHTYPE_RULE_ID_END) {
             *indx = *rule;
         } else if (*rule < LAN80XX_MACSEC_MAX_ETHTYPE_RULE_ID_END) {
             *indx = *rule - LAN80XX_MACSEC_DMAC_AND_ETHTYPE_RULE_ID_END;
-        } else {
+        } else if (*rule < LAN80XX_MACSEC_MAX_DMAC_RULE_ID_END) {
             *indx =  *rule - LAN80XX_MACSEC_MAX_ETHTYPE_RULE_ID_END;
+        } else {
+            // BPDU or CDP_UDLD
+            *indx = 0;
         }
+
         return MEPA_RC_OK;
     }
 
-    /* Rule ID Match
-     * Rule Id  0 and 1 ---> ETHTYPE + DMAC Match
-     * Rule Id  2 to 10 ---> ETHTYPE Match
-     * Rule Id 10 to 18 ---> DMAC Match
-     */
+    T_N(MEPA_TRACE_GRP_GEN, "conf->match = 0x%08x", conf->match);
+
+    // Search for a free entry
     if ((conf->match & MEPA_MACSEC_MATCH_ETYPE) && (conf->match & MEPA_MACSEC_MATCH_DMAC)) {
         for (i = 0; i < LAN80XX_MACSEC_DMAC_AND_ETHTYPE_RULE_ID_END; i++) {
             if (data->macsec_conf.glb.control_match[i].match == MEPA_MACSEC_MATCH_DISABLE) {
@@ -4907,10 +4917,24 @@ static mepa_rc lan80xx_cp_rule_id_get(mepa_device_t *dev, mepa_port_no_t  port_n
                 return MEPA_RC_OK;
             }
         }
+    } else if (conf->match & MEPA_MACSEC_MATCH_BPDU) {
+        // Always available
+        if (rule != NULL) {
+            *rule = LAN80XX_MACSEC_BPDU_RULE_ID;
+        }
+
+        return MEPA_RC_OK;
+    } else if (conf->match & MEPA_MACSEC_MATCH_CDP_UDLD) {
+        // Always available
+        if (rule != NULL) {
+            *rule = LAN80XX_MACSEC_CDP_UDLD_RULE_ID;
+        }
+
+        return MEPA_RC_OK;
     } else if (conf->match & MEPA_MACSEC_MATCH_DISABLE) {
         return dbg_counter_incr(dev, port_no, MEPA_RC_ERR_MACSEC_MATCH_DISABLE);
     } else {
-        T_E(MEPA_TRACE_GRP_GEN, "Unexpected CP mode %u", conf->match);
+        T_E(MEPA_TRACE_GRP_GEN, "Unexpected CP mode 0x%08x", conf->match);
         return dbg_counter_incr(dev, port_no, MEPA_RC_ERR_MACSEC_UNEXPECT_CP_MODE);
     }
 
@@ -5019,6 +5043,27 @@ static mepa_rc lan80xx_macsec_control_frame_match_conf_set_(mepa_device_t       
         LAN80XX_CSR_WRM(port_no, LAN80XX_MACSEC_EGR_CORE_CLASSIFIER_CONTROL_PACKET_CP_MATCH_ENABLE, (store ? (LAN80XX_BIT(indx) << LAN80XX_16_BIT_SHIFT) : 0),
                         (LAN80XX_BIT(indx) << LAN80XX_16_BIT_SHIFT));
     }
+
+    if (conf->match == MEPA_MACSEC_MATCH_BPDU) {
+        // The reset values of the CP_MAC_DA_44_BITS_LO/HI registers are all
+        // BPDU DMACs, so don't write to those two registers.
+        LAN80XX_CSR_WRM(port_no, LAN80XX_MACSEC_INGR_CORE_CLASSIFIER_CONTROL_PACKET_CP_MATCH_ENABLE, (store ? LAN80XX_MACSEC_CP_MATCH_ENABLE_CONST_44 : 0),
+                        LAN80XX_MACSEC_CP_MATCH_ENABLE_CONST_44);
+
+        LAN80XX_CSR_WRM(port_no, LAN80XX_MACSEC_EGR_CORE_CLASSIFIER_CONTROL_PACKET_CP_MATCH_ENABLE, (store ? LAN80XX_MACSEC_CP_MATCH_ENABLE_CONST_44 : 0),
+                        LAN80XX_MACSEC_CP_MATCH_ENABLE_CONST_44);
+    }
+
+    if (conf->match == MEPA_MACSEC_MATCH_CDP_UDLD) {
+        // The reset values of the CP_MAC_DA_48_BITS_LO/HI registers are the
+        // CDP/UDLD DMAC, so don't write to those two registers.
+        LAN80XX_CSR_WRM(port_no, LAN80XX_MACSEC_INGR_CORE_CLASSIFIER_CONTROL_PACKET_CP_MATCH_ENABLE, (store ? LAN80XX_MACSEC_CP_MATCH_ENABLE_CONST_48 : 0),
+                        LAN80XX_MACSEC_CP_MATCH_ENABLE_CONST_48);
+
+        LAN80XX_CSR_WRM(port_no, LAN80XX_MACSEC_EGR_CORE_CLASSIFIER_CONTROL_PACKET_CP_MATCH_ENABLE, (store ? LAN80XX_MACSEC_CP_MATCH_ENABLE_CONST_48 : 0),
+                        LAN80XX_MACSEC_CP_MATCH_ENABLE_CONST_48);
+    }
+
     return MEPA_RC_OK;
 }
 
@@ -6337,6 +6382,20 @@ mepa_rc lan80xx_macsec_control_frame_match_conf_set_priv(mepa_device_t          
         T_E(MEPA_TRACE_GRP_GEN, "MacSec not enabled, port_no:%d\n", port_no);
         return MEPA_RC_ERROR;
     }
+
+    // A couple of sanity checks:
+    // Both MEPA_MACSEC_MATCH_BPDU and MEPA_MACSEC_MATCH_CDP_UDLD must be used
+    // alone. Otherwise we cannot return a unique rule ID.
+    if ((conf->match & MEPA_MACSEC_MATCH_BPDU) != 0 && conf->match != MEPA_MACSEC_MATCH_BPDU) {
+        T_E(MEPA_TRACE_GRP_GEN, "When using BPDU in match, it must be used alone (actually 0x%08x)", conf->match);
+        return rc;
+    }
+
+    if ((conf->match & MEPA_MACSEC_MATCH_CDP_UDLD) != 0 && conf->match != MEPA_MACSEC_MATCH_CDP_UDLD) {
+        T_E(MEPA_TRACE_GRP_GEN, "When using CDP_UDLD in match, it must be used alone (actually 0x%08x)", conf->match);
+        return rc;
+    }
+
     rule_id_p = (rule_id == NULL) ? &local_rule : rule_id;
     if ((rc = lan80xx_macsec_control_frame_match_conf_set_(dev, port_no, &match, rule_id_p, 1)) == MEPA_RC_OK) {
         data->macsec_conf.glb.control_match[*rule_id_p] = *conf;

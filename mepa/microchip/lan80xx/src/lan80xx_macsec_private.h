@@ -19,8 +19,8 @@
 /* Maximum supported MTU for MACSEC */
 #define LAN80XX_MACSEC_MTU_MAX      (32761U)
 
-/* DMAC + ETYPE + DMAC/ETYPE */
-#define LAN80XX_MACSEC_CP_RULES     ((8U) + (8U) + (2U))
+/* DMAC + ETYPE + DMAC/ETYPE + BPDUs + CDP/UDLD */
+#define LAN80XX_MACSEC_CP_RULES     ((8U) + (8U) + (2U) + (1U) + (1U))
 
 /* Broadcast MAC Address */
 #define LAN80XX_MAC_ADDR_BROADCAST  {0xFFU, 0xFFU, 0xFFU, 0xFFU, 0xFFU, 0xFFU}
@@ -86,6 +86,15 @@
 #define LAN80XX_MACSEC_DMAC_AND_ETHTYPE_RULE_ID_END  (2U)
 #define LAN80XX_MACSEC_MAX_ETHTYPE_RULE_ID_END       (10U)
 #define LAN80XX_MACSEC_MAX_DMAC_RULE_ID_END          (18U)
+#define LAN80XX_MACSEC_BPDU_RULE_ID                  (18U)
+#define LAN80XX_MACSEC_CDP_UDLD_RULE_ID              (19U)
+
+/* Bits in CP_MATCH_ENABLE that enable matching against the 44-bit constant
+ * DMAC 01-80-c2-00-00-0x (BPDUs) and the 48-bit constant DMAC
+ * 01-00-0c-cc-cc-cc (CDP/UDLD). The DMACs themselves are the reset values of
+ * CP_MAC_DA_44_BITS_LO/HI and CP_MAC_DA_48_BITS_LO/HI, which we never write. */
+#define LAN80XX_MACSEC_CP_MATCH_ENABLE_CONST_44      (LAN80XX_BIT(19))
+#define LAN80XX_MACSEC_CP_MATCH_ENABLE_CONST_48      (LAN80XX_BIT(20))
 
 #define LAN80XX_MACSEC_RECORD_PAGE0_CNT             (64U)
 
