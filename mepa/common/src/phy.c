@@ -1386,8 +1386,13 @@ mepa_rc mepa_debug_info_dump(struct mepa_device *dev,
     mepa_rc rc;
     size_t  i = 0, j = 0;
     size_t  len = (1024 * 1024);
-    char    c, *buf = dev->callout->mem_alloc(dev->callout_ctx, len);
+    char    c, *buf;
 
+    if (dev == NULL) {
+        return MESA_RC_NOT_IMPLEMENTED;
+    }
+
+    buf = dev->callout->mem_alloc(dev->callout_ctx, len);
     if (buf == NULL) {
         return MEPA_RC_ERROR;
     }
@@ -2800,8 +2805,13 @@ mepa_rc mepa_macsec_dbg_reg_dump(struct mepa_device *dev,
     mepa_rc rc;
     size_t  i = 0, j = 0;
     size_t  len = (1024 * 1024);
-    char    c, *buf = dev->callout->mem_alloc(dev->callout_ctx, len);
+    char    c, *buf;
 
+    if (dev == NULL) {
+        return MESA_RC_NOT_IMPLEMENTED;
+    }
+
+    buf = dev->callout->mem_alloc(dev->callout_ctx, len);
     if (buf == NULL) {
         return MEPA_RC_ERROR;
     }
@@ -3118,8 +3128,13 @@ mepa_rc mepa_macsec_dbg_fcb_block_reg_dump(struct mepa_device *dev,
     mepa_rc rc;
     size_t  i = 0, j = 0;
     size_t  len = (1024 * 1024);
-    char    c, *buf = dev->callout->mem_alloc(dev->callout_ctx, len);
+    char    c, *buf;
 
+    if (dev == NULL) {
+        return MESA_RC_NOT_IMPLEMENTED;
+    }
+
+    buf = dev->callout->mem_alloc(dev->callout_ctx, len);
     if (buf == NULL) {
         return MEPA_RC_ERROR;
     }
@@ -3187,8 +3202,13 @@ mepa_rc mepa_macsec_dbg_frm_match_handling_ctrl_reg_dump(struct mepa_device *dev
     mepa_rc rc;
     size_t  i = 0, j = 0;
     size_t  len = (1024 * 1024);
-    char    c, *buf = dev->callout->mem_alloc(dev->callout_ctx, len);
+    char    c, *buf;
 
+    if (dev == NULL) {
+        return MESA_RC_NOT_IMPLEMENTED;
+    }
+
+    buf = dev->callout->mem_alloc(dev->callout_ctx, len);
     if (buf == NULL) {
         return MEPA_RC_ERROR;
     }
