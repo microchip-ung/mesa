@@ -43,6 +43,7 @@ test_table = [
     {
         id:   "l2-mac-4",
         fn:   :l2_mac_4,
+        fam:  ["LAN966X", "LAN969X"],
         cap:  ["L2_MAC_INDEX_TABLE"],
         txt:  "Index table entries in two VLANs don't overwrite each other",
     },
@@ -64,6 +65,13 @@ test_table = [
         fam:  ["SPARX5", "LAN969X", "JAGUAR2", "SERVALT"],
         cap:  ["L2_XDLB"],
         txt:  "Policers keep their configuration when a full policer table is compacted",
+    },
+    {
+        id:   "l2-flow-2",
+        fn:   :l2_flow_2,
+        fam:  ["SPARX5", "LAN969X", "JAGUAR2", "SERVALT", "LAN966X", "OCELOT"],
+        cap:  ["L2_XFLOW"],
+        txt:  "The last egress flow ID returned by mesa_eflow_alloc can be used and freed",
     },
 ]
 
@@ -206,6 +214,22 @@ def l2_flow_1
     err = pol.select { |p| $ts.dut.call("mesa_dlb_policer_conf_get", p[:id], 0)["cir"] != p[:cir] }
     check_val_str("policers with changed CIR", err.size, 0)
     t_i("Test done in #{(Time.now - t0).round} s")
+end
+
+def l2_flow_2
+    t_i("Allocate egress flows until the table is full")
+    t0 = Time.now
+    last = nil
+    cnt = 0
+    while (id = $ts.dut.try_ignore("mesa_eflow_alloc")) != nil
+        last = id
+        cnt += 1
+    end
+    t_i("#{cnt} egress flows allocated in #{(Time.now - t0).round} s, last ID #{last}")
+
+    t_i("The last ID must be usable and freeable")
+    $ts.dut.call("mesa_eflow_conf_get", last)
+    $ts.dut.call("mesa_eflow_free", last)
 end
 
 #---------- Run the selected test ---------------------------------------------
