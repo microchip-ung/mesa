@@ -3466,7 +3466,7 @@ static mepa_rc lan80xx_macsec_rx_sa_disable_(mepa_device_t   *dev,
     secy->rx_sc[sc]->sa[an]->status.in_use = 0;
     secy->rx_sc[sc]->sa[an]->enabled = 0;
 
-    secy->rx_sc[sc]->sa[an]->status.stopped_time = MEPA_UPTIME_SECONDS(); // TimeOfDay in seconds
+    secy->rx_sc[sc]->sa[an]->status.stopped_time = MEPA_UPTIME_SECONDS();
     return MEPA_RC_OK;
 }
 
@@ -3566,6 +3566,7 @@ static mepa_rc lan80xx_macsec_rx_sa_activate_(mepa_device_t *dev,
     phy25g_phy_state_t *data = (phy25g_phy_state_t *)dev->data;
     phy25g_macsec_internal_secy_t *secy = &data->macsec_conf.secy[secy_id];
     u32 sc = 0, i, sa_in_use = 0;
+    u32 uptime_seconds;
 
     MEPA_RC(lan80xx_sc_from_sci_get(dev, secy, sci, &sc));
 
@@ -3586,7 +3587,8 @@ static mepa_rc lan80xx_macsec_rx_sa_activate_(mepa_device_t *dev,
         return dbg_counter_incr(dev, port.port_no, MEPA_RC_ERR_MACSEC_COULD_NOT_ENA_SA);
     }
 
-    secy->rx_sc[sc]->sa[an]->status.started_time = MEPA_UPTIME_SECONDS(); // TimeOfDay in seconds
+    uptime_seconds = MEPA_UPTIME_SECONDS();
+    secy->rx_sc[sc]->sa[an]->status.started_time = uptime_seconds;
     secy->rx_sc[sc]->sa[an]->status.in_use = 1;
     secy->rx_sc[sc]->sa[an]->enabled = 1;
 
@@ -3601,7 +3603,7 @@ static mepa_rc lan80xx_macsec_rx_sa_activate_(mepa_device_t *dev,
         }
     }
     if (!sa_in_use) {
-        secy->rx_sc[sc]->status.started_time = MEPA_UPTIME_SECONDS();
+        secy->rx_sc[sc]->status.started_time = uptime_seconds;
     }
     return MEPA_RC_OK;
 }
@@ -3613,6 +3615,7 @@ static mepa_rc lan80xx_macsec_tx_sa_activate_(mepa_device_t *dev, const u32  sec
     phy25g_macsec_internal_secy_t *secy = &data->macsec_conf.secy[secy_id];
     u32 old_an, i;
     mepa_bool_t an_in_use = 0;
+    u32 uptime_seconds;
 
     LAN80XX_MACSEC_ASSERT(an >= MEPA_MACSEC_SA_PER_SC_MAX, "AN is invalid");
     LAN80XX_MACSEC_ASSERT(secy->tx_sc.sa[an] == NULL, "AN does not exist");
@@ -3652,7 +3655,8 @@ static mepa_rc lan80xx_macsec_tx_sa_activate_(mepa_device_t *dev, const u32  sec
         an_in_use = 0;
     }
 
-    secy->tx_sc.sa[an]->status.started_time = MEPA_UPTIME_SECONDS(); // TimeOfDay in seconds
+    uptime_seconds = MEPA_UPTIME_SECONDS();
+    secy->tx_sc.sa[an]->status.started_time = uptime_seconds;
     secy->tx_sc.sa[an]->enabled = 1;
     secy->tx_sc.sa[an]->status.in_use = 1;
 
@@ -3668,7 +3672,7 @@ static mepa_rc lan80xx_macsec_tx_sa_activate_(mepa_device_t *dev, const u32  sec
     }
     /* If this is first SA created for particular SC then assigning the SC start time */
     if (!an_in_use) {
-        secy->tx_sc.status.started_time = MEPA_UPTIME_SECONDS();
+        secy->tx_sc.status.started_time = uptime_seconds;
     }
     secy->tx_sc.status.encoding_sa = an;
     secy->tx_sc.status.enciphering_sa = an;
@@ -3715,7 +3719,7 @@ static mepa_rc lan80xx_macsec_tx_sa_disable_(mepa_device_t  *dev, const u32 secy
     // Update TX SA/SC/SecY counters
     secy->tx_sc.sa[an]->status.in_use = 0;
     secy->tx_sc.sa[an]->enabled = 0;
-    secy->tx_sc.sa[an]->status.stopped_time = MEPA_UPTIME_SECONDS(); // TimeOfDay in seconds
+    secy->tx_sc.sa[an]->status.stopped_time = MEPA_UPTIME_SECONDS();
     return MEPA_RC_OK;
 }
 
@@ -3974,7 +3978,7 @@ static mepa_rc lan80xx_macsec_rx_sa_set_(mepa_device_t   *dev,
     secy->rx_sc[sc]->sa[an]->status.lowest_pn = lowest_pn.pn;
     secy->rx_sc[sc]->sa[an]->status.pn_status.lowest_pn = lowest_pn;
     secy->rx_sc[sc]->sa[an]->in_use = 1;
-    secy->rx_sc[sc]->sa[an]->status.created_time = MEPA_UPTIME_SECONDS(); // TimeOfDay in seconds
+    secy->rx_sc[sc]->sa[an]->status.created_time = MEPA_UPTIME_SECONDS();
 
     if (lan80xx_macsec_sa_xform_set(dev, port.port_no, INGRESS, secy->rx_sc[sc]->sa[an]->record, secy, an, sc) != MEPA_RC_OK) {
         T_E(MEPA_TRACE_GRP_GEN, "Could not program the xform record, port_no:%d  secy_id:%d", port.port_no, secy_id);
@@ -4183,7 +4187,7 @@ static mepa_rc lan80xx_macsec_tx_sa_set_(mepa_device_t *dev, const u32 secy_id, 
     secy->tx_sc.sa[an]->status.next_pn = next_pn.pn - 1;
     secy->tx_sc.sa[an]->status.pn_status.next_pn = next_pn;
     secy->tx_sc.sa[an]->in_use = 1;
-    secy->tx_sc.sa[an]->status.created_time = MEPA_UPTIME_SECONDS(); /* TimeOfDay in seconds*/
+    secy->tx_sc.sa[an]->status.created_time = MEPA_UPTIME_SECONDS();
 
     if (lan80xx_macsec_sa_xform_set(dev, port.port_no, EGRESS, record, secy, an, 0) != MEPA_RC_OK) {
         T_E(MEPA_TRACE_GRP_GEN, "Could not program the xform record");
@@ -4293,7 +4297,7 @@ static mepa_rc lan80xx_macsec_rx_sc_add_(mepa_device_t  *dev, const mepa_macsec_
     secy->rx_sc[sc_secy]->conf.replay_protect = secy->conf.replay_protect;
     secy->rx_sc[sc_secy]->conf.replay_window = secy->conf.replay_window;
     secy->rx_sc[sc_secy]->conf.confidentiality_offset = secy->conf.confidentiality_offset;
-    secy->rx_sc[sc_secy]->status.created_time = MEPA_UPTIME_SECONDS(); // TimeOfDay in seconds
+    secy->rx_sc[sc_secy]->status.created_time = MEPA_UPTIME_SECONDS();
     secy->rx_sc[sc_secy]->in_use = 1;
     secy->rx_sc[sc_secy]->hw_sc_idx = hw_sc_idx;
 
@@ -4332,10 +4336,13 @@ static mepa_rc lan80xx_macsec_tx_sc_set_(mepa_device_t *dev, const u32 secy_id)
 {
     phy25g_phy_state_t *data = (phy25g_phy_state_t *)dev->data;
     phy25g_macsec_internal_secy_t *secy = &data->macsec_conf.secy[secy_id];
+    u32 uptime_seconds;
+
     MEPA_RC(lan80xx_is_sci_valid(dev, &secy->sci));
-    secy->tx_sc.status.created_time = MEPA_UPTIME_SECONDS(); /* 802.1AE 10.7.12 SC Created time */
-    secy->tx_sc.status.started_time = MEPA_UPTIME_SECONDS(); /*802.1AE 10.7.12 SC Started time */
-    secy->tx_sc.status.stopped_time = 0;       /* 802.1AE 10.7.12 SC Stopped TIme */
+    uptime_seconds = MEPA_UPTIME_SECONDS();
+    secy->tx_sc.status.created_time = uptime_seconds; /* 802.1AE 10.7.12 SC Created time */
+    secy->tx_sc.status.started_time = uptime_seconds; /* 802.1AE 10.7.12 SC Started time */
+    secy->tx_sc.status.stopped_time = 0;              /* 802.1AE 10.7.12 SC Stopped time */
     secy->tx_sc.in_use = 1;                    /* Enabling the Tx SC */
     memcpy(&secy->tx_sc.status.sci,  &secy->sci, sizeof(mepa_macsec_sci_t));
     return MEPA_RC_OK;
