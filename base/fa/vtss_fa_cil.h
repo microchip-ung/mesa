@@ -171,7 +171,7 @@
 #define RT_RES_CFG_MAX_PORT_IDX      184U // RES_CFG: RT_CHIP_PORTS_ALL * 8
 #define RT_RES_CFG_MAX_PRIO_IDX      207U // RES_CFG: (RT_CHIP_PORTS_ALL + 1) * 8
 #define RT_RES_CFG_MAX_COLOUR_IDX    215U // RES_CFG: (RT_CHIP_PORTS_ALL + 1) * 8 + 8
-#define RT_CORE_QUEUE_CNT            9030U
+#define RT_CORE_QUEUE_CNT            5431U
 #define RT_LB_GROUP_CNT              5U   // LBGRP_TBL length
 #define RT_LB_SET_CNT                272U // LBSET_TBL length
 #define RT_IP6PFX_CNT                0U   // VCAP_IP6PFX length
