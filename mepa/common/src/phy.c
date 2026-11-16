@@ -1395,6 +1395,12 @@ mepa_rc mepa_debug_info_dump(struct mepa_device *dev,
     *buf = '\0';
     len--;
     rc = mepa_debug_info_print_buf(dev, info, (int)len, buf);
+
+    // The application's print function expects to be called with the MEPA lock
+    // held (e.g. IStaX releases the lock while printing and takes it again), as
+    // it was when the drivers called it directly. The driver has released the
+    // lock by now, so take it again around the printing.
+    MEPA_ENTER(dev);
     // Print in chunks for backward compatibility
     while (i < len) {
         c = buf[i++];
@@ -1414,6 +1420,7 @@ mepa_rc mepa_debug_info_dump(struct mepa_device *dev,
     if (i >= len) {
         (void)prntf("\n--- Truncated due to buffer size ---\n");
     }
+    MEPA_EXIT(dev);
     dev->callout->mem_free(dev->callout_ctx, buf);
     return rc;
 }
