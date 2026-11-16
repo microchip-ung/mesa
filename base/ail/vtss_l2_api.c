@@ -5104,7 +5104,7 @@ vtss_eflow_entry_t *vtss_eflow_lookup(struct vtss_state_s *vtss_state, vtss_eflo
 {
     vtss_eflow_entry_t *eflow;
 
-    if (id >= VTSS_SDX_CNT || id == VTSS_EFLOW_ID_NONE) {
+    if (id > VTSS_SDX_CNT || id == VTSS_EFLOW_ID_NONE) {
         VTSS_E("illegal id: %u", id);
         return NULL;
     }
