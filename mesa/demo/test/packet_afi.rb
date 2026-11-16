@@ -39,7 +39,18 @@ def frame_tx(port, prio, id, len, npi = true)
     end
 end
 
-def frame_tx_manual(port, prio, id, len)
+# Switched frame, analyzed as if received on the masquerade port (up-flow)
+def frame_tx_up(masq_port, prio, id, len)
+    tx_info = $ts.dut.call("mesa_packet_tx_info_init")
+    tx_info["switch_frm"] = true
+    tx_info["masquerade_port"] = masq_port
+    tx_info["cos"] = prio
+    tx_info["afi_id"] = id
+    frame = []
+    for i in 0..(len - 1)
+        frame[i] = (i < 6 ? 0xff : i < 11 ? 0 : i == 11 ? 1 : 0xaa)
+    end
+    $ts.dut.call("mesa_packet_tx_frame", tx_info, frame, len);
 end
 
 def frame_rx(idx, usec)
@@ -125,96 +136,120 @@ test "frame-io-afi-v1" do
     check_cnt(port, prio)
 end
 
-test "frame-io-afi-v2-slow" do
-    if (cap_get("AFI_V2") == 0)
-        break
+# AFI v2 tests: slow/fast injection, down-flow to the rx port or up-flow through VD1
+test_table =
+[
+    {
+        txt: "frame-io-afi-v2-slow",
+        cfg: {fast: false, up: false, prio: 4, len: 256},
+    },
+    {
+        txt: "frame-io-afi-v2-fast",
+        cfg: {fast: true, up: false, prio: 5, len: 125}, # 1000 bits per frame
+    },
+    {
+        txt: "frame-io-afi-v2-slow-up",
+        cfg: {fast: false, up: true, prio: 4, len: 256},
+    },
+    {
+        txt: "frame-io-afi-v2-fast-up",
+        cfg: {fast: true, up: true, prio: 5, len: 125},
+    },
+]
+
+def do_test(t)
+    cfg = t[:cfg]
+    fast = cfg[:fast]
+    up = cfg[:up]
+    prio = cfg[:prio]
+    len = cfg[:len]
+
+    # Masqueraded injection to the AFI is not supported on JR2 and LAN966x
+    family = chip_id_to_family(cap_get("MISC_CHIP_FAMILY"), true)
+    if (up && ["SERVALT", "JAGUAR2", "LAN966X"].include?(family))
+        test_skip
+        return
     end
 
+    type = (fast ? "fast" : "slow")
     idx = $idx_rx
-    prio = 4
-    len = 256
-    rate = 36000 # 10 fps
-    usec = 100000
     port = $ts.dut.port_list[idx]
-    
+    masq_port = $ts.dut.port_list[$idx_npi]
+    fph = 36000 # 10 fps
+    bps = 1000*1000
+    usec = (fast ? (bps / (len * 8)) : 100000)
+
     # Clear counters
     $ts.dut.call("mesa_port_counters_clear", port)
 
-    t_i("allocate afi injection")
+    if (up)
+        # Up-flow: the AFI injects into VD1, the frames loop back to the analyzer
+        # as if received on the masquerade port and are flooded to the rx port.
+        t_i("allocate afi #{type} up-flow injection, masquerade port #{masq_port}")
+    else
+        t_i("allocate afi #{type} injection")
+    end
     conf = {}
-    conf["port_no"] = port
+    conf["port_no"] = (up ? 0xffffffff : port) # MESA_PORT_NO_NONE selects VD1
     conf["prio"] = prio
-    conf["masquerade_port_no"] = 0
-    id = $ts.dut.call("mesa_afi_slow_inj_alloc", conf)
+    conf["frm_cnt"] = 1 if (fast)
+    conf["masquerade_port_no"] = (up ? masq_port : 0)
+    id = $ts.dut.call("mesa_afi_#{type}_inj_alloc", conf)
 
     # Send and hijack frame
     t_i("send frame before hijacking")
-    frame_tx(port, prio, id, len)
-    $ts.dut.call("mesa_afi_slow_inj_frm_hijack", id)
+    if (up)
+        frame_tx_up(masq_port, prio, id, len)
+    else
+        frame_tx(port, prio, id, len)
+    end
+    if (fast)
+        conf = {}
+        conf["frm_size"] = len
+        $ts.dut.call("mesa_afi_fast_inj_frm_hijack", id, conf)
+    else
+        $ts.dut.call("mesa_afi_slow_inj_frm_hijack", id)
+    end
 
     t_i("start afi")
     conf = {}
-    conf["fph"] = rate
-    conf["jitter_mode"] = 0
-    conf["first_frame_urgent"] = false
-    $ts.dut.call("mesa_afi_slow_inj_start", id, conf)
-    
+    if (fast)
+        conf["bps"] = bps
+        conf["seq_cnt"] = 0 # Forever
+    else
+        conf["fph"] = fph
+        conf["jitter_mode"] = 0
+        conf["first_frame_urgent"] = false
+    end
+    $ts.dut.call("mesa_afi_#{type}_inj_start", id, conf)
+
     # Check rate of received frames
     frame_rx(idx, usec)
 
     t_i("stop and free afi")
-    $ts.dut.call("mesa_afi_slow_inj_stop", id)
-    $ts.dut.call("mesa_afi_slow_inj_free", id)
+    $ts.dut.call("mesa_afi_#{type}_inj_stop", id)
+    $ts.dut.call("mesa_afi_#{type}_inj_free", id)
 
     # Check counters
-    check_cnt(port, prio)
+    if (up)
+        # The egress priority is classified after the loop, so only the tx count is checked
+        cnt = $ts.dut.call("mesa_port_counters_get", port)
+        tx_cnt = cnt["rmon"]["tx_etherStatsPkts"]
+        check_val_exp("tx_cnt[#{port}]", tx_cnt > 0, tx_cnt, "non-zero")
+    else
+        check_cnt(port, prio)
+    end
 end
 
-test "frame-io-afi-v2-fast" do
-    if (cap_get("AFI_V2") == 0)
-        break
+# Run all or selected test
+if (cap_get("AFI_V2") != 0)
+    sel = table_lookup(test_table, :sel)
+    test_table.each do |t|
+        next if (t[:sel] != sel)
+        test t[:txt] do
+            do_test(t)
+        end
     end
-
-    idx = $idx_rx
-    prio = 5
-    len = (1000/8) # 1000 bits per frame
-    rate = 1000*1000
-    usec = (rate / (len * 8))
-    port = $ts.dut.port_list[idx]
-
-    # Clear counters
-    $ts.dut.call("mesa_port_counters_clear", port)
-
-    t_i("allocate afi injection")
-    conf = {}
-    conf["port_no"] = port
-    conf["prio"] = prio
-    conf["frm_cnt"] = 1
-    conf["masquerade_port_no"] = 0
-    id = $ts.dut.call("mesa_afi_fast_inj_alloc", conf)
-
-    # Send and hijack frame
-    t_i("send frame before hijacking")
-    frame_tx(port, prio, id, len)
-    conf = {}
-    conf["frm_size"] = len
-    $ts.dut.call("mesa_afi_fast_inj_frm_hijack", id, conf)    
-
-    t_i("start afi")
-    conf = {}
-    conf["bps"] = rate
-    conf["seq_cnt"] = 0 # Forever
-    act = $ts.dut.call("mesa_afi_fast_inj_start", id, conf)
-    
-    # Check rate of received frames
-    frame_rx(idx, usec)
-
-    t_i("stop and free afi")
-    $ts.dut.call("mesa_afi_fast_inj_stop", id)
-    $ts.dut.call("mesa_afi_fast_inj_free", id)
-
-    # Check counters
-    check_cnt(port, prio)
 end
 
 test_summary
