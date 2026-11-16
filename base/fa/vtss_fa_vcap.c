@@ -735,6 +735,7 @@ static vtss_rc fa_vcap_entry_cmd(vtss_state_t   *vtss_state,
                     /* Write to action cache */
                     value = ((vtss_bs_get(data->action, action_offs, w) << tgw) +
                              VTSS_ENCODE_BITFIELD(tg, 0, tgw));
+#if !defined(VTSS_ARCH_LAN932X)
                     if (i == 1U && j == 0U && tgw > 0U && data->type == FA_VCAP_TG_X2 &&
                         (bank == FA_VCAP_TYPE_CLM_A || bank == FA_VCAP_TYPE_CLM_B ||
                          bank == FA_VCAP_TYPE_CLM_C) &&
@@ -744,6 +745,7 @@ static vtss_rc fa_vcap_entry_cmd(vtss_state_t   *vtss_state,
                                     CLM_AL_CLASSIFICATION_PAG_OVERRIDE_MASK) != 0U) {
                         value |= 1U;
                     }
+#endif
                     VTSS_N("addr: %u, j: %u, action: 0x%08x", addr, j, value);
                     (void)vtss_fa_wr(vtss_state, info.action_dat, value);
                 }
@@ -4687,8 +4689,8 @@ vtss_rc vtss_fa_es2_mirror_update(vtss_state_t *vtss_state)
             VTSS_RC(vtss_vcap_lookup(vtss_state, obj, cur->user, cur->id, NULL, &idx));
             VTSS_MEMSET(data, 0, sizeof(*data));
             data->vcap_type = VTSS_VCAP_TYPE_ES2;
-            data->tg = FA_VCAP_TG_X6;
-            data->type = FA_VCAP_TG_X3;
+            data->tg = FA_VCAP_TG_HALF;
+            data->type = FA_VCAP_TG_QUARTER;
             addr = fa_vcap_entry_addr(vtss_state, data->vcap_type, &idx);
             VTSS_I("row: %u, col: %u, addr: %u", idx.row, idx.col, addr);
             VTSS_RC(fa_vcap_entry_cmd(vtss_state, data, addr, data->tg, FA_VCAP_CMD_READ,
@@ -4990,7 +4992,7 @@ static vtss_rc fa_debug_es2(vtss_state_t *vtss_state, fa_vcap_data_t *data)
                : i == ES2_H_TYPE_ARP         ? "arp"
                : i == ES2_H_TYPE_IP4_TCP_UDP ? "ip4_tcp_udp"
                : i == ES2_H_TYPE_IP4_OTHER   ? "ip4_other"
-                                              : NULL);
+                                             : NULL);
         if (str == NULL) {
             break;
         }
