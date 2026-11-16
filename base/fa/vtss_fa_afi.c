@@ -176,12 +176,20 @@ typedef struct {
      LA: (8 * port + prio) * LARGE_CFG_RATIO * 8 + src = port * 256 + prio * 32
   + src FA: (8 * port + prio) * LARGE_CFG_RATIO + SE_HIGH * 8 + src - 8 *
   LARGE_CFG_RATIO = port * 64 + prio * 8 + 4480 * 8 + src - 64
+
+  Hallberg (LAN932X) constants, from the Hallberg SwitchCore MAS:
+   QUEUE_SP0 = 5376 (the 672 layer 0 elements times 8)
+   QUEUE_SP1 = 5408
 */
 
 #if defined(VTSS_ARCH_SPARX5)
 #define FA_QUEUE_SP0  40320U
 #define FA_QUEUE_SP1  40390U
 #define FA_SE_INT_DEF 5031U
+#elif defined(VTSS_ARCH_LAN932X)
+#define FA_QUEUE_SP0  5376U
+#define FA_QUEUE_SP1  5408U
+#define FA_SE_INT_DEF 960U
 #else
 #define FA_QUEUE_SP0  8960U
 #define FA_QUEUE_SP1  8995U
