@@ -248,6 +248,17 @@
 #define FA_QGRP_CNT (1U << RT_ANA_L2_QGRP_IDX_VAL)
 #endif
 
+// HSCH scheduler elements
+#define FA_HSCH_L0_SE(port, queue)                                                                 \
+    (FA_TGT != 0) ? ((64U * (port)) + (8U * (queue))) : LA_HSCH_L0_SE((port), (queue))
+#define FA_HSCH_TAS_SE(port, ot)                                                                   \
+    (FA_TGT != 0) ? (5040U + 64U + (port)) : LA_HSCH_TAS_SE((port), (ot))
+#define FA_HSCH_L0_OT_SE(port) (RT_HSCH_L0_SES - 35U + (port))
+
+#define LA_HSCH_TAS_SE(port, ot)                                                                   \
+    (((ot) != 0) ? (FA_HSCH_L0_OT_SE((port))) : (RT_HSCH_L0_SES + (port)))
+#define LA_HSCH_L0_SE(port, queue) ((32U * (port)) + (4U * (queue)))
+
 // TAS constants
 #define RT_TAS_NUMBER_OF_LISTS             VTSS_TAS_NUMBER_OF_LISTS
 #define RT_TAS_NUMBER_OF_PROFILES          VTSS_TAS_NUMBER_OF_PROFILES
