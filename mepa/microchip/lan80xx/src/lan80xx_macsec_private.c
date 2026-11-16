@@ -6575,16 +6575,49 @@ mepa_rc lan80xx_macsec_cleartags_conf_set_priv(mepa_device_t                    
     return MEPA_RC_ERROR;
 }
 
-#define LAN80XX_PHY_MS_DISP_CSR(p,d,m,a,v) \
-                       lan80xx_csr_rd(dev,port_no, m, TRUE, a, v); \
-                       pr("%-10u %-40s 0x%-10x 0x%-12x\n",p, d,a,*v) \
- 
+// Prints a section heading followed by a column heading matching the lines
+// printed by lan80xx_macsec_pr_reg() and lan80xx_macsec_pr_reg_val().
+static void lan80xx_macsec_pr_reg_hdr(lmu_ss_t *const ss, mepa_port_no_t port_no, const char *txt)
+{
+    pr("\nPort #%u: %s\n", port_no, txt);
+    pr("%-26s MMD  Addr   Value      Decimal    31     24 23     16 15      8 7       0\n", "Register");
+}
+
+// Prints everything but the register name of one line. The caller must have
+// printed the name, padded to 26 chars, followed by a space.
+static void lan80xx_macsec_pr_reg_val(lmu_ss_t *const ss, u32 mmd, u32 addr, u32 value)
+{
+    char bits[40];
+    u32  bit, i = 0;
+
+    // 8 groups of 4 bits, MSB first, separated by '.'
+    for (bit = 32; bit > 0; bit--) {
+        bits[i++] = ((value >> (bit - 1)) & 1U) ? '1' : '0';
+        if (bit != 1 && ((bit - 1) % 4) == 0) {
+            bits[i++] = '.';
+        }
+    }
+
+    bits[i] = '\0';
+    pr("0x%02x 0x%04x 0x%08x %10u %s\n", mmd, addr, value, value, bits);
+}
+
+static void lan80xx_macsec_pr_reg(lmu_ss_t *const ss, const char *name, u32 mmd, u32 addr, u32 value)
+{
+    pr("%-26s ", name);
+    lan80xx_macsec_pr_reg_val(ss, mmd, addr, value);
+}
+
+#define LAN80XX_PHY_MS_DISP_CSR(p, d, m, a, v)   \
+    (void)lan80xx_csr_rd(dev, p, m, TRUE, a, v); \
+    lan80xx_macsec_pr_reg(ss, d, m, a, *(v))
+
 static mepa_rc lan80xx_macsec_dbg_ms_ctrl_reg_dump_(mepa_device_t     *dev,
                                                     mepa_port_no_t     port_no,
                                                     lmu_ss_t          *const ss)
 {
     u32             value;
-    pr("\n\nMACSEC_CTL_REGS MACsec Ingress Control registers\n\n");
+    lan80xx_macsec_pr_reg_hdr(ss, port_no, "Ingress Control");
     LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_ENA_CFG",              MMD_ID_MACSEC_INGR, (u16)(0xc40),  &value);
     LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_CTL_CFG",              MMD_ID_MACSEC_INGR, (u16)(0xc41),  &value);
     LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_STICKY",               MMD_ID_MACSEC_INGR, (u16)(0xc42),  &value);
@@ -6601,7 +6634,7 @@ static mepa_rc lan80xx_macsec_dbg_ms_ctrl_reg_dump_(mepa_device_t     *dev,
     LAN80XX_PHY_MS_DISP_CSR(port_no, "INGR_MACSEC_DEBUG6",          MMD_ID_MACSEC_INGR, (u16)(0xc4e),  &value);
     LAN80XX_PHY_MS_DISP_CSR(port_no, "INGR_MACSEC_DEBUG7",          MMD_ID_MACSEC_INGR, (u16)(0xc4f),  &value);
 
-    pr("\n\nMACSEC_CTL_REGS MACsec Egress Control registers\n\n");
+    lan80xx_macsec_pr_reg_hdr(ss, port_no, "Egress Control");
     LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_ENA_CFG",              MMD_ID_MACSEC_EGR, (u16)(0xc40),  &value);
     LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_CTL_CFG",              MMD_ID_MACSEC_EGR, (u16)(0xc41),  &value);
     LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_STICKY",               MMD_ID_MACSEC_EGR, (u16)(0xc42),  &value);
@@ -6633,7 +6666,7 @@ static mepa_rc lan80xx_macsec_dbg_cls_ctrl_reg_dump_(mepa_device_t     *dev,
                                                      lmu_ss_t          *const ss)
 {
     u32  value;
-    pr("\n\nMACSEC_CLASSIFIER_VARIOUS_CTRL_REGS Ingress Control registers\n\n");
+    lan80xx_macsec_pr_reg_hdr(ss, port_no, "Ingress Classifier Control");
     LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_CP_TAG",          MMD_ID_MACSEC_INGR, (u16)(0x1e40), &value);
     LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_PP_TAGS",         MMD_ID_MACSEC_INGR, (u16)(0x1e41), &value);
     LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_PP_TAGS2",        MMD_ID_MACSEC_INGR, (u16)(0x1e42), &value);
@@ -6644,7 +6677,7 @@ static mepa_rc lan80xx_macsec_dbg_cls_ctrl_reg_dump_(mepa_device_t     *dev,
     LAN80XX_PHY_MS_DISP_CSR(port_no, "LATENCY_CONTROL",     MMD_ID_MACSEC_INGR, (u16)(0x1e5d), &value);
     LAN80XX_PHY_MS_DISP_CSR(port_no, "DYN_LATENCY_CONTROL", MMD_ID_MACSEC_INGR, (u16)(0x1e5e), &value);
 
-    pr("\n\n Ingress Debug registers\n\n");
+    lan80xx_macsec_pr_reg_hdr(ss, port_no, "Ingress Debug");
     LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_COUNT_DEBUG1",            MMD_ID_MACSEC_INGR, (u16)(0x1100), &value);
     LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_COUNT_DEBUG3",            MMD_ID_MACSEC_INGR, (u16)(0x1102), &value);
     LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_COUNT_DEBUG4",            MMD_ID_MACSEC_INGR, (u16)(0x1103), &value);
@@ -6703,7 +6736,7 @@ static mepa_rc lan80xx_macsec_dbg_cls_ctrl_reg_dump_(mepa_device_t     *dev,
     LAN80XX_PHY_MS_DISP_CSR(port_no, "IFC_COUNT_DEBUG1",             MMD_ID_MACSEC_INGR, (u16)(0x3980), &value);
     LAN80XX_PHY_MS_DISP_CSR(port_no, "IFC_COUNT_DEBUG4",             MMD_ID_MACSEC_INGR, (u16)(0x3983), &value);
 
-    pr("\n\nMACSEC_CLASSIFIER_VARIOUS_CTRL_REGS Egress Control registers\n\n");
+    lan80xx_macsec_pr_reg_hdr(ss, port_no, "Egress Classifier Control");
     LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_CP_TAG",          MMD_ID_MACSEC_EGR, (u16)(0x1e40), &value);
     LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_PP_TAGS",         MMD_ID_MACSEC_EGR, (u16)(0x1e41), &value);
     LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_PP_TAGS2",        MMD_ID_MACSEC_EGR, (u16)(0x1e42), &value);
@@ -6714,7 +6747,7 @@ static mepa_rc lan80xx_macsec_dbg_cls_ctrl_reg_dump_(mepa_device_t     *dev,
     LAN80XX_PHY_MS_DISP_CSR(port_no, "LATENCY_CONTROL",     MMD_ID_MACSEC_EGR, (u16)(0x1e5d), &value);
     LAN80XX_PHY_MS_DISP_CSR(port_no, "DYN_LATENCY_CONTROL", MMD_ID_MACSEC_EGR, (u16)(0x1e5e), &value);
 
-    pr("\n\n Egress Debug registers\n\n");
+    lan80xx_macsec_pr_reg_hdr(ss, port_no, "Egress Debug");
     LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_COUNT_DEBUG1",            MMD_ID_MACSEC_EGR, (u16)(0x1100), &value);
     LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_COUNT_DEBUG3",            MMD_ID_MACSEC_EGR, (u16)(0x1102), &value);
     LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_COUNT_DEBUG4",            MMD_ID_MACSEC_EGR, (u16)(0x1103), &value);
@@ -6775,15 +6808,15 @@ static mepa_rc lan80xx_macsec_dbg_eip62_reg_dump_(mepa_device_t     *dev,
                                                   lmu_ss_t          *const ss)
 {
     u32 value;
-    pr("\n\nMACSEC_EIP62_REGS Ingress Control registers\n\n");
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "CONTEXT_CTRL",      8, (u16)(0x3d02), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "INT_CTRL_STAT",     8, (u16)(0x3d04), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "CONTEXT_UPD_CTRL",  8, (u16)(0x3d0c), &value);
+    lan80xx_macsec_pr_reg_hdr(ss, port_no, "Ingress EIP-62 Control");
+    LAN80XX_PHY_MS_DISP_CSR(port_no, "CONTEXT_CTRL",     MMD_ID_MACSEC_INGR, (u16)(0x3d02), &value);
+    LAN80XX_PHY_MS_DISP_CSR(port_no, "INT_CTRL_STAT",    MMD_ID_MACSEC_INGR, (u16)(0x3d04), &value);
+    LAN80XX_PHY_MS_DISP_CSR(port_no, "CONTEXT_UPD_CTRL", MMD_ID_MACSEC_INGR, (u16)(0x3d0c), &value);
 
-    pr("\n\nMACSEC_EIP62_REGS Egress Control registers\n\n");
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "CONTEXT_CTRL",      31, (u16)(0x3d02), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "INT_CTRL_STAT",     31, (u16)(0x3d04), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "CONTEXT_UPD_CTRL",  31, (u16)(0x3d0c), &value);
+    lan80xx_macsec_pr_reg_hdr(ss, port_no, "Egress EIP-62 Control");
+    LAN80XX_PHY_MS_DISP_CSR(port_no, "CONTEXT_CTRL",     MMD_ID_MACSEC_EGR,  (u16)(0x3d02), &value);
+    LAN80XX_PHY_MS_DISP_CSR(port_no, "INT_CTRL_STAT",    MMD_ID_MACSEC_EGR,  (u16)(0x3d04), &value);
+    LAN80XX_PHY_MS_DISP_CSR(port_no, "CONTEXT_UPD_CTRL", MMD_ID_MACSEC_EGR,  (u16)(0x3d0c), &value);
     return MEPA_RC_OK;
 }
 
@@ -6791,75 +6824,53 @@ static mepa_rc lan80xx_macsec_control_packet_dump(mepa_device_t     *dev,
                                                   mepa_port_no_t     port_no,
                                                   lmu_ss_t          *const ss)
 {
-    u32 val = 0;
-    u32 mmd = MMD_ID_MACSEC_EGR;
-    pr("\n\n MACSEC EGRESS Control Packet Registers -::--::-- \n\n");
-    pr("%-10s %-35s %-10s %-12s\n", "PORT", "REGISTER NAME", "ADDR", "VALUE");
-    pr("\n");
-    u32 size = sizeof(macsec_cp_regs) / sizeof(macsec_cp_regs[0]);
+    u32 val, mmd, i, size = sizeof(macsec_cp_regs) / sizeof(macsec_cp_regs[0]);
+    u32 dir;
+    mepa_bool_t ingr;
 
-    for (u32 i = 0; i < size; i++) {
-        MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, macsec_cp_regs[i].addr, &val));
-        pr("%-10u %-35s 0x%-10x 0x%-12x\n", port_no, macsec_cp_regs[i].str, macsec_cp_regs[i].addr, val);
+    for (dir = 0; dir < 2; dir++) {
+        ingr = dir == 0; // Ingress first
+        mmd = ingr ? MMD_ID_MACSEC_INGR : MMD_ID_MACSEC_EGR;
+        lan80xx_macsec_pr_reg_hdr(ss, port_no, ingr ? "Ingress Control Packet Classifier" : "Egress Control Packet Classifier");
+        for (i = 0; i < size; i++) {
+            MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, macsec_cp_regs[i].addr, &val));
+            lan80xx_macsec_pr_reg(ss, macsec_cp_regs[i].str, mmd, macsec_cp_regs[i].addr, val);
+        }
     }
 
-    pr("\n\n MACSEC INGRESS Control Packet Registers -::--::-- \n\n");
-    pr("%-10s %-35s %-10s %-12s\n", "PORT", "REGISTER NAME", "ADDR", "VALUE");
-    pr("\n");
-    mmd = MMD_ID_MACSEC_INGR;
-    for (u32 i = 0; i < size; i++) {
-        MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, macsec_cp_regs[i].addr, &val));
-        pr("%-10u %-35s 0x%-10x 0x%-12x\n", port_no, macsec_cp_regs[i].str, macsec_cp_regs[i].addr, val);
-    }
     return MEPA_RC_OK;
 }
-
 
 static mepa_rc lan80xx_macsec_flow_ctrl_dump(mepa_device_t     *dev,
                                              mepa_port_no_t     port_no,
                                              lmu_ss_t          *const ss)
 {
-    u32 val1 = 0, val2 = 0;
-    u32 mmd = 0, addr = 0;
-    mmd = MMD_ID_MACSEC_EGR;
-    pr("\n\n MACSEC EGRESS Flow Control Registers \n\n");
-    for (u8 i = 0; i < LAN80XX_MACSEC_RECORD_PAGE0_CNT; i = i + 2) {
-        addr = LAN80XX_MACSEC_FLOW_CTRL1_PAGE0_ADDR + i;
-        MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, addr, &val1));
-        pr("%-10u %s%-25d 0x%-10x 0x%-12x\n", port_no, "SAM_FLOW_CTRL1_", (i / 2), addr, val1);
-        addr = addr + 1;
-        MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, addr, &val2));
-        pr("%-10u %s%-25d 0x%-10x 0x%-12x\n", port_no, "SAM_FLOW_CTRL2_", (i / 2), addr, val2);
+    u32 val, mmd, addr, flow, word;
+    u32 dir;
+    mepa_bool_t ingr;
+
+    for (dir = 0; dir < 2; dir++) {
+        ingr = dir == 0; // Ingress first
+        mmd = ingr ? MMD_ID_MACSEC_INGR : MMD_ID_MACSEC_EGR;
+        lan80xx_macsec_pr_reg_hdr(ss, port_no, ingr ? "Ingress SA Flow Control Words" : "Egress SA Flow Control Words");
+
+        // The first LAN80XX_MACSEC_FLOW_CTRL_PAGE0_NUM flows are in page 0, the
+        // rest in page 1. Each flow has two consecutive words (CTRL1 and CTRL2).
+        for (flow = 0; flow < 2 * LAN80XX_MACSEC_FLOW_CTRL_PAGE0_NUM; flow++) {
+            if (flow < LAN80XX_MACSEC_FLOW_CTRL_PAGE0_NUM) {
+                addr = LAN80XX_MACSEC_FLOW_CTRL1_PAGE0_ADDR + 2 * flow;
+            } else {
+                addr = LAN80XX_MACSEC_FLOW_CTRL1_PAGE1_ADDR + 2 * (flow - LAN80XX_MACSEC_FLOW_CTRL_PAGE0_NUM);
+            }
+
+            for (word = 0; word < 2; word++) {
+                MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, addr + word, &val));
+                pr("SAM_FLOW_CTRL%u_%-11u ", word + 1, flow);
+                lan80xx_macsec_pr_reg_val(ss, mmd, addr + word, val);
+            }
+        }
     }
 
-    for (u8 i = 0; i < LAN80XX_MACSEC_RECORD_PAGE0_CNT; i = i + 2) {
-        addr = LAN80XX_MACSEC_FLOW_CTRL1_PAGE1_ADDR + i;
-        MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, addr, &val1));
-        pr("%-10u %s%-25d 0x%-10x 0x%-12x\n", port_no, "SAM_FLOW_CTRL1_", ((i / 2) + 32), addr, val1);
-        addr = addr + 1;
-        MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, addr, &val2));
-        pr("%-10u %s%-25d 0x%-10x 0x%-12x\n", port_no, "SAM_FLOW_CTRL2_", ((i / 2) + 32), addr, val2);
-    }
-
-    mmd = MMD_ID_MACSEC_INGR;
-    pr("\n\n MACSEC INGRESS Flow Control Registers \n\n");
-    for (u8 i = 0; i < LAN80XX_MACSEC_RECORD_PAGE0_CNT; i = i + 2) {
-        addr = LAN80XX_MACSEC_FLOW_CTRL1_PAGE0_ADDR + i;
-        MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, addr, &val1));
-        pr("%-10u %s%-25d 0x%-10x 0x%-12x\n", port_no, "SAM_FLOW_CTRL1_", (i / 2), addr, val1);
-        addr = addr + 1;
-        MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, addr, &val2));
-        pr("%-10u %s%-25d 0x%-10x 0x%-12x\n", port_no, "SAM_FLOW_CTRL2_", (i / 2), addr, val2);
-    }
-
-    for (u8 i = 0; i < LAN80XX_MACSEC_RECORD_PAGE0_CNT; i = i + 2) {
-        addr = LAN80XX_MACSEC_FLOW_CTRL1_PAGE1_ADDR + i;
-        MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, addr, &val1));
-        pr("%-10u %s%-25d 0x%-10x 0x%-12x\n", port_no, "SAM_FLOW_CTRL1_", ((i / 2) + 32), addr, val1);
-        addr = addr + 1;
-        MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, addr, &val2));
-        pr("%-10u %s%-25d 0x%-10x 0x%-12x\n", port_no, "SAM_FLOW_CTRL2_", ((i / 2) + 32), addr, val2);
-    }
     return MEPA_RC_OK;
 }
 
