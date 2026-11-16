@@ -203,7 +203,12 @@ static vtss_rc fa_afi_port_prio_2_qu_ref(vtss_state_t    *vtss_state,
         qu_ref->qu_num = (FA_QUEUE_SP1 + qu_ref->chip_port);
     } else if (qu_ref->chip_port == RT_CHIP_PORT_VD1) {
         // Internal VD1 port
+#if defined(VTSS_ARCH_LAN969X)
+        // VD ports use the small hierarchy SE (same as OT), input = prio
+        qu_ref->qu_num = (FA_HSCH_L0_OT_SE(RT_CHIP_PORT_VD1) * 8U + prio);
+#else
         qu_ref->qu_num = (FA_SE_INT_DEF * 8U + (RT_CHIP_PORT_VD1 - RT_CHIP_PORTS) * 8U + prio);
+#endif
     } else {
         // Front port, CPU_0 is used as source
 #if defined(VTSS_ARCH_SPARX5)
