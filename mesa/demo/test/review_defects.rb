@@ -58,6 +58,13 @@ test_table = [
         fam:  ["LAN966X", "OCELOT", "CARACAL"],
         txt:  "sFlow sampling rate 0 stays 0 after conversion and read back",
     },
+    {
+        id:   "l2-flow-1",
+        fn:   :l2_flow_1,
+        fam:  ["SPARX5", "LAN969X", "JAGUAR2", "SERVALT"],
+        cap:  ["L2_XDLB"],
+        txt:  "Policers keep their configuration when a full policer table is compacted",
+    },
 ]
 
 #---------- Tests, one self-contained function per defect ---------------------
@@ -174,6 +181,31 @@ def l2_sflow_1
     $ts.dut.call("mesa_sflow_port_conf_set", p[0], { type: "MESA_SFLOW_TYPE_RX", sampling_rate: 0 })
     conf = $ts.dut.call("mesa_sflow_port_conf_get", p[0])
     check_val_str("read back rate", conf["sampling_rate"], 0)
+end
+
+def l2_flow_1
+    t_i("Allocate single-class policers until the table is full, with a CIR per policer")
+    t0 = Time.now
+    pol = []
+    conf = nil
+    while (id = $ts.dut.try_ignore("mesa_dlb_policer_alloc", 1)) != nil
+        conf = $ts.dut.call("mesa_dlb_policer_conf_get", id, 0) if conf.nil?
+        conf["enable"] = true
+        conf["cir"] = 1000 * (pol.size + 1)
+        $ts.dut.call("mesa_dlb_policer_conf_set", id, 0, conf)
+        pol << { id: id, cir: conf["cir"] }
+    end
+    t_i("#{pol.size} policers allocated in #{(Time.now - t0).round} s")
+
+    t_i("Free the first policer of 8 rows, then allocate an 8-class policer")
+    [0, 8, 16, 24, 32, 40, 48, 56].each { |i| $ts.dut.call("mesa_dlb_policer_free", pol[i][:id]) }
+    pol = pol.each_with_index.reject { |_, i| i < 64 && (i % 8) == 0 }.map(&:first)
+    $ts.dut.call("mesa_dlb_policer_alloc", 8)
+
+    t_i("All other policers must keep their CIR")
+    err = pol.select { |p| $ts.dut.call("mesa_dlb_policer_conf_get", p[:id], 0)["cir"] != p[:cir] }
+    check_val_str("policers with changed CIR", err.size, 0)
+    t_i("Test done in #{(Time.now - t0).round} s")
 end
 
 #---------- Run the selected test ---------------------------------------------
