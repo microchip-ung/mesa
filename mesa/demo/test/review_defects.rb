@@ -93,6 +93,13 @@ test_table = [
         fam:  ["SPARX5", "LAN969X"],
         txt:  "TCE PCP/DEI selection is kept when the port VLAN type changes",
     },
+    {
+        id:   "l2-tcl-2",
+        fn:   :l2_tcl_2,
+        fam:  ["SPARX5", "LAN969X", "JAGUAR2", "SERVALT", "OCELOT"],
+        cap:  ["VOP", "L2_XFLOW"],
+        txt:  "Setting the egress flow before or after its TCE gives the same OAM handling",
+    },
 ]
 
 #---------- Tests, one self-contained function per defect ---------------------
@@ -385,6 +392,100 @@ def l2_tcl_1
         cmd += " name f2 #{tx} #{ef_tag} vid 1 pcp 0 dei 0 data pattern cnt 46"
         cmd += " tx #{pc[0]} name f0 rx #{pc[0]} rx #{pc[1]} name f1 rx #{pc[2]} name f2 rx #{pc[3]}"
         $ts.pc.run(cmd)
+    end
+end
+
+def l2_tcl_2
+    p = $ts.dut.port_list
+    pc = $ts.pc.p
+    vid_svc = 10  # Egress flow with a service VOE (MEG level 3)
+    vid_port = 20 # Egress flow with the port VOE
+
+    t_i("Forward VID #{vid_svc} and #{vid_port} from port index 0 to 1 and 2, VID #{vid_port} untagged on egress")
+    [vid_svc, vid_port].each { |vid| $ts.dut.call("mesa_vlan_port_members_set", vid, "#{p[0]},#{p[1]},#{p[2]}") }
+    [0, 1, 2].each do |i|
+        conf = $ts.dut.call("mesa_vlan_port_conf_get", p[i])
+        conf["port_type"] = "MESA_VLAN_PORT_TYPE_C"
+        conf["untagged_vid"] = (i == 0 ? 0 : vid_port)
+        $ts.dut.call("mesa_vlan_port_conf_set", p[i], conf)
+    end
+    conf = $ts.dut.call("mesa_vop_conf_get")
+    conf["multicast_dmac"]["addr"] = [0x01, 0x80, 0xc2, 0x00, 0x00, 0x30]
+    $ts.dut.call("mesa_vop_conf_set", conf)
+
+    t_i("Detect OAM frames behind one tag on port index 0")
+    [vid_svc, vid_port].each do |vid|
+        vce = $ts.dut.call("mesa_vce_init", "MESA_VCE_TYPE_ETYPE")
+        vce["id"] = vid
+        key = vce["key"]
+        key["port_list"] = "#{p[0]}"
+        key["tag"]["tagged"] = "MESA_VCAP_BIT_1"
+        key["tag"]["vid"]["value"] = vid
+        key["tag"]["vid"]["mask"] = 0xfff
+        etype = key["frame"]["etype"]["etype"]
+        etype["value"] = [0x89, 0x02]
+        etype["mask"] = [0xff, 0xff]
+        vce["action"]["oam_detect"] = "MESA_OAM_DETECT_SINGLE_TAGGED"
+        $ts.dut.call("mesa_vce_add", 0, vce)
+    end
+
+    t_i("Service VOE (OAM behind one tag) and port VOE (untagged OAM), MEG level 3, on port index 1 and 2")
+    voe = {}
+    [1, 2].each do |i|
+        voe[i] = {}
+        [[:svc, "SERVICE"], [:port, "PORT"]].each do |k, type|
+            idx = $ts.dut.call("mesa_voe_alloc", { type: "MESA_VOE_TYPE_#{type}", port: p[i],
+                                                   direction: "MESA_OAM_DIRECTION_DOWN" })
+            conf = $ts.dut.call("mesa_voe_conf_get", idx)
+            conf["enable"] = true
+            conf["meg_level"] = 3
+            conf["dmac_check_type"] = "MESA_VOE_DMAC_CHECK_NONE"
+            conf["tagging"] = (k == :svc ? "MESA_PORT_MAX_TAGS_ONE" : "MESA_PORT_MAX_TAGS_NONE")
+            $ts.dut.call("mesa_voe_conf_set", idx, conf)
+            voe[i][k] = idx
+        end
+    end
+
+    t_i("Port index 1: egress flow set before the TCE, port index 2: TCE added before the egress flow is set")
+    tce_id = 1
+    [[vid_svc, :svc], [vid_port, :port]].each do |vid, k|
+        [1, 2].each do |i|
+            eflow = $ts.dut.call("mesa_eflow_alloc")
+            conf = $ts.dut.call("mesa_eflow_conf_get", eflow)
+            conf["voe_idx"] = voe[i][k]
+            $ts.dut.call("mesa_eflow_conf_set", eflow, conf) if i == 1
+            tce = $ts.dut.call("mesa_tce_init")
+            tce["id"] = tce_id
+            tce["key"]["port_list"] = "#{p[i]}"
+            tce["key"]["vid"] = vid
+            tce["action"]["tag"]["tpid"] = "MESA_TPID_SEL_PORT"
+            tce["action"]["flow_id"] = eflow
+            $ts.dut.call("mesa_tce_add", 0, tce)
+            $ts.dut.call("mesa_eflow_conf_set", eflow, conf) if i == 2
+            tce_id += 1
+        end
+    end
+
+    t_i("Data and CCM frames at MEG level 1, 3 and 5 must be handled the same on port index 1 and 2")
+    pattern = "x_packets"
+    cnt = 10
+    [[vid_svc, :svc], [vid_port, :port]].each do |vid, k|
+        ["data pattern cnt 46", "oam-ccm mel 1", "oam-ccm mel 3", "oam-ccm mel 5"].each do |frm|
+            txt = "VID #{vid}, #{frm.start_with?("data") ? "data" : frm}"
+            voe_base = [1, 2].map { |i| $ts.dut.call("mesa_voe_counters_get", voe[i][k]) }
+            base = ethtool_stat($ts, nil, [pc[1], pc[2]], pattern)
+            $ts.pc.run("sudo ef tx #{pc[0]} rep #{cnt} eth dmac 01:80:c2:00:00:33 smac 02:00:00:00:00:02 ctag vid #{vid} #{frm}")
+            base, diff = ethtool_stat($ts, base, [pc[1], pc[2]], pattern)
+            rx = [1, 2].map { |i| diff[pc[i]]["rx"]["packets"] }
+            t_i("#{txt}: received #{rx[0]} on port index 1, #{rx[1]} on port index 2")
+            check_val_str("#{txt}, received on port index 2", rx[1], rx[0])
+            voe_cnt = [1, 2].map { |i| $ts.dut.call("mesa_voe_counters_get", voe[i][k]) }
+            voe_cnt[0].each_key do |c|
+                next unless voe_cnt[0][c].is_a?(Integer)
+                d = [0, 1].map { |j| voe_cnt[j][c] - voe_base[j][c] }
+                check_val_str("#{txt}, #{k} VOE #{c} on port index 2", d[1], d[0]) if d.any? { |v| v != 0 }
+            end
+        end
     end
 end
 
