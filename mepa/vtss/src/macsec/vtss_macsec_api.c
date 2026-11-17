@@ -6161,8 +6161,6 @@ static vtss_rc vtss_macsec_counters_clear_priv(vtss_state_t                  *vt
         for (an = 0; an < VTSS_MACSEC_SA_PER_SC_MAX; an++) {
             if (secy->tx_sc.sa[an] != NULL) {
                 memset(&secy->tx_sc.sa[an]->cnt, 0, sizeof(vtss_macsec_tx_sa_counters_t));
-                // Clearing tx_sa counters
-                memset(&vtss_state->macsec_conf[port_no].tx_sa[an].cnt, 0, sizeof(vtss_state->macsec_conf[port_no].tx_sa[an].cnt));
             }
         }
         memset(&vtss_state->macsec_conf[port_no].secy[secy_id].controlled_cnt, 0, sizeof(vtss_macsec_secy_port_counters_t));
@@ -7232,8 +7230,6 @@ static vtss_rc vtss_macsec_txsc_counters_clear_priv(vtss_state_t  *vtss_state,
     for (an = 0; an < VTSS_MACSEC_SA_PER_SC_MAX; an++) {
         if (secy->tx_sc.sa[an] != NULL) {
             memset(&secy->tx_sc.sa[an]->cnt, 0, sizeof(vtss_macsec_tx_sa_counters_t));
-            memset(&vtss_state->macsec_conf[port_no].tx_sa[an].cnt, 0,
-                   sizeof(vtss_state->macsec_conf[port_no].tx_sa[an].cnt));
         }
     }
 
