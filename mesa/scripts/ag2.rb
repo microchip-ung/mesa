@@ -280,6 +280,7 @@ $methods_blacklist = [
     "lan80xx_macsec_cleartags_conf_get_priv",
     "lan80xx_macsec_inst_count_get_priv",
     "lan80xx_macsec_dbg_reg_dump_priv",
+    "lan80xx_macsec_dbg_conf_dump_priv",
     "lan80xx_macsec_dbg_counter_get_priv",
     "lan80xx_macsec_secy_conf_update_priv",
     "lan80xx_macsec_tx_sc_set_priv",

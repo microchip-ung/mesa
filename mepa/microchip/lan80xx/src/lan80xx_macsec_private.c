@@ -7357,9 +7357,9 @@ static void lan80xx_macsec_dbg_sci_print(lmu_ss_t *const ss, const char *txt, co
 }
 
 // Dumps the MACsec configuration as known by this driver.
-void lan80xx_macsec_dbg_conf_dump(mepa_device_t  *dev,
-                                  mepa_port_no_t port_no,
-                                  lmu_ss_t       *const ss)
+void lan80xx_macsec_dbg_conf_dump_priv(mepa_device_t  *dev,
+                                       mepa_port_no_t port_no,
+                                       lmu_ss_t       *const ss)
 {
     phy25g_phy_state_t             *data = (phy25g_phy_state_t *)dev->data;
     phy25g_macsec_internal_secy_t  *secy;
