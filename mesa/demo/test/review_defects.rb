@@ -73,6 +73,13 @@ test_table = [
         cap:  ["L2_XFLOW"],
         txt:  "The last egress flow ID returned by mesa_eflow_alloc can be used and freed",
     },
+    {
+        id:   "l2-pol-1",
+        fn:   :l2_pol_1,
+        fam:  ["SPARX5", "LAN969X"],
+        cap:  ["L2_XDLB", "L2_XFLOW", "QOS_COSID_CLASSIFICATION"],
+        txt:  "COS 0 of an envelope policer still shares its CIR after a lower policer ID is freed",
+    },
 ]
 
 #---------- Tests, one self-contained function per defect ---------------------
@@ -230,6 +237,54 @@ def l2_flow_2
     t_i("The last ID must be usable and freeable")
     $ts.dut.call("mesa_eflow_conf_get", last)
     $ts.dut.call("mesa_eflow_free", last)
+end
+
+def l2_pol_1
+    p = $ts.dut.port_list
+    cir0 = 100_000 # kbps, CIR of COS 0, shared to the EIR of COS 1
+    eir1 = 50_000  # kbps, EIR of COS 1
+
+    t_i("Forward from port index 0 to 1 only, frames from port index 0 get COSID 1 and are yellow (DP 1)")
+    $ts.dut.call("mesa_vlan_port_members_set", 1, "#{p[0]},#{p[1]}")
+    conf = $ts.dut.call("mesa_qos_port_conf_get", p[0])
+    conf["cosid"] = 1
+    conf["default_prio"] = 1
+    conf["default_dpl"] = 1
+    $ts.dut.call("mesa_qos_port_conf_set", p[0], conf)
+
+    t_i("Allocate a 1-class policer (ID 0) and a 2-class policer (ID 1), map port index 0 to ID 1")
+    pol0 = $ts.dut.call("mesa_dlb_policer_alloc", 1)
+    pol = $ts.dut.call("mesa_dlb_policer_alloc", 2)
+    iflow = $ts.dut.call("mesa_iflow_alloc")
+    conf = $ts.dut.call("mesa_iflow_conf_get", iflow)
+    conf["dlb_enable"] = true
+    conf["dlb_id"] = pol
+    $ts.dut.call("mesa_iflow_conf_set", iflow, conf)
+    vce = $ts.dut.call("mesa_vce_init", "MESA_VCE_TYPE_ANY")
+    vce["id"] = 1
+    vce["key"]["port_list"] = "#{p[0]}"
+    vce["action"]["flow_id"] = iflow
+    $ts.dut.call("mesa_vce_add", 0, vce)
+
+    t_i("COS 1 inherits EIR, COS 0 shares its unused CIR to the EIR of COS 1 (highest COSID first)")
+    c1 = $ts.dut.call("mesa_dlb_policer_conf_get", pol, 1)
+    { enable: true, type: "MESA_POLICER_TYPE_MEF", line_rate: true, cm: true,
+      cir: 0, cbs: 0, eir: eir1, ebs: 2048, inherit_eir: cir0 }.each { |k, v| c1[k.to_s] = v }
+    c0 = $ts.dut.call("mesa_dlb_policer_conf_get", pol, 0)
+    { enable: true, type: "MESA_POLICER_TYPE_MEF", line_rate: true, cm: true,
+      cir: cir0, cbs: 2048, share_cir: true }.each { |k, v| c0[k.to_s] = v }
+    $ts.dut.call("mesa_dlb_policer_conf_set", pol, 1, c1)
+    $ts.dut.call("mesa_dlb_policer_conf_set", pol, 0, c0)
+    t_i("Yellow COS 1 frames must pass at EIR + the inherited CIR of COS 0")
+    check_rate(ig: [0], eg: 1, size: 1000, sec: 1, erate: [(eir1 + cir0) * 1000], etolerance: [3],
+               with_pre_tx: true)
+
+    t_i("Free policer ID 0 and set the same configuration on policer ID 1 again, the rate must not change")
+    $ts.dut.call("mesa_dlb_policer_free", pol0)
+    $ts.dut.call("mesa_dlb_policer_conf_set", pol, 1, c1)
+    $ts.dut.call("mesa_dlb_policer_conf_set", pol, 0, c0)
+    check_rate(ig: [0], eg: 1, size: 1000, sec: 1, erate: [(eir1 + cir0) * 1000], etolerance: [3],
+               with_pre_tx: true)
 end
 
 #---------- Run the selected test ---------------------------------------------
