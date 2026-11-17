@@ -1216,7 +1216,7 @@ void vtss_cmn_es0_action_get(struct vtss_state_s *vtss_state, vtss_es0_data_t *e
 #endif
     }
 
-#if defined(VTSS_ARCH_JAGUAR_2)
+#if defined(VTSS_ARCH_JAGUAR_2) || defined(VTSS_ARCH_FA)
     /* Default values for PCP/DEI selection, may be overwritten by port or QoS
      * mapping */
     action->outer_tag.pcp.sel = es0->ot.pcp;
