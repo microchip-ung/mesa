@@ -187,9 +187,8 @@ typedef struct {
 #define FA_QUEUE_SP1  40390U
 #define FA_SE_INT_DEF 5031U
 #elif defined(VTSS_ARCH_LAN932X)
-#define FA_QUEUE_SP0  5376U
-#define FA_QUEUE_SP1  5408U
-#define FA_SE_INT_DEF 960U
+#define FA_QUEUE_SP0 5376U
+#define FA_QUEUE_SP1 5408U
 #else
 #define FA_QUEUE_SP0  8960U
 #define FA_QUEUE_SP1  8995U
@@ -211,7 +210,7 @@ static vtss_rc fa_afi_port_prio_2_qu_ref(vtss_state_t    *vtss_state,
         qu_ref->qu_num = (FA_QUEUE_SP1 + qu_ref->chip_port);
     } else if (qu_ref->chip_port == RT_CHIP_PORT_VD1) {
         // Internal VD1 port
-#if defined(VTSS_ARCH_LAN969X)
+#if defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAN932X)
         // VD ports use the small hierarchy SE (same as OT), input = prio
         qu_ref->qu_num = (FA_HSCH_L0_OT_SE(RT_CHIP_PORT_VD1) * 8U + prio);
 #else

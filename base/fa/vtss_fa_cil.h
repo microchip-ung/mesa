@@ -253,7 +253,12 @@
     (FA_TGT != 0) ? ((64U * (port)) + (8U * (queue))) : LA_HSCH_L0_SE((port), (queue))
 #define FA_HSCH_TAS_SE(port, ot)                                                                   \
     (FA_TGT != 0) ? (5040U + 64U + (port)) : LA_HSCH_TAS_SE((port), (ot))
+#if defined(VTSS_ARCH_LAN932X)
+// Small hierarchy SEs (OT and VD ports) are 640-670, skipping ghosted SEs (4n+3)
+#define FA_HSCH_L0_OT_SE(port) (640U + (port) + ((port) / 3U))
+#else
 #define FA_HSCH_L0_OT_SE(port) (RT_HSCH_L0_SES - 35U + (port))
+#endif
 
 #define LA_HSCH_TAS_SE(port, ot)                                                                   \
     (((ot) != 0) ? (FA_HSCH_L0_OT_SE((port))) : (RT_HSCH_L0_SES + (port)))
