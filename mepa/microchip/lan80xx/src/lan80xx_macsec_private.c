@@ -2517,17 +2517,15 @@ static mepa_rc lan80xx_macsec_tx_sa_counters_get_(mepa_device_t   *dev,
     } else {
         LAN80XX_MACSEC_CNT64_RD(dev, port_no, LAN80XX_MACSEC_EGR_STAT_SA_COUNTERS_PAGE1_OUTPKTSENCRYPTEDPROTECTED_LO(record - LAN80XX_MACSEC_XFORM_REC_NUM_PAGE0), &cnt);
     }
+    // The SC's packet counters are derived from the SAs' packet counters in
+    // lan80xx_macsec_tx_sc_counters_get_(), so only update the SA's.
     if (secy->tx_sc.sa[an]->confidentiality) {
         secy->tx_sc.sa[an]->cnt.out_pkts_encrypted += cnt;
         secy->tx_sc.sa[an]->cnt.out_pkts_protected = 0;
-        secy->tx_sc.cnt.out_pkts_encrypted += cnt;
-        secy->tx_sc.cnt.out_pkts_protected = 0;
         out_pkts_encrypted = cnt;
     } else {
         secy->tx_sc.sa[an]->cnt.out_pkts_encrypted = 0;
         secy->tx_sc.sa[an]->cnt.out_pkts_protected += cnt;
-        secy->tx_sc.cnt.out_pkts_encrypted = 0;
-        secy->tx_sc.cnt.out_pkts_protected += cnt;
     }
     /* Update SC Octets counters, Not available in SA */
     if (record < LAN80XX_MACSEC_XFORM_REC_NUM_PAGE0) {
@@ -2574,14 +2572,19 @@ static mepa_rc lan80xx_macsec_tx_sc_counters_get_(mepa_device_t                 
     phy25g_macsec_internal_secy_t *secy = &data->macsec_conf.secy[secy_id];
     memset(counters, 0, sizeof(mepa_macsec_tx_sc_counters_t));
 
+    /* Re-derive the packet counters from the SAs and the deleted SAs. Don't
+     * clear the octet counters, which are maintained directly in the SC by
+     * lan80xx_macsec_tx_sa_counters_get_(). */
+    secy->tx_sc.cnt.out_pkts_encrypted = secy->tx_sc.del_tx_sa_cnt.out_pkts_encrypted;
+    secy->tx_sc.cnt.out_pkts_protected = secy->tx_sc.del_tx_sa_cnt.out_pkts_protected;
+
     for (an = 0; an < MEPA_MACSEC_SA_PER_SC_MAX; an ++ ) {
-        /* SA counters get will update corresponding SC counters as well */
+        /* Reads the SA's hardware counters into the SA's (and the SC's octet) counters */
         MEPA_RC(lan80xx_macsec_tx_sa_counters_get_(dev, port_no, an, &tx_sa_counters, secy_id));
-        T_I(MEPA_TRACE_GRP_GEN, "encrypted cnt: %d\n", tx_sa_counters.out_pkts_encrypted);
+        secy->tx_sc.cnt.out_pkts_encrypted += tx_sa_counters.out_pkts_encrypted;
+        secy->tx_sc.cnt.out_pkts_protected += tx_sa_counters.out_pkts_protected;
     }
-    /* Update deleted SA counters  for this SC*/
-    secy->tx_sc.cnt.out_pkts_encrypted   += secy->tx_sc.del_tx_sa_cnt.out_pkts_encrypted;
-    secy->tx_sc.cnt.out_pkts_protected   += secy->tx_sc.del_tx_sa_cnt.out_pkts_protected;
+
     // Pass the counters
     memcpy(counters, &data->macsec_conf.secy[secy_id].tx_sc.cnt, sizeof(mepa_macsec_tx_sc_counters_t));
     return MEPA_RC_OK;
@@ -2776,6 +2779,7 @@ static mepa_rc lan80xx_macsec_rxsc_counters_clear_(mepa_device_t *dev,
     phy25g_macsec_internal_secy_t *secy = &data->macsec_conf.secy[secy_id];
     u8 max_rxsc;
     u8 rxsc_idx;
+    u32 an;
     max_rxsc = lan80xx_phy_capability_priv(dev, MEPA_CAP_MACSEC_MAX_SC);
     /* Clear Rx SC counters */
     for (rxsc_idx = 0; rxsc_idx < max_rxsc; rxsc_idx++) {
@@ -2783,6 +2787,15 @@ static mepa_rc lan80xx_macsec_rxsc_counters_clear_(mepa_device_t *dev,
             if (lan80xx_sci_cmp(sci_id, &secy->rx_sc[rxsc_idx]->sci)) {
                 memset(&secy->rx_sc[rxsc_idx]->cnt, 0, sizeof(mepa_macsec_rx_sc_counters_t));
                 memset(&secy->rx_sc[rxsc_idx]->del_rx_sa_cnt, 0, sizeof(mepa_macsec_rx_sa_counters_t));
+
+                /* get() re-derives the SC in_pkts_* from the per-SA counters,
+                 * so clear those too or the packet counts come back. */
+                for (an = 0; an < MEPA_MACSEC_SA_PER_SC_MAX; an++) {
+                    if (secy->rx_sc[rxsc_idx]->sa[an] != NULL) {
+                        memset(&secy->rx_sc[rxsc_idx]->sa[an]->cnt, 0, sizeof(mepa_macsec_rx_sa_counters_t));
+                    }
+                }
+
                 return MEPA_RC_OK;
             }
         }
@@ -6168,12 +6181,21 @@ mepa_rc lan80xx_macsec_txsc_counters_clear_priv(mepa_device_t  *dev,
     u32 secy_idx = 0;
     phy25g_phy_state_t *data = (phy25g_phy_state_t *)dev->data;
     phy25g_macsec_internal_secy_t *secy;
+    u32 an;
 
     T_D(MEPA_TRACE_GRP_GEN, "Port: %u/%u/%u", LAN80XX_MACSEC_PORT_ARG(&port));
     if ((rc = lan80xx_macsec_port_check(dev, port, 0, &secy_idx)) == MEPA_RC_OK) {
         secy = &data->macsec_conf.secy[secy_idx];
         memset(&secy->tx_sc.cnt, 0, sizeof(mepa_macsec_tx_sc_counters_t));
         memset(&secy->tx_sc.del_tx_sa_cnt, 0, sizeof(mepa_macsec_tx_sa_counters_t));
+
+        /* get() re-derives the SC out_pkts_* from the per-SA counters,
+         * so clear those too or the packet counts come back. */
+        for (an = 0; an < MEPA_MACSEC_SA_PER_SC_MAX; an++) {
+            if (secy->tx_sc.sa[an] != NULL) {
+                memset(&secy->tx_sc.sa[an]->cnt, 0, sizeof(mepa_macsec_tx_sa_counters_t));
+            }
+        }
     }
     return rc;
 }
