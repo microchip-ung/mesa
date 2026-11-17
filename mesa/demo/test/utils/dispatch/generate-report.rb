@@ -236,7 +236,8 @@ def run_html(session_dir, history_in)
 end
 
 def gzip_web_files(dir)
-    files  = Dir.glob("#{dir}/**/*.{html,json}")
+    # Keep index.html uncompressed so nginx can serve directory URLs
+    files  = Dir.glob("#{dir}/**/*.{html,json}").reject { |f| File.basename(f) == "index.html" }
     before = after = 0
     files.each do |f|
         Zlib::GzipWriter.open("#{f}.gz", Zlib::BEST_COMPRESSION) { |gz| gz.write(File.binread(f)) }
