@@ -3154,7 +3154,8 @@ vtss_rc vtss_cil_vcap_es0_eflow_update(vtss_state_t *vtss_state, const vtss_eflo
     vtss_eflow_entry_t *eflow = vtss_eflow_lookup(vtss_state, flow_id);
     u32                 mep_ena = 0, mep_idx = 0;
 
-    if (eflow != NULL && eflow->conf.voe_idx != VTSS_VOE_IDX_NONE) {
+    /* Do not point to a Port VOE */
+    if (eflow != NULL && eflow->conf.voe_idx < VTSS_PORT_VOE_BASE_IDX) {
         mep_ena = 1;
         mep_idx = eflow->conf.voe_idx;
     }

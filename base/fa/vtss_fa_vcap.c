@@ -6009,19 +6009,26 @@ vtss_rc vtss_cil_vcap_es0_eflow_update(struct vtss_state_s  *vtss_state,
     vtss_xstat_entry_t *stat;
     u32                 cosid, mep_idx = 0U, mip_idx = 0U, offs, cosid_offset = 0U;
     u16                 esdx = 0U;
-    BOOL                mep_ena = FALSE;
+    BOOL                mep_ena = FALSE, indep_mel = FALSE;
 
     VTSS_D("Enter");
 
+#if defined(VTSS_FEATURE_VOP_V2)
+    indep_mel = TRUE;
+#endif
     if (eflow != NULL) {
 #if defined(VTSS_FEATURE_VOP)
-        if (eflow->conf.voe_idx != VTSS_VOE_IDX_NONE) {
+        /* Do not point to a Port VOE */
+        if (eflow->conf.voe_idx < VTSS_PORT_VOE_BASE_IDX) {
             mep_ena = TRUE;
             mep_idx = eflow->conf.voe_idx;
         }
         if (eflow->conf.voi_idx != VTSS_VOI_IDX_NONE) {
             mip_idx = vtss_fa_voi_idx_to_mip_idx(vtss_state, eflow->conf.voi_idx);
         }
+#endif
+#if defined(VTSS_FEATURE_VOP_V2)
+        indep_mel = (eflow->conf.voe_idx == VTSS_VOE_IDX_NONE ? TRUE : FALSE);
 #endif
         if (eflow->conf.cnt_enable) {
             if ((stat = vtss_estat_lookup(vtss_state, eflow->conf.cnt_id)) != NULL) {
@@ -6062,6 +6069,7 @@ vtss_rc vtss_cil_vcap_es0_eflow_update(struct vtss_state_s  *vtss_state,
             FA_ACT_SET(ES0, ES0_ESDX_BASE,
                        esdx > 0U ? esdx : 1U); // Avoid using esdx_base 0 as default
             FA_ACT_SET(ES0, ES0_ESDX_COSID_OFFSET, cosid_offset);
+            FA_ACT_SET(ES0, ES0_INDEPENDENT_MEL_ENA, indep_mel);
 
             /* Write action */
             VTSS_RC(fa_vcap_entry_cmd(vtss_state, data, addr, data->tg, FA_VCAP_CMD_WRITE,

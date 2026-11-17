@@ -4588,9 +4588,17 @@ vtss_rc vtss_cil_vcap_es0_eflow_update(vtss_state_t *vtss_state, const vtss_eflo
     vtss_eflow_entry_t *eflow = vtss_eflow_lookup(vtss_state, flow_id);
     vtss_xstat_entry_t *stat;
     u32                 cosid, mep_ena = 0, mep_idx = 0, mip_idx = 0, esdx = 0, cosid_offset = 0;
+    u32                 indep_mel = 0;
 
+#if defined(VTSS_FEATURE_VOP_V2)
+    indep_mel = 1;
+#endif
     if (eflow != NULL) {
-        if (eflow->conf.voe_idx < VTSS_PORT_VOE_BASE_IDX) { /* Do not point to a Port VOE */
+#if defined(VTSS_FEATURE_VOP_V2)
+        indep_mel = (eflow->conf.voe_idx == VTSS_VOE_IDX_NONE ? 1 : 0);
+#endif
+        /* Do not point to a Port VOE */
+        if (eflow->conf.voe_idx < VTSS_PORT_VOE_BASE_IDX) {
             mep_ena = 1;
             mep_idx = eflow->conf.voe_idx;
         }
@@ -4627,6 +4635,7 @@ vtss_rc vtss_cil_vcap_es0_eflow_update(vtss_state_t *vtss_state, const vtss_eflo
             JR2_ACT_SET(ES0, ESDX_BASE,
                         esdx ? esdx : 1); // Avoid using esdx_base 0 as default
             JR2_ACT_SET(ES0, ESDX_COSID_OFFS, cosid_offset);
+            JR2_ACT_SET(ES0, INDEP_MEL_ENA, indep_mel);
 
             /* Write action */
             VTSS_RC(jr2_vcap_entry_cmd(vtss_state, data, addr, data->tg, JR2_VCAP_CMD_WRITE,
