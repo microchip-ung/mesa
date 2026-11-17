@@ -3555,10 +3555,13 @@ static mepa_rc lan80xx_macsec_pattern_del_(mepa_device_t                      *d
         T_E(MEPA_TRACE_GRP_GEN, "Could not disable the SA, port_no:%d, port_id:%d, secy_id:%d", port.port_no, port.port_id, secy_id);
         return dbg_counter_incr(dev, port.port_no, MEPA_RC_ERR_MACSEC_COULD_NOT_DISABLE_SA);
     }
-    if (lan80xx_macsec_sa_inuse(dev, port.port_no, record, 0, 0, egr, MACSEC_DISABLE) != MEPA_RC_OK) {
-        T_E(MEPA_TRACE_GRP_GEN, "Could not set SA:%u to 'in_use, port_no:%d", record, port.port_no);
-        return dbg_counter_incr(dev, port.port_no, MEPA_RC_ERR_MACSEC_COULD_NOT_SET_SA);
-    }
+
+    // Drop and uncontrolled port patterns are handled by the TCAM and its
+    // policy alone, and lan80xx_macsec_pattern_set_() doesn't touch the SC/SA
+    // map, so there's nothing to clear there. The SC/SA map is indexed by SC
+    // (hw_sc_idx on ingress, SecY ID on egress), not by record, so clearing
+    // SC 0/AN 0 would disable an SA of a completely unrelated Rx SC or the Tx
+    // SA of SecY 0.
 
     if (lan80xx_macsec_sa_tcam_key_mask_reset(dev, port.port_no, egr, record) !=  MEPA_RC_OK) {
         T_E(MEPA_TRACE_GRP_GEN, "Could not reset the SA match, port_no:%d  secy_id:%d", port.port_no, secy_id);
