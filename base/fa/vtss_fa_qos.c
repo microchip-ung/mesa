@@ -663,7 +663,7 @@ static vtss_rc lb_group_lb_set_add(vtss_state_t            *vtss_state,
     lb_inherent_t            inherent = {};
     i32                      prev_idx;
     vtss_qos_lb_group_t     *group, *grp;
-    u32                      cos_id, cos_highest, idx_min, idx_max;
+    u32                      cos_id, cos_highest, pol_idx;
     vtss_xpol_entry_t       *pol = NULL;
     u32                      inheritor_grp;
     u32                      inheritor_idx, inheritor_cos_id;
@@ -705,18 +705,18 @@ static vtss_rc lb_group_lb_set_add(vtss_state_t            *vtss_state,
         group->lb_set_count -= 1U;
         return (VTSS_RC_ERROR);
     }
-    /* Find the API state policer group */
+    /* Find the API state policer group, skipping free entries.
+       An LB set without a group (e.g. a queue policer) is a single class policer */
+    pol_idx = lb_set_idx;
+    cos_highest = 0U;
     for (i = 0; i < VTSS_EVC_POL_CNT; ++i) {
         pol = &vtss_state->l2.pol.table[i];
-        idx_min = pol->idx;
-        idx_max = (u32)pol->idx + (u32)pol->cnt - (u32)1U;
-        if ((lb_set_idx >= idx_min) && (lb_set_idx <= idx_max)) {
+        if ((pol->cnt != 0U) && (lb_set_idx >= pol->idx) &&
+            (lb_set_idx < ((u32)pol->idx + (u32)pol->cnt))) {
+            pol_idx = pol->idx;
+            cos_highest = pol->cos_highest;
             break;
         }
-    }
-    if (i == VTSS_EVC_POL_CNT) {
-        VTSS_D("The Policer group was not found for this policer set index %u", lb_set_idx);
-        return VTSS_RC_ERROR;
     }
 
 #if defined(VTSS_FEATURE_PSFP)
@@ -738,14 +738,13 @@ static vtss_rc lb_group_lb_set_add(vtss_state_t            *vtss_state,
 #endif
 
     /* The COSID and the highest COSID */
-    cos_id = lb_set_idx - pol->idx;
-    cos_highest = pol->cos_highest;
+    cos_id = lb_set_idx - pol_idx;
 
     /* In case of token sharing, there is a circular reference. */
     /* The COS-0 share to cos_highest. Other COS share to COS - 1. */
     /* Note - this is the potential references, not necessarily the configured */
-    inheritor_idx = pol->idx + ((cos_id != 0U) ? (cos_id - 1U) : cos_highest);
-    inherent.ancestor_idx = pol->idx + ((cos_id != cos_highest) ? (cos_id + 1U) : 0U);
+    inheritor_idx = pol_idx + ((cos_id != 0U) ? (cos_id - 1U) : cos_highest);
+    inherent.ancestor_idx = pol_idx + ((cos_id != cos_highest) ? (cos_id + 1U) : 0U);
 
     /* Configure the LB set */
 
@@ -831,7 +830,7 @@ static vtss_rc lb_group_lb_set_add(vtss_state_t            *vtss_state,
 
     inheritor_conf = &vtss_state->l2.pol_conf[inheritor_idx];
     inheritor_grp = vtss_state->qos.lb_set_grp_idx[inheritor_idx];
-    inheritor_cos_id = inheritor_idx - pol->idx;
+    inheritor_cos_id = inheritor_idx - pol_idx;
 
     /* The group and thereby the pup_interval of this LB set might have changed. */
     /* If we share, the inheritor LB set must be updated */
