@@ -103,6 +103,11 @@
 #define LAN80XX_MACSEC_RXSC_ENTRY_ENABLE_CTRL_SC_INDEX_CLEAR(x) (LAN80XX_ENCODE_BITFIELD(x,16,6))
 #define LAN80XX_MACSEC_RXSC_ENTRY_ENABLE_CTRL_CLEAR_ENABLE      (LAN80XX_BIT(30))
 
+/* EIP62_NEXTPN_CTRL.ECC_ERROR, which the regs header doesn't define. Read-only
+ * bit that is set if the NextPN update encountered an uncorrectable ECC error
+ * when reading the current sequence number from the transform record RAM. */
+#define LAN80XX_MACSEC_EIP62_NEXTPN_CTRL_ECC_ERROR   (LAN80XX_BIT(3))
+
 /* Value of phy25g_macsec_internal_rx_sc_t::hw_sc_idx_implicit when the Rx SC
  * doesn't have an RxSC CAM entry for frames without an SCI. */
 #define LAN80XX_MACSEC_HW_SC_IDX_NONE                0xFFFFFFFFU

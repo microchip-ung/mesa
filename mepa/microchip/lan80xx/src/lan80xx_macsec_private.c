@@ -4211,8 +4211,7 @@ static mepa_rc lan80xx_macsec_rx_sa_next_pn_update_(mepa_device_t    *dev,
                                                     const u32                     record)
 {
     phy25g_phy_state_t *data = (phy25g_phy_state_t *)dev->data;
-    u32 ctxt_addr = 0, value = 0;
-    u32 next_xpn_lsb, next_xpn_msb;
+    u32 ctxt_addr = 0, value = 0, count;
     mepa_bool_t xpn = FALSE;
     phy25g_macsec_internal_secy_t *secy = &data->macsec_conf.secy[secy_id];
 
@@ -4220,18 +4219,22 @@ static mepa_rc lan80xx_macsec_rx_sa_next_pn_update_(mepa_device_t    *dev,
         (secy->conf.current_cipher_suite == MEPA_MACSEC_CIPHER_SUITE_GCM_AES_XPN_256)) {
         xpn = TRUE;
     }
+
     /* Update the next pn */
     if (xpn == TRUE) {
-        next_xpn_lsb = (next_pn.xpn) & 0xFFFF;
-        next_xpn_msb = next_pn.xpn >> 32;
-        LAN80XX_CSR_WR(dev, port.port_no, LAN80XX_MACSEC_INGR_CORE_EIP62_REGISTERS_NEXTPN_LO, next_xpn_lsb);
-        LAN80XX_CSR_WR(dev, port.port_no, LAN80XX_MACSEC_INGR_CORE_EIP62_REGISTERS_NEXTPN_HI, next_xpn_msb);
+        LAN80XX_CSR_WR(dev, port.port_no, LAN80XX_MACSEC_INGR_CORE_EIP62_REGISTERS_NEXTPN_LO, (u32)next_pn.xpn);
+        LAN80XX_CSR_WR(dev, port.port_no, LAN80XX_MACSEC_INGR_CORE_EIP62_REGISTERS_NEXTPN_HI, (u32)(next_pn.xpn >> 32));
     } else {
         LAN80XX_CSR_WR(dev, port.port_no, LAN80XX_MACSEC_INGR_CORE_EIP62_REGISTERS_NEXTPN_LO, next_pn.pn);
     }
-    /* Next_pn_ctx_addr = ((Index of SA * Offset between SAs in bytes) + (Position of SeqNum word * 4)) >> 4 */
-    /* Offset between SA's = context size * 4 bytes */
-    ctxt_addr = ((record * 24) + (14 * 4) ) >> 4;
+
+    /* According to the datasheet (section 4.16.7, NextPN update control):
+     *   next_pn_ctx_addr = ((SA Index * Offset between SAs in bytes) + (Position of SeqNum word * 4)) >> 4,
+     * where the offset between SAs is the maximum SA (transform record) size,
+     * and the position of the SeqNum word depends on the key length. This
+     * driver always uses the layout for 256-bit keys, so the SeqNum word is
+     * always LAN80XX_MACSEC_XFORM_SEQ_NUM_0. */
+    ctxt_addr = ((record * (LAN80XX_MACSEC_XFORM_REC_SIZE * 4)) + (LAN80XX_MACSEC_XFORM_SEQ_NUM_0 * 4)) >> 4;
 
     value = LAN80XX_F_MACSEC_INGR_CORE_EIP62_REGISTERS_NEXT_PN_CTRL_NEXT_PN_CTRL_NEXTPN_CONTEXT_ADDRESS(ctxt_addr) |
             (xpn ? LAN80XX_M_MACSEC_INGR_CORE_EIP62_REGISTERS_NEXT_PN_CTRL_NEXT_PN_CTRL_SEQUENCE_NUMBER_SIZE : 0);
@@ -4240,6 +4243,32 @@ static mepa_rc lan80xx_macsec_rx_sa_next_pn_update_(mepa_device_t    *dev,
     /* Make the update effective */
     value = LAN80XX_M_MACSEC_INGR_CORE_EIP62_REGISTERS_NEXT_PN_CTRL_NEXT_PN_CTRL_ENABLE_UPDATE;
     LAN80XX_CSR_WRM(port.port_no, LAN80XX_MACSEC_INGR_CORE_EIP62_REGISTERS_NEXT_PN_CTRL_NEXT_PN_CTRL, value, value);
+
+    /* According to the datasheet (section 5.7.6, NextPN update), we must wait
+     * until enable_update reads back as 0b, before the update is completed,
+     * and only one update is allowed at a time. */
+    for (count = 0; ; count++) {
+        LAN80XX_CSR_RD(dev, port.port_no, LAN80XX_MACSEC_INGR_CORE_EIP62_REGISTERS_NEXT_PN_CTRL_NEXT_PN_CTRL, &value);
+
+        if ((value & LAN80XX_M_MACSEC_INGR_CORE_EIP62_REGISTERS_NEXT_PN_CTRL_NEXT_PN_CTRL_ENABLE_UPDATE) == 0) {
+            break;
+        }
+
+        if (count == 100) {
+            T_E(MEPA_TRACE_GRP_GEN, "port_no: %u: NextPN update of record %u timed out (NEXTPN_CTRL = 0x%08x)", port.port_no, record, value);
+            return dbg_counter_incr(dev, port.port_no, MEPA_RC_ERR_MACSEC_TIMEOUT_ISSUE);
+        }
+
+        MEPA_MSLEEP(1);
+    }
+
+    if (value & LAN80XX_MACSEC_EIP62_NEXTPN_CTRL_ECC_ERROR) {
+        T_E(MEPA_TRACE_GRP_GEN, "port_no: %u: NextPN update of record %u failed with an uncorrectable ECC error (NEXTPN_CTRL = 0x%08x)", port.port_no, record, value);
+        return MEPA_RC_ERROR;
+    }
+
+    T_I(MEPA_TRACE_GRP_GEN, "port_no: %u: NextPN update of record %u done. next_pn_written = %u", port.port_no, record,
+        (value & LAN80XX_M_MACSEC_INGR_CORE_EIP62_REGISTERS_NEXT_PN_CTRL_NEXT_PN_CTRL_NEXTPN_WRITTEN) ? 1 : 0);
 
     return MEPA_RC_OK;
 }
