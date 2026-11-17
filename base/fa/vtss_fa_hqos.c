@@ -956,21 +956,6 @@ static vtss_rc sch_port_mode_hier(vtss_state_t *vtss_state, const vtss_port_no_t
     small_to_large_se(vtss_state, chip_port, VTSS_HSCH_SE_MASK, VTSS_HSCH_SE_PORT_CFG_BITS,
                       VTSS_HSCH_LARGE_CFG_RATIO, TRUE);
 
-#if defined(VTSS_ARCH_LAN932X)
-    // Disconnect GHOSTED L0 SE positions (4n+3) in this port's range.
-    {
-        u32 l0_se;
-        u32 range_start = chip_port * (8 * SE_PERIOD);
-        u32 range_end = range_start + (8 * SE_PERIOD);
-        for (l0_se = range_start + SE_INVALID_OFFSET; l0_se < range_end; l0_se += SE_PERIOD) {
-            REG_WR(VTSS_HSCH_HSCH_L0_CFG(l0_se),
-                   VTSS_F_HSCH_HSCH_L0_CFG_NEXT_LAYER(1) |
-                       VTSS_F_HSCH_HSCH_L0_CFG_NEXT_IDX(ALL_PORT_CNT) |
-                       VTSS_F_HSCH_HSCH_L0_CFG_NEXT_INP(0));
-        }
-    }
-#endif
-
     // Configure all QGRP on this port to point at the Unknown SE
     // All QGRP on this port generate Unknown VPORT
     for (qgrp = 0; qgrp < HQOS_QGRP_CNT; ++qgrp) {
