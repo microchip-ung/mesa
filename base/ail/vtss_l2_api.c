@@ -4012,11 +4012,28 @@ vtss_rc vtss_dlb_policer_conf_set(const vtss_inst_t                    inst,
 #else
         ) {
 #endif
+#if defined(VTSS_FEATURE_XDLB_ENVELOPE)
+            u8 cos_old = pol->cos_highest;
+#endif
+
             vtss_state->l2.pol_conf[pol->idx + cosid] = *conf;
             pol->cos_highest = (cosid > pol->cos_highest) ? cosid : pol->cos_highest;
             /* In case of envelope token sharing, the shared to COSID is one lower. */
             /* Wrapping to the highest COSID in the group */
             rc = vtss_cil_l2_policer_update(vtss_state, (pol->idx + cosid));
+#if defined(VTSS_FEATURE_XDLB_ENVELOPE)
+            if ((rc == VTSS_RC_OK) && (pol->cos_highest != cos_old)) {
+                /* New highest COSID: Update the sharing of the lower COSIDs */
+                for (u16 i = 0U; i < cosid; i++) {
+                    if (vtss_state->l2.pol_conf[pol->idx + i].enable) {
+                        rc = vtss_cil_l2_policer_update(vtss_state, (pol->idx + i));
+                        if (rc != VTSS_RC_OK) {
+                            break;
+                        }
+                    }
+                }
+            }
+#endif
         } else {
             rc = VTSS_RC_ERROR;
         }
