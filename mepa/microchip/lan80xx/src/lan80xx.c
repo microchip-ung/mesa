@@ -554,6 +554,7 @@ static mepa_rc lan80xx_debug_info_dump(mepa_device_t *dev,
     lan80xx_mac_reg_dump(dev, data->port_no, ss);
     lan80xx_ptp_reg_dump(dev, data->port_no, ss);
 #ifdef MEPA_LAN80XX_MSEC
+    lan80xx_macsec_dbg_conf_dump(dev, data->port_no, ss);
     lan80xx_macsec_dbg_reg_dump_priv(dev, data->port_no, ss);
 #endif
     MEPA_EXIT(dev);

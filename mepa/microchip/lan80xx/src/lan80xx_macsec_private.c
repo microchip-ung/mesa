@@ -6577,9 +6577,9 @@ mepa_rc lan80xx_macsec_cleartags_conf_set_priv(mepa_device_t                    
 
 // Prints a section heading followed by a column heading matching the lines
 // printed by lan80xx_macsec_pr_reg() and lan80xx_macsec_pr_reg_val().
-static void lan80xx_macsec_pr_reg_hdr(lmu_ss_t *const ss, mepa_port_no_t port_no, const char *txt)
+static void lan80xx_macsec_pr_reg_hdr(lmu_ss_t *const ss, mepa_port_no_t port_no, mepa_bool_t ingr, const char *txt)
 {
-    pr("\nPort #%u: %s\n", port_no, txt);
+    pr("\nPort #%u: %s%s\n", port_no, ingr ? "Ingress " : "Egress ", txt);
     pr("%-26s MMD  Addr   Value      Decimal    31     24 23     16 15      8 7       0\n", "Register");
 }
 
@@ -6608,397 +6608,455 @@ static void lan80xx_macsec_pr_reg(lmu_ss_t *const ss, const char *name, u32 mmd,
     lan80xx_macsec_pr_reg_val(ss, mmd, addr, value);
 }
 
+// Like lan80xx_macsec_pr_reg(), but prints the register name as <name>_<idx>,
+// where idx typically is a record number. pr() doesn't support "%*", so the
+// name is built here.
+static void lan80xx_macsec_pr_reg_idx(lmu_ss_t *const ss, const char *name, u32 idx, u32 mmd, u32 addr, u32 value)
+{
+    char buf[40], digits[10];
+    u32  len = 0, n = 0;
+
+    while (*name != '\0' && len < sizeof(buf) - sizeof(digits) - 2) {
+        buf[len++] = *name++;
+    }
+
+    buf[len++] = '_';
+
+    do {
+        digits[n++] = (char)('0' + idx % 10);
+        idx /= 10;
+    } while (idx != 0 && n < sizeof(digits));
+
+    while (n > 0) {
+        buf[len++] = digits[--n];
+    }
+
+    buf[len] = '\0';
+    lan80xx_macsec_pr_reg(ss, buf, mmd, addr, value);
+}
+
 #define LAN80XX_PHY_MS_DISP_CSR(p, d, m, a, v)   \
     (void)lan80xx_csr_rd(dev, p, m, TRUE, a, v); \
     lan80xx_macsec_pr_reg(ss, d, m, a, *(v))
 
-static mepa_rc lan80xx_macsec_dbg_ms_ctrl_reg_dump_(mepa_device_t     *dev,
-                                                    mepa_port_no_t     port_no,
-                                                    lmu_ss_t          *const ss)
-{
-    u32             value;
-    lan80xx_macsec_pr_reg_hdr(ss, port_no, "Ingress Control");
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_ENA_CFG",              MMD_ID_MACSEC_INGR, (u16)(0xc40),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_CTL_CFG",              MMD_ID_MACSEC_INGR, (u16)(0xc41),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_STICKY",               MMD_ID_MACSEC_INGR, (u16)(0xc42),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_STICKY_MASK",          MMD_ID_MACSEC_INGR, (u16)(0xc43),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_IGR_LATENCY_CFG",      MMD_ID_MACSEC_INGR, (u16)(0xc44),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_DEBUG_REG_ADDR",       MMD_ID_MACSEC_INGR, (u16)(0xc45),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_DEBUG_REG_DATA",       MMD_ID_MACSEC_INGR, (u16)(0xc46),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "INGR_MACSEC_DEBUG0",          MMD_ID_MACSEC_INGR, (u16)(0xc48),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "INGR_MACSEC_DEBUG1",          MMD_ID_MACSEC_INGR, (u16)(0xc49),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "INGR_MACSEC_DEBUG2",          MMD_ID_MACSEC_INGR, (u16)(0xc4a),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "INGR_MACSEC_DEBUG3",          MMD_ID_MACSEC_INGR, (u16)(0xc4b),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "INGR_MACSEC_DEBUG4",          MMD_ID_MACSEC_INGR, (u16)(0xc4c),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "INGR_MACSEC_DEBUG5",          MMD_ID_MACSEC_INGR, (u16)(0xc4d),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "INGR_MACSEC_DEBUG6",          MMD_ID_MACSEC_INGR, (u16)(0xc4e),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "INGR_MACSEC_DEBUG7",          MMD_ID_MACSEC_INGR, (u16)(0xc4f),  &value);
+#define LAN80XX_PHY_MS_DISP_CSR_WITH_INDEX(p, d, m, a, v, i) \
+    (void)lan80xx_csr_rd(dev, p, m, TRUE, a, v);             \
+    lan80xx_macsec_pr_reg_idx(ss, d, i, m, a, *(v))
 
-    lan80xx_macsec_pr_reg_hdr(ss, port_no, "Egress Control");
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_ENA_CFG",              MMD_ID_MACSEC_EGR, (u16)(0xc40),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_CTL_CFG",              MMD_ID_MACSEC_EGR, (u16)(0xc41),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_STICKY",               MMD_ID_MACSEC_EGR, (u16)(0xc42),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_STICKY_MASK",          MMD_ID_MACSEC_EGR, (u16)(0xc43),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_FC_CFG",               MMD_ID_MACSEC_EGR, (u16)(0xc44),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_PTP_STALL_CFG",        MMD_ID_MACSEC_EGR, (u16)(0xc45),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_DEBUG_REG_ADDR",       MMD_ID_MACSEC_EGR, (u16)(0xc46),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_DEBUG_REG_DATA",       MMD_ID_MACSEC_EGR, (u16)(0xc47),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_CAPT_DEBUG_CTRL",         MMD_ID_MACSEC_EGR, (u16)(0xcd0),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_CAPT_DEBUG_STATUS",       MMD_ID_MACSEC_EGR, (u16)(0xcd1),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_CAPT_DEBUG_TRIGGER",      MMD_ID_MACSEC_EGR, (u16)(0xcd6),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_CAPT_DEBUG_TRIGGER_SA1",  MMD_ID_MACSEC_EGR, (u16)(0xcd2),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_CAPT_DEBUG_TRIGGER_SA2",  MMD_ID_MACSEC_EGR, (u16)(0xcd3),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_CAPT_DEBUG_TRIGGER_SA3",  MMD_ID_MACSEC_EGR, (u16)(0xcd4),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_CAPT_DEBUG_TRIGGER_SA4",  MMD_ID_MACSEC_EGR, (u16)(0xcd5),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_MACSEC_DEBUG0",           MMD_ID_MACSEC_EGR, (u16)(0xc48),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_MACSEC_DEBUG1",           MMD_ID_MACSEC_EGR, (u16)(0xc49),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_MACSEC_DEBUG2",           MMD_ID_MACSEC_EGR, (u16)(0xc4a),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_MACSEC_DEBUG3",           MMD_ID_MACSEC_EGR, (u16)(0xc4b),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_MACSEC_DEBUG4",           MMD_ID_MACSEC_EGR, (u16)(0xc4c),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_MACSEC_DEBUG5",           MMD_ID_MACSEC_EGR, (u16)(0xc4d),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_MACSEC_DEBUG6",           MMD_ID_MACSEC_EGR, (u16)(0xc4e),  &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_MACSEC_DEBUG7",           MMD_ID_MACSEC_EGR, (u16)(0xc4f),  &value);
-    return MEPA_RC_OK;
+// Whether a TCAM/XFORM record is in use in the given direction.
+static mepa_bool_t lan80xx_macsec_dbg_record_in_use(phy25g_phy_state_t *data, mepa_bool_t ingr, u32 record)
+{
+    return ingr ? data->macsec_conf.rx_sa[record].in_use : data->macsec_conf.tx_sa[record].in_use;
 }
 
-static mepa_rc lan80xx_macsec_dbg_cls_ctrl_reg_dump_(mepa_device_t     *dev,
-                                                     mepa_port_no_t     port_no,
-                                                     lmu_ss_t          *const ss)
+static void lan80xx_macsec_dbg_ms_ctrl_reg_dump_(mepa_device_t  *dev,
+                                                 mepa_port_no_t port_no,
+                                                 lmu_ss_t       *const ss)
 {
-    u32  value;
-    lan80xx_macsec_pr_reg_hdr(ss, port_no, "Ingress Classifier Control");
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_CP_TAG",          MMD_ID_MACSEC_INGR, (u16)(0x1e40), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_PP_TAGS",         MMD_ID_MACSEC_INGR, (u16)(0x1e41), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_PP_TAGS2",        MMD_ID_MACSEC_INGR, (u16)(0x1e42), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_CP_TAGS2",        MMD_ID_MACSEC_INGR, (u16)(0x1e43), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_NM_FLOW_CP",      MMD_ID_MACSEC_INGR, (u16)(0x1e52), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_NM_FLOW_NCP",     MMD_ID_MACSEC_INGR, (u16)(0x1e51), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "MISC_CONTROL",        MMD_ID_MACSEC_INGR, (u16)(0x1e5f), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "LATENCY_CONTROL",     MMD_ID_MACSEC_INGR, (u16)(0x1e5d), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DYN_LATENCY_CONTROL", MMD_ID_MACSEC_INGR, (u16)(0x1e5e), &value);
-
-    lan80xx_macsec_pr_reg_hdr(ss, port_no, "Ingress Debug");
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_COUNT_DEBUG1",            MMD_ID_MACSEC_INGR, (u16)(0x1100), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_COUNT_DEBUG3",            MMD_ID_MACSEC_INGR, (u16)(0x1102), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_COUNT_DEBUG4",            MMD_ID_MACSEC_INGR, (u16)(0x1103), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_COUNT_CTRL",              MMD_ID_MACSEC_INGR, (u16)(0x1104), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "CP_MATCH_DEBUG",               MMD_ID_MACSEC_INGR, (u16)(0x1F00), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SCP_MPLS_MATCH_DEBUG",         MMD_ID_MACSEC_INGR, (u16)(0x1F01), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SCP_PBB_MATCH_DEBUG",          MMD_ID_MACSEC_INGR, (u16)(0x1F02), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_DEBUG",                    MMD_ID_MACSEC_INGR, (u16)(0x1F08), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_DEBUG",                   MMD_ID_MACSEC_INGR, (u16)(0x1F09), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SECTAG_DEBUG",                 MMD_ID_MACSEC_INGR, (u16)(0x1F0A), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SC_SA_DEBUG",                  MMD_ID_MACSEC_INGR, (u16)(0x1F0C), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_MATCH_DEBUG1",            MMD_ID_MACSEC_INGR, (u16)(0x1F10), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_MATCH_DEBUG2",            MMD_ID_MACSEC_INGR, (u16)(0x1F11), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_MATCH_DEBUG3",            MMD_ID_MACSEC_INGR, (u16)(0x1F12), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_MATCH_DEBUG4",            MMD_ID_MACSEC_INGR, (u16)(0x1F13), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_PP_DEBUG1",                MMD_ID_MACSEC_INGR, (u16)(0x1F20), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_PP_DEBUG2",                MMD_ID_MACSEC_INGR, (u16)(0x1F21), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_PP_DEBUG3",                MMD_ID_MACSEC_INGR, (u16)(0x1F22), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "MPLS_DEBUG1",                  MMD_ID_MACSEC_INGR, (u16)(0x1F25), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "MPLS_DEBUG2",                  MMD_ID_MACSEC_INGR, (u16)(0x1F26), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_EOMPLS_DA_LO",      MMD_ID_MACSEC_INGR, (u16)(0x1F28), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_EOMPLS_DA_HI",      MMD_ID_MACSEC_INGR, (u16)(0x1F29), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_EOMPLS_SA_LO",      MMD_ID_MACSEC_INGR, (u16)(0x1F2A), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_EOMPLS_SA_HI",      MMD_ID_MACSEC_INGR, (u16)(0x1F2B), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_MPLS_SECTAG_LO",    MMD_ID_MACSEC_INGR, (u16)(0x1F2C), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_MPLS_SECTAG_HI",    MMD_ID_MACSEC_INGR, (u16)(0x1F2D), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_MPLS_SCI_LO",       MMD_ID_MACSEC_INGR, (u16)(0x1F2E), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_MPLS_SCI_HI",       MMD_ID_MACSEC_INGR, (u16)(0x1F2F), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "RXCAM_MATCH_DEBUG1",           MMD_ID_MACSEC_INGR, (u16)(0x1F30), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "RXCAM_MATCH_DEBUG2",           MMD_ID_MACSEC_INGR, (u16)(0x1F31), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_DA_LO",             MMD_ID_MACSEC_INGR, (u16)(0x1F40), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_DA_HI",             MMD_ID_MACSEC_INGR, (u16)(0x1F41), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_SA_LO",             MMD_ID_MACSEC_INGR, (u16)(0x1F42), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_SA_HI",             MMD_ID_MACSEC_INGR, (u16)(0x1F43), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_SECTAG_LO",         MMD_ID_MACSEC_INGR, (u16)(0x1F44), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_SECTAG_HI",         MMD_ID_MACSEC_INGR, (u16)(0x1F45), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_SCI_LO",            MMD_ID_MACSEC_INGR, (u16)(0x1F46), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_SCI_HI",            MMD_ID_MACSEC_INGR, (u16)(0x1F47), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_FLOW_LOOKUP",              MMD_ID_MACSEC_INGR, (u16)(0x1F48), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_SA_UPDATE",                MMD_ID_MACSEC_INGR, (u16)(0x1F49), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "CRYPTO_ATOK_DEBUG_0",          MMD_ID_MACSEC_INGR, (u16)(0x1F4A), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "CRYPTO_CMMD_DEBUG_0",          MMD_ID_MACSEC_INGR, (u16)(0x1F4C), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "CRYPTO_CMMD_DEBUG_1",          MMD_ID_MACSEC_INGR, (u16)(0x1F4D), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "CRYPTO_CMMD_DEBUG_2",          MMD_ID_MACSEC_INGR, (u16)(0x1F4E), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "CRYPTO_CMMD_DEBUG_3",          MMD_ID_MACSEC_INGR, (u16)(0x1F4F), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "PBB_DEBUG1",                   MMD_ID_MACSEC_INGR, (u16)(0x1F50), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "PBB_DEBUG2",                   MMD_ID_MACSEC_INGR, (u16)(0x1F51), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_PBB_CDA_LO",        MMD_ID_MACSEC_INGR, (u16)(0x1F58), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_PBB_CDA_HI",        MMD_ID_MACSEC_INGR, (u16)(0x1F59), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_PBB_CSA_LO",        MMD_ID_MACSEC_INGR, (u16)(0x1F5A), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_PBB_CSA_HI",        MMD_ID_MACSEC_INGR, (u16)(0x1F5B), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SA_COUNT_DEBUG1",              MMD_ID_MACSEC_INGR, (u16)(0x3880), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SA_COUNT_DEBUG4",              MMD_ID_MACSEC_INGR, (u16)(0x3883), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SECY_COUNT_DEBUG1",            MMD_ID_MACSEC_INGR, (u16)(0x3900), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SECY_COUNT_DEBUG4",            MMD_ID_MACSEC_INGR, (u16)(0x3903), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "IFC_COUNT_DEBUG1",             MMD_ID_MACSEC_INGR, (u16)(0x3980), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "IFC_COUNT_DEBUG4",             MMD_ID_MACSEC_INGR, (u16)(0x3983), &value);
-
-    lan80xx_macsec_pr_reg_hdr(ss, port_no, "Egress Classifier Control");
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_CP_TAG",          MMD_ID_MACSEC_EGR, (u16)(0x1e40), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_PP_TAGS",         MMD_ID_MACSEC_EGR, (u16)(0x1e41), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_PP_TAGS2",        MMD_ID_MACSEC_EGR, (u16)(0x1e42), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_CP_TAGS2",        MMD_ID_MACSEC_EGR, (u16)(0x1e43), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_NM_FLOW_CP",      MMD_ID_MACSEC_EGR, (u16)(0x1e52), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_NM_FLOW_NCP",     MMD_ID_MACSEC_EGR, (u16)(0x1e51), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "MISC_CONTROL",        MMD_ID_MACSEC_EGR, (u16)(0x1e5f), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "LATENCY_CONTROL",     MMD_ID_MACSEC_EGR, (u16)(0x1e5d), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DYN_LATENCY_CONTROL", MMD_ID_MACSEC_EGR, (u16)(0x1e5e), &value);
-
-    lan80xx_macsec_pr_reg_hdr(ss, port_no, "Egress Debug");
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_COUNT_DEBUG1",            MMD_ID_MACSEC_EGR, (u16)(0x1100), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_COUNT_DEBUG3",            MMD_ID_MACSEC_EGR, (u16)(0x1102), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_COUNT_DEBUG4",            MMD_ID_MACSEC_EGR, (u16)(0x1103), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_COUNT_CTRL",              MMD_ID_MACSEC_EGR, (u16)(0x1104), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "CP_MATCH_DEBUG",               MMD_ID_MACSEC_EGR, (u16)(0x1F00), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SCP_MPLS_MATCH_DEBUG",         MMD_ID_MACSEC_EGR, (u16)(0x1F01), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SCP_PBB_MATCH_DEBUG",          MMD_ID_MACSEC_EGR, (u16)(0x1F02), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_DEBUG",                    MMD_ID_MACSEC_EGR, (u16)(0x1F08), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_DEBUG",                   MMD_ID_MACSEC_EGR, (u16)(0x1F09), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SECTAG_DEBUG",                 MMD_ID_MACSEC_EGR, (u16)(0x1F0A), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SC_SA_DEBUG",                  MMD_ID_MACSEC_EGR, (u16)(0x1F0C), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_MATCH_DEBUG1",            MMD_ID_MACSEC_EGR, (u16)(0x1F10), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_MATCH_DEBUG2",            MMD_ID_MACSEC_EGR, (u16)(0x1F11), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_MATCH_DEBUG3",            MMD_ID_MACSEC_EGR, (u16)(0x1F12), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_MATCH_DEBUG4",            MMD_ID_MACSEC_EGR, (u16)(0x1F13), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_PP_DEBUG1",                MMD_ID_MACSEC_EGR, (u16)(0x1F20), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_PP_DEBUG2",                MMD_ID_MACSEC_EGR, (u16)(0x1F21), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_PP_DEBUG3",                MMD_ID_MACSEC_EGR, (u16)(0x1F22), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "EHDR_DEBUG",                   MMD_ID_MACSEC_EGR, (u16)(0x1F24), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "MPLS_DEBUG1",                  MMD_ID_MACSEC_EGR, (u16)(0x1F25), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "MPLS_DEBUG2",                  MMD_ID_MACSEC_EGR, (u16)(0x1F26), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_EOMPLS_DA_LO",      MMD_ID_MACSEC_EGR, (u16)(0x1F28), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_EOMPLS_DA_HI",      MMD_ID_MACSEC_EGR, (u16)(0x1F29), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_EOMPLS_SA_LO",      MMD_ID_MACSEC_EGR, (u16)(0x1F2A), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_EOMPLS_SA_HI",      MMD_ID_MACSEC_EGR, (u16)(0x1F2B), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_DA_LO",             MMD_ID_MACSEC_EGR, (u16)(0x1F40), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_DA_HI",             MMD_ID_MACSEC_EGR, (u16)(0x1F41), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_SA_LO",             MMD_ID_MACSEC_EGR, (u16)(0x1F42), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_SA_HI",             MMD_ID_MACSEC_EGR, (u16)(0x1F43), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_SECTAG_LO",         MMD_ID_MACSEC_EGR, (u16)(0x1F44), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_SECTAG_HI",         MMD_ID_MACSEC_EGR, (u16)(0x1F45), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_SCI_LO",            MMD_ID_MACSEC_EGR, (u16)(0x1F46), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_SCI_HI",            MMD_ID_MACSEC_EGR, (u16)(0x1F47), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_FLOW_LOOKUP",              MMD_ID_MACSEC_EGR, (u16)(0x1F48), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_SA_UPDATE",                MMD_ID_MACSEC_EGR, (u16)(0x1F49), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "CRYPTO_ATOK_DEBUG_0",          MMD_ID_MACSEC_EGR, (u16)(0x1F4A), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "CRYPTO_CMMD_DEBUG_0",          MMD_ID_MACSEC_EGR, (u16)(0x1F4C), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "CRYPTO_CMMD_DEBUG_1",          MMD_ID_MACSEC_EGR, (u16)(0x1F4D), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "CRYPTO_CMMD_DEBUG_2",          MMD_ID_MACSEC_EGR, (u16)(0x1F4E), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "CRYPTO_CMMD_DEBUG_3",          MMD_ID_MACSEC_EGR, (u16)(0x1F4F), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "PBB_DEBUG1",                   MMD_ID_MACSEC_EGR, (u16)(0x1F50), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "PBB_DEBUG2",                   MMD_ID_MACSEC_EGR, (u16)(0x1F51), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_PBB_CDA_LO",        MMD_ID_MACSEC_EGR, (u16)(0x1F58), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_PBB_CDA_HI",        MMD_ID_MACSEC_EGR, (u16)(0x1F59), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_PBB_CSA_LO",        MMD_ID_MACSEC_EGR, (u16)(0x1F5A), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_PBB_CSA_HI",        MMD_ID_MACSEC_EGR, (u16)(0x1F5B), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SA_COUNT_DEBUG1",              MMD_ID_MACSEC_EGR, (u16)(0x3880), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SA_COUNT_DEBUG4",              MMD_ID_MACSEC_EGR, (u16)(0x3883), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SECY_COUNT_DEBUG1",            MMD_ID_MACSEC_EGR, (u16)(0x3900), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "SECY_COUNT_DEBUG4",            MMD_ID_MACSEC_EGR, (u16)(0x3903), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "IFC_COUNT_DEBUG1",             MMD_ID_MACSEC_EGR, (u16)(0x3980), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "IFC_COUNT_DEBUG4",             MMD_ID_MACSEC_EGR, (u16)(0x3983), &value);
-    return MEPA_RC_OK;
-}
-
-static mepa_rc lan80xx_macsec_dbg_eip62_reg_dump_(mepa_device_t     *dev,
-                                                  mepa_port_no_t     port_no,
-                                                  lmu_ss_t          *const ss)
-{
-    u32 value;
-    lan80xx_macsec_pr_reg_hdr(ss, port_no, "Ingress EIP-62 Control");
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "CONTEXT_CTRL",     MMD_ID_MACSEC_INGR, (u16)(0x3d02), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "INT_CTRL_STAT",    MMD_ID_MACSEC_INGR, (u16)(0x3d04), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "CONTEXT_UPD_CTRL", MMD_ID_MACSEC_INGR, (u16)(0x3d0c), &value);
-
-    lan80xx_macsec_pr_reg_hdr(ss, port_no, "Egress EIP-62 Control");
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "CONTEXT_CTRL",     MMD_ID_MACSEC_EGR,  (u16)(0x3d02), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "INT_CTRL_STAT",    MMD_ID_MACSEC_EGR,  (u16)(0x3d04), &value);
-    LAN80XX_PHY_MS_DISP_CSR(port_no, "CONTEXT_UPD_CTRL", MMD_ID_MACSEC_EGR,  (u16)(0x3d0c), &value);
-    return MEPA_RC_OK;
-}
-
-static mepa_rc lan80xx_macsec_control_packet_dump(mepa_device_t     *dev,
-                                                  mepa_port_no_t     port_no,
-                                                  lmu_ss_t          *const ss)
-{
-    u32 val, mmd, i, size = sizeof(macsec_cp_regs) / sizeof(macsec_cp_regs[0]);
-    u32 dir;
+    u32         dir, mmd, value;
     mepa_bool_t ingr;
 
     for (dir = 0; dir < 2; dir++) {
         ingr = dir == 0; // Ingress first
-        mmd = ingr ? MMD_ID_MACSEC_INGR : MMD_ID_MACSEC_EGR;
-        lan80xx_macsec_pr_reg_hdr(ss, port_no, ingr ? "Ingress Control Packet Classifier" : "Egress Control Packet Classifier");
+        mmd  = ingr ? MMD_ID_MACSEC_INGR : MMD_ID_MACSEC_EGR;
+        lan80xx_macsec_pr_reg_hdr(ss, port_no, ingr, "Control");
+
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_ENA_CFG",     mmd, 0xc40, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_CTL_CFG",     mmd, 0xc41, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_STICKY",      mmd, 0xc42, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_STICKY_MASK", mmd, 0xc43, &value);
+
+        if (ingr) {
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_IGR_LATENCY_CFG",     mmd, 0xc44, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_DEBUG_REG_ADDR",      mmd, 0xc45, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_DEBUG_REG_DATA",      mmd, 0xc46, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "INGR_MACSEC_DEBUG0",         mmd, 0xc48, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "INGR_MACSEC_DEBUG1",         mmd, 0xc49, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "INGR_MACSEC_DEBUG2",         mmd, 0xc4a, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "INGR_MACSEC_DEBUG3",         mmd, 0xc4b, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "INGR_MACSEC_DEBUG4",         mmd, 0xc4c, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "INGR_MACSEC_DEBUG5",         mmd, 0xc4d, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "INGR_MACSEC_DEBUG6",         mmd, 0xc4e, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "INGR_MACSEC_DEBUG7",         mmd, 0xc4f, &value);
+        } else {
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_FC_CFG",              mmd, 0xc44, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_PTP_STALL_CFG",       mmd, 0xc45, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_DEBUG_REG_ADDR",      mmd, 0xc46, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "MACSEC_DEBUG_REG_DATA",      mmd, 0xc47, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_CAPT_DEBUG_CTRL",        mmd, 0xcd0, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_CAPT_DEBUG_STATUS",      mmd, 0xcd1, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_CAPT_DEBUG_TRIGGER",     mmd, 0xcd6, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_CAPT_DEBUG_TRIGGER_SA1", mmd, 0xcd2, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_CAPT_DEBUG_TRIGGER_SA2", mmd, 0xcd3, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_CAPT_DEBUG_TRIGGER_SA3", mmd, 0xcd4, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_CAPT_DEBUG_TRIGGER_SA4", mmd, 0xcd5, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_MACSEC_DEBUG0",          mmd, 0xc48, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_MACSEC_DEBUG1",          mmd, 0xc49, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_MACSEC_DEBUG2",          mmd, 0xc4a, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_MACSEC_DEBUG3",          mmd, 0xc4b, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_MACSEC_DEBUG4",          mmd, 0xc4c, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_MACSEC_DEBUG5",          mmd, 0xc4d, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_MACSEC_DEBUG6",          mmd, 0xc4e, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "EGR_MACSEC_DEBUG7",          mmd, 0xc4f, &value);
+        }
+    }
+}
+
+static void lan80xx_macsec_dbg_cls_ctrl_reg_dump_(mepa_device_t  *dev,
+                                                  mepa_port_no_t port_no,
+                                                  lmu_ss_t       *const ss)
+{
+    u32         dir, mmd, value;
+    mepa_bool_t ingr;
+
+    for (dir = 0; dir < 2; dir++) {
+        ingr = dir == 0; // Ingress first
+        mmd  = ingr ? MMD_ID_MACSEC_INGR : MMD_ID_MACSEC_EGR;
+        lan80xx_macsec_pr_reg_hdr(ss, port_no, ingr, "Classifier Control");
+
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_CP_TAG",          mmd, 0x1e40, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_PP_TAGS",         mmd, 0x1e41, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_PP_TAGS2",        mmd, 0x1e42, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_CP_TAGS2",        mmd, 0x1e43, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_NM_FLOW_CP",      mmd, 0x1e52, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_NM_FLOW_NCP",     mmd, 0x1e51, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "MISC_CONTROL",        mmd, 0x1e5f, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "LATENCY_CONTROL",     mmd, 0x1e5d, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "DYN_LATENCY_CONTROL", mmd, 0x1e5e, &value);
+
+        lan80xx_macsec_pr_reg_hdr(ss, port_no, ingr, "Debug");
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_COUNT_DEBUG1",       mmd, 0x1100, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_COUNT_DEBUG3",       mmd, 0x1102, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_COUNT_DEBUG4",       mmd, 0x1103, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_COUNT_CTRL",         mmd, 0x1104, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "CP_MATCH_DEBUG",          mmd, 0x1F00, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "SCP_MPLS_MATCH_DEBUG",    mmd, 0x1F01, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "SCP_PBB_MATCH_DEBUG",     mmd, 0x1F02, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_DEBUG",               mmd, 0x1F08, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_DEBUG",              mmd, 0x1F09, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "SECTAG_DEBUG",            mmd, 0x1F0A, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "SC_SA_DEBUG",             mmd, 0x1F0C, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_MATCH_DEBUG1",       mmd, 0x1F10, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_MATCH_DEBUG2",       mmd, 0x1F11, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_MATCH_DEBUG3",       mmd, 0x1F12, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "TCAM_MATCH_DEBUG4",       mmd, 0x1F13, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_PP_DEBUG1",           mmd, 0x1F20, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_PP_DEBUG2",           mmd, 0x1F21, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "SAM_PP_DEBUG3",           mmd, 0x1F22, &value);
+
+        if (!ingr) {
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "EHDR_DEBUG",          mmd, 0x1F24, &value);
+        }
+
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "MPLS_DEBUG1",             mmd, 0x1F25, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "MPLS_DEBUG2",             mmd, 0x1F26, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_EOMPLS_DA_LO", mmd, 0x1F28, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_EOMPLS_DA_HI", mmd, 0x1F29, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_EOMPLS_SA_LO", mmd, 0x1F2A, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_EOMPLS_SA_HI", mmd, 0x1F2B, &value);
+
+        if (ingr) {
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_MPLS_SECTAG_LO", mmd, 0x1F2C, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_MPLS_SECTAG_HI", mmd, 0x1F2D, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_MPLS_SCI_LO",    mmd, 0x1F2E, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_MPLS_SCI_HI",    mmd, 0x1F2F, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "RXCAM_MATCH_DEBUG1",        mmd, 0x1F30, &value);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, "RXCAM_MATCH_DEBUG2",        mmd, 0x1F31, &value);
+        }
+
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_DA_LO",        mmd, 0x1F40, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_DA_HI",        mmd, 0x1F41, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_SA_LO",        mmd, 0x1F42, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_SA_HI",        mmd, 0x1F43, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_SECTAG_LO",    mmd, 0x1F44, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_SECTAG_HI",    mmd, 0x1F45, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_SCI_LO",       mmd, 0x1F46, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_SCI_HI",       mmd, 0x1F47, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_FLOW_LOOKUP",         mmd, 0x1F48, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_SA_UPDATE",           mmd, 0x1F49, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "CRYPTO_ATOK_DEBUG_0",     mmd, 0x1F4A, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "CRYPTO_CMMD_DEBUG_0",     mmd, 0x1F4C, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "CRYPTO_CMMD_DEBUG_1",     mmd, 0x1F4D, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "CRYPTO_CMMD_DEBUG_2",     mmd, 0x1F4E, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "CRYPTO_CMMD_DEBUG_3",     mmd, 0x1F4F, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "PBB_DEBUG1",              mmd, 0x1F50, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "PBB_DEBUG2",              mmd, 0x1F51, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_PBB_CDA_LO",   mmd, 0x1F58, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_PBB_CDA_HI",   mmd, 0x1F59, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_PBB_CSA_LO",   mmd, 0x1F5A, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "DBG_PARSED_PBB_CSA_HI",   mmd, 0x1F5B, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "SA_COUNT_DEBUG1",         mmd, 0x3880, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "SA_COUNT_DEBUG4",         mmd, 0x3883, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "SECY_COUNT_DEBUG1",       mmd, 0x3900, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "SECY_COUNT_DEBUG4",       mmd, 0x3903, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "IFC_COUNT_DEBUG1",        mmd, 0x3980, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "IFC_COUNT_DEBUG4",        mmd, 0x3983, &value);
+    }
+}
+
+static void lan80xx_macsec_dbg_eip62_reg_dump_(mepa_device_t  *dev,
+                                               mepa_port_no_t port_no,
+                                               lmu_ss_t       *const ss)
+{
+    u32         dir, mmd, value;
+    mepa_bool_t ingr;
+
+    for (dir = 0; dir < 2; dir++) {
+        ingr = dir == 0; // Ingress first
+        mmd  = ingr ? MMD_ID_MACSEC_INGR : MMD_ID_MACSEC_EGR;
+        lan80xx_macsec_pr_reg_hdr(ss, port_no, ingr, "EIP-62 Control");
+
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "CONTEXT_CTRL",     mmd, 0x3d02, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "INT_CTRL_STAT",    mmd, 0x3d04, &value);
+        LAN80XX_PHY_MS_DISP_CSR(port_no, "CONTEXT_UPD_CTRL", mmd, 0x3d0c, &value);
+    }
+}
+
+static void lan80xx_macsec_control_packet_dump(mepa_device_t  *dev,
+                                               mepa_port_no_t port_no,
+                                               lmu_ss_t       *const ss)
+{
+    u32         dir, mmd, i, value, size = sizeof(macsec_cp_regs) / sizeof(macsec_cp_regs[0]);
+    mepa_bool_t ingr;
+
+    for (dir = 0; dir < 2; dir++) {
+        ingr = dir == 0; // Ingress first
+        mmd  = ingr ? MMD_ID_MACSEC_INGR : MMD_ID_MACSEC_EGR;
+        lan80xx_macsec_pr_reg_hdr(ss, port_no, ingr, "Control Packet Classifier");
+
         for (i = 0; i < size; i++) {
-            MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, macsec_cp_regs[i].addr, &val));
-            lan80xx_macsec_pr_reg(ss, macsec_cp_regs[i].str, mmd, macsec_cp_regs[i].addr, val);
+            LAN80XX_PHY_MS_DISP_CSR(port_no, macsec_cp_regs[i].str, mmd, macsec_cp_regs[i].addr, &value);
         }
     }
-
-    return MEPA_RC_OK;
 }
 
-static mepa_rc lan80xx_macsec_flow_ctrl_dump(mepa_device_t     *dev,
-                                             mepa_port_no_t     port_no,
-                                             lmu_ss_t          *const ss)
+// The flow control words are per SecY (vPort), not per SA record, so only
+// the SecYs in use are shown, and the index in the register name is the SecY
+// ID.
+static void lan80xx_macsec_flow_ctrl_dump(mepa_device_t  *dev,
+                                          mepa_port_no_t port_no,
+                                          lmu_ss_t       *const ss)
 {
-    u32 val, mmd, addr, flow, word;
-    u32 dir;
-    mepa_bool_t ingr;
+    phy25g_phy_state_t *data = (phy25g_phy_state_t *)dev->data;
+    u32                dir, mmd, addr, secy_id, cnt, value;
+    mepa_bool_t        ingr;
 
     for (dir = 0; dir < 2; dir++) {
         ingr = dir == 0; // Ingress first
-        mmd = ingr ? MMD_ID_MACSEC_INGR : MMD_ID_MACSEC_EGR;
-        lan80xx_macsec_pr_reg_hdr(ss, port_no, ingr ? "Ingress SA Flow Control Words" : "Egress SA Flow Control Words");
+        mmd  = ingr ? MMD_ID_MACSEC_INGR : MMD_ID_MACSEC_EGR;
+        lan80xx_macsec_pr_reg_hdr(ss, port_no, ingr, "SecY Flow Control Words");
 
-        // The first LAN80XX_MACSEC_FLOW_CTRL_PAGE0_NUM flows are in page 0, the
-        // rest in page 1. Each flow has two consecutive words (CTRL1 and CTRL2).
-        for (flow = 0; flow < 2 * LAN80XX_MACSEC_FLOW_CTRL_PAGE0_NUM; flow++) {
-            if (flow < LAN80XX_MACSEC_FLOW_CTRL_PAGE0_NUM) {
-                addr = LAN80XX_MACSEC_FLOW_CTRL1_PAGE0_ADDR + 2 * flow;
+        cnt = 0;
+        for (secy_id = 0; secy_id < LAN80XX_MACSEC_MAX_SECY; secy_id++) {
+            if (!data->macsec_conf.secy[secy_id].in_use) {
+                continue;
+            }
+
+            cnt++;
+
+            // The first LAN80XX_MACSEC_FLOW_CTRL_PAGE0_NUM flows are in page
+            // 0, the rest in page 1. Each flow has two consecutive words
+            // (CTRL1 and CTRL2).
+            if (secy_id < LAN80XX_MACSEC_FLOW_CTRL_PAGE0_NUM) {
+                addr = LAN80XX_MACSEC_FLOW_CTRL1_PAGE0_ADDR + 2 * secy_id;
             } else {
-                addr = LAN80XX_MACSEC_FLOW_CTRL1_PAGE1_ADDR + 2 * (flow - LAN80XX_MACSEC_FLOW_CTRL_PAGE0_NUM);
+                addr = LAN80XX_MACSEC_FLOW_CTRL1_PAGE1_ADDR + 2 * (secy_id - LAN80XX_MACSEC_FLOW_CTRL_PAGE0_NUM);
             }
 
-            for (word = 0; word < 2; word++) {
-                MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, addr + word, &val));
-                pr("SAM_FLOW_CTRL%u_%-11u ", word + 1, flow);
-                lan80xx_macsec_pr_reg_val(ss, mmd, addr + word, val);
+            LAN80XX_PHY_MS_DISP_CSR_WITH_INDEX(port_no, "SAM_FLOW_CTRL1", mmd, addr + 0, &value, secy_id);
+            LAN80XX_PHY_MS_DISP_CSR_WITH_INDEX(port_no, "SAM_FLOW_CTRL2", mmd, addr + 1, &value, secy_id);
+        }
+
+        if (cnt == 0) {
+            pr("<No SecYs in use>\n");
+        }
+    }
+}
+
+// Shows the TCAM key/mask words of the records in use.
+static void lan80xx_macsec_tcam_register_dump(mepa_device_t  *dev,
+                                              mepa_port_no_t port_no,
+                                              lmu_ss_t       *const ss)
+{
+    phy25g_phy_state_t *data = (phy25g_phy_state_t *)dev->data;
+    u32                dir, mmd, addr, record, cnt, value;
+    mepa_bool_t        ingr;
+
+    for (dir = 0; dir < 2; dir++) {
+        ingr = dir == 0; // Ingress first
+        mmd  = ingr ? MMD_ID_MACSEC_INGR : MMD_ID_MACSEC_EGR;
+        lan80xx_macsec_pr_reg_hdr(ss, port_no, ingr, "TCAM Key/Mask");
+
+        cnt = 0;
+        for (record = 0; record < LAN80XX_MACSEC_MAX_SA; record++) {
+            if (!lan80xx_macsec_dbg_record_in_use(data, ingr, record)) {
+                continue;
+            }
+
+            cnt++;
+
+            // Each record takes 16 words. The first
+            // LAN80XX_MACSEC_RECORD_PAGE0_CNT records are in page 0, the rest
+            // in page 1.
+            if (record < LAN80XX_MACSEC_RECORD_PAGE0_CNT) {
+                addr = LAN80XX_MACSEC_TCAM_KEY_PAGE0_ADDR | (record * 16);
+            } else {
+                addr = LAN80XX_MACSEC_TCAM_KEY_PAGE1_ADDR | ((record - LAN80XX_MACSEC_RECORD_PAGE0_CNT) * 16);
+            }
+
+            LAN80XX_PHY_MS_DISP_CSR_WITH_INDEX(port_no, "TCAM_KEY0",  mmd, addr + 0x0, &value, record);
+            LAN80XX_PHY_MS_DISP_CSR_WITH_INDEX(port_no, "TCAM_KEY1",  mmd, addr + 0x1, &value, record);
+            LAN80XX_PHY_MS_DISP_CSR_WITH_INDEX(port_no, "TCAM_KEY2",  mmd, addr + 0x2, &value, record);
+            LAN80XX_PHY_MS_DISP_CSR_WITH_INDEX(port_no, "TCAM_KEY4",  mmd, addr + 0x4, &value, record);
+            LAN80XX_PHY_MS_DISP_CSR_WITH_INDEX(port_no, "TCAM_KEY5",  mmd, addr + 0x5, &value, record);
+            LAN80XX_PHY_MS_DISP_CSR_WITH_INDEX(port_no, "TCAM_MASK0", mmd, addr + 0x8, &value, record);
+            LAN80XX_PHY_MS_DISP_CSR_WITH_INDEX(port_no, "TCAM_MASK1", mmd, addr + 0x9, &value, record);
+            LAN80XX_PHY_MS_DISP_CSR_WITH_INDEX(port_no, "TCAM_MASK2", mmd, addr + 0xa, &value, record);
+            LAN80XX_PHY_MS_DISP_CSR_WITH_INDEX(port_no, "TCAM_MASK4", mmd, addr + 0xc, &value, record);
+            LAN80XX_PHY_MS_DISP_CSR_WITH_INDEX(port_no, "TCAM_MASK5", mmd, addr + 0xd, &value, record);
+        }
+
+        if (cnt == 0) {
+            pr("<No records in use>\n");
+        }
+    }
+}
+
+// Shows the TCAM policy word of the records in use.
+static void lan80xx_macsec_tcam_policy_dump(mepa_device_t  *dev,
+                                            mepa_port_no_t port_no,
+                                            lmu_ss_t       *const ss)
+{
+    phy25g_phy_state_t *data = (phy25g_phy_state_t *)dev->data;
+    u32                dir, mmd, addr, record, cnt, value;
+    mepa_bool_t        ingr;
+
+    for (dir = 0; dir < 2; dir++) {
+        ingr = dir == 0; // Ingress first
+        mmd  = ingr ? MMD_ID_MACSEC_INGR : MMD_ID_MACSEC_EGR;
+        lan80xx_macsec_pr_reg_hdr(ss, port_no, ingr, "TCAM Policy");
+
+        cnt = 0;
+        for (record = 0; record < LAN80XX_MACSEC_MAX_SA; record++) {
+            if (!lan80xx_macsec_dbg_record_in_use(data, ingr, record)) {
+                continue;
+            }
+
+            cnt++;
+
+            if (record < LAN80XX_MACSEC_RECORD_PAGE0_CNT) {
+                addr = LAN80XX_MACSEC_TCAM_POLICY_PAGE0_ADDR + record;
+            } else {
+                addr = LAN80XX_MACSEC_TCAM_POLICY_PAGE1_ADDR + (record - LAN80XX_MACSEC_RECORD_PAGE0_CNT);
+            }
+
+            LAN80XX_PHY_MS_DISP_CSR_WITH_INDEX(port_no, "TCAM_POLICY", mmd, addr, &value, record);
+        }
+
+        if (cnt == 0) {
+            pr("<No records in use>\n");
+        }
+    }
+}
+
+// Shows the SC/SA map of the SCs in use. On ingress, the SC index is the Rx
+// SC's hw_sc_idx and each SC has two words (MAP1 with AN 0 and 1, MAP2 with AN
+// 2 and 3). On egress, the SC index is the SecY ID and only MAP1 is used.
+static void lan80xx_macsec_sc_sa_map_dump(mepa_device_t  *dev,
+                                          mepa_port_no_t port_no,
+                                          lmu_ss_t       *const ss)
+{
+    phy25g_phy_state_t *data = (phy25g_phy_state_t *)dev->data;
+    u32                dir, mmd, addr, sc, cnt, value;
+    mepa_bool_t        ingr, in_use;
+
+    for (dir = 0; dir < 2; dir++) {
+        ingr = dir == 0; // Ingress first
+        mmd  = ingr ? MMD_ID_MACSEC_INGR : MMD_ID_MACSEC_EGR;
+        lan80xx_macsec_pr_reg_hdr(ss, port_no, ingr, "SC/SA Map");
+
+        cnt = 0;
+        for (sc = 0; sc < 2 * LAN80XX_MACSEC_SC_REC_PAGE0_NUM; sc++) {
+            if (ingr) {
+                in_use = (data->macsec_conf.rx_sc_hw_idx_in_use & (1ULL << sc)) != 0;
+            } else {
+                in_use = data->macsec_conf.secy[sc].in_use;
+            }
+
+            if (!in_use) {
+                continue;
+            }
+
+            cnt++;
+
+            if (sc < LAN80XX_MACSEC_SC_REC_PAGE0_NUM) {
+                addr = LAN80XX_MACSEC_SC_SA_MAP_PAGE0_ADDR | (sc * 2);
+            } else {
+                addr = LAN80XX_MACSEC_SC_SA_MAP_PAGE1_ADDR | ((sc - LAN80XX_MACSEC_SC_REC_PAGE0_NUM) * 2);
+            }
+
+            LAN80XX_PHY_MS_DISP_CSR_WITH_INDEX(port_no, "SAM_SC_SA_MAP1", mmd, addr + 0, &value, sc);
+
+            if (ingr) {
+                LAN80XX_PHY_MS_DISP_CSR_WITH_INDEX(port_no, "SAM_SC_SA_MAP2", mmd, addr + 1, &value, sc);
             }
         }
-    }
 
-    return MEPA_RC_OK;
-}
-
-static mepa_rc lan80xx_macsec_tcam_register_dump(mepa_device_t     *dev,
-                                                 mepa_port_no_t     port_no,
-                                                 lmu_ss_t          *const ss)
-{
-    u32 key1 = 0, key2 = 0, key4 = 0, key5 = 0, key0 = 0;
-    u32 mask1 = 0, mask2 = 0, mask4 = 0, mask5 = 0, mask0 = 0;
-    u32 mmd = 0, addr = 0;
-    u32 page0_base_addr = LAN80XX_MACSEC_TCAM_KEY_PAGE0_ADDR;
-    u32 page1_base_addr = LAN80XX_MACSEC_TCAM_KEY_PAGE1_ADDR;
-    pr("\n\n\n\n -:-:-:-:-:  MACSEC TCAM Registers :-:-:-:-:-\n\n");
-    pr("\n Register Dump Format :");
-    pr("\n ==========================\n");
-    pr("\n RECORD  KEY0   KEY1   KEY2   KEY4   KEY5    MASK0   MASK1   MASK2   MASK4   MASK5 \n\n");
-
-    for (u8 ingr = 0 ; ingr < 2 ; ingr++) {
-        mmd = ingr ? MMD_ID_MACSEC_INGR : MMD_ID_MACSEC_EGR;
-        pr("\n\n\n %s \n", ingr ? "INGRESS TCAM Registers :-:-:-" : "EGRESS TCAM Registers :-:-:-");
-        for (u8 i = 0; i < LAN80XX_MACSEC_MAX_SA; i++) {
-            addr = (i >= LAN80XX_MACSEC_RECORD_PAGE0_CNT) ? page1_base_addr : page0_base_addr;
-            MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, ((addr + 0x0) | (i * 16)), &key0));
-            MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, ((addr + 0x1) | (i * 16)), &key1));
-            MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, ((addr + 0x2) | (i * 16)), &key2));
-            MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, ((addr + 0x4) | (i * 16)), &key4));
-            MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, ((addr + 0x5) | (i * 16)), &key5));
-            MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, ((addr + 0x8) | (i * 16)), &mask0));
-            MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, ((addr + 0x9) | (i * 16)), &mask1));
-            MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, ((addr + 0xa) | (i * 16)), &mask2));
-            MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, ((addr + 0xc) | (i * 16)), &mask4));
-            MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, ((addr + 0xd) | (i * 16)), &mask5));
-            pr("\n %-5d   0x%08X 0x%08X 0x%08X 0x%08X 0x%08X  0x%08X 0x%08X 0x%08X 0x%08X 0x%08X", i, key0, key1, key2, key4, key5, mask0, mask1, mask2, mask4, mask5);
+        if (cnt == 0) {
+            pr("<No SCs in use>\n");
         }
     }
-    pr("\n\n");
-    return MEPA_RC_OK;
 }
 
-static mepa_rc lan80xx_macsec_xform_record_dump(mepa_device_t     *dev,
-                                                mepa_port_no_t     port_no,
-                                                lmu_ss_t          *const ss)
+// Shows the transform records of the records in use. Since these are 24 words
+// each, they are shown as a table rather than one register per line.
+static void lan80xx_macsec_xform_record_dump(mepa_device_t  *dev,
+                                             mepa_port_no_t port_no,
+                                             lmu_ss_t       *const ss)
 {
-    u32 mmd = 0;
-    u32 val = 0, addr = 0, i = 0;
-    u32 page0_base_addr = LAN80XX_MACSEC_XFORM_PAGE0_ADDR;
-    u32 page1_base_addr = LAN80XX_MACSEC_XFORM_PAGE1_ADDR;
+    phy25g_phy_state_t *data = (phy25g_phy_state_t *)dev->data;
+    u32                dir, mmd, addr, record, word, cnt, value;
+    mepa_bool_t        ingr;
 
-    pr("\n\n -:-:-:-:-:  MACSEC XFORM Record Registers :-:-:-:-:-\n\n");
-    pr("\n Register Dump Format :");
-    pr("\n ========================");
-    pr("\n RECORD :");
-    pr("\n        W0   W1   W2   W3   W4   W5   W6   W7");
-    pr("\n        W8   W9   W10  W11  W12  W13  W14  W15");
-    pr("\n        W16  W17  W18  W19  W20  W21  W22  W23");
+    for (dir = 0; dir < 2; dir++) {
+        ingr = dir == 0; // Ingress first
+        mmd  = ingr ? MMD_ID_MACSEC_INGR : MMD_ID_MACSEC_EGR;
+        pr("\nPort #%u: %sTransform Records (MMD 0x%02x)\n", port_no, ingr ? "Ingress " : "Egress ", mmd);
+        pr("Record Addr   W0/W8/W16  W1/W9/W17  W2/W10/W18 W3/W11/W19 W4/W12/W20 W5/W13/W21 W6/W14/W22 W7/W15/W23\n");
 
-    for (u8 ingr = 0 ; ingr < 2 ; ingr++) {
-        mmd = ingr ? MMD_ID_MACSEC_INGR : MMD_ID_MACSEC_EGR;
-        pr("\n\n\n %s \n", ingr ? "INGRESS XFORM Records :-:-:-" : "EGRESS XFORM Registers :-:-:-");
+        cnt = 0;
+        for (record = 0; record < LAN80XX_MACSEC_MAX_SA; record++) {
+            if (!lan80xx_macsec_dbg_record_in_use(data, ingr, record)) {
+                continue;
+            }
 
-        for (u8 record = 0; record < LAN80XX_MACSEC_MAX_SA; record++) {
-            pr("\nRecord %02d:", record);
-            addr = (record >= LAN80XX_MACSEC_RECORD_PAGE0_CNT) ? page1_base_addr : page0_base_addr;
-            i = (record >= LAN80XX_MACSEC_RECORD_PAGE0_CNT) ? (record - LAN80XX_MACSEC_RECORD_PAGE0_CNT) : record;
-            for (u8 word = 0; word < LAN80XX_MACSEC_XFORM_REC_SIZE; word++) {
-                MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, ((addr + word) | (i * 0x20)), &val));
-                if (word % 8 == 0) {
-                    pr("\n%-10s", " ");
+            cnt++;
+
+            if (record < LAN80XX_MACSEC_RECORD_PAGE0_CNT) {
+                addr = LAN80XX_MACSEC_XFORM_PAGE0_ADDR | (record * 0x20);
+            } else {
+                addr = LAN80XX_MACSEC_XFORM_PAGE1_ADDR | ((record - LAN80XX_MACSEC_RECORD_PAGE0_CNT) * 0x20);
+            }
+
+            for (word = 0; word < LAN80XX_MACSEC_XFORM_REC_SIZE; word++) {
+                (void)lan80xx_csr_rd(dev, port_no, mmd, TRUE, addr + word, &value);
+
+                if (word == 0) {
+                    pr("%6u 0x%04x", record, addr + word);
+                } else if (word % 8 == 0) {
+                    pr("\n%6s 0x%04x", "", addr + word);
                 }
-                pr("0x%08X  ", val);
+
+                pr(" 0x%08x", value);
             }
+
+            pr("\n");
+        }
+
+        if (cnt == 0) {
+            pr("<No records in use>\n");
         }
     }
-    return MEPA_RC_OK;
-}
-
-static mepa_rc lan80xx_macsec_tcam_policy_dump(mepa_device_t     *dev,
-                                               mepa_port_no_t     port_no,
-                                               lmu_ss_t          *const ss)
-{
-    u32 mmd = 0;
-    u32 val = 0, addr = 0, i = 0;
-    u32 page0_base_addr = LAN80XX_MACSEC_TCAM_POLICY_PAGE0_ADDR;
-    u32 page1_base_addr = LAN80XX_MACSEC_TCAM_POLICY_PAGE1_ADDR;
-
-    for (u8 ingr = 0 ; ingr < 2 ; ingr++) {
-        mmd = ingr ? MMD_ID_MACSEC_INGR : MMD_ID_MACSEC_EGR;
-        pr("\n\n %s \n\n", ingr ? "\n\n MACSEC INGRESS TCAM Policy Registers :-:-:-:-:-\n\n" :
-           "\n\n MACSEC EGRESS TCAM Policy Registers :-:-:-:-:-\n\n");
-
-        for (u8 record = 0; record < LAN80XX_MACSEC_MAX_SA; record++) {
-            addr = (record >= LAN80XX_MACSEC_RECORD_PAGE0_CNT) ? page1_base_addr : page0_base_addr;
-            i = (record >= LAN80XX_MACSEC_RECORD_PAGE0_CNT) ? (record - LAN80XX_MACSEC_RECORD_PAGE0_CNT) : record;
-            MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, (addr + i), &val));
-            if (record % 8 == 0) {
-                pr("\nRecord %03d :", record);
-            }
-            pr("0x%08X  ", val);
-        }
-    }
-    return MEPA_RC_OK;
-}
-
-static mepa_rc lan80xx_macsec_sc_sa_map_dump(mepa_device_t     *dev,
-                                             mepa_port_no_t     port_no,
-                                             lmu_ss_t          *const ss)
-{
-    u32 mmd = 0;
-    u32 val = 0, addr = 0, i = 0;
-    u32 page0_base_addr = LAN80XX_MACSEC_SC_SA_MAP_PAGE0_ADDR;
-    u32 page1_base_addr = LAN80XX_MACSEC_SC_SA_MAP_PAGE1_ADDR;
-
-    for (u8 ingr = 0 ; ingr < 2 ; ingr++) {
-        mmd = ingr ? MMD_ID_MACSEC_INGR : MMD_ID_MACSEC_EGR;
-        pr("\n\n %s \n\n", ingr ? "\n\n MACSEC INGRESS SC & SA Map Registers :-:-:-:-:-\n\n" :
-           "\n\n MACSEC EGRESS SC & SA Map Registers :-:-:-:-:-\n\n");
-
-        for (u8 record = 0; record < LAN80XX_MACSEC_MAX_SA; record++) {
-            addr = (record >= LAN80XX_MACSEC_RECORD_PAGE0_CNT) ? page1_base_addr : page0_base_addr;
-            i = (record >= LAN80XX_MACSEC_RECORD_PAGE0_CNT) ? (record - LAN80XX_MACSEC_RECORD_PAGE0_CNT) : record;
-            MEPA_RC(lan80xx_csr_rd(dev, port_no, mmd, TRUE, (addr + i), &val));
-            if (record % 8 == 0) {
-                pr("\nRecord %03d :", record);
-            }
-            pr("0x%08X  ", val);
-        }
-    }
-    return MEPA_RC_OK;
 }
 
 mepa_rc lan80xx_macsec_dbg_reg_dump_priv(mepa_device_t     *dev,
@@ -7017,6 +7075,140 @@ mepa_rc lan80xx_macsec_dbg_reg_dump_priv(mepa_device_t     *dev,
     lan80xx_macsec_xform_record_dump(dev, port_no, ss);
     pr("\n\n");
     return MEPA_RC_OK;
+}
+
+static const char *lan80xx_macsec_validate_frames_to_str(mepa_validate_frames_t validate_frames)
+{
+    switch (validate_frames) {
+    case MEPA_MACSEC_VALIDATE_FRAMES_DISABLED:
+        return "Disabled";
+
+    case MEPA_MACSEC_VALIDATE_FRAMES_CHECK:
+        return "Check";
+
+    case MEPA_MACSEC_VALIDATE_FRAMES_STRICT:
+        return "Strict";
+
+    default:
+        return "Unknown";
+    }
+}
+
+static const char *lan80xx_macsec_cipher_suite_to_str(mepa_macsec_ciphersuite_t cipher_suite)
+{
+    switch (cipher_suite) {
+    case MEPA_MACSEC_CIPHER_SUITE_GCM_AES_128:
+        return "GCM-AES-128";
+
+    case MEPA_MACSEC_CIPHER_SUITE_GCM_AES_256:
+        return "GCM-AES-256";
+
+    case MEPA_MACSEC_CIPHER_SUITE_GCM_AES_XPN_128:
+        return "GCM-AES-XPN-128";
+
+    case MEPA_MACSEC_CIPHER_SUITE_GCM_AES_XPN_256:
+        return "GCM-AES-XPN-256";
+
+    default:
+        return "Unknown";
+    }
+}
+
+static void lan80xx_macsec_dbg_sci_print(lmu_ss_t *const ss, const char *txt, const mepa_macsec_sci_t *sci)
+{
+    const u8 *m = sci->mac_addr.addr;
+
+    pr("%s%02x:%02x:%02x:%02x:%02x:%02x - %u\n", txt, m[0], m[1], m[2], m[3], m[4], m[5], sci->port_id);
+}
+
+// Dumps the MACsec configuration as known by this driver.
+void lan80xx_macsec_dbg_conf_dump(mepa_device_t  *dev,
+                                  mepa_port_no_t port_no,
+                                  lmu_ss_t       *const ss)
+{
+    phy25g_phy_state_t             *data = (phy25g_phy_state_t *)dev->data;
+    phy25g_macsec_internal_secy_t  *secy;
+    phy25g_macsec_internal_tx_sa_t *tx_sa;
+    phy25g_macsec_internal_rx_sc_t *rx_sc;
+    phy25g_macsec_internal_rx_sa_t *rx_sa;
+    u32                            secy_id, sc, an, record;
+
+    pr("\nPort #%u: MACsec configuration\n", port_no);
+
+    if (!data->macsec_conf.glb.init.enable) {
+        pr("<MACsec not enabled>\n");
+        return;
+    }
+
+    for (secy_id = 0; secy_id < LAN80XX_MACSEC_MAX_SECY; secy_id++) {
+        secy = &data->macsec_conf.secy[secy_id];
+        if (!secy->in_use) {
+            continue;
+        }
+
+        pr("SecY #%u:\n", secy_id);
+        lan80xx_macsec_dbg_sci_print(ss, "  SCI:                         ", &secy->sci);
+        pr("  Service ID:                  %u\n", secy->service_id);
+        pr("  Controlled Port Enabled:     %u\n", secy->controlled_port_enabled);
+        pr("  conf.validate_frames:        %s\n", lan80xx_macsec_validate_frames_to_str(secy->conf.validate_frames));
+        pr("  conf.replay_protect:         %u\n", secy->conf.replay_protect);
+        pr("  conf.replay_window:          %u\n", secy->conf.replay_window);
+        pr("  conf.protect_frames:         %u\n", secy->conf.protect_frames);
+        pr("  conf.always_include_sci:     %u\n", secy->conf.always_include_sci);
+        pr("  conf.use_es:                 %u\n", secy->conf.use_es);
+        pr("  conf.use_scb:                %u\n", secy->conf.use_scb);
+        pr("  conf.current_cipher_suite:   %s\n", lan80xx_macsec_cipher_suite_to_str(secy->conf.current_cipher_suite));
+        pr("  conf.confidentiality_offset: %u\n", secy->conf.confidentiality_offset);
+
+        for (an = 0; an < MEPA_MACSEC_SA_PER_SC_MAX; an++) {
+            tx_sa = secy->tx_sc.sa[an];
+            if (tx_sa == NULL || !tx_sa->in_use) {
+                continue;
+            }
+
+            pr("  Tx AN#%u:\n", an);
+            pr("    enabled:         %u\n", tx_sa->enabled);
+            pr("    record:          %u\n", tx_sa->record);
+            pr("    confidentiality: %u\n", tx_sa->confidentiality);
+            pr("    ssci:            %02x-%02x-%02x-%02x\n", tx_sa->ssci.buf[0], tx_sa->ssci.buf[1], tx_sa->ssci.buf[2], tx_sa->ssci.buf[3]);
+        }
+
+        for (sc = 0; sc < LAN80XX_MACSEC_MAX_RX_SC; sc++) {
+            rx_sc = secy->rx_sc[sc];
+            if (rx_sc == NULL || !rx_sc->in_use) {
+                continue;
+            }
+
+            pr("  Rx SC#%u:\n", sc);
+            lan80xx_macsec_dbg_sci_print(ss, "    SCI:                         ", &rx_sc->sci);
+            pr("    hw_sc_idx:                   %u\n", rx_sc->hw_sc_idx);
+            pr("    conf.validate_frames:        %s\n", lan80xx_macsec_validate_frames_to_str(rx_sc->conf.validate_frames));
+            pr("    conf.replay_protect:         %u\n", rx_sc->conf.replay_protect);
+            pr("    conf.replay_window:          %u\n", rx_sc->conf.replay_window);
+            pr("    conf.confidentiality_offset: %u\n", rx_sc->conf.confidentiality_offset);
+
+            for (an = 0; an < MEPA_MACSEC_SA_PER_SC_MAX; an++) {
+                rx_sa = rx_sc->sa[an];
+                if (rx_sa == NULL || !rx_sa->in_use) {
+                    continue;
+                }
+
+                pr("    Rx AN#%u:\n", an);
+                pr("      enabled: %u\n", rx_sa->enabled);
+                pr("      record:  %u\n", rx_sa->record);
+            }
+        }
+    }
+
+    for (record = 0; record < LAN80XX_MACSEC_MAX_SA; record++) {
+        if (data->macsec_conf.tx_sa[record].in_use) {
+            pr("Tx Record in use: %u\n", data->macsec_conf.tx_sa[record].record);
+        }
+
+        if (data->macsec_conf.rx_sa[record].in_use) {
+            pr("Rx Record in use: %u\n", data->macsec_conf.rx_sa[record].record);
+        }
+    }
 }
 
 mepa_rc lan80xx_macsec_dbg_counter_get_priv(mepa_device_t *dev, const mepa_port_no_t port_no, mepa_macsec_rc_dbg_counters_t *const counters)
