@@ -96,6 +96,17 @@
 #define LAN80XX_MACSEC_CP_MATCH_ENABLE_CONST_44      (LAN80XX_BIT(19))
 #define LAN80XX_MACSEC_CP_MATCH_ENABLE_CONST_48      (LAN80XX_BIT(20))
 
+/* The regs header only defines the "set" half of RXSC_ENTRY_ENABLE_CTRL.
+ * According to the datasheet, the "clear" half consists of SC_INDEX_CLEAR in
+ * bits [21:16] and CLEAR_ENABLE in bit 30. Writing an index without the
+ * corresponding enable bit does nothing. */
+#define LAN80XX_MACSEC_RXSC_ENTRY_ENABLE_CTRL_SC_INDEX_CLEAR(x) (LAN80XX_ENCODE_BITFIELD(x,16,6))
+#define LAN80XX_MACSEC_RXSC_ENTRY_ENABLE_CTRL_CLEAR_ENABLE      (LAN80XX_BIT(30))
+
+/* Value of phy25g_macsec_internal_rx_sc_t::hw_sc_idx_implicit when the Rx SC
+ * doesn't have an RxSC CAM entry for frames without an SCI. */
+#define LAN80XX_MACSEC_HW_SC_IDX_NONE                0xFFFFFFFFU
+
 #define LAN80XX_MACSEC_RECORD_PAGE0_CNT             (64U)
 
 
@@ -134,6 +145,7 @@ typedef struct {
     mepa_macsec_rx_sa_counters_t  del_rx_sa_cnt;
     u64                           in_octets_validation_disabled;
     u32                           hw_sc_idx;  /* Globally unique RXSC_CAM/SC_SA_MAP index */
+    u32                           hw_sc_idx_implicit; /* RXSC_CAM/SC_SA_MAP index for frames without an SCI or LAN80XX_MACSEC_HW_SC_IDX_NONE */
 } phy25g_macsec_internal_rx_sc_t;
 
 // Structure to configure Tx Secure Channel

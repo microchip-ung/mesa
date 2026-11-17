@@ -1472,6 +1472,188 @@ static mepa_rc lan80xx_macsec_sa_inuse(mepa_device_t *dev, mepa_port_no_t port_n
     return MEPA_RC_OK;
 }
 
+/******************************************************************************
+ * RxSC CAM handling
+ *
+ * On ingress, the TCAM selects the SecY (vPort), after which the RxSC CAM is
+ * looked up with the frame's SCI and the vPort to find the Rx SC, which is an
+ * index (hw_sc_idx) into the SC/SA map, which in turn gives the SA from the
+ * frame's AN.
+ *
+ * According to the datasheet (section 2.2.8, RxSC CAM), if the frame doesn't
+ * include an explicit SCI in its SecTAG (SC bit is 0), the SCI used for the
+ * lookup is composed from the SecTAG's ES and SCB bits and the frame's source
+ * MAC address as specified by 802.1AE, which gives the Rx SC's SCI if the
+ * peer conforms to the standard. If also the ES bit is 0, the SCI used for
+ * the lookup is all ones (FF-FF-FF-FF-FF-FF/0xFFFF).
+ *
+ * Each Rx SC has a CAM entry keyed on its SCI. Unless the user has required
+ * an SCI with MEPA_MACSEC_MATCH_SCI in the ingress controlled port pattern,
+ * the Rx SC of a SecY with only one Rx SC also gets a second CAM entry
+ * (hw_sc_idx_implicit) keyed on the implicit SCI. Its SC/SA map entries are
+ * kept in sync with those of the first entry, so that frames with and without
+ * SCI end up in the same SAs. 802.1AE only allows frames without SCI on a
+ * SecY with a single peer, so the second entry is removed when a SecY gets
+ * more than one Rx SC.
+ ******************************************************************************/
+
+/* Writes an RxSC CAM entry and enables it. */
+static mepa_rc lan80xx_macsec_rx_sc_cam_entry_set(mepa_device_t *dev, mepa_port_no_t port_no, u32 hw_sc_idx, const mepa_mac_t *const mac_addr, u16 port_id, u32 secy_id)
+{
+    phy25g_phy_state_t *data = (phy25g_phy_state_t *)dev->data;
+    u32                sci_lo = lan80xx_get_u32(&mac_addr->addr[0]);
+    u32                sci_hi = mac_addr->addr[4] | (mac_addr->addr[5] << 8) | (MACSEC_BS(port_id) << 16);
+
+    T_I(MEPA_TRACE_GRP_GEN, "port_no: %u, hw_sc_idx: %u, secy_id: %u, SCI: %02x:%02x:%02x:%02x:%02x:%02x/0x%04x", port_no, hw_sc_idx, secy_id,
+        mac_addr->addr[0], mac_addr->addr[1], mac_addr->addr[2], mac_addr->addr[3], mac_addr->addr[4], mac_addr->addr[5], port_id);
+
+    /* RXSC_CAM: PAGE0 has entries 0-31, PAGE1 has entries 32-63 */
+    if (hw_sc_idx < LAN80XX_MACSEC_SC_REC_PAGE0_NUM) {
+        LAN80XX_CSR_WR(dev, port_no, LAN80XX_MACSEC_INGR_CORE_RXSC_CAM_KEY_PAGE0_RXSC_SCI_LO(hw_sc_idx), sci_lo);
+        LAN80XX_CSR_WR(dev, port_no, LAN80XX_MACSEC_INGR_CORE_RXSC_CAM_KEY_PAGE0_RXSC_SCI_HI(hw_sc_idx), sci_hi);
+
+        /* VPORT_INDEX = secy_id for filtering by SecY during lookup */
+        LAN80XX_CSR_WR(dev, port_no, LAN80XX_MACSEC_INGR_CORE_RXSC_CAM_KEY_PAGE0_RXSC_CAM_CTRL(hw_sc_idx),
+                       LAN80XX_F_MACSEC_INGR_CORE_RXSC_CAM_KEY_PAGE0_RXSC_CAM_CTRL_VPORT_INDEX(secy_id));
+    } else {
+        LAN80XX_CSR_WR(dev, port_no, LAN80XX_MACSEC_INGR_CORE_RXSC_CAM_KEY_PAGE1_RXSC_SCI_LO(hw_sc_idx - LAN80XX_MACSEC_SC_REC_PAGE0_NUM), sci_lo);
+        LAN80XX_CSR_WR(dev, port_no, LAN80XX_MACSEC_INGR_CORE_RXSC_CAM_KEY_PAGE1_RXSC_SCI_HI(hw_sc_idx - LAN80XX_MACSEC_SC_REC_PAGE0_NUM), sci_hi);
+
+        /* VPORT_INDEX = secy_id for filtering by SecY during lookup */
+        LAN80XX_CSR_WR(dev, port_no, LAN80XX_MACSEC_INGR_CORE_RXSC_CAM_KEY_PAGE1_RXSC_CAM_CTRL(hw_sc_idx - LAN80XX_MACSEC_SC_REC_PAGE0_NUM),
+                       LAN80XX_F_MACSEC_INGR_CORE_RXSC_CAM_KEY_PAGE0_RXSC_CAM_CTRL_VPORT_INDEX(secy_id));
+    }
+
+    LAN80XX_CSR_WR(dev, port_no, LAN80XX_MACSEC_INGR_CORE_RXSC_ENTRY_ENABLE_CTRL,
+                   LAN80XX_F_MACSEC_INGR_CORE_RXSC_ENTRY_ENABLE_CTRL_SC_INDEX_SET(hw_sc_idx) |
+                   LAN80XX_M_MACSEC_INGR_CORE_RXSC_ENTRY_ENABLE_CTRL_SET_ENABLE);
+
+    return MEPA_RC_OK;
+}
+
+/* Disables an RxSC CAM entry. */
+static mepa_rc lan80xx_macsec_rx_sc_cam_entry_clr(mepa_device_t *dev, mepa_port_no_t port_no, u32 hw_sc_idx)
+{
+    phy25g_phy_state_t *data = (phy25g_phy_state_t *)dev->data;
+
+    T_I(MEPA_TRACE_GRP_GEN, "port_no: %u, hw_sc_idx: %u", port_no, hw_sc_idx);
+
+    LAN80XX_CSR_WR(dev, port_no, LAN80XX_MACSEC_INGR_CORE_RXSC_ENTRY_ENABLE_CTRL,
+                   LAN80XX_MACSEC_RXSC_ENTRY_ENABLE_CTRL_SC_INDEX_CLEAR(hw_sc_idx) |
+                   LAN80XX_MACSEC_RXSC_ENTRY_ENABLE_CTRL_CLEAR_ENABLE);
+
+    return MEPA_RC_OK;
+}
+
+/* Allocates a free RXSC_CAM/SC_SA_MAP index. Returns LAN80XX_MACSEC_HW_SC_IDX_NONE if none is free. */
+static u32 lan80xx_macsec_rx_sc_hw_idx_alloc(phy25g_phy_state_t *data)
+{
+    u32 hw_sc_idx;
+
+    for (hw_sc_idx = 0; hw_sc_idx < LAN80XX_MACSEC_MAX_RX_SC; hw_sc_idx++) {
+        if (!(data->macsec_conf.rx_sc_hw_idx_in_use & (1ULL << hw_sc_idx))) {
+            data->macsec_conf.rx_sc_hw_idx_in_use |= (1ULL << hw_sc_idx);
+            return hw_sc_idx;
+        }
+    }
+
+    return LAN80XX_MACSEC_HW_SC_IDX_NONE;
+}
+
+static void lan80xx_macsec_rx_sc_hw_idx_free(phy25g_phy_state_t *data, u32 hw_sc_idx)
+{
+    data->macsec_conf.rx_sc_hw_idx_in_use &= ~(1ULL << hw_sc_idx);
+}
+
+/* Sets or clears an Rx SA in the SC/SA map of all the Rx SC's CAM entries. */
+static mepa_rc lan80xx_macsec_rx_sc_sa_inuse(mepa_device_t *dev, mepa_port_no_t port_no, phy25g_macsec_internal_rx_sc_t *rx_sc, u32 record, u8 an, mepa_bool_t enable)
+{
+    MEPA_RC(lan80xx_macsec_sa_inuse(dev, port_no, record, rx_sc->hw_sc_idx, an, INGRESS, enable));
+
+    if (rx_sc->hw_sc_idx_implicit != LAN80XX_MACSEC_HW_SC_IDX_NONE) {
+        MEPA_RC(lan80xx_macsec_sa_inuse(dev, port_no, record, rx_sc->hw_sc_idx_implicit, an, INGRESS, enable));
+    }
+
+    return MEPA_RC_OK;
+}
+
+/* Removes the Rx SC's CAM entry for frames without SCI, if any. */
+static mepa_rc lan80xx_macsec_rx_sc_implicit_del(mepa_device_t *dev, mepa_port_no_t port_no, phy25g_macsec_internal_rx_sc_t *rx_sc)
+{
+    phy25g_phy_state_t *data = (phy25g_phy_state_t *)dev->data;
+    u32                hw_sc_idx = rx_sc->hw_sc_idx_implicit;
+    u8                 an;
+
+    if (hw_sc_idx == LAN80XX_MACSEC_HW_SC_IDX_NONE) {
+        return MEPA_RC_OK;
+    }
+
+    // Disable the CAM entry before clearing its SC/SA map entries, so that no
+    // frames get looked up through it in the meantime.
+    rx_sc->hw_sc_idx_implicit = LAN80XX_MACSEC_HW_SC_IDX_NONE;
+    MEPA_RC(lan80xx_macsec_rx_sc_cam_entry_clr(dev, port_no, hw_sc_idx));
+
+    for (an = 0; an < MEPA_MACSEC_SA_PER_SC_MAX; an++) {
+        MEPA_RC(lan80xx_macsec_sa_inuse(dev, port_no, 0, hw_sc_idx, an, INGRESS, MACSEC_DISABLE));
+    }
+
+    lan80xx_macsec_rx_sc_hw_idx_free(data, hw_sc_idx);
+    return MEPA_RC_OK;
+}
+
+/* Adds or removes the CAM entries for frames without SCI on the SecY's Rx SCs.
+ * Must be called whenever the SecY's number of Rx SCs or its ingress
+ * controlled port pattern changes. */
+static mepa_rc lan80xx_macsec_rx_sc_implicit_update(mepa_device_t *dev, mepa_port_no_t port_no, phy25g_macsec_internal_secy_t *secy, u32 secy_id)
+{
+    phy25g_phy_state_t             *data = (phy25g_phy_state_t *)dev->data;
+    phy25g_macsec_internal_rx_sc_t *rx_sc, *single_rx_sc = NULL;
+    mepa_mac_t                     broadcast = {.addr = LAN80XX_MAC_ADDR_BROADCAST};
+    u32                            sc, cnt = 0, hw_sc_idx;
+    u8                             an;
+
+    for (sc = 0; sc < LAN80XX_MACSEC_MAX_RX_SC; sc++) {
+        if (secy->rx_sc[sc] != NULL && secy->rx_sc[sc]->in_use) {
+            single_rx_sc = secy->rx_sc[sc];
+            cnt++;
+        }
+    }
+
+    if (cnt != 1 || (secy->pattern[MEPA_MACSEC_MATCH_ACTION_CONTROLLED_PORT][MEPA_MACSEC_DIRECTION_INGRESS].match & MEPA_MACSEC_MATCH_SCI) != 0) {
+        single_rx_sc = NULL;
+    }
+
+    for (sc = 0; sc < LAN80XX_MACSEC_MAX_RX_SC; sc++) {
+        rx_sc = secy->rx_sc[sc];
+        if (rx_sc == NULL || !rx_sc->in_use || rx_sc == single_rx_sc) {
+            continue;
+        }
+
+        MEPA_RC(lan80xx_macsec_rx_sc_implicit_del(dev, port_no, rx_sc));
+    }
+
+    if (single_rx_sc == NULL || single_rx_sc->hw_sc_idx_implicit != LAN80XX_MACSEC_HW_SC_IDX_NONE) {
+        // Nothing (more) to do.
+        return MEPA_RC_OK;
+    }
+
+    if ((hw_sc_idx = lan80xx_macsec_rx_sc_hw_idx_alloc(data)) == LAN80XX_MACSEC_HW_SC_IDX_NONE) {
+        // Not an error, but frames without SCI will not be received.
+        T_I(MEPA_TRACE_GRP_GEN, "port_no: %u, secy_id: %u: No free hw_sc_idx for frames without SCI", port_no, secy_id);
+        return MEPA_RC_OK;
+    }
+
+    // Fill in the SC/SA map before enabling the CAM entry.
+    single_rx_sc->hw_sc_idx_implicit = hw_sc_idx;
+    for (an = 0; an < MEPA_MACSEC_SA_PER_SC_MAX; an++) {
+        if (single_rx_sc->sa[an] != NULL && single_rx_sc->sa[an]->status.in_use) {
+            MEPA_RC(lan80xx_macsec_sa_inuse(dev, port_no, single_rx_sc->sa[an]->record, hw_sc_idx, an, INGRESS, MACSEC_ENABLE));
+        }
+    }
+
+    return lan80xx_macsec_rx_sc_cam_entry_set(dev, port_no, hw_sc_idx, &broadcast, LAN80XX_BROADCAST_PORT_ID, secy_id);
+}
+
 static mepa_rc lan80xx_macsec_sam_entry_ctrl(mepa_device_t *dev, mepa_port_no_t port_no, u32 record, mepa_bool_t egr, mepa_bool_t enable)
 {
     phy25g_phy_state_t *data = (phy25g_phy_state_t *)dev->data;
@@ -3458,7 +3640,7 @@ static mepa_rc lan80xx_macsec_rx_sa_disable_(mepa_device_t   *dev,
     }
 
     /* Then clear SC_SA_MAP */
-    if (lan80xx_macsec_sa_inuse(dev, port.port_no, secy->rx_sc[sc]->sa[an]->record, secy->rx_sc[sc]->hw_sc_idx, an, INGRESS, MACSEC_DISABLE) != MEPA_RC_OK) {
+    if (lan80xx_macsec_rx_sc_sa_inuse(dev, port.port_no, secy->rx_sc[sc], secy->rx_sc[sc]->sa[an]->record, an, MACSEC_DISABLE) != MEPA_RC_OK) {
         T_E(MEPA_TRACE_GRP_GEN, "Could not set SA:%u to 'in_use, port_no:%d, secy_id:%d", secy->rx_sc[sc]->sa[an]->record, port.port_no, secy_id);
         return dbg_counter_incr(dev, port.port_no, MEPA_RC_ERR_MACSEC_COULD_NOT_SET_SA);
     }
@@ -3498,7 +3680,7 @@ static mepa_rc lan80xx_macsec_rx_sa_del_(mepa_device_t   *dev,
      */
 
     /* Step 1: Clear SC_SA_MAP sa_in_use bit - use hw_sc_idx for SC_SA_MAP indexing */
-    if (lan80xx_macsec_sa_inuse(dev, port.port_no, record, secy->rx_sc[sc]->hw_sc_idx, an, INGRESS, MACSEC_DISABLE) != MEPA_RC_OK) {
+    if (lan80xx_macsec_rx_sc_sa_inuse(dev, port.port_no, secy->rx_sc[sc], record, an, MACSEC_DISABLE) != MEPA_RC_OK) {
         T_E(MEPA_TRACE_GRP_GEN, "Could not clear SA_IN_USE for SA:%u", an);
         return dbg_counter_incr(dev, port.port_no, MEPA_RC_ERR_MACSEC_COULD_NOT_SET_SA);
     }
@@ -3576,7 +3758,7 @@ static mepa_rc lan80xx_macsec_rx_sa_activate_(mepa_device_t *dev,
     LAN80XX_MACSEC_ASSERT(secy->rx_sc[sc]->sa[an] == NULL, "AN does not exist");
 
     /* Activate chip SA Flow - use hw_sc_idx for SC_SA_MAP to match SC_INDEX from RXSC_CAM */
-    if (MACSEC_RC_COLD(lan80xx_macsec_sa_inuse(dev, port.port_no, secy->rx_sc[sc]->sa[an]->record, secy->rx_sc[sc]->hw_sc_idx, an, INGRESS, MACSEC_ENABLE)) != MEPA_RC_OK) {
+    if (MACSEC_RC_COLD(lan80xx_macsec_rx_sc_sa_inuse(dev, port.port_no, secy->rx_sc[sc], secy->rx_sc[sc]->sa[an]->record, an, MACSEC_ENABLE)) != MEPA_RC_OK) {
         T_E(MEPA_TRACE_GRP_GEN, "Could not set SA:%u to 'in_use'", secy->rx_sc[sc]->sa[an]->record);
         return dbg_counter_incr(dev, port.port_no, MEPA_RC_ERR_MACSEC_COULD_NOT_SET_SA);
     }
@@ -3875,62 +4057,19 @@ static mepa_rc lan80xx_macsec_rx_sa_status_get_(mepa_device_t    *dev,
     return MEPA_RC_OK;
 }
 
-static mepa_rc lan80xx_macsec_rx_sc_cam_set(mepa_device_t *dev, mepa_port_no_t port_no, u32 record, phy25g_macsec_internal_secy_t *secy, u16 an, u32 secyid, u32 sc,
-                                            mepa_macsec_match_pattern_t *pattern)
+/* Programs the Rx SC's CAM entry, which is keyed on the Rx SC's SCI. Frames
+ * match it if they carry that SCI explicitly in the SecTAG or if they have the
+ * ES bit set and the SCI derived from their source MAC address is the Rx SC's
+ * SCI. Whether the frames carry an SCI depends on the peer's transmit
+ * configuration, not on this SecY's (always_include_sci, use_es, and use_scb
+ * are egress controls), so the key doesn't depend on those. See also
+ * lan80xx_macsec_rx_sc_implicit_update(). */
+static mepa_rc lan80xx_macsec_rx_sc_cam_set(mepa_device_t *dev, mepa_port_no_t port_no, phy25g_macsec_internal_secy_t *secy, u32 secy_id, u32 sc)
 {
-    phy25g_phy_state_t *data = (phy25g_phy_state_t *)dev->data;
-    mepa_mac_t  mac_addr = {0};
-    mepa_mac_t broadcast = {.addr = LAN80XX_MAC_ADDR_BROADCAST};
-    u16 port_id = 0;
-    u32 hw_sc_idx = secy->rx_sc[sc]->hw_sc_idx;  /* Globally unique RXSC_CAM/SC_SA_MAP index */
+    phy25g_macsec_internal_rx_sc_t *rx_sc = secy->rx_sc[sc];
 
-    /* Accroding to MACsec IP and IEEE MACsec Standard when SCI is Explicitly available in Packet, Ingress engine will use that SCI
-     * If SCI is not avaialble Explicitly SCI program should be as follows
-     */
-    if (secy->conf.always_include_sci) {
-        memcpy(mac_addr.addr, secy->rx_sc[sc]->sci.mac_addr.addr, sizeof(mac_addr.addr));
-        port_id = secy->rx_sc[sc]->sci.port_id;
-    } else if (secy->conf.use_es && secy->conf.use_scb) {
-        /* User have to Pass MAC Source-Address as SCI Mac Address in this Case */
-        memcpy(mac_addr.addr, secy->rx_sc[sc]->sci.mac_addr.addr, sizeof(mac_addr.addr));
-        port_id = 0;
-    } else if (secy->conf.use_es && (!secy->conf.use_scb)) {
-        /* User have to Pass MAC Source Address as SCI Mac Address in this Case */
-        memcpy(mac_addr.addr, secy->rx_sc[sc]->sci.mac_addr.addr, sizeof(mac_addr.addr));
-        port_id = 1;
-    } else {
-        /* Broadcast MAC Address is used as SCI MAC Address */
-        memcpy(mac_addr.addr, broadcast.addr, sizeof(mac_addr.addr));
-        port_id = LAN80XX_BROADCAST_PORT_ID;
-    }
-
-    /* RXSC_CAM: PAGE0 has entries 0-31, PAGE1 has entries 32-63 */
-    if (hw_sc_idx < LAN80XX_MACSEC_SC_REC_PAGE0_NUM) {
-        LAN80XX_CSR_WR(dev, port_no, LAN80XX_MACSEC_INGR_CORE_RXSC_CAM_KEY_PAGE0_RXSC_SCI_LO(hw_sc_idx), lan80xx_get_u32(&mac_addr.addr[0]));
-
-        LAN80XX_CSR_WR(dev, port_no, LAN80XX_MACSEC_INGR_CORE_RXSC_CAM_KEY_PAGE0_RXSC_SCI_HI(hw_sc_idx),
-                       (mac_addr.addr[4] | (mac_addr.addr[5] << 8) | (MACSEC_BS(port_id) << 16)));
-
-        /* VPORT_INDEX = secyid for filtering by SecY during lookup */
-        LAN80XX_CSR_WR(dev, port_no, LAN80XX_MACSEC_INGR_CORE_RXSC_CAM_KEY_PAGE0_RXSC_CAM_CTRL(hw_sc_idx),
-                       LAN80XX_F_MACSEC_INGR_CORE_RXSC_CAM_KEY_PAGE0_RXSC_CAM_CTRL_VPORT_INDEX(secyid));
-    } else {
-        LAN80XX_CSR_WR(dev, port_no, LAN80XX_MACSEC_INGR_CORE_RXSC_CAM_KEY_PAGE1_RXSC_SCI_LO(hw_sc_idx - LAN80XX_MACSEC_SC_REC_PAGE0_NUM),
-                       lan80xx_get_u32(&mac_addr.addr[0]));
-
-        LAN80XX_CSR_WR(dev, port_no, LAN80XX_MACSEC_INGR_CORE_RXSC_CAM_KEY_PAGE1_RXSC_SCI_HI(hw_sc_idx - LAN80XX_MACSEC_SC_REC_PAGE0_NUM),
-                       (mac_addr.addr[4] | (mac_addr.addr[5] << 8) | (MACSEC_BS(port_id) << 16)));
-
-        /* VPORT_INDEX = secyid for filtering by SecY during lookup */
-        LAN80XX_CSR_WR(dev, port_no, LAN80XX_MACSEC_INGR_CORE_RXSC_CAM_KEY_PAGE1_RXSC_CAM_CTRL(hw_sc_idx - LAN80XX_MACSEC_SC_REC_PAGE0_NUM),
-                       LAN80XX_F_MACSEC_INGR_CORE_RXSC_CAM_KEY_PAGE0_RXSC_CAM_CTRL_VPORT_INDEX(secyid));
-    }
-
-    LAN80XX_CSR_WR(dev, port_no, LAN80XX_MACSEC_INGR_CORE_RXSC_ENTRY_ENABLE_CTRL,
-                   LAN80XX_F_MACSEC_INGR_CORE_RXSC_ENTRY_ENABLE_CTRL_SC_INDEX_SET(hw_sc_idx) |
-                   LAN80XX_M_MACSEC_INGR_CORE_RXSC_ENTRY_ENABLE_CTRL_SET_ENABLE);
-
-    return MEPA_RC_OK;
+    MEPA_RC(lan80xx_macsec_rx_sc_cam_entry_set(dev, port_no, rx_sc->hw_sc_idx, &rx_sc->sci.mac_addr, rx_sc->sci.port_id, secy_id));
+    return lan80xx_macsec_rx_sc_implicit_update(dev, port_no, secy, secy_id);
 }
 
 
@@ -3992,7 +4131,7 @@ static mepa_rc lan80xx_macsec_rx_sa_set_(mepa_device_t   *dev,
         T_E(MEPA_TRACE_GRP_GEN, "Could not program the SA flow, port_no:%d  secy_id:%d", port.port_no, secy_id);
         return dbg_counter_incr(dev, port.port_no, MEPA_RC_ERR_MACSEC_COULD_NOT_PRG_SA_FLOW);
     }
-    if (lan80xx_macsec_rx_sc_cam_set(dev, port.port_no, record, secy, an, secy_id, sc, match) != MEPA_RC_OK) {
+    if (lan80xx_macsec_rx_sc_cam_set(dev, port.port_no, secy, secy_id, sc) != MEPA_RC_OK) {
         T_E(MEPA_TRACE_GRP_GEN, "Could not program the RXCAM match rule");
         return dbg_counter_incr(dev, port.port_no, MEPA_RC_ERR_MACSEC_COULD_NOT_PRG_SA_MATCH);
     }
@@ -4229,12 +4368,17 @@ static mepa_rc lan80xx_macsec_rx_sc_del_(mepa_device_t             *dev,
             }
         }
     }
-    LAN80XX_CSR_WR(dev, port.port_no, LAN80XX_MACSEC_INGR_CORE_RXSC_ENTRY_ENABLE_CTRL,
-                   LAN80XX_F_MACSEC_INGR_CORE_RXSC_ENTRY_ENABLE_CTRL_SC_INDEX_SET(secy->rx_sc[sc]->hw_sc_idx));
+    MEPA_RC(lan80xx_macsec_rx_sc_implicit_del(dev, port.port_no, secy->rx_sc[sc]));
+    MEPA_RC(lan80xx_macsec_rx_sc_cam_entry_clr(dev, port.port_no, secy->rx_sc[sc]->hw_sc_idx));
+
     /* Free the hw_sc_idx back to the pool */
-    data->macsec_conf.rx_sc_hw_idx_in_use &= ~(1ULL << secy->rx_sc[sc]->hw_sc_idx);
+    lan80xx_macsec_rx_sc_hw_idx_free(data, secy->rx_sc[sc]->hw_sc_idx);
     memset(secy->rx_sc[sc], 0, sizeof(*secy->rx_sc[sc]));
     secy->rx_sc[sc] = NULL;
+
+    // If a single Rx SC is left, it may now also receive frames without SCI.
+    MEPA_RC(lan80xx_macsec_rx_sc_implicit_update(dev, port.port_no, secy, secy_id));
+
     //If no Secure channel is found then the frame validation will be done based on the update_glb_validate
     MEPA_RC(lan80xx_macsec_update_glb_validate(dev, port.port_no));
     return MEPA_RC_OK;
@@ -4277,17 +4421,27 @@ static mepa_rc lan80xx_macsec_rx_sc_add_(mepa_device_t  *dev, const mepa_macsec_
     }
 
     /* Allocate globally unique hw_sc_idx for RXSC_CAM/SC_SA_MAP */
-    u32 hw_sc_idx;
-    for (hw_sc_idx = 0; hw_sc_idx < LAN80XX_MACSEC_MAX_RX_SC; hw_sc_idx++) {
-        if (!(data->macsec_conf.rx_sc_hw_idx_in_use & (1ULL << hw_sc_idx))) {
-            break;
+    u32 hw_sc_idx = lan80xx_macsec_rx_sc_hw_idx_alloc(data);
+    if (hw_sc_idx == LAN80XX_MACSEC_HW_SC_IDX_NONE) {
+        // All indices are in use. Real Rx SCs take precedence over the extra
+        // entries for frames without SCI, so take one of those, if any.
+        u32 s, c;
+        for (s = 0; s < LAN80XX_MACSEC_MAX_SECY && hw_sc_idx == LAN80XX_MACSEC_HW_SC_IDX_NONE; s++) {
+            for (c = 0; c < LAN80XX_MACSEC_MAX_RX_SC; c++) {
+                phy25g_macsec_internal_rx_sc_t *rx_sc = data->macsec_conf.secy[s].rx_sc[c];
+                if (rx_sc != NULL && rx_sc->in_use && rx_sc->hw_sc_idx_implicit != LAN80XX_MACSEC_HW_SC_IDX_NONE) {
+                    T_I(MEPA_TRACE_GRP_GEN, "port_no: %u: Out of hw_sc_idx. Removing secy_id %u's entry for frames without SCI", port.port_no, s);
+                    MEPA_RC(lan80xx_macsec_rx_sc_implicit_del(dev, port.port_no, rx_sc));
+                    hw_sc_idx = lan80xx_macsec_rx_sc_hw_idx_alloc(data);
+                    break;
+                }
+            }
         }
     }
-    if (hw_sc_idx >= LAN80XX_MACSEC_MAX_RX_SC) {
+    if (hw_sc_idx == LAN80XX_MACSEC_HW_SC_IDX_NONE) {
         T_E(MEPA_TRACE_GRP_GEN, "No free hw_sc_idx available, port_no:%d", port.port_no);
         return dbg_counter_incr(dev, port.port_no, MEPA_RC_ERR_MACSEC_SC_RESOURCE_NOT_FOUND);
     }
-    data->macsec_conf.rx_sc_hw_idx_in_use |= (1ULL << hw_sc_idx);
 
     T_I(MEPA_TRACE_GRP_GEN, "Adding new RX-SC: Port: "MACSEC_PORT_FMT" SCI: "LAN80XX_SCI_FMT", sc-in-secy:%u, hw_sc_idx:%u", LAN80XX_MACSEC_PORT_ARG(&port), LAN80XX_SCI_ARG(*sci),
         sc_secy, hw_sc_idx);
@@ -4300,8 +4454,11 @@ static mepa_rc lan80xx_macsec_rx_sc_add_(mepa_device_t  *dev, const mepa_macsec_
     secy->rx_sc[sc_secy]->status.created_time = MEPA_UPTIME_SECONDS();
     secy->rx_sc[sc_secy]->in_use = 1;
     secy->rx_sc[sc_secy]->hw_sc_idx = hw_sc_idx;
+    secy->rx_sc[sc_secy]->hw_sc_idx_implicit = LAN80XX_MACSEC_HW_SC_IDX_NONE;
 
-    return MEPA_RC_OK;
+    // With more than one Rx SC, frames without SCI can no longer be accepted,
+    // and with a single Rx SC, it gets an entry for frames without SCI.
+    return lan80xx_macsec_rx_sc_implicit_update(dev, port.port_no, secy, secy_id);
 }
 
 static mepa_rc lan80xx_macsec_tx_sc_del_(mepa_device_t *dev, const mepa_macsec_port_t port, u32 secy_id)
@@ -5452,6 +5609,15 @@ mepa_rc lan80xx_macsec_pattern_set_priv(mepa_device_t                      *dev,
         T_E(MEPA_TRACE_GRP_GEN, "Source MAC Address matching is not supported ");
         return MEPA_RC_ERROR;
     }
+
+    if ((pattern->match & MEPA_MACSEC_MATCH_SCI) != 0 &&
+        (direction != MEPA_MACSEC_DIRECTION_INGRESS ||
+         action    != MEPA_MACSEC_MATCH_ACTION_CONTROLLED_PORT)) {
+        T_E(MEPA_TRACE_GRP_GEN, "port_no: %u: MEPA_MACSEC_MATCH_SCI can only be used with"
+            " direction set to ingress and action set to controlled port", port.port_no);
+        return MEPA_RC_ERROR;
+    }
+
     if ((rc = lan80xx_macsec_port_check(dev, port, 0, &secy_id)) != MEPA_RC_OK) {
         T_E(MEPA_TRACE_GRP_GEN, "Could not find any secy");
         return dbg_counter_incr(dev, port.port_no, MEPA_RC_ERR_MACSEC_NO_SECY_FOUND);
@@ -5464,6 +5630,12 @@ mepa_rc lan80xx_macsec_pattern_set_priv(mepa_device_t                      *dev,
         }
     }
     secy->pattern[action][direction] = *pattern;
+
+    if (action == MEPA_MACSEC_MATCH_ACTION_CONTROLLED_PORT && direction == MEPA_MACSEC_DIRECTION_INGRESS) {
+        // MEPA_MACSEC_MATCH_SCI may have changed.
+        rc = lan80xx_macsec_rx_sc_implicit_update(dev, port.port_no, secy, secy_id);
+    }
+
     return rc;
 }
 
@@ -5515,6 +5687,11 @@ mepa_rc lan80xx_macsec_pattern_del_priv(mepa_device_t                    *dev,
         }
         memset(&secy->pattern[action][direction], 0, sizeof(secy->pattern[action][direction]));
         secy->pattern[action][direction].match = MEPA_MACSEC_MATCH_DISABLE;
+
+        if (action == MEPA_MACSEC_MATCH_ACTION_CONTROLLED_PORT && direction == MEPA_MACSEC_DIRECTION_INGRESS) {
+            // MEPA_MACSEC_MATCH_SCI is no longer set.
+            rc = lan80xx_macsec_rx_sc_implicit_update(dev, port.port_no, secy, secy_id);
+        }
     } while (0);
     return rc;
 }
@@ -7182,6 +7359,13 @@ void lan80xx_macsec_dbg_conf_dump(mepa_device_t  *dev,
             pr("  Rx SC#%u:\n", sc);
             lan80xx_macsec_dbg_sci_print(ss, "    SCI:                         ", &rx_sc->sci);
             pr("    hw_sc_idx:                   %u\n", rx_sc->hw_sc_idx);
+
+            if (rx_sc->hw_sc_idx_implicit == LAN80XX_MACSEC_HW_SC_IDX_NONE) {
+                pr("    hw_sc_idx_implicit:          None\n");
+            } else {
+                pr("    hw_sc_idx_implicit:          %u\n", rx_sc->hw_sc_idx_implicit);
+            }
+
             pr("    conf.validate_frames:        %s\n", lan80xx_macsec_validate_frames_to_str(rx_sc->conf.validate_frames));
             pr("    conf.replay_protect:         %u\n", rx_sc->conf.replay_protect);
             pr("    conf.replay_window:          %u\n", rx_sc->conf.replay_window);
