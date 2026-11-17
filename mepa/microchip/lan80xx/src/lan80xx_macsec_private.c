@@ -4299,16 +4299,18 @@ static mepa_rc lan80xx_macsec_tx_sa_set_(mepa_device_t *dev, const u32 secy_id, 
     phy25g_macsec_internal_secy_t *secy = &data->macsec_conf.secy[secy_id];
     mepa_macsec_match_pattern_t *match = &secy->pattern[MEPA_MACSEC_MATCH_ACTION_CONTROLLED_PORT][MEPA_MACSEC_DIRECTION_EGRESS];
     u32 record = 0;
-    mepa_bool_t create_record = 1;
+    mepa_bool_t create_record = 1, is_xpn = secy->conf.current_cipher_suite == MEPA_MACSEC_CIPHER_SUITE_GCM_AES_XPN_128 || secy->conf.current_cipher_suite == MEPA_MACSEC_CIPHER_SUITE_GCM_AES_XPN_256;
 
     LAN80XX_MACSEC_ASSERT(an >= MEPA_MACSEC_SA_PER_SC_MAX, "AN is invalid");
     LAN80XX_MACSEC_ASSERT(!secy->tx_sc.in_use, "No TxSC installed");
-    LAN80XX_MACSEC_ASSERT(next_pn.pn < 1, "NextPN should not be zero (0)");
 
-    if ((secy->conf.current_cipher_suite == MEPA_MACSEC_CIPHER_SUITE_GCM_AES_XPN_128) ||
-        (secy->conf.current_cipher_suite == MEPA_MACSEC_CIPHER_SUITE_GCM_AES_XPN_256)) {
-
+    if (is_xpn) {
+        // XPN cipher suites may have 32 LSbits set to 0 as long as the 32
+        // MSbits are non-zero.
+        LAN80XX_MACSEC_ASSERT(next_pn.xpn < 1, "NextPN should not be zero (0)");
         MEPA_RC(lan80xx_is_ssci_valid(dev, TRUE, &secy->sci, ssci, sak));
+    } else {
+        LAN80XX_MACSEC_ASSERT(next_pn.pn < 1, "NextPN should not be zero (0)");
     }
     if (secy->tx_sc.sa[an] != NULL) {
         T_E(MEPA_TRACE_GRP_GEN, "Tx AN:%u is in use", an);
@@ -4322,11 +4324,13 @@ static mepa_rc lan80xx_macsec_tx_sa_set_(mepa_device_t *dev, const u32 secy_id, 
     secy->tx_sc.sa[an]->record = record;
     secy->tx_sc.sa[an]->sak = *sak;
     secy->tx_sc.sa[an]->confidentiality = confidentiality;
-    if ((secy->conf.current_cipher_suite == MEPA_MACSEC_CIPHER_SUITE_GCM_AES_XPN_128) ||
-        (secy->conf.current_cipher_suite == MEPA_MACSEC_CIPHER_SUITE_GCM_AES_XPN_256)) {
+    if (is_xpn) {
         memcpy(secy->tx_sc.sa[an]->ssci.buf, ssci->buf, sizeof(mepa_macsec_ssci_t));
+        secy->tx_sc.sa[an]->status.next_pn = next_pn.xpn - 1;
+    } else {
+        secy->tx_sc.sa[an]->status.next_pn = next_pn.pn - 1;
     }
-    secy->tx_sc.sa[an]->status.next_pn = next_pn.pn - 1;
+
     secy->tx_sc.sa[an]->status.pn_status.next_pn = next_pn;
     secy->tx_sc.sa[an]->in_use = 1;
     secy->tx_sc.sa[an]->status.created_time = MEPA_UPTIME_SECONDS();
