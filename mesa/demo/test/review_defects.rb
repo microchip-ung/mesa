@@ -319,8 +319,8 @@ test_table.each do |t|
     next if (t[:id] != sel)
     test t[:id] do
         t_i(t[:txt])
-        fam = (t[:fam] ? chip_id_to_family(cap_get("MISC_CHIP_FAMILY")) : nil)
-        if fam && t[:fam].none? { |f| fam == "MESA_CHIP_FAMILY_#{f}" }
+        fam = (t[:fam] ? chip_id_to_family(cap_get("MISC_CHIP_FAMILY"), true) : nil)
+        if fam && !t[:fam].include?(fam)
             t_w("Defect not visible on #{fam}, only on #{t[:fam].join(", ")}")
         end
         cap = (t[:cap] || []).select { |c| cap_get(c) == 0 }
