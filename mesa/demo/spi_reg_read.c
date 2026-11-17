@@ -138,6 +138,18 @@ static int spi_reg_io_init(char *spi_dev)
         return -1;
     }
 
+    /* Some controllers (e.g. SAMA7 QSPI) only program the bus clock in
+     * spi_setup(), so set the max speed here instead of relying only on the
+     * per-transfer speed_hz.
+     */
+    ret = ioctl(spi_fd, SPI_IOC_WR_MAX_SPEED_HZ, &spi_freq);
+    if (ret < 0) {
+        close(spi_fd);
+        spi_fd = -1;
+        printf("ERROR:%d> Error setting max speed\n", __LINE__);
+        return -1;
+    }
+
     return 0;
 }
 
