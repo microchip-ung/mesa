@@ -518,12 +518,19 @@ CHIP_FAMILY_MAP = {
 }
 CHIP_ID_TO_FAMILY = CHIP_FAMILY_MAP.invert
 
-def chip_family_to_id(txt)
-    CHIP_FAMILY_MAP[txt] || t_e("mesa_chip_family '#{txt}' not known")
+# Set short if txt is given without the "MESA_CHIP_FAMILY_" prefix, e.g. "LAN966X"
+def chip_family_to_id(txt, short = false)
+    family = (short ? "MESA_CHIP_FAMILY_#{txt}" : txt)
+    CHIP_FAMILY_MAP[family] || t_e("mesa_chip_family '#{family}' not known")
 end
 
-def chip_id_to_family(id)
-    CHIP_ID_TO_FAMILY[id] || t_e("mesa_chip_family id '#{id}' not known")
+# Set short to get the name without the "MESA_CHIP_FAMILY_" prefix, e.g. "LAN966X"
+def chip_id_to_family(id, short = false)
+    family = CHIP_ID_TO_FAMILY[id]
+    if (family == nil)
+        return t_e("mesa_chip_family id '#{id}' not known")
+    end
+    return (short ? family.sub("MESA_CHIP_FAMILY_", "") : family)
 end
 
 def dut_port_state_up(ports)
