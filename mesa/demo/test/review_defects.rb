@@ -87,6 +87,12 @@ test_table = [
         cap:  ["L2_XDLB", "L2_XFLOW", "QOS_COSID_CLASSIFICATION"],
         txt:  "COS 0 of an envelope policer shares its CIR when it is configured before the highest COSID",
     },
+    {
+        id:   "l2-tcl-1",
+        fn:   :l2_tcl_1,
+        fam:  ["SPARX5", "LAN969X"],
+        txt:  "TCE PCP/DEI selection is kept when the port VLAN type changes",
+    },
 ]
 
 #---------- Tests, one self-contained function per defect ---------------------
@@ -333,6 +339,53 @@ def l2_pol_3
     t_i("Yellow COS 1 frames must pass at EIR + the inherited CIR of COS 0")
     check_rate(ig: [0], eg: 1, size: 1000, sec: 1, erate: [(eir1 + cir0) * 1000], etolerance: [3],
                with_pre_tx: true)
+end
+
+def l2_tcl_1
+    p = $ts.dut.port_list
+
+    t_i("Forward from port index 0 to 1 and 2, port index 1 and 2 are C-ports tagging all frames")
+    $ts.dut.call("mesa_vlan_port_members_set", 1, "#{p[0]},#{p[1]},#{p[2]}")
+    [1, 2].each do |i|
+        conf = $ts.dut.call("mesa_vlan_port_conf_get", p[i])
+        conf["port_type"] = "MESA_VLAN_PORT_TYPE_C"
+        conf["untagged_vid"] = 0
+        $ts.dut.call("mesa_vlan_port_conf_set", p[i], conf)
+    end
+
+    t_i("TCE on port index 1 with fixed PCP 7/DEI 1, on port index 2 with classified PCP/DEI, port TPID")
+    [[1, "FIXED"], [2, "CLASSIFIED"]].each do |i, sel|
+        tce = $ts.dut.call("mesa_tce_init")
+        tce["id"] = i
+        tce["key"]["port_list"] = "#{p[i]}"
+        tce["key"]["vid"] = 1
+        tag = tce["action"]["tag"]
+        tag["tpid"] = "MESA_TPID_SEL_PORT"
+        tag["pcp_sel"] = "MESA_PCP_SEL_#{sel}"
+        tag["pcp"] = 7
+        tag["dei_sel"] = "MESA_DEI_SEL_#{sel}"
+        tag["dei"] = 1
+        $ts.dut.call("mesa_tce_add", 0, tce)
+    end
+
+    tx = "eth dmac 02:00:00:00:00:01 smac 02:00:00:00:00:02"
+    [["C", "ctag"], ["S", "stag"]].each do |type, ef_tag|
+        if type == "S"
+            t_i("Change port index 1 and 2 to S-ports, this updates the TCE rules")
+            [1, 2].each do |i|
+                conf = $ts.dut.call("mesa_vlan_port_conf_get", p[i])
+                conf["port_type"] = "MESA_VLAN_PORT_TYPE_S"
+                $ts.dut.call("mesa_vlan_port_conf_set", p[i], conf)
+            end
+        end
+        t_i("#{type}-ports: PCP 7/DEI 1 on port index 1, classified PCP 0/DEI 0 on port index 2")
+        pc = $ts.pc.p
+        cmd = "sudo ef name f0 #{tx} data pattern cnt 46"
+        cmd += " name f1 #{tx} #{ef_tag} vid 1 pcp 7 dei 1 data pattern cnt 46"
+        cmd += " name f2 #{tx} #{ef_tag} vid 1 pcp 0 dei 0 data pattern cnt 46"
+        cmd += " tx #{pc[0]} name f0 rx #{pc[0]} rx #{pc[1]} name f1 rx #{pc[2]} name f2 rx #{pc[3]}"
+        $ts.pc.run(cmd)
+    end
 end
 
 #---------- Run the selected test ---------------------------------------------
