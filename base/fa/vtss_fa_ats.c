@@ -11,6 +11,8 @@
 #define MIN_CIR_BPS 250000 // To ensure it can fit inside LRDC register 23 bits (~244 kbit/s)
 #define MAX_E2FD_NS ((1 << 29) - 1) // E2FD register is 29 bits (~536 ms)
 
+#define ATS_VPORT(cp) (160U + (cp) + ((cp) / 3U))
+
 static vtss_rc fa_ats_stream_del(vtss_state_t *vtss_state, const vtss_ats_id_t ats_id)
 {
     REG_WR(VTSS_ANA_AC_ATS_ATS_CFG(ats_id), VTSS_F_ANA_AC_ATS_ATS_CFG_RESET(1));
@@ -79,9 +81,105 @@ static vtss_rc fa_ats_stream_set(vtss_state_t *vtss_state, const vtss_ats_id_t a
     return VTSS_RC_OK;
 }
 
+static BOOL fa_ats_port_used(vtss_state_t *vtss_state, vtss_port_no_t port_no)
+{
+    u32 i;
+
+    for (i = 0U; i < VTSS_ATS_CNT; i++) {
+        if (vtss_state->ats.conf[i].enable && vtss_state->ats.conf[i].port_list[port_no]) {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+vtss_rc vtss_fa_ats_port_update(vtss_state_t *vtss_state, const vtss_port_no_t port_no)
+{
+    vtss_shaper_t    shapers[8] = {};
+    vtss_ats_conf_t *conf;
+    u32              cp = VTSS_CHIP_PORT(port_no);
+    u32              i, value, se = FA_HSCH_L0_OT_SE(cp), vport = ATS_VPORT(cp);
+    BOOL             used = fa_ats_port_used(vtss_state, port_no);
+
+    if (cp >= RT_CHIP_PORT_CPU || vtss_state->ats.qgrp == 0U ||
+        vtss_state->hqos.port_conf[port_no].sch_mode == VTSS_HQOS_SCH_MODE_HIERARCHICAL) {
+        return VTSS_RC_OK;
+    }
+
+    REG_RD(VTSS_HSCH_QSHP_ALLOC_CFG(se), &value);
+    if (!used &&
+        VTSS_X_HSCH_QSHP_ALLOC_CFG_QSHP_MAX(value) < VTSS_X_HSCH_QSHP_ALLOC_CFG_QSHP_MIN(value)) {
+        REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(vtss_state->ats.qgrp));
+        REG_WR(VTSS_XQS_QMAP_VPORT_TBL(0, cp), VTSS_F_XQS_QMAP_VPORT_TBL_QMAP_VPORT_VAL(cp * 8U));
+        return VTSS_RC_OK;
+    }
+
+    REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(vtss_state->ats.qgrp));
+    REG_WR(VTSS_XQS_QMAP_VPORT_TBL(0, cp),
+           VTSS_F_XQS_QMAP_VPORT_TBL_QMAP_VPORT_VAL(used ? vport : (cp * 8U)));
+
+    if (used) {
+        REG_WRM(VTSS_XQS_QMAP_PORT_MODE(cp), VTSS_F_XQS_QMAP_PORT_MODE_QMAP_MODE_SERVICE(3),
+                VTSS_M_XQS_QMAP_PORT_MODE_QMAP_MODE_SERVICE);
+        REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(vport));
+        REG_WR(VTSS_XQS_QMAP_SE_TBL(0), VTSS_F_XQS_QMAP_SE_TBL_QMAP_SE_VAL(se));
+        REG_WR(VTSS_XQS_QMAP_QOS_TBL(0), VTSS_F_XQS_QMAP_QOS_TBL_QMAP_QOS_SEL(1));
+        REG_WR(VTSS_XQS_QMAP_QOS_SIZE(0), VTSS_F_XQS_QMAP_QOS_SIZE_QMAP_QOS_SIZE(0));
+        REG_WR(VTSS_HSCH_QSHP_ALLOC_CFG(se), VTSS_F_HSCH_QSHP_ALLOC_CFG_QSHP_MIN(0) |
+                                                 VTSS_F_HSCH_QSHP_ALLOC_CFG_QSHP_MAX(7) |
+                                                 VTSS_F_HSCH_QSHP_ALLOC_CFG_QSHP_BASE(8U * cp));
+    }
+
+    for (i = 0U; i < 8U; i++) {
+        conf = &vtss_state->ats.conf[i];
+        shapers[i].rate = VTSS_BITRATE_DISABLED;
+        if (used && conf->enable && conf->port_list[port_no] && conf->cir != 0U) {
+            shapers[i].rate = (vtss_bitrate_t)VTSS_DIV64_ROUND_UP(conf->cir, 1000U);
+            shapers[i].level = MAX(1U, conf->cbs / 8U);
+        }
+    }
+    VTSS_RC(vtss_fa_qos_se_queue_shaper_conf_set(vtss_state, port_no, se, shapers));
+
+    if (!used) {
+        REG_WR(VTSS_HSCH_QSHP_ALLOC_CFG(se), VTSS_F_HSCH_QSHP_ALLOC_CFG_QSHP_MIN(1) |
+                                                 VTSS_F_HSCH_QSHP_ALLOC_CFG_QSHP_MAX(0) |
+                                                 VTSS_F_HSCH_QSHP_ALLOC_CFG_QSHP_BASE(0));
+    }
+    return VTSS_RC_OK;
+}
+
+static vtss_rc fa_ats_hsch_update(vtss_state_t *vtss_state)
+{
+    vtss_port_no_t port_no;
+    BOOL           any = FALSE;
+    u32            i;
+
+    for (i = 0U; i < VTSS_ATS_CNT; i++) {
+        any = (any || vtss_state->ats.conf[i].enable);
+    }
+
+    if (any && vtss_state->ats.qgrp == 0U) {
+        vtss_state->ats.qgrp = vtss_cil_l2_qgrp_ref(vtss_state, FA_QGRP_OWNER_ATS, 0U);
+        if (vtss_state->ats.qgrp == 0U) {
+            return VTSS_RC_ERROR;
+        }
+    }
+
+    for (port_no = VTSS_PORT_NO_START; port_no < vtss_state->port_count; port_no++) {
+        VTSS_RC(vtss_fa_ats_port_update(vtss_state, port_no));
+    }
+
+    if (!any && vtss_state->ats.qgrp != 0U) {
+        VTSS_RC(vtss_cil_l2_qgrp_unref(vtss_state, FA_QGRP_OWNER_ATS, 0U));
+        vtss_state->ats.qgrp = 0U;
+    }
+    return VTSS_RC_OK;
+}
+
 vtss_rc vtss_cil_ats_stream_set(vtss_state_t *vtss_state, const vtss_ats_id_t ats_id)
 {
-    return fa_ats_stream_set(vtss_state, ats_id);
+    VTSS_RC(fa_ats_stream_set(vtss_state, ats_id));
+    return fa_ats_hsch_update(vtss_state);
 }
 
 static vtss_rc fa_ats_stream_get(vtss_state_t *vtss_state, const vtss_ats_id_t ats_id)
@@ -150,7 +248,7 @@ static vtss_rc fa_debug_ats(vtss_state_t                  *vtss_state,
         pr("    2:  Print per-ATS-ID registers\n");
         pr("    3:  Print ATS common registers\n");
         pr("    4:  Print per-ISDX ATS/QGRP mapping (use 'full' to show all entries)\n");
-        pr("    5:  Print ATS HSCH L0 SE mapping (SE = 640 + port + port/3)\n");
+        pr("    5:  Print ATS QMAP and HSCH L0 SE mapping per port\n");
         pr("\n");
         return VTSS_RC_OK;
     }
@@ -218,7 +316,8 @@ static vtss_rc fa_debug_ats(vtss_state_t                  *vtss_state,
 #else
         const u32 tsn_cnt = 256;
 #endif
-        const u32 ats_qgrp_max = (VTSS_ATS_CNT + 7U) / 8U;
+        uint16_t ats_qgrp = vtss_cil_l2_qgrp_find(vtss_state, FA_QGRP_OWNER_ATS, 0U);
+
         vtss_debug_print_header(ss, "Per-ISDX ATS / QGRP mapping");
         pr("%-6s  %-8s  %-9s  %-9s  %-6s  %-9s  %-10s\n", "ISDX", "ATS_ID", "QGRP_ENA", "QGRP_IDX",
            "COSID", "OAM_TYPE", "CLASSIFIER");
@@ -236,13 +335,13 @@ static vtss_rc fa_debug_ats(vtss_state_t                  *vtss_state,
             cos_off = VTSS_X_ANA_L2_ISDX_COS_CFG_ISDX_COS_OFFSET(cos_val);
             if (qgrp_ena == 0U) {
                 classifier = "-";
-            } else if (qgrp_idx < ats_qgrp_max) {
+            } else if (ats_qgrp != 0U && qgrp_idx == ats_qgrp) {
                 classifier = "ATS";
             } else {
                 classifier = "HQOS/OT";
             }
             if (qgrp_ena != 0U || ats_id != 0U || info->full) {
-                if (qgrp_ena != 0U && qgrp_idx < ats_qgrp_max) {
+                if (qgrp_ena != 0U && ats_qgrp != 0U && qgrp_idx == ats_qgrp) {
                     VTSS_FMT(ats_buf, "%u", ats_id);
                     VTSS_FMT(cos_buf, "%u", cos_off);
                 } else {
@@ -257,20 +356,38 @@ static vtss_rc fa_debug_ats(vtss_state_t                  *vtss_state,
     }
 
     if (!info->has_action || hsch_act) {
-        // Per-port ATS HSCH L0 SE: SE = 640 + port + port/3 (skips se%4==3 invalids).
-        vtss_debug_print_header(ss, "ATS HSCH L0 SE mapping");
-        pr("%-6s  %-6s  %-11s  %-10s  %-10s\n", "PORT", "SE", "NEXT_LAYER", "NEXT_IDX", "NEXT_INP");
-        for (i = 0U; i < RT_CHIP_PORT_CPU; i++) {
-            u32 se = 640U + i + (i / 3U);
-            u32 next_layer, next_idx, next_inp;
-            if (se >= RT_HSCH_L0_SES) {
-                break;
+        vtss_port_no_t port_no;
+        uint16_t       qgrp = vtss_cil_l2_qgrp_find(vtss_state, FA_QGRP_OWNER_ATS, 0U);
+
+        vtss_debug_print_header(ss, "ATS QMAP and HSCH L0 SE mapping");
+        pr("ATS QGRP: %u\n", qgrp);
+        pr("%-5s %-5s %-5s %-5s %-6s %-7s %-8s %-8s %-8s %-10s %-8s %-8s\n", "PORT", "CPORT", "SE",
+           "VPORT", "QVPORT", "QOS_SEL", "QOS_SIZE", "QSHP_MIN", "QSHP_MAX", "NEXT_LAYER",
+           "NEXT_IDX", "NEXT_INP");
+        for (port_no = VTSS_PORT_NO_START; port_no < vtss_state->port_count; port_no++) {
+            u32 cp = VTSS_CHIP_PORT(port_no);
+            u32 se = FA_HSCH_L0_OT_SE(cp), vport = ATS_VPORT(cp), qvport = 0U, qsel, qsize, qmin,
+                qmax;
+            if (cp >= RT_CHIP_PORT_CPU) {
+                continue;
             }
+            if (qgrp != 0U) {
+                REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(qgrp));
+                REG_RD(VTSS_XQS_QMAP_VPORT_TBL(0, cp), &qvport);
+            }
+            REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(vport));
+            REG_RD(VTSS_XQS_QMAP_QOS_TBL(0), &value);
+            qsel = VTSS_X_XQS_QMAP_QOS_TBL_QMAP_QOS_SEL(value);
+            REG_RD(VTSS_XQS_QMAP_QOS_SIZE(0), &value);
+            qsize = VTSS_X_XQS_QMAP_QOS_SIZE_QMAP_QOS_SIZE(value);
+            REG_RD(VTSS_HSCH_QSHP_ALLOC_CFG(se), &value);
+            qmin = VTSS_X_HSCH_QSHP_ALLOC_CFG_QSHP_MIN(value);
+            qmax = VTSS_X_HSCH_QSHP_ALLOC_CFG_QSHP_MAX(value);
             REG_RD(VTSS_HSCH_HSCH_L0_CFG(se), &value);
-            next_layer = VTSS_X_HSCH_HSCH_L0_CFG_NEXT_LAYER(value);
-            next_idx = VTSS_X_HSCH_HSCH_L0_CFG_NEXT_IDX(value);
-            next_inp = VTSS_X_HSCH_HSCH_L0_CFG_NEXT_INP(value);
-            pr("%-6u  %-6u  %-11u  %-10u  %-10u\n", i, se, next_layer, next_idx, next_inp);
+            pr("%-5u %-5u %-5u %-5u %-6u %-7u %-8u %-8u %-8u %-10u %-8u %-8u\n", port_no, cp, se,
+               vport, VTSS_X_XQS_QMAP_VPORT_TBL_QMAP_VPORT_VAL(qvport), qsel, qsize, qmin, qmax,
+               VTSS_X_HSCH_HSCH_L0_CFG_NEXT_LAYER(value), VTSS_X_HSCH_HSCH_L0_CFG_NEXT_IDX(value),
+               VTSS_X_HSCH_HSCH_L0_CFG_NEXT_INP(value));
         }
         pr(DEBUG_BREAK_LINE);
     }

@@ -8,6 +8,7 @@
 
 typedef struct {
     vtss_ats_conf_t conf[VTSS_ATS_CNT];
+    uint16_t        qgrp;
 } vtss_ats_state_t;
 
 vtss_rc vtss_ats_inst_create(struct vtss_state_s *vtss_state);

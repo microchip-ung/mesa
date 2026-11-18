@@ -908,6 +908,10 @@ static vtss_rc sch_port_mode_normal(vtss_state_t *vtss_state, const vtss_port_no
     hier->entry_count = 0;
     hier->priority_count = 0;
 
+#if defined(VTSS_FEATURE_ATS)
+    VTSS_RC(vtss_fa_ats_port_update(vtss_state, port_no));
+#endif
+
     return VTSS_RC_OK;
 }
 
