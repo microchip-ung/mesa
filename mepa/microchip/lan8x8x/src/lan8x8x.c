@@ -1407,6 +1407,13 @@ static mepa_bool_t lan8x8x_speed_config(mepa_device_t *const dev, mesa_port_spee
                                     MDIO_MMD_PMAPMD,
                                     T1_1G_E1000T1_PMA_ADFE_CFG3, 0x1043U);
         }
+    } else if (speed == MEPA_SPEED_AUTO) {
+        if (IS_LAN932X(dev->drv->id) == ONE) {
+            (void) lan8x8x_reg_wr32(dev, data->apb_idx,
+                                    T1_APB_1G_E100T1_PMA_ADFE_CFG3,
+                                    MDIO_MMD_PMAPMD,
+                                    T1_1G_E100T1_PMA_ADFE_CFG3, 0x10043U);
+        }
     } else {
         valid = PHY_FALSE;
     }
@@ -1526,7 +1533,11 @@ static mepa_rc lan8x8x_phy_setup(mepa_device_t *const dev)
             return rc;
         }
 
-        rc = lan8x8x_config_done(dev, PHY_FALSE);
+        if (IS_LAN932X(dev->drv->id) == ONE) {
+            rc = lan8x8x_phy_config(dev, data->conf.speed, PHY_FALSE);
+        } else {
+            rc = lan8x8x_config_done(dev, PHY_FALSE);
+        }
         if (rc != MEPA_RC_OK) {
             return rc;
         }
