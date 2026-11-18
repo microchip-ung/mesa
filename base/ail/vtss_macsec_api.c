@@ -765,7 +765,7 @@ static vtss_mac_sec_rx_sa_t *vtss_mac_sec_rx_sa_lookup(vtss_state_t             
     BOOL                  sa_free[VTSS_MAC_SEC_RX_SA_CNT], match;
 
     // Check AN range
-    if (an > VTSS_MAC_SEC_SA_AN_CNT) {
+    if (an >= VTSS_MAC_SEC_SA_AN_CNT) {
         return NULL;
     }
 
