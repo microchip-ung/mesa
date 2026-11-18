@@ -4641,6 +4641,12 @@ vtss_rc vtss_iflow_conf_set(const vtss_inst_t              inst,
                 rc = VTSS_RC_ERROR;
             }
 #endif
+#if defined(VTSS_FEATURE_ATS)
+            if (conf->ats_id != VTSS_ATS_ID_NONE && conf->ats_id >= VTSS_ATS_CNT) {
+                VTSS_E("illegal ats_id: %u", conf->ats_id);
+                rc = VTSS_RC_ERROR;
+            }
+#endif
 #if defined(VTSS_FEATURE_XSTAT)
             if (conf->cnt_enable && rc == VTSS_RC_OK) {
                 vtss_xstat_entry_t *stat = vtss_istat_lookup(vtss_state, conf->cnt_id, TRUE);
