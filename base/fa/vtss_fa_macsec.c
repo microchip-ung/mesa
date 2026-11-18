@@ -950,7 +950,7 @@ vtss_rc vtss_cil_mac_sec_tx_sa_set(struct vtss_state_s  *vtss_state,
     u32                       val, iv[2];
     vtss_mac_sec_sak_t       *sak = &e->conf.sak;
     BOOL                      xpn, ext;
-    u8                       *p, sy = e->sy, sa = e->sa;
+    u8                       *p, sy = e->sy, sa = e->sa, an;
     vtss_mac_sec_secy_t      *s = &vtss_state->mac_sec.secy_table[sy];
     vtss_mac_sec_secy_conf_t *c = &s->conf;
     vtss_mac_sec_tx_sc_t     *t = &vtss_state->mac_sec.tx_sc_table[e->sc];
@@ -1054,6 +1054,15 @@ vtss_rc vtss_cil_mac_sec_tx_sa_set(struct vtss_state_s  *vtss_state,
     REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W20(sa), iv[0]);
     REG_WR(VTSS_MS_ECPHR_XFORM_REC0_W21(sa), iv[1]);
 
+    // Update confidentiality of the flow if the SA is in use
+    if (e->enable && changed) {
+        VTSS_RC(fa_macsec_tx_sc_state_get(vtss_state, sy, &an));
+        if (an == e->an) {
+            REG_WRM(VTSS_MS_ECPHR_SAM_FLOW_CTRL1_0(s->vport),
+                    VTSS_F_MS_ECPHR_SAM_FLOW_CTRL1_0_CONF_PROTECT(e->conf.confidentiality),
+                    VTSS_M_MS_ECPHR_SAM_FLOW_CTRL1_0_CONF_PROTECT);
+        }
+    }
     return VTSS_RC_OK;
 }
 
