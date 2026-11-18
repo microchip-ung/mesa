@@ -33,6 +33,14 @@ def stream_case(entry)
     entry.merge(txt: parts.join(', '), fun: -> (t) { stream_test_runner(t) })
 end
 
+# Burst test case: title and runner from the configuration
+def burst_case(entry)
+    cfg = entry[:cfg]
+    txt = "ATS burst: #{cfg[:n]} x #{cfg[:size]} B, cir = #{fmt_bps(cfg[:cir])}, " \
+          "cbs = #{cfg[:cbs]}, mrt = #{cfg[:mrt]}"
+    entry.merge(txt: txt, fun: -> (t) { ats_burst_traffic(t[:cfg]) })
+end
+
 # IFLOW test case: title and runner from the configuration
 def iflow_case(entry)
     cfg = entry[:cfg]
@@ -112,6 +120,25 @@ test_table =
     stream_case({
         cfg: {ats_id: 2, cir: 10_000_000, cbs: 10_000, del: true, verify_hsch_se: true, eg_idx_list: [0, 1, 2]},
         chk: {traffic: {ig_idx: 3, sec: 2, eg_idx_list: [0, 1, 2]}},
+    }),
+
+    burst_case({
+        cfg: {cir: 10_000_000, cbs: 80_000, mrt: 2_000_000, size: 1000, n: 8},
+    }),
+    burst_case({
+        cfg: {cir: 10_000_000, cbs: 80_000, mrt: 2_000_000, size: 1000, n: 200},
+    }),
+    burst_case({
+        cfg: {cir: 10_000_000, cbs: 80_000, mrt: 8_000_000, size: 1000, n: 200},
+    }),
+    burst_case({
+        cfg: {cir: 10_000_000, cbs: 400_000, mrt: 2_000_000, size: 1000, n: 200},
+    }),
+    burst_case({
+        cfg: {cir: 1_000_000, cbs: 20_000, mrt: 2_000_000, size: 64, n: 200},
+    }),
+    burst_case({
+        cfg: {cir: 10_000_000, cbs: 80_000, mrt: 1_000, size: 1000, n: 50},
     }),
 
     {
@@ -414,6 +441,88 @@ def ats_multi_traffic(streams, eg_idx, size, sec)
     ensure
         vce_ids.each { |id| $ts.dut.call("mesa_vce_del", id) }
         $ts.dut.call("mesa_vlan_port_conf_set", egress_port, vlan_conf)
+    end
+end
+
+# Frames of a line-rate burst that pass ATS, per the 802.1Qcr ProcessFrame() with a full bucket
+def ats_burst_expected(n, size, cir, cbs, mrt)
+    len = (size + 20) * 8
+    pass = 0
+    n.times do |k|
+        arrival = k * len / 1e9
+        eligibility = [arrival, ((pass + 1) * len - cbs).to_f / cir].max
+        pass += 1 if (eligibility <= arrival + mrt / 1e9)
+    end
+    pass
+end
+
+# Send a line-rate burst of n frames from the PC port of ingress index ig_idx
+def ats_send_burst(ig_idx, size, n)
+    $ts.pc.run("sudo ef tx #{$ts.pc.p[ig_idx]} rep #{n} eth dmac 00:00:00:00:01:01 smac 00:00:00:00:01:10 " \
+               "data pattern cnt #{size - 18}")
+    sleep(1)
+end
+
+# Send a line-rate burst through an ATS stream and check how many frames pass
+def ats_burst_traffic(cfg)
+    cir, cbs, mrt, size, n = cfg.values_at(:cir, :cbs, :mrt, :size, :n)
+    ingress_port = $ts.dut.port_list[0]
+    egress_port = $ts.dut.port_list[1]
+    expected = ats_burst_expected(n, size, cir, cbs, mrt)
+    t_i("Burst of #{n} frames: #{expected} expected to pass, #{n - expected} to be discarded")
+
+    rate_lock = rate_lock_acquire
+    return if (rate_lock == nil)
+    iflow_id = nil
+    vce_added = false
+    begin
+        ats_all_disable()
+        ats_stream_set({ats_id: 0, cir: cir, cbs: cbs, mrt: mrt})
+        $ts.dut.run("mesa-cmd port flow control #{ingress_port + 1} disable")
+
+        iflow_id = $ts.dut.call("mesa_iflow_alloc")
+        iflow = $ts.dut.call("mesa_iflow_conf_get", iflow_id)
+        iflow["ats_id"] = 0
+        $ts.dut.call("mesa_iflow_conf_set", iflow_id, iflow)
+
+        vce = $ts.dut.call("mesa_vce_init", "MESA_VCE_TYPE_ANY")
+        vce["id"] = 3000
+        vce["key"]["port_list"] = "#{ingress_port}"
+        vce["action"]["flow_id"] = iflow_id
+        $ts.dut.call("mesa_vce_add", 0, vce)
+        vce_added = true
+
+        t_i("Prime the stream with one frame, then let the bucket fill")
+        ats_send_burst(0, size, 1)
+
+        $ts.dut.call("mesa_port_counters_clear", ingress_port)
+        sleep(1)
+        idle = $ts.dut.call("mesa_port_counters_get", ingress_port)["rmon"]["rx_etherStatsPkts"]
+        if (idle > 2)
+            t_e("Ingress port #{ingress_port} is not idle: #{idle} frames in 1 s from another traffic source on #{$ts.pc.p[0]}")
+            return
+        end
+
+        [ingress_port, egress_port].each { |port| $ts.dut.call("mesa_port_counters_clear", port) }
+        $ts.dut.call("mesa_ats_port_counters_clear", ingress_port)
+        ats_send_burst(0, size, n)
+
+        drops = ats_port_drops(ingress_port)
+        rx = $ts.dut.call("mesa_port_counters_get", ingress_port)["rmon"]["rx_etherStatsPkts"]
+        tx = $ts.dut.call("mesa_port_counters_get", egress_port)["rmon"]["tx_etherStatsPkts"]
+        tol = [3, (expected * 5) / 100].max
+        t_i("Ingress port #{ingress_port} rx #{rx}, ATS discarded #{drops}, egress port #{egress_port} tx #{tx} " \
+            "(expected #{expected} +/- #{tol})")
+
+        t_e("Ingress port #{ingress_port} received #{rx} frames, expected #{n}") if (rx < n)
+        t_e("Egress port #{egress_port} sent #{tx} frames, expected #{expected} +/- #{tol}") if ((tx - expected).abs > tol)
+        t_e("ATS discarded #{drops} frames, expected #{n - expected} +/- #{tol}") if ((drops - (n - expected)).abs > tol)
+        t_e("ATS discarded #{drops} frames, but rx - tx = #{rx - tx}") if ((drops - (rx - tx)).abs > tol)
+    ensure
+        rate_lock_release(rate_lock)
+        $ts.dut.call("mesa_vce_del", 3000) if (vce_added)
+        $ts.dut.call("mesa_iflow_free", iflow_id) if (iflow_id != nil)
+        ats_all_disable()
     end
 end
 
