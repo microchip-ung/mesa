@@ -112,7 +112,7 @@ static vtss_rc fa_macsec_tcam_set(vtss_state_t *vtss_state, u16 i, vtss_fa_macse
 vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac_sec_secy_t *e)
 {
     vtss_port_no_t            port_no = e->port.port_no;
-    u32                       port = VTSS_CHIP_PORT(port_no), val_tag, val_untag;
+    u32                       port = VTSS_CHIP_PORT(port_no), val_tag, val_untag, upd_seq, i;
     u8                        offs, offs6, len, vport = e->vport;
     u8                        lport = (e->lport + 1U); // Channel zero is not used
     vtss_mac_sec_secy_conf_t *c = &e->conf;
@@ -227,6 +227,18 @@ vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac
            VTSS_F_MS_ICPHR_SAM_FLOW_CTRL2_0_PRE_SECTAG_AUTH_LEN(12) |
                VTSS_F_MS_ICPHR_SAM_FLOW_CTRL2_0_CONFIDENTIALITY_OFFSET(offs) |
                VTSS_F_MS_ICPHR_SAM_FLOW_CTRL2_0_CONFIDENTIALITY_OFFSET_6(offs6));
+
+    // Update replay window and sequence number update of existing Rx SAs
+    upd_seq = (c->validate_frames == VTSS_MAC_SEC_VF_DISABLED ? 0U : 1U);
+    for (i = 0; i < VTSS_MAC_SEC_RX_SA_CNT; i++) {
+        vtss_mac_sec_rx_sa_t *rx_sa = &vtss_state->mac_sec.rx_sa_table[i];
+        if (rx_sa->enable && rx_sa->sy == e->sy) {
+            REG_WRM(VTSS_MS_ICPHR_XFORM_REC0_W0(rx_sa->sa),
+                    VTSS_F_MS_ICPHR_XFORM_REC0_W0_UPDATE_SEQ(upd_seq),
+                    VTSS_M_MS_ICPHR_XFORM_REC0_W0_UPDATE_SEQ);
+            REG_WR(VTSS_MS_ICPHR_XFORM_REC0_W16(rx_sa->sa), c->replay_window);
+        }
+    }
 
     // ECPHR
     REG_WRM(VTSS_MS_ECPHR_SAM_FLOW_CTRL1_0(vport),
