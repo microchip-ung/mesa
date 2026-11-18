@@ -409,6 +409,18 @@ vtss_rc vtss_cil_mac_sec_secy_port_counters_get(struct vtss_state_s             
                 u = &s->out_octets_protected;
             }
             FA_MACSEC_CNT(ECPHR, SA_0_OUTOCTETSENCRYPTEDPROTECTED_LO(i), u);
+            if (c == NULL) {
+                // Clear Tx SC counters per Tx SA
+                FA_MACSEC_CNT(ECPHR, SA_0_OUTPKTSENCRYPTEDPROTECTED_LO(i), NULL);
+            }
+        }
+    }
+
+    // Clear Tx SC counters accumulated from deleted Tx SAs
+    for (i = 0; i < VTSS_MAC_SEC_TX_SC_CNT; i++) {
+        vtss_mac_sec_tx_sc_t *tx_sc = &vtss_state->mac_sec.tx_sc_table[i];
+        if (tx_sc->enable && tx_sc->sy == e->sy && c == NULL) {
+            VTSS_MEMSET(&tx_sc->cnt, 0, sizeof(tx_sc->cnt));
         }
     }
 
