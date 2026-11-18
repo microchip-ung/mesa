@@ -61,6 +61,11 @@
 #define T1_APB_1G_IEEE_ANEG_LP_H                (uint16_t)(T1_APB_1G_IEEE_ANEG + 0x87U)
 
 #define T1_APB_AUTONEG_STATUS                   (uint16_t)(0x1C01U)
+#define T1_APB_AUTONEG_STS_RESOL_1000M          BIT(4)
+#define T1_APB_AUTONEG_STS_RESOL_100M           BIT(3)
+#define T1_APB_AUTONEG_STS_MS_CFG_FAULT         BIT(2)
+#define T1_APB_AUTONEG_STS_CFG_AS_MASTER        BIT(1)
+#define T1_APB_AUTONEG_STS_RESOL_DONE           BIT(0)
 
 #define T1_APB_TC10_PORT_REG                    (uint16_t)(0x1AU)
 

@@ -1662,12 +1662,77 @@ static mepa_rc lan8x8x_config_set(mepa_device_t *dev, const mepa_conf_t *config)
     return rc;
 }
 
+static mepa_rc lan8x8x_int_aneg_resolve_master_slave(mepa_device_t *dev,
+                                                     uint8_t *mode)
+{
+    uint32_t val;
+    mepa_rc rc;
+    lan8x8x_data_t *const data = (lan8x8x_data_t *const)dev->data;
+
+    rc = phy_apb_reg_rd(dev, data->apb_idx,
+                        APB_BYTE_OFST(T1_APB_AUTONEG_STATUS), &val);
+    if (rc != MEPA_RC_OK) {
+        return rc;
+    }
+
+    *mode = MASTER_SLAVE_STATE_SLAVE;
+    if ((val & T1_APB_AUTONEG_STS_MS_CFG_FAULT) != 0U) {
+        *mode = MASTER_SLAVE_STATE_ERR;
+    } else if ((val & T1_APB_AUTONEG_STS_CFG_AS_MASTER) != 0U) {
+        *mode = MASTER_SLAVE_STATE_MASTER;
+    } else {
+        //misra_c_2023_rule_15_7_violation
+    }
+
+    return MEPA_RC_OK;
+}
+
+static mepa_rc lan8x8x_int_aneg_read_status(mepa_device_t *dev,
+                                            mepa_status_t *status)
+{
+    mepa_rc rc;
+    uint32_t val = 0;
+    lan8x8x_data_t *data = (lan8x8x_data_t *)dev->data;
+
+    status->aneg.obey_pause = PHY_FALSE;
+    status->aneg.generate_pause = PHY_FALSE;
+    status->link = PHY_FALSE;
+    status->speed = MESA_SPEED_UNDEFINED;
+
+    rc = phy_apb_reg_rd(dev, data->apb_idx,
+                        APB_BYTE_OFST(T1_APB_AUTONEG_STATUS), &val);
+    if (rc != MEPA_RC_OK) {
+        return rc;
+    }
+
+    if ((val & T1_APB_AUTONEG_STS_RESOL_DONE) == ZERO) {
+        T_D(MEPA_TRACE_GRP_GEN, "aneg is not resolved(0x%x)\r\n", val);
+    } else {
+        T_I(MEPA_TRACE_GRP_GEN, "aneg is complete!\r\n");
+        if (((val & T1_APB_AUTONEG_STS_RESOL_1000M) == T1_APB_AUTONEG_STS_RESOL_1000M) &&
+            (data->conf.aneg.speed_1g_fdx == PHY_TRUE)) {
+            status->speed = MEPA_SPEED_1G;
+        } else if (((val & T1_APB_AUTONEG_STS_RESOL_100M) == T1_APB_AUTONEG_STS_RESOL_100M) &&
+                   (data->conf.aneg.speed_100m_fdx == PHY_TRUE)) {
+            status->speed = MEPA_SPEED_100M;
+        } else {
+            status->speed = MESA_SPEED_UNDEFINED;
+        }
+    }
+
+    return rc;
+}
+
 static mepa_rc lan8x8x_aneg_resolve_master_slave(mepa_device_t *dev,
                                                  uint8_t *mode)
 {
     uint32_t val;
     mepa_rc rc;
     lan8x8x_data_t *const data = (lan8x8x_data_t *const)dev->data;
+
+    if (IS_LAN932X(dev->drv->id) == ONE) {
+        return lan8x8x_int_aneg_resolve_master_slave(dev, mode);
+    }
 
     rc = lan8x8x_reg_rd32(dev, data->apb_idx,
                           T1_APB_AUTONEG_STATUS,
@@ -1694,6 +1759,10 @@ static mepa_rc lan8x8x_aneg_read_status(mepa_device_t *dev,
     mepa_rc rc;
     uint32_t val = 0, lp_l = 0, lp_m = 0;
     lan8x8x_data_t *data = (lan8x8x_data_t *)dev->data;
+
+    if (IS_LAN932X(dev->drv->id) == ONE) {
+        return lan8x8x_int_aneg_read_status(dev, status);
+    }
 
     status->aneg.obey_pause = PHY_FALSE;
     status->aneg.generate_pause = PHY_FALSE;
