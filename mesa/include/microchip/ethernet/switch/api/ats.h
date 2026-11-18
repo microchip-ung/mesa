@@ -8,7 +8,7 @@
 #include <microchip/ethernet/switch/api/port_list.h>
 #include <microchip/ethernet/hdr_start.h> // ALL INCLUDE ABOVE THIS LINE
 
-#define MESA_ATS_CNT 8 // Number of ATS streams per port
+#define MESA_ATS_CNT 8 // Number of ATS streams, see MESA_CAP_ATS_CNT
 
 // ATS per-stream configuration
 typedef struct {

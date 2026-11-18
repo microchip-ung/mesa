@@ -527,6 +527,7 @@ typedef enum {
 
     // ATS
     MESA_CAP_ATS = 2400, // Asynchronous Traffic Shaping
+    MESA_CAP_ATS_CNT,    // Number of ATS streams
 } mesa_cap_t;
 
 typedef struct mesa_state_s *mesa_inst_t; /**< Opaque instance */

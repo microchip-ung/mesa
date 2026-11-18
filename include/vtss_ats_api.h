@@ -24,7 +24,7 @@ extern "C" {
 typedef uint8_t vtss_ats_id_t;
 
 /** \brief Number of ATS streams */
-#define VTSS_ATS_CNT 8 // Number of ATS streams per port
+#define VTSS_ATS_CNT 8 // Number of ATS streams
 
 /** \brief Special ATS ID value meaning "no ATS classification" */
 #define VTSS_ATS_ID_NONE 0xFF

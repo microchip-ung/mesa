@@ -131,11 +131,13 @@ vtss_rc vtss_fa_ats_port_update(vtss_state_t *vtss_state, const vtss_port_no_t p
     }
 
     for (i = 0U; i < 8U; i++) {
-        conf = &vtss_state->ats.conf[i];
         shapers[i].rate = VTSS_BITRATE_DISABLED;
+    }
+    for (i = 0U; i < VTSS_ATS_CNT; i++) {
+        conf = &vtss_state->ats.conf[i];
         if (used && conf->enable && conf->port_list[port_no] && conf->cir != 0U) {
-            shapers[i].rate = (vtss_bitrate_t)VTSS_DIV64_ROUND_UP(conf->cir, 1000U);
-            shapers[i].level = MAX(1U, conf->cbs / 8U);
+            shapers[i % 8U].rate = (vtss_bitrate_t)VTSS_DIV64_ROUND_UP(conf->cir, 1000U);
+            shapers[i % 8U].level = MAX(1U, conf->cbs / 8U);
         }
     }
     VTSS_RC(vtss_fa_qos_se_queue_shaper_conf_set(vtss_state, port_no, se, shapers));
@@ -178,6 +180,10 @@ static vtss_rc fa_ats_hsch_update(vtss_state_t *vtss_state)
 
 vtss_rc vtss_cil_ats_stream_set(vtss_state_t *vtss_state, const vtss_ats_id_t ats_id)
 {
+    if (ats_id >= 8U) {
+        VTSS_E("ats_id %u: a maximum of 8 ATS streams is supported", ats_id);
+        return VTSS_RC_ERROR;
+    }
     VTSS_RC(fa_ats_stream_set(vtss_state, ats_id));
     return fa_ats_hsch_update(vtss_state);
 }
