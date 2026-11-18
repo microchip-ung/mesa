@@ -21,134 +21,137 @@ def fmt_bps(bps)
     end
 end
 
-# Stream test title generator
-def with_stream_title(entry)
+# Stream test case: title and runner from the configuration
+def stream_case(entry)
     cfg = entry[:cfg]
     parts = ["ATS stream: cir = #{fmt_bps(cfg[:cir])}, cbs = #{cfg[:cbs]}"]
     parts << "mrt = #{cfg[:mrt]}" if (cfg[:mrt] != nil)
     parts << "and Verify SE" if (cfg[:verify_hsch_se] == true)
     parts << "multi-egress #{cfg[:eg_idx_list]}" if (cfg[:eg_idx_list])
-    entry.merge(txt: parts.join(', '))
+    entry.merge(txt: parts.join(', '), fun: -> (t) { stream_test_runner(t) })
 end
 
-# IFLOW test title generator
-def with_iflow_title(entry)
+# IFLOW test case: title and runner from the configuration
+def iflow_case(entry)
     cfg = entry[:cfg]
     parts = ["ats_id = #{cfg[:ats_id]}"]
     parts << "hqos_id = #{cfg[:hqos_id]}" if (cfg.key?(:hqos_id))
-    entry.merge(txt: "IFLOW #{parts.join(', ')}")
+    entry.merge(txt: "IFLOW #{parts.join(', ')}", fun: -> (t) { iflow_test_runner(t) })
 end
 
-# Stream test table
-stream_test_table =
+test_table =
 [
-    with_stream_title({
+    {
+        txt: "ATS config check",
+        fun: -> (t) { ats_config_check() }
+    },
+    {
+        txt: "ATS rejected on HQoS port",
+        fun: -> (t) { ats_rejected_on_hqos_port() }
+    },
+
+    stream_case({
         cfg: {ats_id: 0, cir: 250_000, cbs: 1_000, del: false},
         chk: {lrdc: 8_192_000, e2fd: 4_000_000, traffic: {sec: 5, size: 64}},
     }),
-
-    with_stream_title({
+    stream_case({
         cfg: {ats_id: 0, cir: 500_000, cbs: 8_000, del: true},
         chk: {lrdc: 4_096_000, e2fd: 16_000_000, traffic: {sec: 5, size: 64}},
     }),
-
-    with_stream_title({
+    stream_case({
         cfg: {ats_id: 0, cir: 1_000_000, cbs: 8_000, del: false},
         chk: {lrdc: 2_048_000, e2fd: 8_000_000, traffic: {sec: 5, size: 64}},
     }),
-
-    with_stream_title({
+    stream_case({
         cfg: {ats_id: 0, cir: 10_000_000, cbs: 10_000, del: true, verify_hsch_se: true, eg_idx_list: [1, 2, 3]},
         chk: {lrdc: 204_800, e2fd: 1_000_000, traffic: {sec: 5, size: 64, eg_idx_list: [1, 2, 3]}},
     }),
-
-    with_stream_title({
+    stream_case({
         cfg: {ats_id: 1, cir: 100_000_000, cbs: 15_000, del: true},
         chk: {lrdc: 20_480, e2fd: 150_000, traffic: {}},
     }),
-
-    with_stream_title({
+    stream_case({
         cfg: {ats_id: 1, cir: 250_000_000, cbs: 10_000, del: true},
         chk: {lrdc: 8_192, e2fd: 40_000, traffic: {sec: 2, size: 64}},
     }),
-
-    with_stream_title({
+    stream_case({
         cfg: {ats_id: 2, cir: 500_000_000, cbs: 50_000, mrt: 5_000_000, del: true},
         chk: {lrdc: 4_096, e2fd: 100_000, traffic: {}},
     }),
-
-    with_stream_title({
+    stream_case({
         cfg: {ats_id: 3, cir: 1_000_000_000, cbs: 10_000, del: true},
         chk: {lrdc: 2_048, e2fd: 10_000, traffic: {}},
     }),
-
-    with_stream_title({
+    stream_case({
         cfg: {ats_id: 4, cir: 2_800_000_000, cbs: 80_000, mrt: 10_000_000, del: false},
         chk: {lrdc: 731, e2fd: 28_570, traffic: {}},
     }),
-]
 
-# IFLOW test table
-iflow_test_table =
-[
-    with_iflow_title({
+    iflow_case({
         cfg: {ats_id: 3},
     }),
 
     # TODO: Add tests where ats_id aligns for ats-16/24/32 too.
     # So that we expect ats-8 = QGRP0, ats-16 = QGRP1, ats-24 = QGRP2, ats-32 = QGRP3
 
-    with_iflow_title({
+    iflow_case({
         cfg: {ats_id: 0xFF},
     }),
-
-    with_iflow_title({
+    iflow_case({
         cfg: {ats_id: 3, hqos_id: 5},
         chk: {cap_req: "HQOS"},
     }),
 ]
 
 ################################################
-# Test Runners
+# Test Cases
 ################################################
 
-# ATS stream test runner
-def stream_test_runner(t)
-    cfg = fld_get(t, :cfg)
-    chk = fld_get(t, :chk)
+# Testing ATS config
+def ats_config_check
+    ats_id = 0
+    port_no = $ts.dut.port_list[0]
 
-    ats_stream_set(cfg)
-    ats_stream_get(cfg, chk)
-    ats_stream_traffic(cfg, chk) if (chk.key?(:traffic))
-    ats_stream_del(cfg)
+    t_i("Get default ATS conf for stream #{ats_id}")
+    conf = $ts.dut.call("mesa_ats_stream_get", ats_id)
+    t_e("Default enable should be false") if (conf["enable"] != false)
+
+    t_i("Enable ATS stream #{ats_id} on port #{port_no}")
+    conf["enable"] = true
+    conf["port_list"] = "#{port_no}"
+    $ts.dut.call("mesa_ats_stream_set", ats_id, conf)
+
+    t_i("Read back and verify enable is true")
+    conf = $ts.dut.call("mesa_ats_stream_get", ats_id)
+    t_e("Enable should be true after set") if (conf["enable"] != true)
+
+    t_i("Disable ATS stream #{ats_id}")
+    conf["enable"] = false
+    $ts.dut.call("mesa_ats_stream_set", ats_id, conf)
+
+    t_i("Read back and verify enable is false")
+    conf = $ts.dut.call("mesa_ats_stream_get", ats_id)
+    t_e("Enable should be false after disable") if (conf["enable"] != false)
 end
 
-# IFLOW test runner
-def iflow_test_runner(t)
-    cfg = fld_get(t, :cfg)
-    chk = fld_get(t, :chk, nil)
-    cap_req = fld_get(chk, :cap_req, nil)
+# Testing ATS must be rejected on a port in HQoS mode
+def ats_rejected_on_hqos_port
+    ats_id = 0
+    port_no = $ts.dut.port_list[0]
 
-    if (cap_req && cap_get(cap_req) == 0)
-        t_i("#{cap_req} not supported, skipping")
-        test_skip()
-        return
-    end
+    t_i("Switch port #{port_no} to HQoS mode")
+    $ts.dut.call("mesa_hqos_port_conf_set", port_no,
+                 { "sch_mode" => "MESA_HQOS_SCH_MODE_HIERARCHICAL" })
 
-    iflow_id = $ts.dut.call("mesa_iflow_alloc")
-
-    iflow = $ts.dut.call("mesa_iflow_conf_get", iflow_id)
-    t_e("Default ats_id should be 0xFF, got #{iflow["ats_id"]}") if (iflow["ats_id"] != 0xFF)
-
-    cfg.each { |k, v| iflow[k.to_s] = v }
-    $ts.dut.call("mesa_iflow_conf_set", iflow_id, iflow)
-
-    # $ts.dut.run("mesa-cmd deb api ats act 4") # Dump per-ISDX ATS/QGRP Regs
-    # $ts.dut.run("mesa-cmd deb api ats act 5") # Dump HSCH L0 SE Mapping
-
-    iflow = $ts.dut.call("mesa_iflow_conf_get", iflow_id)
-    cfg.each do |k, v|
-        t_e("Round-trip #{k}: expected #{v}, got #{iflow[k.to_s]}") if (iflow[k.to_s] != v)
+    begin
+        conf = $ts.dut.call("mesa_ats_stream_get", ats_id)
+        conf["enable"] = true
+        conf["port_list"] = "#{port_no}"
+        $ts.dut.call_err("mesa_ats_stream_set", ats_id, conf)
+    ensure
+        t_i("Restore port #{port_no} to Normal mode")
+        $ts.dut.call("mesa_hqos_port_conf_set", port_no,
+                     { "sch_mode" => "MESA_HQOS_SCH_MODE_NORMAL" })
     end
 end
 
@@ -301,72 +304,65 @@ def ats_stream_del(cfg)
 end
 
 ################################################
-# Test Section
+# Test Runners
 ################################################
 
-# Testing ATS config
-test "ATS config check" do
-    ats_id = 0
-    port_no = $ts.dut.port_list[0]
+# ATS stream test runner
+def stream_test_runner(t)
+    cfg = fld_get(t, :cfg)
+    chk = fld_get(t, :chk)
 
-    t_i("Get default ATS conf for stream #{ats_id}")
-    conf = $ts.dut.call("mesa_ats_stream_get", ats_id)
-    assert(conf["enable"] == false, "Default enable should be false")
-
-    t_i("Enable ATS stream #{ats_id} on port #{port_no}")
-    conf["enable"] = true
-    conf["port_list"] = "#{port_no}"
-    $ts.dut.call("mesa_ats_stream_set", ats_id, conf)
-
-    t_i("Read back and verify enable is true")
-    conf = $ts.dut.call("mesa_ats_stream_get", ats_id)
-    assert(conf["enable"] == true, "Enable should be true after set")
-
-    t_i("Disable ATS stream #{ats_id}")
-    conf["enable"] = false
-    $ts.dut.call("mesa_ats_stream_set", ats_id, conf)
-
-    t_i("Read back and verify enable is false")
-    conf = $ts.dut.call("mesa_ats_stream_get", ats_id)
-    assert(conf["enable"] == false, "Enable should be false after disable")
+    ats_stream_set(cfg)
+    ats_stream_get(cfg, chk)
+    ats_stream_traffic(cfg, chk) if (chk.key?(:traffic))
+    ats_stream_del(cfg)
 end
 
-# Testing ATS must be rejected on a port in HQoS mode
-test "ATS rejected on HQoS port" do
-    ats_id = 0
-    port_no = $ts.dut.port_list[0]
+# IFLOW test runner
+def iflow_test_runner(t)
+    cfg = fld_get(t, :cfg)
+    chk = fld_get(t, :chk, nil)
+    cap_req = fld_get(chk, :cap_req, nil)
 
-    t_i("Switch port #{port_no} to HQoS mode")
-    $ts.dut.call("mesa_hqos_port_conf_set", port_no,
-                 { "sch_mode" => "MESA_HQOS_SCH_MODE_HIERARCHICAL" })
+    if (cap_req && cap_get(cap_req) == 0)
+        t_i("#{cap_req} not supported, skipping")
+        test_skip()
+        return
+    end
 
-    begin
-        conf = $ts.dut.call("mesa_ats_stream_get", ats_id)
-        conf["enable"] = true
-        conf["port_list"] = "#{port_no}"
-        $ts.dut.call_err("mesa_ats_stream_set", ats_id, conf)
-    ensure
-        t_i("Restore port #{port_no} to Normal mode")
-        $ts.dut.call("mesa_hqos_port_conf_set", port_no,
-                     { "sch_mode" => "MESA_HQOS_SCH_MODE_NORMAL" })
+    iflow_id = $ts.dut.call("mesa_iflow_alloc")
+
+    iflow = $ts.dut.call("mesa_iflow_conf_get", iflow_id)
+    t_e("Default ats_id should be 0xFF, got #{iflow["ats_id"]}") if (iflow["ats_id"] != 0xFF)
+
+    cfg.each { |k, v| iflow[k.to_s] = v }
+    $ts.dut.call("mesa_iflow_conf_set", iflow_id, iflow)
+
+    # $ts.dut.run("mesa-cmd deb api ats act 4") # Dump per-ISDX ATS/QGRP Regs
+    # $ts.dut.run("mesa-cmd deb api ats act 5") # Dump HSCH L0 SE Mapping
+
+    iflow = $ts.dut.call("mesa_iflow_conf_get", iflow_id)
+    cfg.each do |k, v|
+        t_e("Round-trip #{k}: expected #{v}, got #{iflow[k.to_s]}") if (iflow[k.to_s] != v)
     end
 end
 
-# Run ATS stream tests
-sel = table_lookup(stream_test_table, :sel)
-stream_test_table.each do |t|
-    next if (t[:sel] != sel)
-    test t[:txt] do
-        stream_test_runner(t)
-    end
+def test_runner(t)
+    fun = fld_get(t, :fun, nil)
+
+    fun.call(t) if (fun != nil)
 end
 
-# Run IFLOW tests
-sel = table_lookup(iflow_test_table, :sel)
-iflow_test_table.each do |t|
+# Run all or selected test
+sel = table_lookup(test_table, :sel)
+test_table.each do |t|
     next if (t[:sel] != sel)
-    test t[:txt] do
-        iflow_test_runner(t)
+    rep = fld_get(t, :rep, 1)
+    rep.times do |i|
+        txt = (rep == 1) ? t[:txt] : "#{t[:txt]} (#{i + 1}/#{rep})"
+        test(txt) do
+            test_runner(t)
+        end
     end
 end
 
