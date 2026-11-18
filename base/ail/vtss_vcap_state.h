@@ -1316,7 +1316,12 @@ typedef struct {
 
 // Number of ES2 half rules
 #if defined(VTSS_FEATURE_ES2) && VTSS_OPT_LIGHT && !defined(VTSS_OPT_FPGA)
-#define VTSS_ES2_CNT 64U /* E-VACL/E-PACL rules */
+#if defined(VTSS_FEATURE_MAC_SEC)
+// Port-based MACSec with ES2 2 rules per port is supported
+#define VTSS_ES2_CNT (64U + VTSS_MAC_SEC_LPORT_CNT * 2U)
+#else
+#define VTSS_ES2_CNT 64U
+#endif
 #elif defined(VTSS_ARCH_SPARX5)
 #define VTSS_ES2_CNT 2048U
 #elif defined(VTSS_ARCH_LAN969X)

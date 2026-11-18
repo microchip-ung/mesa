@@ -62,10 +62,13 @@ extern "C" {
 /* - MAC Security Entity (SecY) management ---------------------------------- */
 
 // Scalability constants
+// LPORT is the number of internal logical ports, which limits the number of ports with MACsec
 #if defined(VTSS_OPT_FPGA)
-#define VTSS_MAC_SEC_SECY_CNT 4U
+#define VTSS_MAC_SEC_LPORT_CNT 3U
+#define VTSS_MAC_SEC_SECY_CNT  4U
 #else
-#define VTSS_MAC_SEC_SECY_CNT 32U
+#define VTSS_MAC_SEC_LPORT_CNT 14U
+#define VTSS_MAC_SEC_SECY_CNT  32U
 #endif
 #define VTSS_MAC_SEC_RX_SC_CNT 64U
 #define VTSS_MAC_SEC_RX_SA_CNT 128U // Notice that each SecY consumes one internal Rx SA

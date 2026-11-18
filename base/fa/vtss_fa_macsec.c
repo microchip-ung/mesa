@@ -113,9 +113,10 @@ vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac
 {
     vtss_port_no_t            port_no = e->port.port_no;
     u32                       port = VTSS_CHIP_PORT(port_no), val_tag, val_untag;
-    u8                        offs, offs6, len, lport = e->lport, vport = e->vport;
+    u8                        offs, offs6, len, vport = e->vport;
+    u8                        lport = (e->lport + 1U); // Channel zero is not used
     vtss_mac_sec_secy_conf_t *c = &e->conf;
-    vtss_mac_sec_lport_t     *l = &vtss_state->mac_sec.lport_table[lport];
+    vtss_mac_sec_lport_t     *l = &vtss_state->mac_sec.lport_table[e->lport];
     vtss_fa_macsec_tcam_t     t = {};
     vtss_es2_macsec_t         ms = {};
     BOOL                     *p_ena = &vtss_state->mac_sec.enable[port_no];
@@ -1154,13 +1155,13 @@ static vtss_rc fa_debug_macsec_ibuf(vtss_state_t *vtss_state, lmu_ss_t *ss, vtss
     pr("\n");
 
     vtss_fa_debug_reg_header(ss, "MS_IBUF:MIBS");
-    for (i = 0U; i < VTSS_MAC_SEC_LPORT_CNT; i++) {
+    for (i = 1U; i <= VTSS_MAC_SEC_LPORT_CNT; i++) {
         FA_DEBUG_REGX_NAME(ss, MS_IBUF, MIBS_CH_FIFO_CFG, i, "MIBS_CH_FIFO_CFG");
     }
     pr("\n");
 
     vtss_fa_debug_reg_header(ss, "MS_IBUF:MOBS");
-    for (i = 0U; i < VTSS_MAC_SEC_LPORT_CNT; i++) {
+    for (i = 1U; i <= VTSS_MAC_SEC_LPORT_CNT; i++) {
         FA_DEBUG_REGX_NAME(ss, MS_IBUF, MOBS_CH_FIFO_CFG, i, "MOBS_CH_FIFO_CFG");
         FA_DEBUG_REGX_NAME(ss, MS_IBUF, MOBS_CH_MISC, i, "MOBS_CH_MISC");
     }
@@ -1235,7 +1236,7 @@ static vtss_rc fa_debug_macsec_icl(vtss_state_t *vtss_state, lmu_ss_t *ss, vtss_
     pr("\n");
 
     vtss_fa_debug_reg_header(ss, "MS_ICL:CH_SET_PAGE0");
-    for (i = 0U; i < VTSS_MAC_SEC_LPORT_CNT; i++) {
+    for (i = 1U; i <= VTSS_MAC_SEC_LPORT_CNT; i++) {
         FA_DEBUG_REGX_NAME(ss, MS_ICL, CP_MATCH_MODE_0, i, "CP_MATCH_MODE_0");
         FA_DEBUG_REGX_NAME(ss, MS_ICL, CP_MATCH_ENABLE_0, i, "CP_MATCH_ENABLE_0");
     }
@@ -1437,13 +1438,13 @@ static vtss_rc fa_debug_macsec_ebuf(vtss_state_t                  *vtss_state,
     pr("\n");
 
     vtss_fa_debug_reg_header(ss, "MS_EBUF:MIBS");
-    for (i = 0U; i < VTSS_MAC_SEC_LPORT_CNT; i++) {
+    for (i = 1U; i <= VTSS_MAC_SEC_LPORT_CNT; i++) {
         FA_DEBUG_REGX_NAME(ss, MS_EBUF, MIBS_CH_FIFO_CFG, i, "MIBS_CH_FIFO_CFG");
     }
     pr("\n");
 
     vtss_fa_debug_reg_header(ss, "MS_EBUF:MOBS");
-    for (i = 0U; i < VTSS_MAC_SEC_LPORT_CNT; i++) {
+    for (i = 1U; i <= VTSS_MAC_SEC_LPORT_CNT; i++) {
         FA_DEBUG_REGX_NAME(ss, MS_EBUF, MOBS_CH_FIFO_CFG, i, "MOBS_CH_FIFO_CFG");
         FA_DEBUG_REGX_NAME(ss, MS_EBUF, MOBS_CH_MISC, i, "MOBS_CH_MISC");
     }

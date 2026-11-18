@@ -6,11 +6,6 @@
 
 #if defined(VTSS_FEATURE_MAC_SEC)
 
-#if defined(VTSS_OPT_FPGA)
-#define VTSS_MAC_SEC_LPORT_CNT 4U
-#else
-#define VTSS_MAC_SEC_LPORT_CNT 15U
-#endif
 #define VTSS_MAC_SEC_SA_AN_CNT 4U
 
 typedef struct {
@@ -33,7 +28,7 @@ typedef struct {
     BOOL                     enable;
     BOOL                     ctrl_enable;
     u8                       sy;    // SecY index
-    u8                       lport; // Allocated logical port (channel)
+    u8                       lport; // Allocated logical port index (channel - 1)
     u8                       vport; // Allocated virtual port
     u8                       sa;    // Allocated SA index for Rx SA counters
     vtss_mac_sec_port_t      port;

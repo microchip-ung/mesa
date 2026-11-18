@@ -78,8 +78,7 @@ vtss_rc vtss_mac_sec_secy_conf_add(const vtss_inst_t               inst,
             } else {
                 f = e;
                 e = NULL;
-                // Avoid allocating LPORT zero
-                for (i = 1; i < VTSS_MAC_SEC_LPORT_CNT; i++) {
+                for (i = 0; i < VTSS_MAC_SEC_LPORT_CNT; i++) {
                     if (lport_free[i]) {
                         e = f;
                         e->lport = i;
