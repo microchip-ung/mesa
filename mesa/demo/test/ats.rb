@@ -51,7 +51,7 @@ test_table =
     },
 
     stream_case({
-        cfg: {ats_id: 0, cir: 250_000, cbs: 1_000, del: false},
+        cfg: {ats_id: 0, cir: 250_000, cbs: 1_000, del: false, verify_hsch_se: true},
         chk: {lrdc: 8_192_000, e2fd: 4_000_000, traffic: {sec: 5, size: 64}},
     }),
     stream_case({
@@ -86,6 +86,23 @@ test_table =
         cfg: {ats_id: 4, cir: 2_800_000_000, cbs: 80_000, mrt: 10_000_000, del: false},
         chk: {lrdc: 731, e2fd: 28_570, traffic: {}},
     }),
+
+    {
+        txt: "Two ATS streams on one egress port",
+        fun: -> (t) { two_streams_one_port() }
+    },
+    {
+        txt: "ATS stream and normal traffic on one egress port",
+        fun: -> (t) { ats_and_normal_one_port() }
+    },
+    {
+        txt: "Flow without ATS not policed by ATS 0",
+        fun: -> (t) { no_ats_flow_not_policed() }
+    },
+    {
+        txt: "ATS disable restores normal path",
+        fun: -> (t) { ats_disable_restores_normal() }
+    },
 
     iflow_case({
         cfg: {ats_id: 3},
@@ -155,6 +172,52 @@ def ats_rejected_on_hqos_port
     end
 end
 
+# Two ATS streams on one egress port must be shaped independently
+def two_streams_one_port
+    ats_all_disable()
+    ats_stream_set({ats_id: 0, cir: 10_000_000, cbs: 10_000})
+    ats_stream_set({ats_id: 1, cir: 50_000_000, cbs: 10_000})
+    ats_verify_hsch_se($ts.dut.port_list[1])
+    ats_multi_traffic([{ig_idx: 0, iflow_ats_id: 0, pcp: 0, erate: 10_000_000},
+                       {ig_idx: 2, iflow_ats_id: 1, pcp: 1, erate: 50_000_000}], 1, 1000, 2)
+    ats_all_disable()
+end
+
+# An ATS stream and normal traffic share one egress port without starving each other
+def ats_and_normal_one_port
+    ats_all_disable()
+    ats_stream_set({ats_id: 0, cir: 10_000_000, cbs: 10_000})
+    ats_multi_traffic([{ig_idx: 0, iflow_ats_id: 0, pcp: 0, erate: 10_000_000},
+                       {ig_idx: 2, pcp: 1, erate: 990_000_000}], 1, 1000, 2)
+    ats_all_disable()
+end
+
+# A flow without ATS must not be policed by ATS instance 0 (TSN_ATSID defaults to 0)
+def no_ats_flow_not_policed
+    ats_all_disable()
+    ats_stream_set({ats_id: 0, cir: 10_000_000, cbs: 10_000})
+    ats_multi_traffic([{ig_idx: 0, iflow_ats_id: 0xFF, pcp: 0, erate: 1_000_000_000}], 1, 1000, 2)
+    ats_all_disable()
+end
+
+# Disabling the last ATS stream restores the normal queue path on the egress port
+def ats_disable_restores_normal
+    ats_all_disable()
+    port = $ts.dut.port_list[1]
+    ats_stream_set({ats_id: 0, cir: 10_000_000, cbs: 10_000})
+    ats_verify_hsch_se(port)
+    ats_all_disable()
+
+    h = ats_hsch_get(port)
+    if (h != nil)
+        t_i("Port #{port} after disable: QGRP #{h[:qgrp]} -> VPORT #{h[:qvport]}, QSHP=#{h[:qmin]}..#{h[:qmax]}")
+        t_e("Port #{port}: ATS QGRP should map to normal VPORT #{h[:cp] * 8}, got #{h[:qvport]}") if (h[:qgrp] != 0 && h[:qvport] != h[:cp] * 8)
+        t_e("Port #{port}: queue shapers should be released, got #{h[:qmin]}..#{h[:qmax]}") if (h[:qmax] >= h[:qmin])
+    end
+
+    ats_multi_traffic([{ig_idx: 0, iflow_ats_id: 0, pcp: 0, erate: 1_000_000_000}], 1, 1000, 2)
+end
+
 ################################################
 # General/Helper Functions
 ################################################
@@ -215,28 +278,85 @@ def ats_stream_traffic(cfg, chk)
     end
 end
 
+# Run several ingress streams to one egress port, each one optionally through an ATS stream.
+# Streams are told apart by PCP, so the egress port is made C-tagged for the duration.
+def ats_multi_traffic(streams, eg_idx, size, sec)
+    egress_port = $ts.dut.port_list[eg_idx]
+    vlan_conf = $ts.dut.call("mesa_vlan_port_conf_get", egress_port)
+    c = vlan_conf.dup
+    c["port_type"] = "MESA_VLAN_PORT_TYPE_C"
+    c["untagged_vid"] = 0
+    $ts.dut.call("mesa_vlan_port_conf_set", egress_port, c)
+
+    vce_ids = []
+    begin
+        streams.each_with_index do |s, i|
+            ingress_port = $ts.dut.port_list[s[:ig_idx]]
+            $ts.dut.run("mesa-cmd port flow control #{ingress_port + 1} disable")
+            next if (!s.key?(:iflow_ats_id))
+
+            iflow_id = $ts.dut.call("mesa_iflow_alloc")
+            iflow = $ts.dut.call("mesa_iflow_conf_get", iflow_id)
+            iflow["ats_id"] = s[:iflow_ats_id]
+            $ts.dut.call("mesa_iflow_conf_set", iflow_id, iflow)
+
+            vce_id = 2000 + i
+            vce = $ts.dut.call("mesa_vce_init", "MESA_VCE_TYPE_ANY")
+            vce["id"] = vce_id
+            vce["key"]["port_list"] = "#{ingress_port}"
+            vce["action"]["flow_id"] = iflow_id
+            $ts.dut.call("mesa_vce_add", 0, vce)
+            vce_ids << vce_id
+        end
+        sleep(2)
+
+        streams.each do |s|
+            t_i("Stream: ingress port #{$ts.dut.port_list[s[:ig_idx]]} pcp #{s[:pcp]} " \
+                "iflow ats_id #{s.fetch(:iflow_ats_id, "-")} expected #{fmt_bps(s[:erate])}")
+        end
+        check_rate({ig: streams.map { |s| s[:ig_idx] }, eg: eg_idx, size: size, sec: sec,
+                    pcp: streams.map { |s| s[:pcp] }, erate: streams.map { |s| s[:erate] },
+                    etolerance: streams.map { |s| s.fetch(:etolerance, 5) }})
+    ensure
+        vce_ids.each { |id| $ts.dut.call("mesa_vce_del", id) }
+        $ts.dut.call("mesa_vlan_port_conf_set", egress_port, vlan_conf)
+    end
+end
+
+# Read the ATS QMAP/HSCH state of one port from 'deb api ats act 5'
+def ats_hsch_get(port)
+    out = $ts.dut.run("mesa-cmd deb api ats act 5")[:out]
+
+    # Columns: PORT CPORT SE VPORT QVPORT QOS_SEL QOS_SIZE QSHP_MIN QSHP_MAX NEXT_LAYER NEXT_IDX NEXT_INP
+    line = out.lines.find { |l| l =~ /^\s*#{port}(\s+\d+){11}\s*$/ }
+    if (line.nil?)
+        t_e("Port #{port}: no matching line in 'deb api ats act 5' output")
+        return nil
+    end
+    keys = [:cp, :se, :vport, :qvport, :qsel, :qsize, :qmin, :qmax, :nlayer, :nidx, :ninp]
+    h = keys.zip(line.split[1..].map(&:to_i)).to_h
+    h[:qgrp] = out[/ATS QGRP: (\d+)/, 1].to_i
+    h
+end
+
 # Check if ATS stream goes into correct SE
 def ats_verify_hsch_se(port)
-    expected_se = 640 + port + (port / 3)
+    h = ats_hsch_get(port)
+    return if (h.nil?)
 
-    out = $ts.dut.run("mesa-cmd deb api ats act 5")[:out] # Dump HSCH L0 SE Mapping
+    cp, se, vport, qvport, qsel, qsize, qmin, qmax, nlayer, nidx, ninp = h.values_at(:cp, :se, :vport, :qvport, :qsel, :qsize, :qmin, :qmax, :nlayer, :nidx, :ninp)
+    expected_se = 640 + cp + (cp / 3)
 
-    # Column order from vtss_fa_ats.c fa_debug_ats:
-    #   PORT  SE  NEXT_LAYER  NEXT_IDX  NEXT_INP
-    line = out.lines.find { |l| l =~ /^\s*#{port}\s+\d+\s+\d+\s+\d+\s+\d+\s*$/ }
-    if (line.nil?)
-        t_i("Port #{port}: no matching line in 'deb api ats act 5' output") # TODO: t_i or t_e
-        return
-    end
+    t_i("Port #{port} (chip #{cp}): SE=#{se} VPORT=#{vport} QGRP->VPORT=#{qvport} QOS_SEL=#{qsel} " \
+        "QOS_SIZE=#{qsize} QSHP=#{qmin}..#{qmax} NEXT=#{nlayer}/#{nidx}/#{ninp}")
 
-    cols = line.split
-    dumped_se, next_layer, next_idx, next_inp = cols[1].to_i, cols[2].to_i, cols[3].to_i, cols[4].to_i
-
-    t_i("Port #{port}: SE=#{dumped_se} NEXT_LAYER=#{next_layer} NEXT_IDX=#{next_idx} NEXT_INP=#{next_inp}")
-
-    t_e("Port #{port}: expected SE=#{expected_se}, dumped SE=#{dumped_se}") if (dumped_se != expected_se)
-    t_e("Port #{port}: Normal-mode ATS L0 should go L0->L2 (NEXT_LAYER=1), got #{next_layer}") if (next_layer != 1)
-    t_e("Port #{port}: expected NEXT_IDX=#{port} (L2 SE = chip_port), got #{next_idx}") if (next_idx != port)
+    t_e("Port #{port}: expected SE=#{expected_se}, got #{se}") if (se != expected_se)
+    t_e("Port #{port}: ATS QGRP should map to VPORT #{vport}, got #{qvport}") if (qvport != vport)
+    t_e("Port #{port}: expected QOS_SEL=1 (COSID), got #{qsel}") if (qsel != 1)
+    t_e("Port #{port}: expected QOS_SIZE=0, got #{qsize}") if (qsize != 0)
+    t_e("Port #{port}: expected queue shapers 0..7, got #{qmin}..#{qmax}") if (qmin != 0 || qmax != 7)
+    t_e("Port #{port}: ATS L0 should go to L2 (NEXT_LAYER=1), got #{nlayer}") if (nlayer != 1)
+    t_e("Port #{port}: expected NEXT_IDX=#{cp} (L2 SE = chip port), got #{nidx}") if (nidx != cp)
 end
 
 # ATS stream create
@@ -247,7 +367,7 @@ def ats_stream_set(cfg)
     eg_idx_list = fld_get(cfg, :eg_idx_list, nil)
     ports = eg_idx_list ?
                 eg_idx_list.map { |i| $ts.dut.port_list[i] } :
-                [fld_get(cfg, :port_no, $ts.dut.port_list[0])]
+                [fld_get(cfg, :port_no, $ts.dut.port_list[1])]
 
     conf["enable"] = true
     conf["port_list"] = ports.join(",")
@@ -300,6 +420,16 @@ def ats_stream_del(cfg)
         t_e("After del: enable should be false, got #{conf["enable"]}") if (conf["enable"])
         t_e("After del: cir should be 0, got #{conf["cir"]}")           if (conf["cir"] != 0)
         t_e("After del: cbs should be 0, got #{conf["cbs"]}")           if (conf["cbs"] != 0)
+    end
+end
+
+# Disable all ATS streams
+def ats_all_disable
+    8.times do |ats_id|
+        conf = $ts.dut.call("mesa_ats_stream_get", ats_id)
+        next if (!conf["enable"])
+        conf["enable"] = false
+        $ts.dut.call("mesa_ats_stream_set", ats_id, conf)
     end
 end
 
