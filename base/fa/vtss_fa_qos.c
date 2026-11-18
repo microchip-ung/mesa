@@ -1689,6 +1689,7 @@ vtss_rc vtss_fa_qos_se_queue_shaper_conf_set(vtss_state_t        *vtss_state,
             cir_64 = VTSS_DIV64_ROUND_UP(((u64)shaper->rate * 1000U), (u64)resolution);
             cir = MIN(VTSS_BITMASK(17), (u32)cir_64);
             cbs = MIN(VTSS_BITMASK(6), VTSS_DIV_ROUND_UP(shaper->level, 4096));
+            cbs = (cbs != 0U) ? cbs : 1U; /* A zero burst size disables the shaper */
 
             REG_WR(VTSS_HSCH_QSHP_CFG(queue), VTSS_F_HSCH_QSHP_CFG_SE_FRM_MODE(shaper->mode));
             REG_WR(VTSS_HSCH_QSHP_CIR_CFG(queue), VTSS_F_HSCH_QSHP_CIR_CFG_CIR_RATE(cir) |
@@ -1756,8 +1757,7 @@ vtss_rc vtss_fa_qos_shaper_conf_set(vtss_state_t        *vtss_state,
 
     /* Shaper burst level configuration
      * The value is rounded up to the next possible value:
-     *           0 -> 0 (Shaper disabled)
-     *    1.. 4096 -> 1 ( 4 KB)
+     *    0.. 4096 -> 1 ( 4 KB, as a zero CIR_BURST disables the shaper)
      * 4097.. 8192 -> 2 ( 8 KB)
      * 8193..12288 -> 3 (12 KB)
      */
@@ -1772,6 +1772,7 @@ vtss_rc vtss_fa_qos_shaper_conf_set(vtss_state_t        *vtss_state,
             cir_64 = VTSS_DIV64_ROUND_UP(((u64)shaper->rate * 1000U), (u64)resolution);
             cir = MIN(VTSS_BITMASK(17), (u32)cir_64);
             cbs = MIN(VTSS_BITMASK(6), VTSS_DIV_ROUND_UP(shaper->level, 4096U));
+            cbs = (cbs != 0U) ? cbs : 1U; /* A zero burst size disables the shaper */
             mode = (u32)shaper->mode;
         } else {
             /* This is Frame based shaping */
