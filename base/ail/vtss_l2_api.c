@@ -1551,6 +1551,8 @@ vtss_rc vtss_port_state_set(const vtss_inst_t inst, const vtss_port_no_t port_no
                     conf = &vtss_state->l2.rb_conf[id];
                     if (conf->mode != VTSS_RB_MODE_DISABLED &&
                         (conf->port_a == port_no || conf->port_b == port_no)) {
+                        // The old configuration is the current one of this RedBox
+                        vtss_state->l2.rb_conf_old = *conf;
                         rc = vtss_cil_l2_rb_conf_set(vtss_state, id);
                         break;
                     }
