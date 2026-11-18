@@ -872,6 +872,10 @@ vtss_rc vtss_fa_hqos_debug_print(vtss_state_t                  *vtss_state,
 #define FA_ATS_HW_ID(ats_id) ((ats_id) + 1U) // ATSID 0 is used by frames without ATS
 vtss_rc vtss_fa_ats_init(vtss_state_t *vtss_state, vtss_init_cmd_t cmd);
 vtss_rc vtss_fa_ats_port_update(vtss_state_t *vtss_state, const vtss_port_no_t port_no);
+vtss_rc vtss_fa_ats_port_drops(vtss_state_t        *vtss_state,
+                               const vtss_port_no_t port_no,
+                               vtss_counter_cmd_t   cmd,
+                               u64                 *value);
 vtss_rc vtss_fa_ats_debug_print(vtss_state_t                  *vtss_state,
                                 lmu_ss_t                      *ss,
                                 const vtss_debug_info_t *const info);

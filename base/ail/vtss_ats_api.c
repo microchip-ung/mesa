@@ -70,4 +70,32 @@ vtss_rc vtss_ats_stream_set(const vtss_inst_t            inst,
     return rc;
 }
 
+vtss_rc vtss_ats_port_counters_get(const vtss_inst_t               inst,
+                                   const vtss_port_no_t            port_no,
+                                   vtss_ats_port_counters_t *const counters)
+{
+    vtss_rc       rc;
+    vtss_state_t *vtss_state;
+
+    VTSS_ENTER();
+    if ((rc = vtss_inst_port_no_check(inst, &vtss_state, port_no)) == VTSS_RC_OK) {
+        rc = vtss_cil_ats_port_counters_get(vtss_state, port_no, counters);
+    }
+    VTSS_EXIT();
+    return rc;
+}
+
+vtss_rc vtss_ats_port_counters_clear(const vtss_inst_t inst, const vtss_port_no_t port_no)
+{
+    vtss_rc       rc;
+    vtss_state_t *vtss_state;
+
+    VTSS_ENTER();
+    if ((rc = vtss_inst_port_no_check(inst, &vtss_state, port_no)) == VTSS_RC_OK) {
+        rc = vtss_cil_ats_port_counters_clear(vtss_state, port_no);
+    }
+    VTSS_EXIT();
+    return rc;
+}
+
 #endif /* VTSS_FEATURE_ATS */

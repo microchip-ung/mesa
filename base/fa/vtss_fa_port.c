@@ -5266,6 +5266,7 @@ static vtss_rc vtss_fa_qsys_counter_update(vtss_state_t        *vtss_state,
 /* Index of ANA_AC port counters */
 #define REG_CNT_ANA_AC_PORT_FILTER        0
 #define REG_CNT_ANA_AC_PORT_POLICER_DROPS 1
+#define REG_CNT_ANA_AC_PORT_ATS_DROPS     2
 
 /* Index of ANA_AC queue counters */
 #define REG_CNT_ANA_AC_QUEUE_PRIO 0
@@ -5421,6 +5422,9 @@ static vtss_rc fa_port_counters_chip(vtss_state_t               *vtss_state,
     REG_CNT_ANA_AC(PORT_STAT_LSB_CNT(port, REG_CNT_ANA_AC_PORT_FILTER), &c->rx_local_drops, cmd);
     REG_CNT_ANA_AC(PORT_STAT_LSB_CNT(port, REG_CNT_ANA_AC_PORT_POLICER_DROPS), &c->rx_policer_drops,
                    cmd);
+#if defined(VTSS_FEATURE_ATS)
+    REG_CNT_ANA_AC(PORT_STAT_LSB_CNT(port, REG_CNT_ANA_AC_PORT_ATS_DROPS), &c->rx_ats_drops, cmd);
+#endif
     for (i = 0U; i < VTSS_PRIOS; i++) {
         REG_CNT_ANA_AC(QUEUE_STAT_LSB_CNT(port * 8U + i, REG_CNT_ANA_AC_QUEUE_PRIO),
                        &c->rx_class[i], cmd);
@@ -5550,6 +5554,21 @@ static vtss_rc fa_port_counters(vtss_state_t               *vtss_state,
     return fa_port_counters_chip(vtss_state, port_no,
                                  &vtss_state->port.counters[port_no].counter.fa, counters, cmd);
 }
+
+#if defined(VTSS_FEATURE_ATS)
+vtss_rc vtss_fa_ats_port_drops(vtss_state_t        *vtss_state,
+                               const vtss_port_no_t port_no,
+                               vtss_counter_cmd_t   cmd,
+                               u64                 *value)
+{
+    vtss_chip_counter_t *c = &vtss_state->port.counters[port_no].counter.fa.rx_ats_drops;
+    u32                  port = VTSS_CHIP_PORT(port_no);
+
+    REG_CNT_ANA_AC(PORT_STAT_LSB_CNT(port, REG_CNT_ANA_AC_PORT_ATS_DROPS), c, cmd);
+    *value = c->value;
+    return VTSS_RC_OK;
+}
+#endif
 
 vtss_rc vtss_cil_port_counters_update(struct vtss_state_s *vtss_state, const vtss_port_no_t port_no)
 {
@@ -6661,6 +6680,10 @@ static vtss_rc fa_port_init(vtss_state_t *vtss_state)
     REG_WR(VTSS_ANA_AC_STAT_GLOBAL_CFG_PORT_STAT_GLOBAL_EVENT_MASK(REG_CNT_ANA_AC_PORT_POLICER_DROPS),
            VTSS_F_ANA_AC_STAT_GLOBAL_CFG_PORT_STAT_GLOBAL_EVENT_MASK_GLOBAL_EVENT_MASK(
                0xf0f0)); /* count policer drops*/
+#if defined(VTSS_FEATURE_ATS)
+    REG_WR(VTSS_ANA_AC_STAT_GLOBAL_CFG_PORT_STAT_GLOBAL_EVENT_MASK(REG_CNT_ANA_AC_PORT_ATS_DROPS),
+           VTSS_F_ANA_AC_STAT_GLOBAL_CFG_PORT_STAT_GLOBAL_EVENT_MASK_GLOBAL_EVENT_MASK(0x20000));
+#endif
     for (port = 0U; port < RT_CHIP_PORTS_ALL; port++) {
         REG_WR(VTSS_ANA_AC_STAT_CNT_CFG_PORT_STAT_CFG(port, REG_CNT_ANA_AC_PORT_FILTER),
                VTSS_F_ANA_AC_STAT_CNT_CFG_PORT_STAT_CFG_CFG_PRIO_MASK(0xff) |
@@ -6668,6 +6691,11 @@ static vtss_rc fa_port_init(vtss_state_t *vtss_state)
         REG_WR(VTSS_ANA_AC_STAT_CNT_CFG_PORT_STAT_CFG(port, REG_CNT_ANA_AC_PORT_POLICER_DROPS),
                VTSS_F_ANA_AC_STAT_CNT_CFG_PORT_STAT_CFG_CFG_PRIO_MASK(0xff) |
                    VTSS_F_ANA_AC_STAT_CNT_CFG_PORT_STAT_CFG_CFG_CNT_FRM_TYPE(1));
+#if defined(VTSS_FEATURE_ATS)
+        REG_WR(VTSS_ANA_AC_STAT_CNT_CFG_PORT_STAT_CFG(port, REG_CNT_ANA_AC_PORT_ATS_DROPS),
+               VTSS_F_ANA_AC_STAT_CNT_CFG_PORT_STAT_CFG_CFG_PRIO_MASK(0xff) |
+                   VTSS_F_ANA_AC_STAT_CNT_CFG_PORT_STAT_CFG_CFG_CNT_FRM_TYPE(1));
+#endif
     }
 
     /* Setup ANA_AC to count non-FCS errors per queue */

@@ -219,6 +219,24 @@ vtss_rc vtss_cil_ats_stream_get(vtss_state_t *vtss_state, const vtss_ats_id_t at
     return fa_ats_stream_get(vtss_state, ats_id);
 }
 
+vtss_rc vtss_cil_ats_port_counters_get(vtss_state_t                   *vtss_state,
+                                       const vtss_port_no_t            port_no,
+                                       vtss_ats_port_counters_t *const counters)
+{
+    u64 value = 0U;
+
+    VTSS_RC(vtss_fa_ats_port_drops(vtss_state, port_no, VTSS_COUNTER_CMD_UPDATE, &value));
+    counters->discarded_frames = value;
+    return VTSS_RC_OK;
+}
+
+vtss_rc vtss_cil_ats_port_counters_clear(vtss_state_t *vtss_state, const vtss_port_no_t port_no)
+{
+    u64 value = 0U;
+
+    return vtss_fa_ats_port_drops(vtss_state, port_no, VTSS_COUNTER_CMD_CLEAR, &value);
+}
+
 vtss_rc vtss_fa_ats_init(vtss_state_t *vtss_state, vtss_init_cmd_t cmd)
 {
     switch (cmd) {

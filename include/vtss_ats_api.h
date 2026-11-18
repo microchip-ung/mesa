@@ -70,6 +70,34 @@ vtss_rc vtss_ats_stream_set(const vtss_inst_t            inst,
                             const vtss_ats_id_t          ats_id,
                             const vtss_ats_conf_t *const conf);
 
+/** \brief ATS port counters */
+typedef struct {
+    uint64_t discarded_frames; /**< Frames discarded by ATS, counted on the ingress port */
+} vtss_ats_port_counters_t;
+
+/**
+ * \brief Get ATS port counters.
+ *
+ * \param inst [IN]       Target instance reference.
+ * \param port_no [IN]    Ingress port number.
+ * \param counters [OUT]  ATS port counters.
+ *
+ * \return Return code.
+ **/
+vtss_rc vtss_ats_port_counters_get(const vtss_inst_t               inst,
+                                   const vtss_port_no_t            port_no,
+                                   vtss_ats_port_counters_t *const counters);
+
+/**
+ * \brief Clear ATS port counters. vtss_port_counters_clear() also clears them.
+ *
+ * \param inst [IN]     Target instance reference.
+ * \param port_no [IN]  Ingress port number.
+ *
+ * \return Return code.
+ **/
+vtss_rc vtss_ats_port_counters_clear(const vtss_inst_t inst, const vtss_port_no_t port_no);
+
 #endif /* VTSS_FEATURE_ATS */
 
 #ifdef __cplusplus

@@ -38,5 +38,25 @@ mesa_rc mesa_ats_stream_set(const mesa_inst_t            inst,
                             const mesa_ats_id_t          ats_id,
                             const mesa_ats_conf_t *const conf) CAP(ATS);
 
+// ATS port counters
+typedef struct {
+    uint64_t discarded_frames; // Frames discarded by ATS, counted on the ingress port
+} mesa_ats_port_counters_t CAP(ATS);
+
+// Get ATS port counters.
+//
+// inst [IN]       Target instance reference.
+// port_no [IN]    Ingress port number.
+// counters [OUT]  ATS port counters.
+mesa_rc mesa_ats_port_counters_get(const mesa_inst_t               inst,
+                                   const mesa_port_no_t            port_no,
+                                   mesa_ats_port_counters_t *const counters) CAP(ATS);
+
+// Clear ATS port counters. mesa_port_counters_clear() also clears them.
+//
+// inst [IN]     Target instance reference.
+// port_no [IN]  Ingress port number.
+mesa_rc mesa_ats_port_counters_clear(const mesa_inst_t inst, const mesa_port_no_t port_no) CAP(ATS);
+
 #include <microchip/ethernet/hdr_end.h>
 #endif // MSCC_ETHERNET_SWITCH_API_ATS

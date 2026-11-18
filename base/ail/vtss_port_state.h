@@ -271,6 +271,9 @@ typedef struct {
     vtss_chip_counter_t rx_class[VTSS_PRIOS];
 #endif
     vtss_chip_counter_t rx_policer_drops;
+#if defined(VTSS_FEATURE_ATS)
+    vtss_chip_counter_t rx_ats_drops;
+#endif
 
     /* Tx counters */
     vtss_chip_counter_t tx_out_bytes;
