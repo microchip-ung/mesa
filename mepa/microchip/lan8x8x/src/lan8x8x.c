@@ -1367,13 +1367,6 @@ static mepa_bool_t lan8x8x_speed_config(mepa_device_t *const dev, mesa_port_spee
                                     T1_APB_1G_E100T1_PMA_ADFE_CFG3,
                                     MDIO_MMD_PMAPMD,
                                     T1_1G_E100T1_PMA_ADFE_CFG3, 0x10043U);
-
-            if (IS_LAN888X_I(dev->drv->id) == ONE) {
-                (void) lan8x8x_reg_wr32(dev, data->apb_idx,
-                                        T1_APB_1G_E1000T1_PMD_LCPLL_CFG_0,
-                                        MDIO_MMD_PMAPMD,
-                                        T1_1G_E1000T1_PMD_LCPLL_CFG_0, 0x5FE34C08U);
-            }
         } else {
             (void) lan8x8x_reg_wr32(dev, data->apb_idx,
                                     T1_APB_1G_E100T1_PMD_ADPLL_CFG_0,
@@ -1393,6 +1386,12 @@ static mepa_bool_t lan8x8x_speed_config(mepa_device_t *const dev, mesa_port_spee
                                 T1_1G_E100T1_PMA_ADFE_CFG2, 0x14F4040CU);
     } else if (speed == MEPA_SPEED_1G) {
         if (IS_LAN932X(dev->drv->id) == ONE) {
+            if (IS_LAN888X_I(dev->drv->id) == ONE) {
+                (void) lan8x8x_reg_wr32(dev, data->apb_idx,
+                                        T1_APB_1G_E1000T1_PMD_LCPLL_CFG_0,
+                                        MDIO_MMD_PMAPMD,
+                                        T1_1G_E1000T1_PMD_LCPLL_CFG_0, 0x1FE04C08U);
+            }
             (void) lan8x8x_reg_wr32(dev, data->apb_idx,
                                     T1_APB_1G_E1000T1_PMA_ADFE_CFG3,
                                     MDIO_MMD_PMAPMD,
