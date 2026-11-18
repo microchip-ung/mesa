@@ -782,11 +782,13 @@ static vtss_rc sch_port_mode_normal(vtss_state_t *vtss_state, const vtss_port_no
     u32                    l0_se, i, qgrp, l0_se_start, vport_start;
 
     /* Set the SERVICE frame port mode to normal */
+#if defined(VTSS_ARCH_LAN932X)
+    REG_WR(VTSS_XQS_QMAP_PORT_MODE(chip_port),
+           VTSS_F_XQS_QMAP_PORT_MODE_QMAP_MODE_SERVICE(3) |
+               VTSS_F_XQS_QMAP_PORT_MODE_QMAP_MODE_NONSERVICE(3));
+#else
     REG_WRM(VTSS_XQS_QMAP_PORT_MODE(chip_port), VTSS_F_XQS_QMAP_PORT_MODE_QMAP_MODE_SERVICE(0),
             VTSS_M_XQS_QMAP_PORT_MODE_QMAP_MODE_SERVICE);
-#if defined(VTSS_ARCH_LAN932X)
-    REG_WRM(VTSS_XQS_QMAP_PORT_MODE(chip_port), VTSS_F_XQS_QMAP_PORT_MODE_QMAP_MODE_NONSERVICE(0),
-            VTSS_M_XQS_QMAP_PORT_MODE_QMAP_MODE_NONSERVICE);
 #endif
 
     // Configure Normal hierarchy
@@ -861,6 +863,10 @@ static vtss_rc sch_port_mode_normal(vtss_state_t *vtss_state, const vtss_port_no
         REG_WR(VTSS_XQS_MAP_CFG_CFG, VTSS_F_XQS_MAP_CFG_CFG_MAP_CFG_CFG(vport_start + i));
         l0_se = l0_se_start + (i * SE_PERIOD);
         REG_WR(VTSS_XQS_QMAP_SE_TBL(0), VTSS_F_XQS_QMAP_SE_TBL_QMAP_SE_VAL(l0_se));
+#if defined(VTSS_ARCH_LAN932X)
+        REG_WR(VTSS_XQS_QMAP_QOS_TBL(0), VTSS_F_XQS_QMAP_QOS_TBL_QMAP_QOS_SEL(0));
+        REG_WR(VTSS_XQS_QMAP_QOS_SIZE(0), VTSS_F_XQS_QMAP_QOS_SIZE_QMAP_QOS_SIZE(2));
+#endif
     }
 
     // Configure the shapers and DWRR of the Normal Mode hierarchy
