@@ -1106,7 +1106,9 @@ vtss_rc vtss_cil_l2_iflow_conf_set(struct vtss_state_s *vtss_state, const vtss_i
         }
 #endif
         REG_WR(VTSS_ANA_L2_TSN_ATS_CFG(isdx),
-               VTSS_F_ANA_L2_TSN_ATS_CFG_TSN_ATSID(ats_id == VTSS_ATS_ID_NONE ? 0 : ats_id));
+               VTSS_F_ANA_L2_TSN_ATS_CFG_TSN_ATSID(ats_id == VTSS_ATS_ID_NONE
+                                                       ? 0
+                                                       : FA_ATS_HW_ID(ats_id)));
     }
 #endif
 #else /* VTSS_ARCH_LAN932X */

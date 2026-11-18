@@ -15,10 +15,10 @@
 
 static vtss_rc fa_ats_stream_del(vtss_state_t *vtss_state, const vtss_ats_id_t ats_id)
 {
-    REG_WR(VTSS_ANA_AC_ATS_ATS_CFG(ats_id), VTSS_F_ANA_AC_ATS_ATS_CFG_RESET(1));
-    REG_WR(VTSS_ANA_AC_ATS_ATS_LRDC_CFG(ats_id), 0);
-    REG_WR(VTSS_ANA_AC_ATS_ATS_E2FD_CFG(ats_id), 0);
-    REG_WR(VTSS_ANA_AC_ATS_ATS_MAX_RES_CFG(ats_id), 0);
+    REG_WR(VTSS_ANA_AC_ATS_ATS_CFG(FA_ATS_HW_ID(ats_id)), VTSS_F_ANA_AC_ATS_ATS_CFG_RESET(1));
+    REG_WR(VTSS_ANA_AC_ATS_ATS_LRDC_CFG(FA_ATS_HW_ID(ats_id)), 0);
+    REG_WR(VTSS_ANA_AC_ATS_ATS_E2FD_CFG(FA_ATS_HW_ID(ats_id)), 0);
+    REG_WR(VTSS_ANA_AC_ATS_ATS_MAX_RES_CFG(FA_ATS_HW_ID(ats_id)), 0);
     return VTSS_RC_OK;
 }
 
@@ -29,7 +29,7 @@ static vtss_rc fa_ats_stream_set(vtss_state_t *vtss_state, const vtss_ats_id_t a
     uint64_t         emptyToFullDuration = 0ULL;
 
     if (conf->enable) {
-        REG_WRM(VTSS_ANA_AC_ATS_ATS_CFG(ats_id),
+        REG_WRM(VTSS_ANA_AC_ATS_ATS_CFG(FA_ATS_HW_ID(ats_id)),
                 VTSS_F_ANA_AC_ATS_ATS_CFG_ENABLE(1) |
                     VTSS_F_ANA_AC_ATS_ATS_CFG_GAP_VAL(conf->gap_val),
                 VTSS_M_ANA_AC_ATS_ATS_CFG_ENABLE | VTSS_M_ANA_AC_ATS_ATS_CFG_GAP_VAL);
@@ -52,15 +52,15 @@ static vtss_rc fa_ats_stream_set(vtss_state_t *vtss_state, const vtss_ats_id_t a
         return VTSS_RC_ERROR;
     }
 
-    REG_WRM(VTSS_ANA_AC_ATS_ATS_LRDC_CFG(ats_id),
+    REG_WRM(VTSS_ANA_AC_ATS_ATS_LRDC_CFG(FA_ATS_HW_ID(ats_id)),
             VTSS_F_ANA_AC_ATS_ATS_LRDC_CFG_LRDC(lengthRecoveryDuration),
             VTSS_M_ANA_AC_ATS_ATS_LRDC_CFG_LRDC);
 
-    REG_WRM(VTSS_ANA_AC_ATS_ATS_E2FD_CFG(ats_id),
+    REG_WRM(VTSS_ANA_AC_ATS_ATS_E2FD_CFG(FA_ATS_HW_ID(ats_id)),
             VTSS_F_ANA_AC_ATS_ATS_E2FD_CFG_E2FD(emptyToFullDuration),
             VTSS_M_ANA_AC_ATS_ATS_E2FD_CFG_E2FD);
 
-    REG_WRM(VTSS_ANA_AC_ATS_ATS_MAX_RES_CFG(ats_id),
+    REG_WRM(VTSS_ANA_AC_ATS_ATS_MAX_RES_CFG(FA_ATS_HW_ID(ats_id)),
             VTSS_F_ANA_AC_ATS_ATS_MAX_RES_CFG_MAX_RES(conf->max_residence_time),
             VTSS_M_ANA_AC_ATS_ATS_MAX_RES_CFG_MAX_RES);
 
@@ -68,11 +68,11 @@ static vtss_rc fa_ats_stream_set(vtss_state_t *vtss_state, const vtss_ats_id_t a
            conf->cir, conf->cbs, conf->max_residence_time);
 
     uint32_t lrdc_readback;
-    REG_RD(VTSS_ANA_AC_ATS_ATS_LRDC_CFG(ats_id), &lrdc_readback);
+    REG_RD(VTSS_ANA_AC_ATS_ATS_LRDC_CFG(FA_ATS_HW_ID(ats_id)), &lrdc_readback);
     lrdc_readback = VTSS_X_ANA_AC_ATS_ATS_LRDC_CFG_LRDC(lrdc_readback);
 
     uint32_t e2fd_readback;
-    REG_RD(VTSS_ANA_AC_ATS_ATS_E2FD_CFG(ats_id), &e2fd_readback);
+    REG_RD(VTSS_ANA_AC_ATS_ATS_E2FD_CFG(FA_ATS_HW_ID(ats_id)), &e2fd_readback);
     e2fd_readback = VTSS_X_ANA_AC_ATS_ATS_E2FD_CFG_E2FD(e2fd_readback);
 
     VTSS_D("LRDC = %llu, LRDC (reg) = %u", lengthRecoveryDuration, lrdc_readback);
@@ -187,19 +187,19 @@ static vtss_rc fa_ats_stream_get(vtss_state_t *vtss_state, const vtss_ats_id_t a
     vtss_ats_conf_t *conf = &vtss_state->ats.conf[ats_id];
     uint32_t         value = 0U;
 
-    REG_RD(VTSS_ANA_AC_ATS_ATS_CFG(ats_id), &value);
+    REG_RD(VTSS_ANA_AC_ATS_ATS_CFG(FA_ATS_HW_ID(ats_id)), &value);
     conf->enable = VTSS_X_ANA_AC_ATS_ATS_CFG_ENABLE(value);
     conf->gap_val = VTSS_X_ANA_AC_ATS_ATS_CFG_GAP_VAL(value);
 
-    REG_RD(VTSS_ANA_AC_ATS_ATS_LRDC_CFG(ats_id), &value);
+    REG_RD(VTSS_ANA_AC_ATS_ATS_LRDC_CFG(FA_ATS_HW_ID(ats_id)), &value);
     uint32_t lrdc = VTSS_X_ANA_AC_ATS_ATS_LRDC_CFG_LRDC(value);
     conf->cir = lrdc ? (256ULL * 8 * 1000000000ULL / lrdc) : 0U;
 
-    REG_RD(VTSS_ANA_AC_ATS_ATS_E2FD_CFG(ats_id), &value);
+    REG_RD(VTSS_ANA_AC_ATS_ATS_E2FD_CFG(FA_ATS_HW_ID(ats_id)), &value);
     uint32_t e2fd = VTSS_X_ANA_AC_ATS_ATS_E2FD_CFG_E2FD(value);
     conf->cbs = e2fd ? (e2fd * conf->cir / 1000000000ULL) : 0U;
 
-    REG_RD(VTSS_ANA_AC_ATS_ATS_MAX_RES_CFG(ats_id), &value);
+    REG_RD(VTSS_ANA_AC_ATS_ATS_MAX_RES_CFG(FA_ATS_HW_ID(ats_id)), &value);
     conf->max_residence_time = VTSS_X_ANA_AC_ATS_ATS_MAX_RES_CFG_MAX_RES(value);
 
     VTSS_D("enable = %u, cir = %u, cbs = %u, LRDC = %u, E2FD = %u", conf->enable, conf->cir,
@@ -284,13 +284,14 @@ static vtss_rc fa_debug_ats(vtss_state_t                  *vtss_state,
     if (!info->has_action || cil_act) {
         vtss_debug_print_header(ss, "ATS per-ID registers");
         for (i = 0; i < VTSS_ATS_CNT; i++) {
-            vtss_fa_debug_reg_inst(vtss_state, ss, REG_ADDR(VTSS_ANA_AC_ATS_ATS_CFG(i)), i,
+            u32 hw = FA_ATS_HW_ID(i);
+            vtss_fa_debug_reg_inst(vtss_state, ss, REG_ADDR(VTSS_ANA_AC_ATS_ATS_CFG(hw)), i,
                                    "ATS_CFG");
-            vtss_fa_debug_reg_inst(vtss_state, ss, REG_ADDR(VTSS_ANA_AC_ATS_ATS_LRDC_CFG(i)), i,
+            vtss_fa_debug_reg_inst(vtss_state, ss, REG_ADDR(VTSS_ANA_AC_ATS_ATS_LRDC_CFG(hw)), i,
                                    "ATS_LRDC_CFG");
-            vtss_fa_debug_reg_inst(vtss_state, ss, REG_ADDR(VTSS_ANA_AC_ATS_ATS_E2FD_CFG(i)), i,
+            vtss_fa_debug_reg_inst(vtss_state, ss, REG_ADDR(VTSS_ANA_AC_ATS_ATS_E2FD_CFG(hw)), i,
                                    "ATS_E2FD_CFG");
-            vtss_fa_debug_reg_inst(vtss_state, ss, REG_ADDR(VTSS_ANA_AC_ATS_ATS_MAX_RES_CFG(i)), i,
+            vtss_fa_debug_reg_inst(vtss_state, ss, REG_ADDR(VTSS_ANA_AC_ATS_ATS_MAX_RES_CFG(hw)), i,
                                    "ATS_MAX_RES_CFG");
             pr("\n");
         }
@@ -341,8 +342,8 @@ static vtss_rc fa_debug_ats(vtss_state_t                  *vtss_state,
                 classifier = "HQOS/OT";
             }
             if (qgrp_ena != 0U || ats_id != 0U || info->full) {
-                if (qgrp_ena != 0U && ats_qgrp != 0U && qgrp_idx == ats_qgrp) {
-                    VTSS_FMT(ats_buf, "%u", ats_id);
+                if (qgrp_ena != 0U && ats_qgrp != 0U && qgrp_idx == ats_qgrp && ats_id != 0U) {
+                    VTSS_FMT(ats_buf, "%u", ats_id - 1U);
                     VTSS_FMT(cos_buf, "%u", cos_off);
                 } else {
                     VTSS_FMT(ats_buf, "-");
