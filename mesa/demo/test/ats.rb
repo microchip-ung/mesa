@@ -28,6 +28,8 @@ def stream_case(entry)
     parts << "mrt = #{cfg[:mrt]}" if (cfg[:mrt] != nil)
     parts << "and Verify SE" if (cfg[:verify_hsch_se] == true)
     parts << "multi-egress #{cfg[:eg_idx_list]}" if (cfg[:eg_idx_list])
+    ig_idx = entry.dig(:chk, :traffic, :ig_idx)
+    parts << "ingress idx #{ig_idx}" if (ig_idx != nil)
     entry.merge(txt: parts.join(', '), fun: -> (t) { stream_test_runner(t) })
 end
 
@@ -86,6 +88,40 @@ test_table =
         cfg: {ats_id: 4, cir: 2_800_000_000, cbs: 80_000, mrt: 10_000_000, del: false},
         chk: {lrdc: 731, e2fd: 28_570, traffic: {}},
     }),
+    stream_case({
+        cfg: {ats_id: 5, cir: 20_000_000, cbs: 10_000, del: true},
+        chk: {lrdc: 102_400, e2fd: 500_000, traffic: {}},
+    }),
+    stream_case({
+        cfg: {ats_id: 6, cir: 50_000_000, cbs: 10_000, del: true},
+        chk: {lrdc: 40_960, e2fd: 200_000, traffic: {}},
+    }),
+    stream_case({
+        cfg: {ats_id: 7, cir: 200_000_000, cbs: 10_000, del: true, verify_hsch_se: true},
+        chk: {lrdc: 10_240, e2fd: 50_000, traffic: {}},
+    }),
+
+    stream_case({
+        cfg: {ats_id: 0, cir: 10_000_000, cbs: 10_000, del: true, verify_hsch_se: true, eg_idx_list: [0, 2, 3]},
+        chk: {traffic: {ig_idx: 1, sec: 2, eg_idx_list: [0, 2, 3]}},
+    }),
+    stream_case({
+        cfg: {ats_id: 1, cir: 10_000_000, cbs: 10_000, del: true, verify_hsch_se: true, eg_idx_list: [0, 1, 3]},
+        chk: {traffic: {ig_idx: 2, sec: 2, eg_idx_list: [0, 1, 3]}},
+    }),
+    stream_case({
+        cfg: {ats_id: 2, cir: 10_000_000, cbs: 10_000, del: true, verify_hsch_se: true, eg_idx_list: [0, 1, 2]},
+        chk: {traffic: {ig_idx: 3, sec: 2, eg_idx_list: [0, 1, 2]}},
+    }),
+
+    {
+        txt: "ATS id out of range rejected",
+        fun: -> (t) { ats_id_out_of_range() }
+    },
+    {
+        txt: "ATS stream configured on all ports",
+        fun: -> (t) { ats_all_ports_config() }
+    },
 
     {
         txt: "Two ATS streams on one egress port",
@@ -170,6 +206,50 @@ def ats_rejected_on_hqos_port
         $ts.dut.call("mesa_hqos_port_conf_set", port_no,
                      { "sch_mode" => "MESA_HQOS_SCH_MODE_NORMAL" })
     end
+end
+
+# The first ats_id after the supported number of streams must be rejected
+def ats_id_out_of_range
+    cnt = cap_get("ATS_CNT")
+    t_i("ATS_CNT = #{cnt}")
+    $ts.dut.call_err("mesa_ats_stream_get", cnt)
+    conf = $ts.dut.call("mesa_ats_stream_get", 0)
+    conf["enable"] = true
+    conf["port_list"] = "#{$ts.dut.port_list[1]}"
+    $ts.dut.call_err("mesa_ats_stream_set", cnt, conf)
+
+    iflow_id = $ts.dut.call("mesa_iflow_alloc")
+    [cnt, 64].each do |ats_id|
+        t_i("IFLOW ats_id #{ats_id} must be rejected")
+        iflow = $ts.dut.call("mesa_iflow_conf_get", iflow_id)
+        iflow["ats_id"] = ats_id
+        $ts.dut.call_err("mesa_iflow_conf_set", iflow_id, iflow)
+    end
+    iflow = $ts.dut.call("mesa_iflow_conf_get", iflow_id)
+    t_e("IFLOW ats_id should still be 0xFF, got #{iflow["ats_id"]}") if (iflow["ats_id"] != 0xFF)
+    $ts.dut.call("mesa_iflow_free", iflow_id)
+end
+
+# One ATS stream on every front port, including the loop ports without PC traffic
+def ats_all_ports_config
+    ats_all_disable()
+    ports = ($ts.dut.port_list + ($ts.dut.looped_port_list || [])).sort
+    t_i("ATS stream 0 on ports #{ports}")
+
+    conf = $ts.dut.call("mesa_ats_stream_get", 0)
+    conf["enable"] = true
+    conf["port_list"] = ports.join(",")
+    conf["cir"] = 10_000_000
+    conf["cbs"] = 10_000
+    conf["max_residence_time"] = 2_000_000
+    conf["gap_val"] = 20
+    $ts.dut.call("mesa_ats_stream_set", 0, conf)
+
+    got = $ts.dut.call("mesa_ats_stream_get", 0)["port_list"].to_s.split(",").map(&:to_i).sort
+    t_e("port_list: expected #{ports}, got #{got}") if (got != ports)
+
+    ports.each { |port| ats_verify_hsch_se(port) }
+    ats_all_disable()
 end
 
 # Two ATS streams on one egress port must be shaped independently
@@ -425,7 +505,7 @@ end
 
 # Disable all ATS streams
 def ats_all_disable
-    8.times do |ats_id|
+    cap_get("ATS_CNT").times do |ats_id|
         conf = $ts.dut.call("mesa_ats_stream_get", ats_id)
         next if (!conf["enable"])
         conf["enable"] = false
