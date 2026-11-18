@@ -277,6 +277,8 @@ static void fa_macsec_cnt(vtss_state_t *vtss_state, u32 addr, uint64_t *c)
 
 static vtss_rc fa_macsec_rx_secy_cnt_get(vtss_state_t *vtss_state, u8 i, vtss_mac_sec_secy_cnt_t *c)
 {
+    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSNOTUSINGSA_LO(i), &c->in_pkts_no_sa_error);
+    FA_MACSEC_CNT(ICPHR, SA_0_INPKTSUNUSEDSA_LO(i), &c->in_pkts_no_sa);
     FA_MACSEC_CNT(ICPHR, SA_0_INOCTETSVALIDATED_LO(i), &c->in_octets_validated);
     FA_MACSEC_CNT(ICPHR, SA_0_INOCTETSDECRYPTED_LO(i), &c->in_octets_decrypted);
     return VTSS_RC_OK;
@@ -365,12 +367,16 @@ vtss_rc vtss_cil_mac_sec_secy_port_counters_get(struct vtss_state_s             
 
     // Clear/update accumulated counters stored per SecY
     if (s == NULL) {
+        cnt->in_pkts_no_sa = 0;
+        cnt->in_pkts_no_sa_error = 0;
         cnt->in_octets_validated = 0;
         cnt->in_octets_decrypted = 0;
         cnt->out_pkts_too_long = 0;
         cnt->out_octets_protected = 0;
         cnt->out_octets_encrypted = 0;
     } else {
+        s->in_pkts_no_sa += cnt->in_pkts_no_sa;
+        s->in_pkts_no_sa_error += cnt->in_pkts_no_sa_error;
         s->in_octets_validated = cnt->in_octets_validated;
         s->in_octets_decrypted = cnt->in_octets_decrypted;
         s->out_pkts_too_long = cnt->out_pkts_too_long;

@@ -20,6 +20,8 @@ typedef struct {
 } vtss_mac_sec_ts_t;
 
 typedef struct {
+    uint64_t in_pkts_no_sa;
+    uint64_t in_pkts_no_sa_error;
     uint64_t in_octets_validated;
     uint64_t in_octets_decrypted;
     uint64_t out_pkts_too_long;
