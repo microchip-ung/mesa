@@ -1043,15 +1043,19 @@ vtss_rc vtss_cil_mac_sec_tx_sa_ctrl_set(struct vtss_state_s             *vtss_st
                                         vtss_mac_sec_tx_sa_t            *e,
                                         const vtss_mac_sec_tx_sa_ctrl_t *c)
 {
-    u32                   ts, i, ena = (c->enable ? 1U : 0U);
+    u32                   ts, i, val, ena = (c->enable ? 1U : 0U);
     u8                    an_pre, an_post, vport, sy = e->sy;
     vtss_mac_sec_tx_sa_t *s;
     vtss_mac_sec_ts_t    *t;
 
-    // SC to SA mapping
+    // SC to SA mapping, disabling another SA than the mapped one must not stop transmission
     VTSS_RC(fa_macsec_tx_sc_state_get(vtss_state, sy, &an_pre));
-    REG_WR(VTSS_MS_ECPHR_SAM_SC_SA_MAP1_0(sy), VTSS_F_MS_ECPHR_SAM_SC_SA_MAP1_0_SA_INDEX(e->sa) |
-                                                   VTSS_F_MS_ECPHR_SAM_SC_SA_MAP1_0_SA_IN_USE(ena));
+    REG_RD(VTSS_MS_ECPHR_SAM_SC_SA_MAP1_0(sy), &val);
+    if (ena != 0U || VTSS_X_MS_ECPHR_SAM_SC_SA_MAP1_0_SA_INDEX(val) == e->sa) {
+        REG_WR(VTSS_MS_ECPHR_SAM_SC_SA_MAP1_0(sy),
+               VTSS_F_MS_ECPHR_SAM_SC_SA_MAP1_0_SA_INDEX(e->sa) |
+                   VTSS_F_MS_ECPHR_SAM_SC_SA_MAP1_0_SA_IN_USE(ena));
+    }
     VTSS_RC(fa_macsec_tx_sc_state_get(vtss_state, sy, &an_post));
 
     // Update Tx SA/SC timestamps if inUse changed
