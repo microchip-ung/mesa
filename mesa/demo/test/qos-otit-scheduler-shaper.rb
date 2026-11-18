@@ -429,6 +429,18 @@ def ot_queue_shaper_tests
             ig: [$ig_ot], eg: $eg, size: 1000, sec: 1, data_rate: true, erate: [100_000_000],
             etolerance: [0.7], pcp: [cos]
         })
+
+        # A burst size of 0 is rounded up to the smallest one, so it still shapes
+        t_i("Queue #{cos} shaper line rate 100000 kbps, burst size 0")
+        conf = $ts.dut.call("mesa_qos_port_conf_get", $ts.dut.p[$eg])
+        conf["ot_queue"][cos]["shaper"]["level"] = 0
+        conf["ot_queue"][cos]["shaper"]["rate"] = 100_000
+        conf["ot_queue"][cos]["shaper"]["mode"] = "MESA_SHAPER_MODE_LINE"
+        conf = $ts.dut.call("mesa_qos_port_conf_set", $ts.dut.p[$eg], conf)
+
+        check_rate({
+            ig: [$ig_ot], eg: $eg, size: 1000, sec: 1, erate: [100_000_000], etolerance: [0.7], pcp: [cos]
+        })
     end
 
     disable_queue_shaping(queue_type: QueueType::OT_QUEUE, cos_list: cos_list)

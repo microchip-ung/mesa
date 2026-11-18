@@ -35,6 +35,12 @@ test_table =
         chk: {sec: 4, etolerance: [3], with_pre_tx: true}
     },
     {
+        # A burst size of 0 is rounded up to the smallest one, so it still shapes
+        txt: "Shaper line rate 10 Mbps, burst size 0",
+        cfg: {idx: 1, level: 0, rate: 10_000},
+        chk: {etolerance: [3]}
+    },
+    {
         txt: "Shaper line rate 100 Mbps",
         cfg: {idx: 1, level: 1, rate: 100_000},
         chk: {etolerance: [3]}

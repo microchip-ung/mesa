@@ -45,6 +45,12 @@ test_table =
         chk: {etolerance: [3]}
     },
     {
+        # A burst size of 0 is rounded up to the smallest one, so it still shapes
+        txt: "Shaper port line rate 10000 kbps (10 Mbps), burst size 0",
+        cfg: {idx: 1, level: 0, rate: 10000},
+        chk: {etolerance: [3]}
+    },
+    {
         txt: "Shaper port line rate 100000 kbps (100 Mbps)",
         cfg: {idx: 1, level: 1, rate: 100000},
         chk: {etolerance: [3]}
