@@ -258,8 +258,8 @@ def two_streams_one_port
     ats_stream_set({ats_id: 0, cir: 10_000_000, cbs: 10_000})
     ats_stream_set({ats_id: 1, cir: 50_000_000, cbs: 10_000})
     ats_verify_hsch_se($ts.dut.port_list[1])
-    ats_multi_traffic([{ig_idx: 0, iflow_ats_id: 0, pcp: 0, erate: 10_000_000},
-                       {ig_idx: 2, iflow_ats_id: 1, pcp: 1, erate: 50_000_000}], 1, 1000, 2)
+    ats_multi_traffic([{ig_idx: 0, iflow_ats_id: 0, pcp: 0, erate: 10_000_000, ats_drops: :some},
+                       {ig_idx: 2, iflow_ats_id: 1, pcp: 1, erate: 50_000_000, ats_drops: :some}], 1, 1000, 2)
     ats_all_disable()
 end
 
@@ -267,8 +267,8 @@ end
 def ats_and_normal_one_port
     ats_all_disable()
     ats_stream_set({ats_id: 0, cir: 10_000_000, cbs: 10_000})
-    ats_multi_traffic([{ig_idx: 0, iflow_ats_id: 0, pcp: 0, erate: 10_000_000},
-                       {ig_idx: 2, pcp: 1, erate: 990_000_000}], 1, 1000, 2)
+    ats_multi_traffic([{ig_idx: 0, iflow_ats_id: 0, pcp: 0, erate: 10_000_000, ats_drops: :some},
+                       {ig_idx: 2, pcp: 1, erate: 990_000_000, ats_drops: :none}], 1, 1000, 2)
     ats_all_disable()
 end
 
@@ -276,7 +276,7 @@ end
 def no_ats_flow_not_policed
     ats_all_disable()
     ats_stream_set({ats_id: 0, cir: 10_000_000, cbs: 10_000})
-    ats_multi_traffic([{ig_idx: 0, iflow_ats_id: 0xFF, pcp: 0, erate: 1_000_000_000}], 1, 1000, 2)
+    ats_multi_traffic([{ig_idx: 0, iflow_ats_id: 0xFF, pcp: 0, erate: 1_000_000_000, ats_drops: :none}], 1, 1000, 2)
     ats_all_disable()
 end
 
@@ -295,7 +295,7 @@ def ats_disable_restores_normal
         t_e("Port #{port}: queue shapers should be released, got #{h[:qmin]}..#{h[:qmax]}") if (h[:qmax] >= h[:qmin])
     end
 
-    ats_multi_traffic([{ig_idx: 0, iflow_ats_id: 0, pcp: 0, erate: 1_000_000_000}], 1, 1000, 2)
+    ats_multi_traffic([{ig_idx: 0, iflow_ats_id: 0, pcp: 0, erate: 1_000_000_000, ats_drops: :none}], 1, 1000, 2)
 end
 
 ################################################
@@ -346,12 +346,17 @@ def ats_stream_traffic(cfg, chk)
         eg_idx_list.each do |eg_idx|
             egress_port = $ts.dut.port_list[eg_idx]
             $ts.dut.call("mesa_port_counters_clear", ingress_port)
+            $ts.dut.call("mesa_ats_port_counters_clear", ingress_port)
             t_i("ATS traffic: ats_id=#{ats_id} eg_idx=#{eg_idx} (port #{egress_port}) " \
                 "cir=#{fmt_bps(cir)} erate=#{fmt_bps(erate)} size=#{size} sec=#{sec} data_rate=#{data_rate}")
             check_rate({ig: [ig_idx], eg: eg_idx, size: size, sec: sec,
                         erate: [erate], etolerance: [etolerance], data_rate: data_rate})
             discards = $ts.dut.call("mesa_port_counters_get", ingress_port)["bridge"]["dot1dTpPortInDiscards"]
-            t_i("ATS discards (ingress port #{ingress_port}, eg #{egress_port}): dot1dTpPortInDiscards=#{discards}")
+            ats_drops = ats_port_drops(ingress_port)
+            t_i("ATS discards (ingress port #{ingress_port}, eg #{egress_port}): " \
+                "dot1dTpPortInDiscards=#{discards} ATS discarded_frames=#{ats_drops}")
+            t_e("ATS discarded_frames should count the excess traffic, got 0") if (cir < 1_000_000_000 && ats_drops == 0)
+            t_e("ATS discarded_frames #{ats_drops} > dot1dTpPortInDiscards #{discards}") if (ats_drops > discards)
         end
     ensure
         $ts.dut.call("mesa_vce_del", vce_id)
@@ -390,6 +395,7 @@ def ats_multi_traffic(streams, eg_idx, size, sec)
         end
         sleep(2)
 
+        streams.each { |s| $ts.dut.call("mesa_ats_port_counters_clear", $ts.dut.port_list[s[:ig_idx]]) }
         streams.each do |s|
             t_i("Stream: ingress port #{$ts.dut.port_list[s[:ig_idx]]} pcp #{s[:pcp]} " \
                 "iflow ats_id #{s.fetch(:iflow_ats_id, "-")} expected #{fmt_bps(s[:erate])}")
@@ -397,10 +403,23 @@ def ats_multi_traffic(streams, eg_idx, size, sec)
         check_rate({ig: streams.map { |s| s[:ig_idx] }, eg: eg_idx, size: size, sec: sec,
                     pcp: streams.map { |s| s[:pcp] }, erate: streams.map { |s| s[:erate] },
                     etolerance: streams.map { |s| s.fetch(:etolerance, 5) }})
+
+        streams.each do |s|
+            port = $ts.dut.port_list[s[:ig_idx]]
+            drops = ats_port_drops(port)
+            t_i("Ingress port #{port}: ATS discarded_frames=#{drops}")
+            t_e("Ingress port #{port}: expected ATS discards, got 0") if (s[:ats_drops] == :some && drops == 0)
+            t_e("Ingress port #{port}: expected no ATS discards, got #{drops}") if (s[:ats_drops] == :none && drops != 0)
+        end
     ensure
         vce_ids.each { |id| $ts.dut.call("mesa_vce_del", id) }
         $ts.dut.call("mesa_vlan_port_conf_set", egress_port, vlan_conf)
     end
+end
+
+# ATS discarded frames counted on an ingress port
+def ats_port_drops(port)
+    $ts.dut.call("mesa_ats_port_counters_get", port)["discarded_frames"]
 end
 
 # Read the ATS QMAP/HSCH state of one port from 'deb api ats act 5'
