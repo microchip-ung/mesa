@@ -447,6 +447,7 @@ static vtss_mac_sec_rx_sc_t *vtss_mac_sec_rx_sc_lookup(vtss_state_t             
     vtss_mac_sec_secy_t  *s;
     vtss_mac_sec_rx_sc_t *e, *f = NULL;
     vtss_mac_sec_port_t  *p;
+    BOOL                  match;
 
     // Check that SecY exists
     s = vtss_mac_sec_secy_lookup(vtss_state, port);
@@ -459,16 +460,15 @@ static vtss_mac_sec_rx_sc_t *vtss_mac_sec_rx_sc_lookup(vtss_state_t             
         e = &vtss_state->mac_sec.rx_sc_table[i];
         if (e->enable) {
             p = &vtss_state->mac_sec.secy_table[e->sy].port;
-            if (p->port_no == port.port_no && p->port_id == port.port_id &&
-                e->sci.port_id == sci->port_id) {
-                f = e;
-                for (j = 0; j < 6; j++) {
-                    if (e->sci.mac_addr.addr[j] != sci->mac_addr.addr[j]) {
-                        f = NULL;
-                    }
+            match = (p->port_no == port.port_no && p->port_id == port.port_id &&
+                     e->sci.port_id == sci->port_id);
+            for (j = 0; j < 6; j++) {
+                if (e->sci.mac_addr.addr[j] != sci->mac_addr.addr[j]) {
+                    match = FALSE;
                 }
             }
-            if (f != NULL) {
+            if (match) {
+                f = e;
                 break;
             }
         } else if (f == NULL && add) {
@@ -762,7 +762,7 @@ static vtss_mac_sec_rx_sa_t *vtss_mac_sec_rx_sa_lookup(vtss_state_t             
     vtss_mac_sec_port_t  *p;
     vtss_mac_sec_sci_t   *s;
     vtss_mac_sec_secy_t  *y;
-    BOOL                  sa_free[VTSS_MAC_SEC_RX_SA_CNT];
+    BOOL                  sa_free[VTSS_MAC_SEC_RX_SA_CNT], match;
 
     // Check AN range
     if (an > VTSS_MAC_SEC_SA_AN_CNT) {
@@ -792,16 +792,15 @@ static vtss_mac_sec_rx_sa_t *vtss_mac_sec_rx_sa_lookup(vtss_state_t             
         if (e->enable) {
             p = &vtss_state->mac_sec.secy_table[e->sy].port;
             s = &vtss_state->mac_sec.rx_sc_table[e->sc].sci;
-            if (p->port_no == port.port_no && p->port_id == port.port_id &&
-                s->port_id == sci->port_id && e->an == an) {
-                f = e;
-                for (j = 0; j < 6; j++) {
-                    if (s->mac_addr.addr[j] != sci->mac_addr.addr[j]) {
-                        f = NULL;
-                    }
+            match = (p->port_no == port.port_no && p->port_id == port.port_id &&
+                     s->port_id == sci->port_id && e->an == an);
+            for (j = 0; j < 6; j++) {
+                if (s->mac_addr.addr[j] != sci->mac_addr.addr[j]) {
+                    match = FALSE;
                 }
             }
-            if (f != NULL) {
+            if (match) {
+                f = e;
                 break;
             }
         } else if (f == NULL && sa_free[i] && add) {
