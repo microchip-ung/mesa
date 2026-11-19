@@ -87,12 +87,29 @@ static vtss_rc fa_ats_stream_set(vtss_state_t *vtss_state, const vtss_ats_id_t a
     return VTSS_RC_OK;
 }
 
+BOOL vtss_fa_ats_port_list_empty(const vtss_ats_conf_t *conf)
+{
+    u32 i;
+
+    for (i = 0U; i < VTSS_PORT_ARRAY_SIZE; i++) {
+        if (conf->port_list[i]) {
+            return FALSE;
+        }
+    }
+    return TRUE;
+}
+
+static BOOL fa_ats_on_port(const vtss_ats_conf_t *conf, vtss_port_no_t port_no)
+{
+    return conf->enable && (conf->port_list[port_no] || vtss_fa_ats_port_list_empty(conf));
+}
+
 static BOOL fa_ats_port_used(vtss_state_t *vtss_state, vtss_port_no_t port_no)
 {
     u32 i;
 
     for (i = 0U; i < VTSS_ATS_CNT; i++) {
-        if (vtss_state->ats.conf[i].enable && vtss_state->ats.conf[i].port_list[port_no]) {
+        if (fa_ats_on_port(&vtss_state->ats.conf[i], port_no)) {
             return TRUE;
         }
     }
@@ -141,7 +158,7 @@ vtss_rc vtss_fa_ats_port_update(vtss_state_t *vtss_state, const vtss_port_no_t p
     }
     for (i = 0U; i < VTSS_ATS_CNT; i++) {
         conf = &vtss_state->ats.conf[i];
-        if (used && conf->enable && conf->port_list[port_no] && conf->cir != 0U) {
+        if (used && fa_ats_on_port(conf, port_no) && conf->cir != 0U) {
             shapers[i % 8U].rate = (vtss_bitrate_t)VTSS_DIV64_ROUND_UP(conf->cir, 1000U);
             shapers[i % 8U].level = MAX(1U, conf->cbs / 8U);
         }
@@ -191,7 +208,8 @@ vtss_rc vtss_cil_ats_stream_set(vtss_state_t *vtss_state, const vtss_ats_id_t at
         return VTSS_RC_ERROR;
     }
     VTSS_RC(fa_ats_stream_set(vtss_state, ats_id));
-    return fa_ats_hsch_update(vtss_state);
+    VTSS_RC(fa_ats_hsch_update(vtss_state));
+    return vtss_fa_ats_iflow_update(vtss_state, ats_id);
 }
 
 static vtss_rc fa_ats_stream_get(vtss_state_t *vtss_state, const vtss_ats_id_t ats_id)
@@ -303,7 +321,7 @@ static vtss_rc fa_debug_ats(vtss_state_t                  *vtss_state,
                 printed++;
             }
             if (printed == 0U) {
-                LMU_SS_FMT(&port_buf.ss, "-");
+                LMU_SS_FMT(&port_buf.ss, "all");
             }
             pr("%-6u  %-6u  %-20s  %-12u  %-8u  %-6u\n", i, c->enable, &port_buf.s[0], c->cir,
                c->cbs, c->max_residence_time);

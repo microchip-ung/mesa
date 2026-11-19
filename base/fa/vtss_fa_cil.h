@@ -876,6 +876,8 @@ vtss_rc vtss_fa_ats_port_drops(vtss_state_t        *vtss_state,
                                const vtss_port_no_t port_no,
                                vtss_counter_cmd_t   cmd,
                                u64                 *value);
+BOOL    vtss_fa_ats_port_list_empty(const vtss_ats_conf_t *conf);
+vtss_rc vtss_fa_ats_iflow_update(vtss_state_t *vtss_state, const vtss_ats_id_t ats_id);
 vtss_rc vtss_fa_ats_debug_print(vtss_state_t                  *vtss_state,
                                 lmu_ss_t                      *ss,
                                 const vtss_debug_info_t *const info);

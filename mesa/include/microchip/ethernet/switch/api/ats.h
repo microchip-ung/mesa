@@ -11,6 +11,7 @@
 #define MESA_ATS_CNT 8 // Number of ATS streams, see MESA_CAP_ATS_CNT
 
 // ATS per-stream configuration
+// Only forwarded to and shaped on port_list. Empty: forwarded as normal, shaped on all ports.
 typedef struct {
     mesa_bool_t      enable;    // Enable this ATS stream
     mesa_port_list_t port_list; // Egress ports bound to this ATS stream (must be Normal mode)

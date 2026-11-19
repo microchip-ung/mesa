@@ -1014,11 +1014,46 @@ vtss_rc vtss_cil_l2_qgrp_unref(vtss_state_t        *vtss_state,
 #endif /* FA_QGRP_SUPPORT */
 
 #if defined(VTSS_FEATURE_XFLOW)
+static vtss_rc fa_iflow_port_mask_set(vtss_state_t *vtss_state, const vtss_sdx_entry_t *sdx)
+{
+    const BOOL      *member = vtss_state->l2.port_all;
+    vtss_port_mask_t pmask;
+
+#if defined(VTSS_FEATURE_ATS)
+    const vtss_iflow_conf_t *conf = &sdx->conf;
+
+    if (conf->ats_id < VTSS_ATS_CNT &&
+#if defined(VTSS_FEATURE_HQOS)
+        conf->hqos_id == VTSS_HQOS_ID_NONE &&
+#endif
+        vtss_state->ats.conf[conf->ats_id].enable &&
+        !vtss_fa_ats_port_list_empty(&vtss_state->ats.conf[conf->ats_id])) {
+        member = vtss_state->ats.conf[conf->ats_id].port_list;
+    }
+#endif
+    vtss_port_mask_get(vtss_state, member, &pmask);
+    REG_WRX_PMASK(VTSS_ANA_L2_PORT_MASK_CFG, sdx->sdx, pmask);
+    return VTSS_RC_OK;
+}
+
+#if defined(VTSS_FEATURE_ATS)
+vtss_rc vtss_fa_ats_iflow_update(vtss_state_t *vtss_state, const vtss_ats_id_t ats_id)
+{
+    vtss_sdx_entry_t *sdx;
+
+    for (sdx = vtss_state->l2.sdx_info.iflow; sdx != NULL; sdx = sdx->next) {
+        if (sdx->conf.ats_id == ats_id) {
+            VTSS_RC(fa_iflow_port_mask_set(vtss_state, sdx));
+        }
+    }
+    return VTSS_RC_OK;
+}
+#endif
+
 vtss_rc vtss_cil_l2_iflow_conf_set(struct vtss_state_s *vtss_state, const vtss_iflow_id_t id)
 {
 
     vtss_sdx_entry_t  *sdx = vtss_iflow_lookup(vtss_state, id);
-    vtss_port_mask_t   pmask;
     u32                isdx, val;
     vtss_iflow_conf_t *conf;
     BOOL               independent_mel = TRUE;
@@ -1028,11 +1063,9 @@ vtss_rc vtss_cil_l2_iflow_conf_set(struct vtss_state_s *vtss_state, const vtss_i
     if (sdx == NULL) {
         return VTSS_RC_ERROR;
     }
-    vtss_port_mask_get(vtss_state, vtss_state->l2.port_all, &pmask);
-
     isdx = sdx->sdx;
     conf = &sdx->conf;
-    REG_WRX_PMASK(VTSS_ANA_L2_PORT_MASK_CFG, isdx, pmask);
+    VTSS_RC(fa_iflow_port_mask_set(vtss_state, sdx));
 
     val = (VTSS_F_ANA_L2_MISC_CFG_CT_DIS(conf->cut_through_disable ? 1 : 0) |
            VTSS_F_ANA_L2_MISC_CFG_PIPELINE_PT(15));
