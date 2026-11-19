@@ -48,6 +48,12 @@ static vtss_rc fa_ats_stream_set(vtss_state_t *vtss_state, const vtss_ats_id_t a
         return VTSS_RC_ERROR;
     }
 
+    if (conf->max_residence_time > VTSS_M_ANA_AC_ATS_ATS_MAX_RES_CFG_MAX_RES) {
+        VTSS_E("max_residence_time %u ns exceeds register max %u ns", conf->max_residence_time,
+               VTSS_M_ANA_AC_ATS_ATS_MAX_RES_CFG_MAX_RES);
+        return VTSS_RC_ERROR;
+    }
+
     REG_RD(VTSS_ANA_AC_ATS_ATS_CFG(FA_ATS_HW_ID(ats_id)), &value);
     REG_WRM(VTSS_ANA_AC_ATS_ATS_CFG(FA_ATS_HW_ID(ats_id)),
             VTSS_F_ANA_AC_ATS_ATS_CFG_ENABLE(1) |
