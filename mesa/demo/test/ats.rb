@@ -28,6 +28,7 @@ def stream_case(entry)
     parts << "mrt = #{cfg[:mrt]}" if (cfg[:mrt] != nil)
     parts << "and Verify SE" if (cfg[:verify_hsch_se] == true)
     parts << "multi-egress #{cfg[:eg_idx_list]}" if (cfg[:eg_idx_list])
+    parts << "empty port_list" if (cfg[:all_ports])
     ig_idx = entry.dig(:chk, :traffic, :ig_idx)
     parts << "ingress idx #{ig_idx}" if (ig_idx != nil)
     entry.merge(txt: parts.join(', '), fun: -> (t) { stream_test_runner(t) })
@@ -108,7 +109,6 @@ test_table =
         cfg: {ats_id: 7, cir: 200_000_000, cbs: 10_000, del: true, verify_hsch_se: true},
         chk: {lrdc: 10_240, e2fd: 50_000, traffic: {}},
     }),
-
     stream_case({
         cfg: {ats_id: 0, cir: 10_000_000, cbs: 10_000, del: true, verify_hsch_se: true, eg_idx_list: [0, 2, 3]},
         chk: {traffic: {ig_idx: 1, sec: 2, eg_idx_list: [0, 2, 3]}},
@@ -120,6 +120,11 @@ test_table =
     stream_case({
         cfg: {ats_id: 2, cir: 10_000_000, cbs: 10_000, del: true, verify_hsch_se: true, eg_idx_list: [0, 1, 2]},
         chk: {traffic: {ig_idx: 3, sec: 2, eg_idx_list: [0, 1, 2]}},
+    }),
+    stream_case({
+        # Empty port_list: normal L2 forwarding, and the stream is shaped on every egress port
+        cfg: {ats_id: 0, cir: 10_000_000, cbs: 10_000, del: true, all_ports: true, verify_hsch_se: true},
+        chk: {traffic: {sec: 2, eg_idx_list: [1, 2, 3]}},
     }),
 
     burst_case({
@@ -135,17 +140,20 @@ test_table =
         cfg: {cir: 10_000_000, cbs: 400_000, mrt: 2_000_000, size: 1000, n: 200},
     }),
     burst_case({
-        cfg: {cir: 1_000_000, cbs: 20_000, mrt: 2_000_000, size: 64, n: 200},
+        cfg: {cir: 1_000_000, cbs: 20_000, mrt: 2_000_000, size: 64, n: 200, tol: 5},
     }),
     burst_case({
         cfg: {cir: 10_000_000, cbs: 80_000, mrt: 1_000, size: 1000, n: 50},
     }),
 
     {
+        txt: "ATS non-empty port_list restricts forwarding",
+        fun: -> (t) { ats_fwd_restrict_test() }
+    },
+    {
         txt: "ATS follows the TSN PTP domain",
         fun: -> (t) { ats_ptp_domain_test() }
     },
-
     {
         txt: "ATS id out of range rejected",
         fun: -> (t) { ats_id_out_of_range() }
@@ -154,7 +162,6 @@ test_table =
         txt: "ATS stream configured on all ports",
         fun: -> (t) { ats_all_ports_config() }
     },
-
     {
         txt: "Two ATS streams on one egress port",
         fun: -> (t) { two_streams_one_port() }
@@ -238,6 +245,25 @@ def ats_rejected_on_hqos_port
         $ts.dut.call("mesa_hqos_port_conf_set", port_no,
                      { "sch_mode" => "MESA_HQOS_SCH_MODE_NORMAL" })
     end
+end
+
+# A non-empty port_list forwards the stream only to those ports
+def ats_fwd_restrict_test
+    ats_all_disable()
+    others = [$ts.dut.port_list[2], $ts.dut.port_list[3]]
+    ats_stream_set({ats_id: 0, cir: 10_000_000, cbs: 10_000})
+    $ts.dut.call("mesa_port_counters_clear", $ts.dut.port_list[1])
+    others.each { |port| $ts.dut.call("mesa_port_counters_clear", port) }
+
+    ats_stream_traffic({ats_id: 0, cir: 10_000_000}, {traffic: {sec: 2}})
+
+    tx = $ts.dut.call("mesa_port_counters_get", $ts.dut.port_list[1])["rmon"]["tx_etherStatsPkts"]
+    others.each do |port|
+        other = $ts.dut.call("mesa_port_counters_get", port)["rmon"]["tx_etherStatsPkts"]
+        t_i("Port #{port} (not in port_list) sent #{other} frames, port #{$ts.dut.port_list[1]} sent #{tx}")
+        t_e("Port #{port} is not in port_list, but sent #{other} frames") if (other * 100 > tx)
+    end
+    ats_all_disable()
 end
 
 # ATS uses the TSN PTP domain, and works in every domain
@@ -511,8 +537,8 @@ def ats_burst_traffic(cfg)
         $ts.dut.call("mesa_vce_add", 0, vce)
         vce_added = true
 
-        t_i("Prime the stream with one frame, then let the bucket fill")
-        ats_send_burst(0, size, 1)
+        t_i("Warm up with one burst, then let the bucket fill")
+        ats_send_burst(0, size, n)
 
         $ts.dut.call("mesa_port_counters_clear", ingress_port)
         sleep(1)
@@ -529,7 +555,7 @@ def ats_burst_traffic(cfg)
         drops = ats_port_drops(ingress_port)
         rx = $ts.dut.call("mesa_port_counters_get", ingress_port)["rmon"]["rx_etherStatsPkts"]
         tx = $ts.dut.call("mesa_port_counters_get", egress_port)["rmon"]["tx_etherStatsPkts"]
-        tol = [3, (expected * 5) / 100].max
+        tol = cfg.fetch(:tol, 3)
         t_i("Ingress port #{ingress_port} rx #{rx}, ATS discarded #{drops}, egress port #{egress_port} tx #{tx} " \
             "(expected #{expected} +/- #{tol})")
 
@@ -614,6 +640,7 @@ def ats_stream_set(cfg)
     ports = eg_idx_list ?
                 eg_idx_list.map { |i| $ts.dut.port_list[i] } :
                 [fld_get(cfg, :port_no, $ts.dut.port_list[1])]
+    ports = [] if (fld_get(cfg, :all_ports, false))
 
     conf["enable"] = true
     conf["port_list"] = ports.join(",")
