@@ -218,37 +218,6 @@ vtss_rc vtss_cil_ats_stream_set(vtss_state_t *vtss_state, const vtss_ats_id_t at
     return vtss_fa_ats_iflow_update(vtss_state, ats_id);
 }
 
-static vtss_rc fa_ats_stream_get(vtss_state_t *vtss_state, const vtss_ats_id_t ats_id)
-{
-    vtss_ats_conf_t *conf = &vtss_state->ats.conf[ats_id];
-    uint32_t         value = 0U;
-
-    REG_RD(VTSS_ANA_AC_ATS_ATS_CFG(FA_ATS_HW_ID(ats_id)), &value);
-    conf->enable = VTSS_X_ANA_AC_ATS_ATS_CFG_ENABLE(value);
-    conf->gap_val = VTSS_X_ANA_AC_ATS_ATS_CFG_GAP_VAL(value);
-
-    REG_RD(VTSS_ANA_AC_ATS_ATS_LRDC_CFG(FA_ATS_HW_ID(ats_id)), &value);
-    uint32_t lrdc = VTSS_X_ANA_AC_ATS_ATS_LRDC_CFG_LRDC(value);
-    conf->cir = lrdc ? (256ULL * 8 * 1000000000ULL / lrdc) : 0U;
-
-    REG_RD(VTSS_ANA_AC_ATS_ATS_E2FD_CFG(FA_ATS_HW_ID(ats_id)), &value);
-    uint32_t e2fd = VTSS_X_ANA_AC_ATS_ATS_E2FD_CFG_E2FD(value);
-    conf->cbs = e2fd ? (e2fd * conf->cir / 1000000000ULL) : 0U;
-
-    REG_RD(VTSS_ANA_AC_ATS_ATS_MAX_RES_CFG(FA_ATS_HW_ID(ats_id)), &value);
-    conf->max_residence_time = VTSS_X_ANA_AC_ATS_ATS_MAX_RES_CFG_MAX_RES(value);
-
-    VTSS_D("enable = %u, cir = %u, cbs = %u, LRDC = %u, E2FD = %u", conf->enable, conf->cir,
-           conf->cbs, lrdc, e2fd);
-
-    return VTSS_RC_OK;
-}
-
-vtss_rc vtss_cil_ats_stream_get(vtss_state_t *vtss_state, const vtss_ats_id_t ats_id)
-{
-    return fa_ats_stream_get(vtss_state, ats_id);
-}
-
 vtss_rc vtss_cil_ats_port_counters_get(vtss_state_t                   *vtss_state,
                                        const vtss_port_no_t            port_no,
                                        vtss_ats_port_counters_t *const counters)

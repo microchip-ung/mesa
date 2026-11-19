@@ -27,8 +27,7 @@ vtss_rc vtss_ats_stream_get(const vtss_inst_t      inst,
 
     VTSS_ENTER();
     if ((rc = vtss_inst_check(inst, &vtss_state)) == VTSS_RC_OK &&
-        (rc = vtss_ats_id_check(ats_id)) == VTSS_RC_OK &&
-        (rc = vtss_cil_ats_stream_get(vtss_state, ats_id)) == VTSS_RC_OK) {
+        (rc = vtss_ats_id_check(ats_id)) == VTSS_RC_OK) {
         *conf = vtss_state->ats.conf[ats_id];
     }
     VTSS_EXIT();
