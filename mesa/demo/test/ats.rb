@@ -95,7 +95,7 @@ test_table =
     }),
     stream_case({
         cfg: {ats_id: 4, cir: 2_800_000_000, cbs: 80_000, mrt: 10_000_000, del: false},
-        chk: {lrdc: 731, e2fd: 28_570, traffic: {}},
+        chk: {lrdc: 731, e2fd: 28_571, traffic: {}},
     }),
     stream_case({
         cfg: {ats_id: 5, cir: 20_000_000, cbs: 10_000, del: true},
@@ -594,6 +594,18 @@ def ats_common_ptp_domain
     line[/0x([0-9a-fA-F]{8})\s*$/, 1].to_i(16) & 0x3
 end
 
+# ATS per-ID register values from 'deb api ats act 2'
+def ats_regs_get(ats_id)
+    out = $ts.dut.run("mesa-cmd deb api ats act 2")[:out]
+    regs = {}
+    ["ATS_CFG", "ATS_LRDC_CFG", "ATS_E2FD_CFG", "ATS_MAX_RES_CFG"].each do |name|
+        line = out.lines.find { |l| l =~ /\b#{name}_#{ats_id}\s/ }
+        t_e("No #{name}_#{ats_id} line in 'deb api ats act 2' output") if (line.nil?)
+        regs[name] = line.nil? ? 0 : line[/0x([0-9a-fA-F]{8})\s*$/, 1].to_i(16)
+    end
+    regs
+end
+
 # ATS discarded frames counted on an ingress port
 def ats_port_drops(port)
     $ts.dut.call("mesa_ats_port_counters_get", port)["discarded_frames"]
@@ -667,18 +679,19 @@ def ats_stream_get(cfg, chk)
         t_e("port_list: expected #{expected}, got #{got}") if (got != expected)
     end
 
+    t_e("cir: expected #{fld_get(cfg, :cir)}, got #{conf["cir"]}") if (conf["cir"] != fld_get(cfg, :cir))
+    t_e("cbs: expected #{fld_get(cfg, :cbs)}, got #{conf["cbs"]}") if (conf["cbs"] != fld_get(cfg, :cbs))
+
+    regs = ats_regs_get(ats_id)
     if (chk.key?(:lrdc))
         lrdc_expected = fld_get(chk, :lrdc)
-        cir = conf["cir"]
-        lrdc = cir > 0 ? (256 * 8 * 1_000_000_000 / cir) : 0
+        lrdc = regs["ATS_LRDC_CFG"] & 0x7FFFFF
         t_e("LRDC: expected #{lrdc_expected}, got #{lrdc}") if (lrdc != lrdc_expected)
     end
 
     if (chk.key?(:e2fd))
         e2fd_expected = fld_get(chk, :e2fd)
-        cir = conf["cir"]
-        cbs = conf["cbs"]
-        e2fd = cir > 0 ? (1_000_000_000 * cbs / cir) : 0
+        e2fd = regs["ATS_E2FD_CFG"] & 0x1FFFFFFF
         t_e("E2FD: expected #{e2fd_expected}, got #{e2fd}") if (e2fd != e2fd_expected)
     end
 end
@@ -695,8 +708,10 @@ def ats_stream_del(cfg)
 
         conf = $ts.dut.call("mesa_ats_stream_get", ats_id)
         t_e("After del: enable should be false, got #{conf["enable"]}") if (conf["enable"])
-        t_e("After del: cir should be 0, got #{conf["cir"]}")           if (conf["cir"] != 0)
-        t_e("After del: cbs should be 0, got #{conf["cbs"]}")           if (conf["cbs"] != 0)
+        regs = ats_regs_get(ats_id)
+        t_e("After del: ATS_CFG.ENABLE should be 0") if (regs["ATS_CFG"] & 0x1 != 0)
+        t_e("After del: LRDC should be 0, got #{regs["ATS_LRDC_CFG"]}") if (regs["ATS_LRDC_CFG"] != 0)
+        t_e("After del: E2FD should be 0, got #{regs["ATS_E2FD_CFG"]}") if (regs["ATS_E2FD_CFG"] != 0)
     end
 end
 
