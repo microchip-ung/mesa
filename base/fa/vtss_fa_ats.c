@@ -29,10 +29,16 @@ static vtss_rc fa_ats_stream_set(vtss_state_t *vtss_state, const vtss_ats_id_t a
     uint64_t         emptyToFullDuration = 0ULL;
 
     if (conf->enable) {
+        u32 value;
+
+        REG_RD(VTSS_ANA_AC_ATS_ATS_CFG(FA_ATS_HW_ID(ats_id)), &value);
         REG_WRM(VTSS_ANA_AC_ATS_ATS_CFG(FA_ATS_HW_ID(ats_id)),
                 VTSS_F_ANA_AC_ATS_ATS_CFG_ENABLE(1) |
+                    VTSS_F_ANA_AC_ATS_ATS_CFG_RESET(VTSS_X_ANA_AC_ATS_ATS_CFG_ENABLE(value) ? 0
+                                                                                            : 1) |
                     VTSS_F_ANA_AC_ATS_ATS_CFG_GAP_VAL(conf->gap_val),
-                VTSS_M_ANA_AC_ATS_ATS_CFG_ENABLE | VTSS_M_ANA_AC_ATS_ATS_CFG_GAP_VAL);
+                VTSS_M_ANA_AC_ATS_ATS_CFG_ENABLE | VTSS_M_ANA_AC_ATS_ATS_CFG_RESET |
+                    VTSS_M_ANA_AC_ATS_ATS_CFG_GAP_VAL);
     } else {
         fa_ats_stream_del(vtss_state, ats_id);
         return VTSS_RC_OK;
