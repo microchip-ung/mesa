@@ -142,6 +142,11 @@ test_table =
     }),
 
     {
+        txt: "ATS follows the TSN PTP domain",
+        fun: -> (t) { ats_ptp_domain_test() }
+    },
+
+    {
         txt: "ATS id out of range rejected",
         fun: -> (t) { ats_id_out_of_range() }
     },
@@ -232,6 +237,20 @@ def ats_rejected_on_hqos_port
         t_i("Restore port #{port_no} to Normal mode")
         $ts.dut.call("mesa_hqos_port_conf_set", port_no,
                      { "sch_mode" => "MESA_HQOS_SCH_MODE_NORMAL" })
+    end
+end
+
+# ATS uses the TSN PTP domain, and works in every domain
+def ats_ptp_domain_test
+    begin
+        cap_get("TS_DOMAIN_CNT").times do |domain|
+            ats_ptp_domain(domain)
+            got = ats_common_ptp_domain()
+            t_e("ATS_COMMON_CFG.PTP_DOMAIN should be #{domain}, got #{got}") if (got != domain)
+            ats_burst_traffic({cir: 10_000_000, cbs: 80_000, mrt: 2_000_000, size: 1000, n: 200})
+        end
+    ensure
+        ats_ptp_domain(0)
     end
 end
 
@@ -524,6 +543,25 @@ def ats_burst_traffic(cfg)
         $ts.dut.call("mesa_iflow_free", iflow_id) if (iflow_id != nil)
         ats_all_disable()
     end
+end
+
+# Set the TSN PTP domain, used by TAS, PSFP and ATS
+def ats_ptp_domain(domain)
+    t_i("Set the TSN PTP domain to #{domain}")
+    ts_conf = $ts.dut.call("mesa_ts_conf_get")
+    ts_conf["tsn_domain"] = domain
+    $ts.dut.call("mesa_ts_conf_set", ts_conf)
+end
+
+# PTP_DOMAIN field of ANA_AC:ATS_ACCESS:ATS_COMMON_CFG, from 'deb api ats act 3'
+def ats_common_ptp_domain
+    out = $ts.dut.run("mesa-cmd deb api ats act 3")[:out]
+    line = out.lines.find { |l| l.include?("ATS_COMMON_CFG") }
+    if (line.nil?)
+        t_e("No ATS_COMMON_CFG line in 'deb api ats act 3' output")
+        return nil
+    end
+    line[/0x([0-9a-fA-F]{8})\s*$/, 1].to_i(16) & 0x3
 end
 
 # ATS discarded frames counted on an ingress port
