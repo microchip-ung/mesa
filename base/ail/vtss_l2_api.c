@@ -4470,12 +4470,28 @@ vtss_rc vtss_frer_mstream_cnt_clear(const vtss_inst_t            inst,
 
 /* - Ingress flow -------------------------------------------------- */
 
+static void vtss_iflow_conf_default(vtss_iflow_conf_t *conf)
+{
+    VTSS_MEMSET(conf, 0, sizeof(*conf));
+#if defined(VTSS_FEATURE_HQOS)
+    conf->hqos_id = VTSS_HQOS_ID_NONE;
+#endif
+#if defined(VTSS_FEATURE_ATS)
+    conf->ats_id = VTSS_ATS_ID_NONE;
+#endif
+#if defined(VTSS_FEATURE_VOP)
+    conf->voe_idx = VTSS_VOE_IDX_NONE;
+#endif
+#if defined(VTSS_FEATURE_VOP_V2)
+    conf->voi_idx = VTSS_VOI_IDX_NONE;
+#endif
+}
+
 vtss_rc vtss_iflow_alloc(const vtss_inst_t inst, vtss_iflow_id_t *const id)
 {
-    vtss_state_t      *vtss_state;
-    vtss_rc            rc;
-    vtss_sdx_entry_t  *sdx, **list, *cur, *prev = NULL;
-    vtss_iflow_conf_t *conf;
+    vtss_state_t     *vtss_state;
+    vtss_rc           rc;
+    vtss_sdx_entry_t *sdx, **list, *cur, *prev = NULL;
 
     VTSS_ENTER();
     if ((rc = vtss_inst_check(inst, &vtss_state)) == VTSS_RC_OK) {
@@ -4497,20 +4513,7 @@ vtss_rc vtss_iflow_alloc(const vtss_inst_t inst, vtss_iflow_id_t *const id)
                 sdx->next = prev->next;
                 prev->next = sdx;
             }
-            conf = &sdx->conf;
-            VTSS_MEMSET(conf, 0, sizeof(*conf));
-#if defined(VTSS_FEATURE_HQOS)
-            conf->hqos_id = VTSS_HQOS_ID_NONE;
-#endif
-#if defined(VTSS_FEATURE_ATS)
-            conf->ats_id = VTSS_ATS_ID_NONE;
-#endif
-#if defined(VTSS_FEATURE_VOP)
-            conf->voe_idx = VTSS_VOE_IDX_NONE;
-#endif
-#if defined(VTSS_FEATURE_VOP_V2)
-            conf->voi_idx = VTSS_VOI_IDX_NONE;
-#endif
+            vtss_iflow_conf_default(&sdx->conf);
             *id = sdx->sdx;
         }
     }
@@ -4530,6 +4533,10 @@ vtss_rc vtss_iflow_free(const vtss_inst_t inst, const vtss_iflow_id_t id)
         list = &vtss_state->l2.sdx_info.iflow;
         for (cur = *list; cur != NULL; cur = cur->next) {
             if (cur->sdx == id) {
+#if defined(VTSS_ARCH_LAN932X)
+                vtss_iflow_conf_default(&cur->conf);
+                (void)vtss_cil_l2_iflow_conf_set(vtss_state, id);
+#endif
                 if (prev == NULL) {
                     *list = cur->next;
                 } else {
