@@ -35,7 +35,7 @@ static vtss_rc fa_ats_stream_set(vtss_state_t *vtss_state, const vtss_ats_id_t a
     }
 
     if (conf->cir && conf->cir < MIN_CIR_BPS) {
-        VTSS_E("CIR %u bps is below minimum 250 kbps", conf->cir);
+        VTSS_E("CIR %" PRIu64 " bps is below minimum 250 kbps", conf->cir);
         return VTSS_RC_ERROR;
     }
 
@@ -74,7 +74,7 @@ static vtss_rc fa_ats_stream_set(vtss_state_t *vtss_state, const vtss_ats_id_t a
             VTSS_F_ANA_AC_ATS_ATS_MAX_RES_CFG_MAX_RES(conf->max_residence_time),
             VTSS_M_ANA_AC_ATS_ATS_MAX_RES_CFG_MAX_RES);
 
-    VTSS_D("ats_id = %u, enable = %u, cir = %u, cbs = %u, mrt = %u", ats_id, conf->enable,
+    VTSS_D("ats_id = %u, enable = %u, cir = %" PRIu64 ", cbs = %u, mrt = %u", ats_id, conf->enable,
            conf->cir, conf->cbs, conf->max_residence_time);
 
     uint32_t lrdc_readback;
@@ -298,8 +298,8 @@ static vtss_rc fa_debug_ats(vtss_state_t                  *vtss_state,
             if (printed == 0U) {
                 LMU_SS_FMT(&port_buf.ss, "all");
             }
-            pr("%-6u  %-6u  %-20s  %-12u  %-8u  %-6u\n", i, c->enable, &port_buf.s[0], c->cir,
-               c->cbs, c->max_residence_time);
+            pr("%-6u  %-6u  %-20s  %-12" PRIu64 "  %-8u  %-6u\n", i, c->enable, &port_buf.s[0],
+               c->cir, c->cbs, c->max_residence_time);
         }
         pr(DEBUG_BREAK_LINE);
     }
