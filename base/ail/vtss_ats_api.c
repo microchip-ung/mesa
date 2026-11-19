@@ -46,15 +46,20 @@ vtss_rc vtss_ats_stream_set(const vtss_inst_t            inst,
         (rc = vtss_ats_id_check(ats_id)) == VTSS_RC_OK) {
         vtss_port_no_t  port_no;
         vtss_ats_conf_t old_conf = vtss_state->ats.conf[ats_id];
+        BOOL            empty = TRUE;
 
         for (port_no = VTSS_PORT_NO_START; port_no < VTSS_PORT_ARRAY_SIZE; port_no++) {
-            if (!conf->port_list[port_no]) {
+            empty = (empty && !conf->port_list[port_no]);
+        }
+        for (port_no = VTSS_PORT_NO_START; port_no < VTSS_PORT_ARRAY_SIZE; port_no++) {
+            if (!conf->port_list[port_no] && !(empty && port_no < vtss_state->port_count)) {
                 continue;
             }
             if ((rc = vtss_port_no_check(vtss_state, port_no)) != VTSS_RC_OK) {
                 break;
             }
-            if (vtss_state->hqos.port_conf[port_no].sch_mode == VTSS_HQOS_SCH_MODE_HIERARCHICAL) {
+            if (conf->enable &&
+                vtss_state->hqos.port_conf[port_no].sch_mode == VTSS_HQOS_SCH_MODE_HIERARCHICAL) {
                 VTSS_E("ats_id %u: port %u is in HQoS Hierarchical mode. ATS requires Normal mode",
                        ats_id, port_no);
                 rc = VTSS_RC_ERROR;
