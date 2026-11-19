@@ -165,6 +165,8 @@ vtss_rc vtss_fa_ats_port_update(vtss_state_t *vtss_state, const vtss_port_no_t p
         if (used && fa_ats_on_port(conf, port_no) && conf->cir != 0U) {
             shapers[i % 8U].rate = (vtss_bitrate_t)VTSS_DIV64_ROUND_UP(conf->cir, 1000U);
             shapers[i % 8U].level = MAX(1U, conf->cbs / 8U);
+            shapers[i % 8U].mode =
+                (conf->gap_val == 0U ? VTSS_SHAPER_MODE_DATA : VTSS_SHAPER_MODE_LINE);
         }
     }
     VTSS_RC(vtss_fa_qos_se_queue_shaper_conf_set(vtss_state, port_no, se, shapers));
