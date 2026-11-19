@@ -159,6 +159,10 @@ test_table =
         fun: -> (t) { ats_id_out_of_range() }
     },
     {
+        txt: "ATS invalid parameters rejected",
+        fun: -> (t) { ats_rejected_params() }
+    },
+    {
         txt: "ATS stream configured on all ports",
         fun: -> (t) { ats_all_ports_config() }
     },
@@ -240,6 +244,15 @@ def ats_rejected_on_hqos_port
         conf["enable"] = true
         conf["port_list"] = "#{port_no}"
         $ts.dut.call_err("mesa_ats_stream_set", ats_id, conf)
+
+        t_i("An empty port_list includes the HQoS port")
+        conf["port_list"] = ""
+        $ts.dut.call_err("mesa_ats_stream_set", ats_id, conf)
+
+        t_i("Disable is allowed on the HQoS port")
+        conf["enable"] = false
+        conf["port_list"] = "#{port_no}"
+        $ts.dut.call("mesa_ats_stream_set", ats_id, conf)
     ensure
         t_i("Restore port #{port_no} to Normal mode")
         $ts.dut.call("mesa_hqos_port_conf_set", port_no,
@@ -300,6 +313,26 @@ def ats_id_out_of_range
     iflow = $ts.dut.call("mesa_iflow_conf_get", iflow_id)
     t_e("IFLOW ats_id should still be 0xFF, got #{iflow["ats_id"]}") if (iflow["ats_id"] != 0xFF)
     $ts.dut.call("mesa_iflow_free", iflow_id)
+end
+
+# Invalid parameters are rejected, and the stream keeps its previous configuration
+def ats_rejected_params
+    ats_id = 0
+    ats_all_disable()
+    [{cir: 10_000_000, cbs: 80_000, mrt: 16_777_216}, {cir: 100_000, cbs: 8_000, mrt: 2_000_000}].each do |p|
+        conf = $ts.dut.call("mesa_ats_stream_get", ats_id)
+        conf["enable"] = true
+        conf["port_list"] = "#{$ts.dut.port_list[1]}"
+        conf["cir"] = p[:cir]
+        conf["cbs"] = p[:cbs]
+        conf["max_residence_time"] = p[:mrt]
+        t_i("Set must be rejected: cir=#{p[:cir]} cbs=#{p[:cbs]} mrt=#{p[:mrt]}")
+        $ts.dut.call_err("mesa_ats_stream_set", ats_id, conf)
+
+        conf = $ts.dut.call("mesa_ats_stream_get", ats_id)
+        t_e("Rejected set: stream should stay disabled") if (conf["enable"])
+        t_e("Rejected set: ATS_CFG.ENABLE should be 0") if (ats_regs_get(ats_id)["ATS_CFG"] & 0x1 != 0)
+    end
 end
 
 # One ATS stream on every front port, including the loop ports without PC traffic
