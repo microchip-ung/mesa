@@ -45,7 +45,8 @@ vtss_rc vtss_ats_stream_set(const vtss_inst_t            inst,
     VTSS_ENTER();
     if ((rc = vtss_inst_check(inst, &vtss_state)) == VTSS_RC_OK &&
         (rc = vtss_ats_id_check(ats_id)) == VTSS_RC_OK) {
-        vtss_port_no_t port_no;
+        vtss_port_no_t  port_no;
+        vtss_ats_conf_t old_conf = vtss_state->ats.conf[ats_id];
 
         for (port_no = VTSS_PORT_NO_START; port_no < VTSS_PORT_ARRAY_SIZE; port_no++) {
             if (!conf->port_list[port_no]) {
@@ -63,7 +64,10 @@ vtss_rc vtss_ats_stream_set(const vtss_inst_t            inst,
         }
         if (rc == VTSS_RC_OK) {
             vtss_state->ats.conf[ats_id] = *conf;
-            rc = vtss_cil_ats_stream_set(vtss_state, ats_id);
+            if ((rc = vtss_cil_ats_stream_set(vtss_state, ats_id)) != VTSS_RC_OK) {
+                vtss_state->ats.conf[ats_id] = old_conf;
+                (void)vtss_cil_ats_stream_set(vtss_state, ats_id);
+            }
         }
     }
     VTSS_EXIT();
