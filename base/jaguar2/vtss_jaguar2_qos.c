@@ -624,8 +624,7 @@ vtss_rc vtss_jr2_qos_shaper_conf_set(vtss_state_t  *vtss_state,
 
     /* Shaper burst level configuration
      * The value is rounded up to the next possible value:
-     *           0 -> 0 (Shaper disabled)
-     *    1.. 4096 -> 1 ( 4 KB)
+     *    0.. 4096 -> 1 ( 4 KB, as a zero CIR_BURST disables the shaper)
      * 4097.. 8192 -> 2 ( 8 KB)
      * 8193..12288 -> 3 (12 KB)
      */
@@ -639,6 +638,7 @@ vtss_rc vtss_jr2_qos_shaper_conf_set(vtss_state_t  *vtss_state,
 
         cir = MIN(VTSS_BITMASK(17), VTSS_DIV_ROUND_UP(shaper->rate, resolution));
         cbs = MIN(VTSS_BITMASK(6), VTSS_DIV_ROUND_UP(shaper->level, 4096));
+        cbs = (cbs != 0U) ? cbs : 1U; /* A zero burst size disables the shaper */
 
         JR2_WR(VTSS_HSCH_HSCH_CFG_CIR_CFG(se), VTSS_F_HSCH_HSCH_CFG_CIR_CFG_CIR_RATE(cir) |
                                                    VTSS_F_HSCH_HSCH_CFG_CIR_CFG_CIR_BURST(cbs));
