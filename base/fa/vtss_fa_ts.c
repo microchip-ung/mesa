@@ -1520,6 +1520,10 @@ vtss_rc vtss_cil_ts_conf_set(struct vtss_state_s *vtss_state, const vtss_ts_conf
     VTSS_RC(fa_ts_supported(vtss_state));
     REG_WR(VTSS_ANA_AC_SG_ACCESS_SG_PTP_DOMAIN_CFG,
            VTSS_F_ANA_AC_SG_ACCESS_SG_PTP_DOMAIN_CFG_PTP_DOMAIN(conf->tsn_domain));
+#if defined(VTSS_FEATURE_ATS)
+    REG_WR(VTSS_ANA_AC_ATS_ACCESS_ATS_COMMON_CFG,
+           VTSS_F_ANA_AC_ATS_ACCESS_ATS_COMMON_CFG_PTP_DOMAIN(conf->tsn_domain));
+#endif
 
     for (i = 0U; i < RT_TAS_NUMBER_OF_LISTS; ++i) {
         REG_WRM(VTSS_HSCH_TAS_CFG_CTRL, VTSS_F_HSCH_TAS_CFG_CTRL_LIST_NUM(i),

@@ -19,7 +19,7 @@
 typedef struct {
     // PTP domain number [0..MESA_CAP_TS_DOMAIN_CNT-1]
     // This is the PTP (TOD) domain for TSN features:
-    // TAS - PRFP - RTE
+    // TAS - PRFP - RTE - ATS
     uint8_t tsn_domain;
 } mesa_ts_conf_t CAP(TS);
 

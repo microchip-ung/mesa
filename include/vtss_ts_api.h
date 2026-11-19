@@ -116,7 +116,7 @@ extern "C" {
 typedef struct {
     // PTP domain number [0..VTSS_TS_DOMAIN_ARRAY_SIZE-1]
     // This is the PTP (TOD/Clock) domain for TSN features:
-    // TAS - PRFP - RTE
+    // TAS - PRFP - RTE - ATS
     u8 tsn_domain;
 } vtss_ts_conf_t;
 
