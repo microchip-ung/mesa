@@ -363,7 +363,7 @@ def ats_disable_restores_normal
     h = ats_hsch_get(port)
     if (h != nil)
         t_i("Port #{port} after disable: QGRP #{h[:qgrp]} -> VPORT #{h[:qvport]}, QSHP=#{h[:qmin]}..#{h[:qmax]}")
-        t_e("Port #{port}: ATS QGRP should map to normal VPORT #{h[:cp] * 8}, got #{h[:qvport]}") if (h[:qgrp] != 0 && h[:qvport] != h[:cp] * 8)
+        t_e("ATS QGRP should be released after disable, got #{h[:qgrp]}") if (h[:qgrp] != 0)
         t_e("Port #{port}: queue shapers should be released, got #{h[:qmin]}..#{h[:qmax]}") if (h[:qmax] >= h[:qmin])
     end
 
@@ -432,6 +432,7 @@ def ats_stream_traffic(cfg, chk)
         end
     ensure
         $ts.dut.call("mesa_vce_del", vce_id)
+        $ts.dut.call("mesa_iflow_free", iflow_id)
     end
 end
 
@@ -446,6 +447,7 @@ def ats_multi_traffic(streams, eg_idx, size, sec)
     $ts.dut.call("mesa_vlan_port_conf_set", egress_port, c)
 
     vce_ids = []
+    iflow_ids = []
     begin
         streams.each_with_index do |s, i|
             ingress_port = $ts.dut.port_list[s[:ig_idx]]
@@ -453,6 +455,7 @@ def ats_multi_traffic(streams, eg_idx, size, sec)
             next if (!s.key?(:iflow_ats_id))
 
             iflow_id = $ts.dut.call("mesa_iflow_alloc")
+            iflow_ids << iflow_id
             iflow = $ts.dut.call("mesa_iflow_conf_get", iflow_id)
             iflow["ats_id"] = s[:iflow_ats_id]
             $ts.dut.call("mesa_iflow_conf_set", iflow_id, iflow)
@@ -485,6 +488,7 @@ def ats_multi_traffic(streams, eg_idx, size, sec)
         end
     ensure
         vce_ids.each { |id| $ts.dut.call("mesa_vce_del", id) }
+        iflow_ids.each { |id| $ts.dut.call("mesa_iflow_free", id) }
         $ts.dut.call("mesa_vlan_port_conf_set", egress_port, vlan_conf)
     end
 end
@@ -734,19 +738,22 @@ def iflow_test_runner(t)
     end
 
     iflow_id = $ts.dut.call("mesa_iflow_alloc")
+    begin
+        iflow = $ts.dut.call("mesa_iflow_conf_get", iflow_id)
+        t_e("Default ats_id should be 0xFF, got #{iflow["ats_id"]}") if (iflow["ats_id"] != 0xFF)
 
-    iflow = $ts.dut.call("mesa_iflow_conf_get", iflow_id)
-    t_e("Default ats_id should be 0xFF, got #{iflow["ats_id"]}") if (iflow["ats_id"] != 0xFF)
+        cfg.each { |k, v| iflow[k.to_s] = v }
+        $ts.dut.call("mesa_iflow_conf_set", iflow_id, iflow)
 
-    cfg.each { |k, v| iflow[k.to_s] = v }
-    $ts.dut.call("mesa_iflow_conf_set", iflow_id, iflow)
+        # $ts.dut.run("mesa-cmd deb api ats act 4") # Dump per-ISDX ATS/QGRP Regs
+        # $ts.dut.run("mesa-cmd deb api ats act 5") # Dump HSCH L0 SE Mapping
 
-    # $ts.dut.run("mesa-cmd deb api ats act 4") # Dump per-ISDX ATS/QGRP Regs
-    # $ts.dut.run("mesa-cmd deb api ats act 5") # Dump HSCH L0 SE Mapping
-
-    iflow = $ts.dut.call("mesa_iflow_conf_get", iflow_id)
-    cfg.each do |k, v|
-        t_e("Round-trip #{k}: expected #{v}, got #{iflow[k.to_s]}") if (iflow[k.to_s] != v)
+        iflow = $ts.dut.call("mesa_iflow_conf_get", iflow_id)
+        cfg.each do |k, v|
+            t_e("Round-trip #{k}: expected #{v}, got #{iflow[k.to_s]}") if (iflow[k.to_s] != v)
+        end
+    ensure
+        $ts.dut.call("mesa_iflow_free", iflow_id)
     end
 end
 
