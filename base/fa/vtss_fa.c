@@ -1167,26 +1167,29 @@ static vtss_rc vtss_fa_verify_target(vtss_state_t *vtss_state)
             rc = VTSS_RC_OK;
         }
         break;
+    // Hallberg: the target must be compatible with the chip (downgrade allowed, upgrade not).
+    // The OTP PART_ID of a chip equals the value of its target. LAN93240 is the BGA part and
+    // runs only its own SKU.
     case VTSS_TARGET_LAN93240: // Hallberg SKU1, TFBGA-228, 2x10G SerDes
-        if ((chip_id << 4) == (u32)VTSS_TARGET_LAN93240) {
+        if (chip_id == (u32)VTSS_TARGET_LAN93240) {
             rc = VTSS_RC_OK;
         }
         break;
     case VTSS_TARGET_LAN93241: // Hallberg SKU2, TQFP-128, 2x10G SerDes
-        if ((chip_id << 4) == (u32)VTSS_TARGET_LAN93240) {
+        if (chip_id == (u32)VTSS_TARGET_LAN93241) {
             rc = VTSS_RC_OK;
         }
         break;
     case VTSS_TARGET_LAN93220: // Hallberg SKU3, TQFP-128, 2x5G SerDes, 4x 100BT1
         // LAN93241 silicon is a superset of LAN93220 and may run this target.
-        if ((chip_id << 4) == (u32)VTSS_TARGET_LAN93220) {
+        if (chip_id == (u32)VTSS_TARGET_LAN93220 || chip_id == (u32)VTSS_TARGET_LAN93241) {
             rc = VTSS_RC_OK;
         }
         break;
     case VTSS_TARGET_LAN93221: // Hallberg SKU4, TQFP-128, 2x1G SerDes, 3x 100BT1
         // LAN93220 and LAN93241 silicon are supersets of LAN93221 and may run this target.
-        if ((chip_id << 4) == (u32)VTSS_TARGET_LAN93220 ||
-            (chip_id << 4) == (u32)VTSS_TARGET_LAN93240) {
+        if (chip_id == (u32)VTSS_TARGET_LAN93221 || chip_id == (u32)VTSS_TARGET_LAN93220 ||
+            chip_id == (u32)VTSS_TARGET_LAN93241) {
             rc = VTSS_RC_OK;
         }
         break;

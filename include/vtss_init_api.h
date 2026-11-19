@@ -82,13 +82,13 @@ typedef enum {
     VTSS_TARGET_LAN9693REDVAO = 0x969F, /**< Laguna-100-RED-VAO: +80G Automotive TSN with PRP/HSR */
 
     /* Hallberg: automotive T1 Ethernet switch */
-    VTSS_TARGET_LAN93240 = 0x93240, /**< Hallberg SKU1 (LAN93240): 232-TFBGA, 4x 100/1000BT1, 2x
+    VTSS_TARGET_LAN93240 = 0x9324, /**< Hallberg SKU1 (LAN93240): 232-TFBGA, 4x 100/1000BT1, 2x
                                        100BT1, max 8x OA3P, 2x10G SerDes */
-    VTSS_TARGET_LAN93241 = 0x93241, /**< Hallberg SKU2 (LAN93241): 128-TQFP,  4x 100/1000BT1, 2x
+    VTSS_TARGET_LAN93241 = 0x9325, /**< Hallberg SKU2 (LAN93241): 128-TQFP,  4x 100/1000BT1, 2x
                                        100BT1, max 5x OA3P, 2x10G SerDes */
-    VTSS_TARGET_LAN93220 = 0x93220, /**< Hallberg SKU3 (LAN93220): 128-TQFP,  2x 100/1000BT1, 4x
+    VTSS_TARGET_LAN93220 = 0x9326, /**< Hallberg SKU3 (LAN93220): 128-TQFP,  2x 100/1000BT1, 4x
                                        100BT1, max 5x OA3P, 2x5G SerDes  */
-    VTSS_TARGET_LAN93221 = 0x93221, /**< Hallberg SKU4 (LAN93221): 128-TQFP,  1x 100/1000BT1, 3x
+    VTSS_TARGET_LAN93221 = 0x9327, /**< Hallberg SKU4 (LAN93221): 128-TQFP,  1x 100/1000BT1, 3x
                                        100BT1, max 5x OA3P, 2x1G SerDes  */
 } vtss_target_type_t;
 
