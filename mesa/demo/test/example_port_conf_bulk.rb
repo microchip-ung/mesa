@@ -68,6 +68,9 @@ test "test_conf" do
     port_from = $ts.dut.p[0] > $ts.dut.p[3] ? $ts.dut.p[3] : $ts.dut.p[0]
     port_to   = $ts.dut.p[0] > $ts.dut.p[3] ? $ts.dut.p[0] : $ts.dut.p[3]
     $ts.dut.run("mesa-cmd example init port_conf_bulk port1 #{port_from} port2 #{port_to}")
+
+    t_i("Wait for the test ports to be up after the bulk configuration")
+    assert(dut_port_state_up($ts.dut.p[0..3]), "Test ports must be up after the bulk configuration")
 end
 
 test "test_run" do
