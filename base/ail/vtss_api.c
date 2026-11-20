@@ -273,7 +273,12 @@ static vtss_rc vtss_scale_check(const vtss_inst_scale_t *conf, vtss_inst_scale_t
     // Flows, policers and TSN
     VTSS_RC(vtss_scale_resolve("iflow_cnt", conf->iflow_cnt, 0U, &status->iflow_cnt));
     VTSS_RC(vtss_scale_resolve("eflow_cnt", conf->eflow_cnt, 0U, &status->eflow_cnt));
-    VTSS_RC(vtss_scale_resolve("policer_cnt", conf->policer_cnt, 0U, &status->policer_cnt));
+#if defined(VTSS_EVC_POL_CNT)
+    max = (VTSS_EVC_POL_CNT - VTSS_POL_RSV);
+#else
+    max = 0U;
+#endif
+    VTSS_RC(vtss_scale_resolve("policer_cnt", conf->policer_cnt, max, &status->policer_cnt));
 #if defined(VTSS_FEATURE_PSFP)
     max = VTSS_PSFP_GATE_CNT;
 #else

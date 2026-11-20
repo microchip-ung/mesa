@@ -495,8 +495,15 @@ typedef struct {
 } vtss_xpol_entry_t;
 
 typedef struct {
-    vtss_xpol_entry_t table[VTSS_EVC_POL_CNT];
+    vtss_xpol_entry_t *table; // Policer ID table, pol_table.hdr.max_count entries
 } vtss_xpol_table_t;
+
+// Policers reserved for normal/default traffic
+#if defined(VTSS_ARCH_LAN966X)
+#define VTSS_POL_RSV 0U
+#else
+#define VTSS_POL_RSV 8U
+#endif
 #endif
 
 #if defined(VTSS_FEATURE_QOS_BUM_POLICER)
@@ -904,9 +911,9 @@ typedef struct {
     vtss_eflow_entry_t eflow[VTSS_SDX_CNT];
 #endif /* VTSS_SDX_CNT */
 #if defined(VTSS_EVC_POL_CNT)
-    vtss_dlb_policer_conf_t pol_conf[VTSS_EVC_POL_CNT]; /* Policer configuration */
+    vtss_dlb_policer_conf_t *pol_conf; // Policer configuration, pol_table.hdr.max_count entries
 #if defined(VTSS_FEATURE_PSFP)
-    vtss_dlb_policer_status_t pol_status[VTSS_EVC_POL_CNT];
+    vtss_dlb_policer_status_t *pol_status; // Policer status
 #endif
 #endif
 #if defined(VTSS_FEATURE_QOS_BUM_POLICER)

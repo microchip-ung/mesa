@@ -3701,7 +3701,7 @@ static vtss_rc vtss_l2_pol_stat_create(vtss_state_t *vtss_state)
     hdr->name = "policer";
     hdr->row = state->pol_table.row;
     dummy = VTSS_POL_STAT_NONE;
-    VTSS_RC(vtss_xrow_alloc(vtss_state, hdr, cnt, &dummy));
+    VTSS_RC(vtss_xrow_alloc(vtss_state, hdr, VTSS_POL_RSV, &dummy));
     hdr->move = vtss_cmn_pol_move;
     hdr->clear = vtss_cmn_pol_clear;
 
@@ -3910,7 +3910,7 @@ vtss_rc vtss_dlb_policer_alloc(const vtss_inst_t            inst,
     VTSS_ENTER();
     if ((rc = vtss_inst_check(inst, &vtss_state)) == VTSS_RC_OK) {
         rc = VTSS_RC_ERROR;
-        for (i = 0; i < VTSS_EVC_POL_CNT; i++) {
+        for (i = 0; i < vtss_state->l2.pol_table.hdr.max_count; i++) {
             pol = &vtss_state->l2.pol.table[i];
             if (pol->cnt == 0U) {
                 if ((rc = vtss_cmn_policer_alloc(vtss_state, c, &pol->idx)) == VTSS_RC_OK) {
@@ -3932,7 +3932,7 @@ static vtss_xpol_entry_t *vtss_pol_lookup(vtss_state_t *vtss_state, const vtss_d
 {
     vtss_xpol_entry_t *pol;
 
-    if (id >= VTSS_EVC_POL_CNT) {
+    if (id >= vtss_state->l2.pol_table.hdr.max_count) {
         VTSS_E("illegal id: %u", id);
         return NULL;
     }
@@ -5650,6 +5650,20 @@ void vtss_l2_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem)
         vtss_scale_mem_get(mem, scale->psfp_filter_cnt, sizeof(vtss_psfp_filter_conf_t));
 #endif
 
+#if defined(VTSS_EVC_POL_CNT)
+    {
+        // The reserved policers are always included
+        u32 cnt = VTSS_XROW_TABLE_SIZE(scale->policer_cnt, VTSS_POL_RSV);
+
+        state->pol_table.hdr.max_count = cnt;
+        state->pol.table = vtss_scale_mem_get(mem, cnt, sizeof(vtss_xpol_entry_t));
+        state->pol_conf = vtss_scale_mem_get(mem, cnt, sizeof(vtss_dlb_policer_conf_t));
+#if defined(VTSS_FEATURE_PSFP)
+        state->pol_status = vtss_scale_mem_get(mem, cnt, sizeof(vtss_dlb_policer_status_t));
+#endif
+    }
+#endif
+
 #if defined(VTSS_FEATURE_FRER)
     {
         // The reserved member streams are always included
@@ -7173,7 +7187,7 @@ static void vtss_debug_print_dlb(vtss_state_t                  *vtss_state,
     BOOL                     first = TRUE, cm = TRUE;
 
     vtss_debug_print_xrow(vtss_state, ss, info, &vtss_state->l2.pol_table.hdr);
-    for (i = 0; i < VTSS_EVC_POL_CNT; i++) {
+    for (i = 0; i < vtss_state->l2.pol_table.hdr.max_count; i++) {
         pol = &vtss_state->l2.pol.table[i];
         if (pol->cnt == 0U) {
             continue;

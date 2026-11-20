@@ -709,7 +709,7 @@ static vtss_rc lb_group_lb_set_add(vtss_state_t            *vtss_state,
        An LB set without a group (e.g. a queue policer) is a single class policer */
     pol_idx = lb_set_idx;
     cos_highest = 0U;
-    for (i = 0; i < VTSS_EVC_POL_CNT; ++i) {
+    for (i = 0; i < vtss_state->l2.pol_table.hdr.max_count; ++i) {
         pol = &vtss_state->l2.pol.table[i];
         if ((pol->cnt != 0U) && (lb_set_idx >= pol->idx) &&
             (lb_set_idx < ((u32)pol->idx + (u32)pol->cnt))) {
@@ -729,7 +729,7 @@ static vtss_rc lb_group_lb_set_add(vtss_state_t            *vtss_state,
         conf->eir = 0U;
         sum = 1U;
     }
-    if (lb_set_idx < VTSS_EVC_POL_CNT) {
+    if (lb_set_idx < vtss_state->l2.pol_table.hdr.max_count) {
         vtss_state->l2.pol_status[lb_set_idx].mark_all_red = (sum != 0U);
     }
     REG_WR(VTSS_ANA_AC_SDLB_MARK_ALL_FRMS_RED_CLR,
