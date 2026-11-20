@@ -923,6 +923,61 @@ static mesa_rc option_phy_spi(char *parm)
 static mscc_appl_opt_t main_opt_phy_spi = {"y", NULL, "Enable SPI access to the PHYs",
                                            option_phy_spi};
 
+// Scale of all features, set with -c
+typedef enum {
+    SCALE_MODE_DEFAULT, // Default scale
+    SCALE_MODE_NONE,    // All features disabled
+    SCALE_MODE_LESS,    // One entry less than the default for all features
+} scale_mode_t;
+
+static scale_mode_t scale_mode;
+
+static mesa_rc scale_option(char *parm)
+{
+    if (strcmp(parm, "none") == 0) {
+        scale_mode = SCALE_MODE_NONE;
+    } else if (strcmp(parm, "less") == 0) {
+        scale_mode = SCALE_MODE_LESS;
+    } else {
+        fprintf(stderr, "Illegal scale mode: %s\n", parm);
+        return MESA_RC_ERROR;
+    }
+    return MESA_RC_OK;
+}
+
+static mscc_appl_opt_t main_opt_scale = {
+    "c:", "none|less", "Scale all features to none or one entry less than the default",
+    scale_option};
+
+// Set the scale of all features in the initialization configuration
+static void scale_conf_set(meba_inst_t meba_inst, mesa_inst_scale_t *scale)
+{
+    mesa_inst_scale_t def;
+    uint32_t         *val = (uint32_t *)scale, *d = (uint32_t *)&def;
+    uint32_t          i, cnt = (sizeof(*scale) / sizeof(uint32_t));
+
+    if (scale_mode == SCALE_MODE_DEFAULT) {
+        return;
+    }
+
+    // The resolved scale is the default before mesa_init_conf_set()
+    if (mesa_inst_scale_status_get(NULL, &def) != MESA_RC_OK) {
+        T_E("mesa_inst_scale_status_get() failed");
+        return;
+    }
+    for (i = 0; i < cnt; i++) {
+        if (scale_mode == SCALE_MODE_NONE) {
+            val[i] = MESA_SCALE_NONE;
+        } else {
+            // Zero means default, so a default of one becomes none
+            val[i] = (d[i] == 0 ? 0 : d[i] == 1 ? MESA_SCALE_NONE : (d[i] - 1));
+        }
+    }
+
+    // The ports in the board port map are used
+    scale->port_cnt = meba_inst->api.meba_capability(meba_inst, MEBA_CAP_BOARD_PORT_MAP_COUNT);
+}
+
 static void main_init(mscc_appl_init_t *init)
 {
     switch (init->cmd) {
@@ -936,6 +991,7 @@ static void main_init(mscc_appl_init_t *init)
         mscc_appl_opt_reg(&main_opt_spidev);
         mscc_appl_opt_reg(&main_opt_vlan_counters_disable);
         mscc_appl_opt_reg(&main_opt_phy_spi);
+        mscc_appl_opt_reg(&main_opt_scale);
         break;
 
     case MSCC_INIT_CMD_INIT: main_cli_init(); break;
@@ -1246,6 +1302,7 @@ int main(int argc, char **argv)
         conf.core_clock.freq = assign_core_clock(meba_inst->props.target);
         conf.core_clock.ref_freq = meba_inst->props.ref_freq;
     }
+    scale_conf_set(meba_inst, &conf.scale);
 
     if (mesa_init_conf_set(NULL, &conf) != MESA_RC_OK) {
         T_E("mesa_init_conf_set() failed");
