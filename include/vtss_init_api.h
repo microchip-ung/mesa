@@ -125,6 +125,9 @@ vtss_rc vtss_inst_destroy(const vtss_inst_t inst);
 // Counts are independent, shared resources are sized from them. Rule counts do not depend on
 // the key size. Adding an entry may fail before a count is reached if hardware is full.
 typedef struct {
+    // General
+    u32 port_cnt; // Ports, the active ports in the port map
+
     // VCAP rules
     u32 vce_cnt;  // VLAN classification rules (VCE), shared with QCL and VLAN translation
     u32 tce_cnt;  // Egress tagging rules (TCE), shared with VLAN translation and Tx tagging

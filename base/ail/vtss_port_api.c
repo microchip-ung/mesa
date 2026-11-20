@@ -43,6 +43,15 @@ vtss_rc vtss_port_map_set(const vtss_inst_t     inst,
     VTSS_PROF_ENTER(LM_PROF_ID_MESA_PMAP, 0);
     VTSS_D("enter");
     if ((rc = vtss_inst_check(inst, &vtss_state)) == VTSS_RC_OK) {
+        // Ports beyond the scaled port count must be unused
+        for (port_no = VTSS_SCALE(port_cnt); port_no < VTSS_PORT_NO_END; port_no++) {
+            if (port_map[port_no].chip_port >= 0) {
+                VTSS_E("port_no %u is beyond the port count %u", port_no, VTSS_SCALE(port_cnt));
+                rc = VTSS_RC_ERROR;
+            }
+        }
+    }
+    if (rc == VTSS_RC_OK) {
         for (port_no = VTSS_PORT_NO_START; port_no < VTSS_PORT_NO_END; port_no++) {
             pmap = &vtss_state->port.map[port_no];
             *pmap = port_map[port_no];
@@ -1036,6 +1045,12 @@ vtss_rc vtss_port_restart_sync(struct vtss_state_s *vtss_state)
 #endif /* VTSS_FEATURE_WARM_START */
 
 /* - Instance create and initialization ---------------------------- */
+
+void vtss_port_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem)
+{
+    vtss_state->port.counters =
+        vtss_scale_mem_get(mem, VTSS_SCALE(port_cnt), sizeof(vtss_port_chip_counters_t));
+}
 
 vtss_rc vtss_port_inst_create(struct vtss_state_s *vtss_state)
 {

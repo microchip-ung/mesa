@@ -265,6 +265,13 @@ static vtss_rc vtss_scale_check(const vtss_inst_scale_t *conf, vtss_inst_scale_t
 
     VTSS_MEMSET(status, 0, sizeof(*status));
 
+    // Ports, which cannot be disabled
+    if (conf->port_cnt == VTSS_SCALE_NONE) {
+        VTSS_E("port_cnt: all ports cannot be disabled");
+        return VTSS_RC_ERROR;
+    }
+    VTSS_RC(vtss_scale_resolve("port_cnt", conf->port_cnt, VTSS_PORTS, &status->port_cnt));
+
     // VCAP rules
 #if defined(VTSS_FEATURE_VCAP_SUPER)
     // The VCAP_SUPER pool may be larger than the default
@@ -386,6 +393,12 @@ static vtss_rc vtss_scale_check(const vtss_inst_scale_t *conf, vtss_inst_scale_t
 // Get or calculate memory for scaled tables
 static void vtss_scale_init(vtss_state_t *vtss_state, vtss_scale_mem_t *mem)
 {
+#if defined(VTSS_FEATURE_PORT_CONTROL)
+    vtss_port_scale_init(vtss_state, mem);
+#endif
+#if defined(VTSS_FEATURE_QOS)
+    vtss_qos_scale_init(vtss_state, mem);
+#endif
 #if defined(VTSS_FEATURE_LAYER2)
     vtss_l2_scale_init(vtss_state, mem);
 #endif
@@ -615,6 +628,9 @@ vtss_rc vtss_init_conf_set(const vtss_inst_t inst, const vtss_init_conf_t *const
         if ((rc = vtss_scale_check(&conf->scale, &status)) == VTSS_RC_OK) {
             vtss_state->scale.status = status;
             vtss_state->init_conf = *conf;
+
+            // Ports beyond the scaled port count are not used
+            vtss_state->port_count = status.port_cnt;
             if ((rc = vtss_scale_alloc(vtss_state)) == VTSS_RC_OK) {
                 rc = vtss_cil_init_conf_set(vtss_state);
             }

@@ -1185,10 +1185,150 @@ vtss_rc vtss_qos_restart_sync(struct vtss_state_s *vtss_state)
 
 /* - Instance create and initialization ---------------------------- */
 
+// Default QoS port configuration
+static void vtss_qos_port_conf_default(vtss_qos_port_conf_t *qos)
+{
+    vtss_burst_level_t level = QOS_DEFAULT_BURST_LEVEL; /* Default burst level configuration */
+    u32                i;
+
+    for (i = 0U; i < VTSS_PORT_POLICERS; i++) {
+        qos->policer_port[i].level = level;
+        qos->policer_port[i].rate = VTSS_BITRATE_DISABLED;
+
+        qos->policer_ext_port[i].frame_rate = FALSE;
+#if defined(VTSS_FEATURE_QOS_PORT_POLICER_EXT_DPBL)
+        qos->policer_ext_port[i].dp_bypass_level = 0;
+#endif /* VTSS_FEATURE_QOS_PORT_POLICER_EXT_DPBL */
+#if defined(VTSS_FEATURE_QOS_PORT_POLICER_EXT_TTM)
+        qos->policer_ext_port[i].unicast = TRUE;
+        qos->policer_ext_port[i].multicast = TRUE;
+        qos->policer_ext_port[i].broadcast = TRUE;
+        qos->policer_ext_port[i].uc_no_flood = FALSE;
+        qos->policer_ext_port[i].mc_no_flood = FALSE;
+        qos->policer_ext_port[i].flooded = TRUE;
+#endif /* VTSS_FEATURE_QOS_PORT_POLICER_EXT_TTM */
+#if defined(VTSS_FEATURE_QOS_PORT_POLICER_EXT_TTM_V2)
+        qos->policer_ext_port[i].known_unicast = TRUE;
+        qos->policer_ext_port[i].known_multicast = TRUE;
+        qos->policer_ext_port[i].known_broadcast = TRUE;
+        qos->policer_ext_port[i].unknown_unicast = TRUE;
+        qos->policer_ext_port[i].unknown_multicast = TRUE;
+        qos->policer_ext_port[i].unknown_broadcast = TRUE;
+#endif /* VTSS_FEATURE_QOS_PORT_POLICER_EXT_TTM_V2 */
+#if defined(VTSS_FEATURE_QOS_PORT_POLICER_EXT_TTM) ||                                              \
+    defined(VTSS_FEATURE_QOS_PORT_POLICER_EXT_TTM_V2)
+        qos->policer_ext_port[i].learning = TRUE;
+        qos->policer_ext_port[i].to_cpu = TRUE;
+        {
+            int q;
+            for (q = 0; q < VTSS_PORT_POLICER_CPU_QUEUES; q++) {
+                qos->policer_ext_port[i].cpu_queue[q] = TRUE;
+            }
+        }
+        qos->policer_ext_port[i].limit_noncpu_traffic = TRUE;
+        qos->policer_ext_port[i].limit_cpu_traffic = FALSE;
+#endif /* VTSS_FEATURE_QOS_PORT_POLICER_EXT_TTM ||                                                 \
+      VTSS_FEATURE_QOS_PORT_POLICER_EXT_TTM_V2 */
+        qos->policer_ext_port[i].flow_control = FALSE;
+        qos->policer_ext_port[i].service_bypass = TRUE;
+    }
+    qos->policer_line_rate = TRUE;
+
+    for (i = VTSS_QUEUE_START; i < VTSS_QUEUE_END; i++) {
+        qos->policer_queue[i].level = level;
+        qos->policer_queue[i].rate = VTSS_BITRATE_DISABLED;
+    }
+
+    qos->shaper_port.rate = VTSS_BITRATE_DISABLED;
+    qos->shaper_port.level = level;
+#if defined(VTSS_FEATURE_QOS_EGRESS_SHAPERS_DLB)
+    qos->shaper_port.eir = VTSS_BITRATE_DISABLED;
+    qos->shaper_port.ebs = level;
+#endif /* VTSS_FEATURE_QOS_EGRESS_SHAPERS_DLB */
+#if defined(VTSS_FEATURE_QOS_OT)
+    qos->ot_shaper.rate = VTSS_BITRATE_DISABLED;
+    qos->ot_shaper.level = level;
+    qos->it_shaper.rate = VTSS_BITRATE_DISABLED;
+    qos->it_shaper.level = level;
+#endif /* VTSS_FEATURE_QOS_OT */
+
+    for (i = VTSS_QUEUE_START; i < VTSS_QUEUE_END; i++) {
+        qos->shaper_queue[i].rate = VTSS_BITRATE_DISABLED;
+        qos->shaper_queue[i].level = level;
+#if defined(VTSS_FEATURE_QOS_EGRESS_SHAPERS_DLB)
+        qos->shaper_queue[i].eir = VTSS_BITRATE_DISABLED;
+        qos->shaper_queue[i].ebs = level;
+#endif /* VTSS_FEATURE_QOS_EGRESS_SHAPERS_DLB */
+#if defined(VTSS_FEATURE_QOS_EGRESS_QUEUE_SHAPERS_EB)
+        qos->excess_enable[i] = FALSE;
+#endif /* VTSS_FEATURE_QOS_EGRESS_QUEUE_SHAPERS_EB */
+#if defined(VTSS_FEATURE_QOS_EGRESS_QUEUE_CUT_THROUGH)
+        qos->cut_through_enable[i] = FALSE;
+#endif /* VTSS_FEATURE_QOS_EGRESS_QUEUE_CUT_THROUGH */
+#if defined(VTSS_FEATURE_QOS_OT)
+        qos->ot_shaper_queue[i].rate = VTSS_BITRATE_DISABLED;
+        qos->ot_shaper_queue[i].level = level;
+#endif /* VTSS_FEATURE_QOS_OT */
+    }
+
+    qos->default_dpl = 0;
+    qos->default_dei = FALSE;
+    qos->tag_class_enable = FALSE;
+    for (i = VTSS_PCP_START; i < VTSS_PCP_ARRAY_SIZE; i++) {
+        u32 dei;
+        for (dei = VTSS_DEI_START; dei < VTSS_DEI_ARRAY_SIZE; dei++) {
+            qos->qos_class_map[i][dei] = vtss_cmn_pcp2qos(i);
+            qos->dp_level_map[i][dei] = (u8)dei; // Defaults to same value as DEI
+        }
+    }
+
+    qos->dwrr_enable = FALSE;
+#if defined(VTSS_FEATURE_QOS_SCHEDULER_DWRR_CNT)
+    qos->dwrr_cnt = 6;
+#endif /* VTSS_FEATURE_QOS_SCHEDULER_DWRR_CNT */
+    for (i = VTSS_QUEUE_START; i < VTSS_QUEUE_END; i++) {
+        qos->queue_pct[i] = 17; // Queues have equal weights initially
+    }
+
+    qos->tag_remark_mode = VTSS_TAG_REMARK_MODE_CLASSIFIED;
+    qos->tag_default_pcp = 0U;
+    qos->tag_default_dei = FALSE;
+    for (i = VTSS_PRIO_START; i < VTSS_PRIO_END; i++) {
+        u32 dpl;
+        for (dpl = 0U; dpl < 2U; dpl++) {
+            qos->tag_pcp_map[i][dpl] = vtss_cmn_pcp2qos(i);
+            qos->tag_dei_map[i][dpl] = (dpl != 0U); // Defaults to same value as DP level
+        }
+    }
+
+#if (defined VTSS_FEATURE_QOS_INGRESS_MAP)
+    qos->ingress_map = VTSS_QOS_INGRESS_MAP_ID_NONE;
+#endif /* VTSS_FEATURE_QOS_INGRESS_MAP */
+
+#if (defined VTSS_FEATURE_QOS_EGRESS_MAP)
+    qos->egress_map = VTSS_QOS_EGRESS_MAP_ID_NONE;
+#endif /* VTSS_FEATURE_QOS_EGRESS_MAP */
+}
+
+void vtss_qos_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem)
+{
+    vtss_qos_state_t *qos = &vtss_state->qos;
+    u32               i, cnt = VTSS_SCALE(port_cnt);
+
+    qos->port_conf = vtss_scale_mem_get(mem, cnt, sizeof(vtss_qos_port_conf_t));
+    if (qos->port_conf != NULL) {
+        for (i = 0U; i < cnt; i++) {
+            vtss_qos_port_conf_default(&qos->port_conf[i]);
+        }
+    }
+}
+
 vtss_rc vtss_qos_inst_create(struct vtss_state_s *vtss_state)
 {
+#if defined(VTSS_FEATURE_QOS_TAS) || defined(VTSS_FEATURE_QOS_FRAME_PREEMPTION)
     vtss_port_no_t port_no;
-    u32            i;
+#endif
+    u32 i;
 
     if (vtss_state->create_pre) {
         // Preprocessing
@@ -1280,130 +1420,7 @@ vtss_rc vtss_qos_inst_create(struct vtss_state_s *vtss_state)
     }
     /* Global configuration initialization end */
 
-    /* Port configuration initialization begin */
-    for (port_no = VTSS_PORT_NO_START; port_no < VTSS_PORT_NO_END; port_no++) {
-        vtss_qos_port_conf_t *qos = &vtss_state->qos.port_conf[port_no];
-        vtss_burst_level_t level = QOS_DEFAULT_BURST_LEVEL; /* Default burst level configuration */
-
-        for (i = 0U; i < VTSS_PORT_POLICERS; i++) {
-            qos->policer_port[i].level = level;
-            qos->policer_port[i].rate = VTSS_BITRATE_DISABLED;
-
-            qos->policer_ext_port[i].frame_rate = FALSE;
-#if defined(VTSS_FEATURE_QOS_PORT_POLICER_EXT_DPBL)
-            qos->policer_ext_port[i].dp_bypass_level = 0;
-#endif /* VTSS_FEATURE_QOS_PORT_POLICER_EXT_DPBL */
-#if defined(VTSS_FEATURE_QOS_PORT_POLICER_EXT_TTM)
-            qos->policer_ext_port[i].unicast = TRUE;
-            qos->policer_ext_port[i].multicast = TRUE;
-            qos->policer_ext_port[i].broadcast = TRUE;
-            qos->policer_ext_port[i].uc_no_flood = FALSE;
-            qos->policer_ext_port[i].mc_no_flood = FALSE;
-            qos->policer_ext_port[i].flooded = TRUE;
-#endif /* VTSS_FEATURE_QOS_PORT_POLICER_EXT_TTM */
-#if defined(VTSS_FEATURE_QOS_PORT_POLICER_EXT_TTM_V2)
-            qos->policer_ext_port[i].known_unicast = TRUE;
-            qos->policer_ext_port[i].known_multicast = TRUE;
-            qos->policer_ext_port[i].known_broadcast = TRUE;
-            qos->policer_ext_port[i].unknown_unicast = TRUE;
-            qos->policer_ext_port[i].unknown_multicast = TRUE;
-            qos->policer_ext_port[i].unknown_broadcast = TRUE;
-#endif /* VTSS_FEATURE_QOS_PORT_POLICER_EXT_TTM_V2 */
-#if defined(VTSS_FEATURE_QOS_PORT_POLICER_EXT_TTM) ||                                              \
-    defined(VTSS_FEATURE_QOS_PORT_POLICER_EXT_TTM_V2)
-            qos->policer_ext_port[i].learning = TRUE;
-            qos->policer_ext_port[i].to_cpu = TRUE;
-            {
-                int q;
-                for (q = 0; q < VTSS_PORT_POLICER_CPU_QUEUES; q++) {
-                    qos->policer_ext_port[i].cpu_queue[q] = TRUE;
-                }
-            }
-            qos->policer_ext_port[i].limit_noncpu_traffic = TRUE;
-            qos->policer_ext_port[i].limit_cpu_traffic = FALSE;
-#endif /* VTSS_FEATURE_QOS_PORT_POLICER_EXT_TTM ||                                                 \
-          VTSS_FEATURE_QOS_PORT_POLICER_EXT_TTM_V2 */
-            qos->policer_ext_port[i].flow_control = FALSE;
-            qos->policer_ext_port[i].service_bypass = TRUE;
-        }
-        qos->policer_line_rate = TRUE;
-
-        for (i = VTSS_QUEUE_START; i < VTSS_QUEUE_END; i++) {
-            qos->policer_queue[i].level = level;
-            qos->policer_queue[i].rate = VTSS_BITRATE_DISABLED;
-        }
-
-        qos->shaper_port.rate = VTSS_BITRATE_DISABLED;
-        qos->shaper_port.level = level;
-#if defined(VTSS_FEATURE_QOS_EGRESS_SHAPERS_DLB)
-        qos->shaper_port.eir = VTSS_BITRATE_DISABLED;
-        qos->shaper_port.ebs = level;
-#endif /* VTSS_FEATURE_QOS_EGRESS_SHAPERS_DLB */
-#if defined(VTSS_FEATURE_QOS_OT)
-        qos->ot_shaper.rate = VTSS_BITRATE_DISABLED;
-        qos->ot_shaper.level = level;
-        qos->it_shaper.rate = VTSS_BITRATE_DISABLED;
-        qos->it_shaper.level = level;
-#endif /* VTSS_FEATURE_QOS_OT */
-
-        for (i = VTSS_QUEUE_START; i < VTSS_QUEUE_END; i++) {
-            qos->shaper_queue[i].rate = VTSS_BITRATE_DISABLED;
-            qos->shaper_queue[i].level = level;
-#if defined(VTSS_FEATURE_QOS_EGRESS_SHAPERS_DLB)
-            qos->shaper_queue[i].eir = VTSS_BITRATE_DISABLED;
-            qos->shaper_queue[i].ebs = level;
-#endif /* VTSS_FEATURE_QOS_EGRESS_SHAPERS_DLB */
-#if defined(VTSS_FEATURE_QOS_EGRESS_QUEUE_SHAPERS_EB)
-            qos->excess_enable[i] = FALSE;
-#endif /* VTSS_FEATURE_QOS_EGRESS_QUEUE_SHAPERS_EB */
-#if defined(VTSS_FEATURE_QOS_EGRESS_QUEUE_CUT_THROUGH)
-            qos->cut_through_enable[i] = FALSE;
-#endif /* VTSS_FEATURE_QOS_EGRESS_QUEUE_CUT_THROUGH */
-#if defined(VTSS_FEATURE_QOS_OT)
-            qos->ot_shaper_queue[i].rate = VTSS_BITRATE_DISABLED;
-            qos->ot_shaper_queue[i].level = level;
-#endif /* VTSS_FEATURE_QOS_OT */
-        }
-
-        qos->default_dpl = 0;
-        qos->default_dei = FALSE;
-        qos->tag_class_enable = FALSE;
-        for (i = VTSS_PCP_START; i < VTSS_PCP_ARRAY_SIZE; i++) {
-            u32 dei;
-            for (dei = VTSS_DEI_START; dei < VTSS_DEI_ARRAY_SIZE; dei++) {
-                qos->qos_class_map[i][dei] = vtss_cmn_pcp2qos(i);
-                qos->dp_level_map[i][dei] = (u8)dei; // Defaults to same value as DEI
-            }
-        }
-
-        qos->dwrr_enable = FALSE;
-#if defined(VTSS_FEATURE_QOS_SCHEDULER_DWRR_CNT)
-        qos->dwrr_cnt = 6;
-#endif /* VTSS_FEATURE_QOS_SCHEDULER_DWRR_CNT */
-        for (i = VTSS_QUEUE_START; i < VTSS_QUEUE_END; i++) {
-            qos->queue_pct[i] = 17; // Queues have equal weights initially
-        }
-
-        qos->tag_remark_mode = VTSS_TAG_REMARK_MODE_CLASSIFIED;
-        qos->tag_default_pcp = 0U;
-        qos->tag_default_dei = FALSE;
-        for (i = VTSS_PRIO_START; i < VTSS_PRIO_END; i++) {
-            u32 dpl;
-            for (dpl = 0U; dpl < 2U; dpl++) {
-                qos->tag_pcp_map[i][dpl] = vtss_cmn_pcp2qos(i);
-                qos->tag_dei_map[i][dpl] = (dpl != 0U); // Defaults to same value as DP level
-            }
-        }
-
-#if (defined VTSS_FEATURE_QOS_INGRESS_MAP)
-        qos->ingress_map = VTSS_QOS_INGRESS_MAP_ID_NONE;
-#endif /* VTSS_FEATURE_QOS_INGRESS_MAP */
-
-#if (defined VTSS_FEATURE_QOS_EGRESS_MAP)
-        qos->egress_map = VTSS_QOS_EGRESS_MAP_ID_NONE;
-#endif /* VTSS_FEATURE_QOS_EGRESS_MAP */
-    }
-    /* Port configuration initialization end */
+    // The port configuration is initialized in vtss_qos_scale_init()
 
 #if defined(VTSS_FEATURE_QOS_TAS)
     /* Scheduled traffic global configuration initialization begin */

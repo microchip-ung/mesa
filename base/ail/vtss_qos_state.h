@@ -670,9 +670,9 @@ typedef struct {
     BOOL        wfq;
     vtss_prio_t prio_count; /* Maximum number of supported priorities. Must be a
                                power of two. Read-only! */
-    vtss_qos_conf_t      conf;
-    vtss_qos_port_conf_t port_conf_old;
-    vtss_qos_port_conf_t port_conf[VTSS_PORT_ARRAY_SIZE];
+    vtss_qos_conf_t       conf;
+    vtss_qos_port_conf_t  port_conf_old;
+    vtss_qos_port_conf_t *port_conf; // Port configuration, scale.status.port_cnt entries
 #if defined(VTSS_ARCH_LUTON26)
     vtss_policer_user_t policer_user[VTSS_L26_POLICER_CNT];
 #endif /* VTSS_ARCH_LUTON26 */
@@ -733,6 +733,7 @@ typedef struct {
 } vtss_qos_state_t;
 
 vtss_rc vtss_qos_inst_create(struct vtss_state_s *vtss_state);
+void    vtss_qos_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem);
 vtss_rc vtss_qos_restart_sync(struct vtss_state_s *vtss_state);
 
 u32     vtss_cmn_qos_chip_prio(struct vtss_state_s *vtss_state, const vtss_prio_t prio);

@@ -103,6 +103,9 @@ mesa_rc mesa_inst_destroy(const mesa_inst_t inst);
 // Counts are independent, shared resources are sized from them. Rule counts do not depend on
 // the key size. Adding an entry may fail before a count is reached if hardware is full.
 typedef struct {
+    // General
+    uint32_t port_cnt; // Ports, the active ports in the port map
+
     // VCAP rules
     uint32_t vce_cnt;  // VLAN classification rules (VCE), shared with QCL and VLAN translation
     uint32_t tce_cnt;  // Egress tagging rules (TCE), shared with VLAN translation and Tx tagging

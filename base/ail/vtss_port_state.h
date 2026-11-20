@@ -479,8 +479,8 @@ typedef struct {
     vtss_port_kr_temp_storage_t kr_store[VTSS_PORT_ARRAY_SIZE];
 #endif /* VTSS_FEATURE_PORT_KR_IRQ */
 
-    vtss_port_chip_counters_t counters[VTSS_PORT_ARRAY_SIZE];
-    vtss_port_chip_counters_t cpu_counters;
+    vtss_port_chip_counters_t *counters; // Port counters, scale.status.port_cnt entries
+    vtss_port_chip_counters_t  cpu_counters;
 #if defined(VTSS_FEATURE_PORT_IFH)
     vtss_port_ifh_t ifh_conf[VTSS_PORT_ARRAY_SIZE];
 #endif /* VTSS_FEATURE_PORT_IFH */
@@ -641,6 +641,7 @@ vtss_rc vtss_cil_restart_conf_set(struct vtss_state_s *vtss_state);
 vtss_rc vtss_cil_init_conf_set(struct vtss_state_s *vtss_state);
 
 vtss_rc vtss_port_inst_create(struct vtss_state_s *vtss_state);
+void    vtss_port_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem);
 vtss_rc vtss_port_restart_sync(struct vtss_state_s *vtss_state);
 
 vtss_port_no_t vtss_cmn_first_port_no_get(struct vtss_state_s *vtss_state,
