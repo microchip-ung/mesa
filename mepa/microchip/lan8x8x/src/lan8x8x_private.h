@@ -71,7 +71,7 @@ static inline uint16_t GET_PHY_REV(uint16_t x)
 }
 static inline uint8_t IS_REV_A(uint32_t x)
 {
-    return ((x == 1U) ? 1U : 0U);
+    return ((x <= 1U) ? 1U : 0U);
 }
 
 /*
