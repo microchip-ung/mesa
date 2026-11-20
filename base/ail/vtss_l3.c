@@ -37,16 +37,39 @@
 #define IPV4N_FORMAT IPV4_FORMAT "/%hhu"
 #define IPV4N_ARG(X) IPV4_ARGS((X).address), (X).prefix_size
 
+// Checksum of memory block
+static u32 vtss_l3_checksum(const void *p, size_t size)
+{
+    u32        i, sum = 0U;
+    const u32 *data = (const u32 *)p;
+
+    if (data != NULL) {
+        for (i = 0U; i < (size / 4U); i++) {
+            sum ^= *data;
+            data++;
+        }
+    }
+    return sum;
+}
+
+// Checksum of L3 state and scaled L3 tables
+static u32 vtss_l3_state_checksum(const struct vtss_state_s *vs)
+{
+    const vtss_l3_state_t *l3 = &vs->l3;
+    u32                    cnt = vs->scale.status.rleg_cnt;
+    u32                    sum;
+
+    sum = vtss_l3_checksum(l3, sizeof(*l3));
+    sum ^= vtss_l3_checksum(l3->rleg_conf, (size_t)cnt * sizeof(vtss_l3_rleg_conf_t));
+    cnt = ((cnt + 1U) * (u32)sizeof(vtss_l3_counters_t));
+    sum ^= vtss_l3_checksum(l3->statistics.interface_shadow_counter, cnt);
+    sum ^= vtss_l3_checksum(l3->statistics.interface_counter, cnt);
+    return sum;
+}
+
 void vtss_l3_integrity_check(const struct vtss_state_s *vs, const char *file, unsigned line)
 {
-    u32         i, sum = 0U;
-    const void *p = (const void *)&vs->l3;
-    const u32  *data = (const u32 *)p;
-
-    for (i = 0U; i < sizeof(vtss_l3_state_t) / 4U; i++) {
-        sum ^= *data;
-        data++;
-    }
+    u32 sum = vtss_l3_state_checksum(vs);
 
     if (sum != 0U) {
         if (file != NULL) {
@@ -59,17 +82,32 @@ void vtss_l3_integrity_check(const struct vtss_state_s *vs, const char *file, un
 
 void vtss_l3_integrity_update(struct vtss_state_s *vs)
 {
-    u32         i, sum = 0U;
-    const void *p = (const void *)&vs->l3;
-    const u32  *data = (const u32 *)p;
-
     vs->l3.checksum = 0U;
-    for (i = 0U; i < sizeof(vtss_l3_state_t) / 4U; i++) {
-        sum ^= *data;
-        data++;
-    }
+    vs->l3.checksum = vtss_l3_state_checksum(vs);
+}
 
-    vs->l3.checksum = sum;
+u32 vtss_l3_rleg_stat_idx(const struct vtss_state_s *vtss_state, vtss_l3_rleg_id_t rleg)
+{
+    u32 cnt = VTSS_SCALE(rleg_cnt);
+
+    return (rleg < cnt ? rleg : rleg == VTSS_RLEG_CNT ? cnt : VTSS_L3_STAT_IDX_NONE);
+}
+
+void vtss_l3_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem)
+{
+    vtss_l3_state_t *l3 = &vtss_state->l3;
+    u32              cnt = VTSS_SCALE(rleg_cnt);
+
+    l3->rleg_conf = vtss_scale_mem_get(mem, cnt, sizeof(vtss_l3_rleg_conf_t));
+
+    // One extra entry for router leg VTSS_RLEG_CNT
+    cnt++;
+    l3->statistics.interface_shadow_counter =
+        vtss_scale_mem_get(mem, cnt, sizeof(vtss_l3_counters_t));
+    l3->statistics.interface_counter = vtss_scale_mem_get(mem, cnt, sizeof(vtss_l3_counters_t));
+
+    // The state has changed
+    vtss_l3_integrity_update(vtss_state);
 }
 
 static void integrity_check(const vtss_inst_t inst)
@@ -143,7 +181,7 @@ static inline vtss_rc rleg_id_get_new(vtss_state_t                    *vtss_stat
     u32  free_id = 0xffffffffU;
     BOOL found_free = FALSE;
 
-    for (i = 0U; i < VTSS_RLEG_CNT; ++i) {
+    for (i = 0U; i < VTSS_SCALE(rleg_cnt); ++i) {
         if (rleg_conf[i].vlan == new_rleg->vlan) {
             VTSS_E("rleg_id_get_new failed, as vlan %d is allready used by rleg %d",
                    rleg_conf[i].vlan, i);
@@ -185,7 +223,7 @@ static inline vtss_rc rleg_id_get(vtss_state_t        *vtss_state,
         return VTSS_RC_ERROR;
     }
 
-    for (i = 0U; i < VTSS_RLEG_CNT; ++i) {
+    for (i = 0U; i < VTSS_SCALE(rleg_cnt); ++i) {
         if (rleg_conf[i].vlan == vlan) {
             if (rleg_id != NULL) {
                 *rleg_id = i;
@@ -288,7 +326,7 @@ static vtss_rc rleg_update(vtss_state_t                    *vtss_state,
     u32     i;
     vtss_rc rc = VTSS_RC_ERROR;
 
-    for (i = 0U; i < VTSS_RLEG_CNT; ++i) {
+    for (i = 0U; i < VTSS_SCALE(rleg_cnt); ++i) {
         if (rleg_conf[i].vlan == conf->vlan) {
             rleg_conf[i] = *conf;
             VTSS_D("Updating rleg: rleg_id = %d, vlan = %d", i, conf->vlan);
@@ -1830,8 +1868,13 @@ vtss_rc vtss_l3_counters_reset(const vtss_inst_t inst)
 
     VTSS_L3_ENTER();
     if ((rc = vtss_inst_check(inst, &vtss_state)) == VTSS_RC_OK) {
+        vtss_l3_statistics_t *stat = &vtss_state->l3.statistics;
+        u32 size = ((VTSS_SCALE(rleg_cnt) + 1U) * (u32)sizeof(vtss_l3_counters_t));
+
         rc = vtss_cil_l3_rleg_counters_reset(vtss_state);
-        VTSS_MEMSET(&(vtss_state->l3.statistics), 0, sizeof(vtss_l3_statistics_t));
+        VTSS_MEMSET(stat->interface_shadow_counter, 0, size);
+        VTSS_MEMSET(stat->interface_counter, 0, size);
+        stat->rleg = 0U;
     }
     VTSS_L3_EXIT();
 
@@ -1848,7 +1891,7 @@ vtss_rc vtss_l3_counters_system_get(const vtss_inst_t inst, vtss_l3_counters_t *
     VTSS_L3_ENTER();
     if ((rc = vtss_inst_check(inst, &vtss_state)) == VTSS_RC_OK) {
         VTSS_MEMSET(counters, 0, sizeof(*counters));
-        for (i = 0U; i < VTSS_RLEG_CNT; i++) {
+        for (i = 0U; i < VTSS_SCALE(rleg_cnt); i++) {
             if (vtss_state->l3.rleg_conf[i].vlan != 0U &&
                 vtss_cil_l3_rleg_counters_get(vtss_state, i) == VTSS_RC_OK) {
                 /* Summarize router leg counters */
@@ -2247,7 +2290,7 @@ void vtss_debug_print_l3(struct vtss_state_s           *vtss_state,
     pr("============\n");
     pr("ID   RLEG IPv4UC IPv6UC IPv4MC IPv6MC IPv4ICMP IPv6ICMP vlan vrid0 vrid1 mc_limit ttl_limit\n");
     pr("---- ---- ------ ------ ------ ------ -------- -------- ---- ----- ----- -------- ---------\n");
-    for (i = 0U; i < VTSS_RLEG_CNT; i++) {
+    for (i = 0U; i < VTSS_SCALE(rleg_cnt); i++) {
         const vtss_l3_rleg_conf_t *r = &l3->rleg_conf[i];
 
         if ((!r->ipv4_unicast_enable) && (!r->ipv6_unicast_enable) && (!r->ipv4_multicast_enable) &&

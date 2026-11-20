@@ -130,10 +130,16 @@ typedef struct {
 } vtss_l3_mc_tbl_t;
 
 typedef struct {
-    vtss_l3_counters_t interface_shadow_counter[VTSS_RLEG_STAT_CNT];
-    vtss_l3_counters_t interface_counter[VTSS_RLEG_STAT_CNT];
-    u32                rleg; /* Next router leg to poll */
+    vtss_l3_counters_t *interface_shadow_counter; // Shadow counters, see vtss_l3_rleg_stat_idx()
+    vtss_l3_counters_t *interface_counter;        // Counters, see vtss_l3_rleg_stat_idx()
+    u32                 rleg;                     /* Next router leg to poll */
 } vtss_l3_statistics_t;
+
+// No statistics index
+#define VTSS_L3_STAT_IDX_NONE 0xffffffffU
+
+// Statistics index of router leg, the last entry is used for router leg VTSS_RLEG_CNT
+u32 vtss_l3_rleg_stat_idx(const struct vtss_state_s *vtss_state, vtss_l3_rleg_id_t rleg);
 
 // CIL functions
 vtss_rc vtss_cil_l3_rleg_counters_get(struct vtss_state_s *vtss_state, vtss_l3_rleg_id_t rleg);
@@ -161,7 +167,7 @@ vtss_rc vtss_cil_l3_debug_sticky_clear(struct vtss_state_s *vtss_state);
 typedef struct {
     u32                   checksum;
     vtss_l3_common_conf_t common;
-    vtss_l3_rleg_conf_t   rleg_conf[VTSS_RLEG_CNT];
+    vtss_l3_rleg_conf_t  *rleg_conf; // Router legs, scale.status.rleg_cnt entries
     vtss_l3_statistics_t  statistics;
     vtss_l3_nh_info_t     nh;
     vtss_l3_nh_grp_info_t nh_grp;
@@ -173,6 +179,7 @@ typedef struct {
 } vtss_l3_state_t;
 
 vtss_rc vtss_l3_inst_create(struct vtss_state_s *vtss_state);
+void    vtss_l3_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem);
 void    vtss_l3_integrity_update(struct vtss_state_s *vs);
 void    vtss_l3_integrity_check(const struct vtss_state_s *vs, const char *file, unsigned line);
 void    vtss_debug_print_l3(struct vtss_state_s           *vtss_state,

@@ -366,7 +366,12 @@ static vtss_rc vtss_scale_check(const vtss_inst_scale_t *conf, vtss_inst_scale_t
 #endif
 
     // Layer 3
-    VTSS_RC(vtss_scale_resolve("rleg_cnt", conf->rleg_cnt, 0U, &status->rleg_cnt));
+#if defined(VTSS_FEATURE_LAYER3)
+    max = VTSS_RLEG_CNT;
+#else
+    max = 0U;
+#endif
+    VTSS_RC(vtss_scale_resolve("rleg_cnt", conf->rleg_cnt, max, &status->rleg_cnt));
     VTSS_RC(vtss_scale_resolve("route_cnt", conf->route_cnt, 0U, &status->route_cnt));
     VTSS_RC(vtss_scale_resolve("neighbour_cnt", conf->neighbour_cnt, 0U, &status->neighbour_cnt));
     return VTSS_RC_OK;
@@ -380,6 +385,9 @@ static void vtss_scale_init(vtss_state_t *vtss_state, vtss_scale_mem_t *mem)
 #endif
 #if defined(VTSS_FEATURE_VCAP)
     vtss_vcap_scale_init(vtss_state, mem);
+#endif
+#if defined(VTSS_FEATURE_LAYER3)
+    vtss_l3_scale_init(vtss_state, mem);
 #endif
 }
 

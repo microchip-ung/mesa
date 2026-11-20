@@ -69,9 +69,15 @@ static vtss_rc fa_l3_rleg_counter_update(struct vtss_state_s *vtss_state,
 
 vtss_rc vtss_cil_l3_rleg_counters_get(struct vtss_state_s *vtss_state, vtss_l3_rleg_id_t rleg)
 {
-    vtss_l3_counters_t *prev = &vtss_state->l3.statistics.interface_shadow_counter[rleg];
-    vtss_l3_counters_t *counter = &vtss_state->l3.statistics.interface_counter[rleg];
+    u32                 idx = vtss_l3_rleg_stat_idx(vtss_state, rleg);
+    vtss_l3_counters_t *prev, *counter;
     BOOL                ena = TRUE, dis = FALSE;
+
+    if (idx == VTSS_L3_STAT_IDX_NONE) {
+        return VTSS_RC_ERROR;
+    }
+    prev = &vtss_state->l3.statistics.interface_shadow_counter[idx];
+    counter = &vtss_state->l3.statistics.interface_counter[idx];
 
     /* IPv4 counters */
     VTSS_RC(fa_l3_rleg_counter_update(vtss_state, ena, rleg, FA_L3_CNT_IP_UC_PACKETS,
@@ -415,7 +421,8 @@ vtss_rc vtss_fa_l3_debug_print(vtss_state_t                  *vtss_state,
        VTSS_X_ANA_L3_RLEG_CFG_1_RLEG_MAC_TYPE_SEL(cfg1));
 
     for (i = 0U; i < VTSS_RLEG_STAT_CNT; i++) {
-        if (i < VTSS_RLEG_CNT && l3->rleg_conf[i].vlan == 0U && !info->full) {
+        if (i < VTSS_RLEG_CNT &&
+            (i >= VTSS_SCALE(rleg_cnt) || (l3->rleg_conf[i].vlan == 0U && !info->full))) {
             continue;
         }
 
@@ -493,13 +500,13 @@ vtss_rc vtss_fa_l3_debug_print(vtss_state_t                  *vtss_state,
 #endif
 
     for (i = 0U; i < VTSS_RLEG_STAT_CNT; i++) {
-        if ((i < VTSS_RLEG_CNT && l3->rleg_conf[i].vlan == 0U && !info->full) ||
+        if ((i < VTSS_SCALE(rleg_cnt) && l3->rleg_conf[i].vlan == 0U && !info->full) ||
             vtss_cil_l3_rleg_counters_get(vtss_state, i) != VTSS_RC_OK) {
             continue;
         }
 
         pr("RLEG %u counters:\n\n", i);
-        cnt = &l3->statistics.interface_counter[i];
+        cnt = &l3->statistics.interface_counter[vtss_l3_rleg_stat_idx(vtss_state, i)];
         fa_l3_debug_cnt(ss, "ipv4_uc_packets", cnt->ipv4uc_received_frames,
                         cnt->ipv4uc_transmitted_frames);
         fa_l3_debug_cnt(ss, "ipv4_uc_bytes", cnt->ipv4uc_received_octets,
@@ -594,10 +601,14 @@ static vtss_rc fa_l3_poll(vtss_state_t *vtss_state)
     /* Poll counters for one router leg every second to avoid counter wrapping.
        The worst case is a 40-bit byte counter, which would wrap in about 900
        seconds at 10 Gbps */
-    VTSS_RC(vtss_cil_l3_rleg_counters_get(vtss_state, vtss_state->l3.statistics.rleg));
-    vtss_state->l3.statistics.rleg++;
-    if (vtss_state->l3.statistics.rleg >= VTSS_RLEG_CNT) {
-        vtss_state->l3.statistics.rleg = 0U;
+    vtss_l3_statistics_t *stat = &vtss_state->l3.statistics;
+
+    if (stat->rleg < VTSS_SCALE(rleg_cnt)) {
+        VTSS_RC(vtss_cil_l3_rleg_counters_get(vtss_state, stat->rleg));
+    }
+    stat->rleg++;
+    if (stat->rleg >= VTSS_SCALE(rleg_cnt)) {
+        stat->rleg = 0U;
     }
     return VTSS_RC_OK;
 }

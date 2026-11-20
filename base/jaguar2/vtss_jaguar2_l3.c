@@ -77,8 +77,14 @@ static vtss_rc jr2_l3_rleg_counter_update(vtss_state_t *vtss_state,
 
 vtss_rc vtss_cil_l3_rleg_counters_get(vtss_state_t *vtss_state, vtss_l3_rleg_id_t rleg)
 {
-    vtss_l3_counters_t *prev = &vtss_state->l3.statistics.interface_shadow_counter[rleg];
-    vtss_l3_counters_t *counter = &vtss_state->l3.statistics.interface_counter[rleg];
+    u32                 idx = vtss_l3_rleg_stat_idx(vtss_state, rleg);
+    vtss_l3_counters_t *prev, *counter;
+
+    if (idx == VTSS_L3_STAT_IDX_NONE) {
+        return VTSS_RC_ERROR;
+    }
+    prev = &vtss_state->l3.statistics.interface_shadow_counter[idx];
+    counter = &vtss_state->l3.statistics.interface_counter[idx];
 
     /* IPv4 UC counters */
     VTSS_RC(jr2_l3_rleg_counter_update(vtss_state, TRUE, rleg, JR2_L3_CNT_IP_UC_PACKETS,
@@ -435,7 +441,8 @@ vtss_rc vtss_jr2_l3_debug_print(vtss_state_t                  *vtss_state,
        VTSS_X_ANA_L3_COMMON_RLEG_CFG_1_RLEG_MAC_TYPE_SEL(cfg1));
 
     for (i = 0; i < VTSS_RLEG_STAT_CNT; i++) {
-        if (i < VTSS_RLEG_CNT && vtss_state->l3.rleg_conf[i].vlan == 0 && !info->full) {
+        if (i < VTSS_RLEG_CNT &&
+            (i >= VTSS_SCALE(rleg_cnt) || (vtss_state->l3.rleg_conf[i].vlan == 0 && !info->full))) {
             continue;
         }
 
@@ -556,13 +563,13 @@ vtss_rc vtss_jr2_l3_debug_print(vtss_state_t                  *vtss_state,
     }
 
     for (i = 0; i < VTSS_RLEG_STAT_CNT; i++) {
-        if ((i < VTSS_RLEG_CNT && vtss_state->l3.rleg_conf[i].vlan == 0 && !info->full) ||
+        if ((i < VTSS_SCALE(rleg_cnt) && vtss_state->l3.rleg_conf[i].vlan == 0 && !info->full) ||
             vtss_cil_l3_rleg_counters_get(vtss_state, i) != VTSS_RC_OK) {
             continue;
         }
 
         pr("RLEG %u counters:\n\n", i);
-        cnt = &vtss_state->l3.statistics.interface_counter[i];
+        cnt = &vtss_state->l3.statistics.interface_counter[vtss_l3_rleg_stat_idx(vtss_state, i)];
         jr2_l3_debug_cnt(ss, "ipv4_uc_packets", cnt->ipv4uc_received_frames,
                          cnt->ipv4uc_transmitted_frames);
         jr2_l3_debug_cnt(ss, "ipv4_uc_bytes", cnt->ipv4uc_received_octets,
@@ -650,10 +657,17 @@ static vtss_rc jr2_l3_poll(vtss_state_t *vtss_state)
     /* Poll counters for one router leg every second to avoid counter wrapping.
        The worst case is a 40-bit byte counter, which would wrap in about 900
        seconds at 10 Gbps */
-    VTSS_RC(vtss_cil_l3_rleg_counters_get(vtss_state, vtss_state->l3.statistics.rleg));
-    vtss_state->l3.statistics.rleg++;
-    if (vtss_state->l3.statistics.rleg >= VTSS_RLEG_STAT_CNT) {
-        vtss_state->l3.statistics.rleg = 0;
+    vtss_l3_statistics_t *stat = &vtss_state->l3.statistics;
+
+    // Poll the router legs with counters, including router leg VTSS_RLEG_CNT
+    if (vtss_l3_rleg_stat_idx(vtss_state, stat->rleg) != VTSS_L3_STAT_IDX_NONE) {
+        VTSS_RC(vtss_cil_l3_rleg_counters_get(vtss_state, stat->rleg));
+    }
+    stat->rleg++;
+    if (stat->rleg == VTSS_SCALE(rleg_cnt)) {
+        stat->rleg = VTSS_RLEG_CNT;
+    } else if (stat->rleg > VTSS_RLEG_CNT) {
+        stat->rleg = 0;
     }
     return VTSS_RC_OK;
 }
