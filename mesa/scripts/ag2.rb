@@ -196,6 +196,7 @@ $methods_blacklist = [
     "lan80xx_ptp_reg_dump",
     "lan80xx_linkup_delay",
     "lan80xx_phy_ts_ltc_ls_action_set",
+    "lan80xx_phy_ts_ltc_adj1ns",
     "lan80xx_phy_is_macsec_capable",
     "lan80xx_macsec_init_set_priv",
     "lan80xx_macsec_init_get_priv",

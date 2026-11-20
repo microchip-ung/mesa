@@ -911,6 +911,7 @@ mepa_rc lan80xx_phy_ts_ingress_latency_get(const mepa_device_t  *dev, const mepa
 mepa_rc lan80xx_phy_ts_ingress_latency_set(mepa_device_t  *dev, const mepa_port_no_t  port_no, const phy25g_timeinterval_t *const latency);
 
 mepa_rc lan80xx_phy_ts_ltc_ls_action_set(mepa_device_t *dev, const mepa_port_no_t port_no, phy25g_ptp_action_type_t const ls_type);
+mepa_rc lan80xx_phy_ts_ltc_adj1ns(mepa_device_t *dev, const mepa_port_no_t port_no, const mepa_bool_t incr);
 
 mepa_rc lan80xx_ptp_reg_dump(mepa_device_t            *dev,
                              const mepa_port_no_t     port_no,

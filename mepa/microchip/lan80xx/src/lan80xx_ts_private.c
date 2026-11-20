@@ -6792,6 +6792,61 @@ mepa_rc lan80xx_ts_rx_clock_conf_set_priv(struct mepa_device *dev,
     return MEPA_RC_OK;
 }
 
+/* Adjust the shared LTC by +/- 1 ns. The LTC is shared by all ports of the PHY,
+ * so only the base port adjusts it (like LAN8814), otherwise an application
+ * adjusting every port would move the LTC once per port. */
+mepa_rc lan80xx_phy_ts_ltc_adj1ns(mepa_device_t *dev, const mepa_port_no_t port_no, const mepa_bool_t incr)
+{
+    phy25g_phy_state_t *data = (phy25g_phy_state_t *)dev->data;
+    phy25g_phy_state_t *base_data = NULL;
+    mepa_port_no_t      base_port = 0;
+    mepa_rc             rc = MEPA_RC_OK;
+    int32_t             delta = incr ? 1 : -1;
+    u32                 saved_nsec = 0;
+
+    if (data->phy_ts_port_conf.port_ts_init_done == FALSE) {
+        T_E(MEPA_TRACE_GRP_TS, "TS port init not done for port %u", port_no);
+        return MEPA_RC_ERROR;
+    }
+
+    if ((rc = lan80xx_ts_base_port_get_priv(dev, &base_port, &base_data)) != MEPA_RC_OK) {
+        return rc;
+    }
+
+    if (base_data != data) {
+        return MEPA_RC_OK;
+    }
+
+    /* Must be IDLE before the delta can be written */
+    LAN80XX_CSR_WRM(base_port, LAN80XX_PTP_LTC_PTP_PIN_CFG(base_data->lsc_select),
+                    LAN80XX_F_PTP_LTC_PTP_PIN_CFG_PTP_PIN_ACTION(LAN80XX_TS_CMD_IDLE),
+                    LAN80XX_M_PTP_LTC_PTP_PIN_CFG_PTP_PIN_ACTION);
+
+    /* The TOD registers also hold the time saved at the last 1PPS, which other
+     * ports of this PHY may not have read yet, so restore them afterwards */
+    LAN80XX_CSR_RD(dev, base_port, LAN80XX_PTP_LTC_PTP_TOD_NSEC(base_data->lsc_select), &saved_nsec);
+
+    /* Signed delta in nanoseconds (30-bit two's complement) */
+    LAN80XX_CSR_WR(dev, base_port, LAN80XX_PTP_LTC_PTP_TOD_NSEC(base_data->lsc_select), ((uint32_t)delta) & 0x3fffffff);
+
+    /* Apply the delta immediately, then restore the pin's 1PPS input mode */
+    LAN80XX_CSR_WRM(base_port, LAN80XX_PTP_LTC_PTP_PIN_CFG(base_data->lsc_select),
+                    LAN80XX_F_PTP_LTC_PTP_PIN_CFG_PTP_PIN_SYNC(LAN80XX_PTP_ACTION_IMMEDIATE) |
+                    LAN80XX_F_PTP_LTC_PTP_PIN_CFG_PTP_PIN_ACTION(LAN80XX_TS_CMD_DELTA),
+                    LAN80XX_M_PTP_LTC_PTP_PIN_CFG_PTP_PIN_SYNC |
+                    LAN80XX_M_PTP_LTC_PTP_PIN_CFG_PTP_PIN_ACTION);
+
+    LAN80XX_CSR_WRM(base_port, LAN80XX_PTP_LTC_PTP_PIN_CFG(base_data->lsc_select),
+                    LAN80XX_F_PTP_LTC_PTP_PIN_CFG_PTP_PIN_SYNC(base_data->lsc_input_mode) |
+                    LAN80XX_F_PTP_LTC_PTP_PIN_CFG_PTP_PIN_ACTION(LAN80XX_TS_CMD_IDLE),
+                    LAN80XX_M_PTP_LTC_PTP_PIN_CFG_PTP_PIN_SYNC |
+                    LAN80XX_M_PTP_LTC_PTP_PIN_CFG_PTP_PIN_ACTION);
+
+    LAN80XX_CSR_WR(dev, base_port, LAN80XX_PTP_LTC_PTP_TOD_NSEC(base_data->lsc_select), saved_nsec);
+
+    return MEPA_RC_OK;
+}
+
 mepa_rc lan80xx_phy_ts_ltc_ls_action_set(mepa_device_t *dev, const mepa_port_no_t port_no, const phy25g_ptp_action_type_t  ls_type)
 {
 

@@ -603,6 +603,16 @@ static mepa_rc lan80xx_ts_clock_rateadj_set(mepa_device_t *dev, const mepa_ts_sc
     return rc;
 }
 
+static mepa_rc lan80xx_ts_clock_adj1ns(mepa_device_t *dev, const mepa_bool_t incr)
+{
+    mepa_rc rc = MEPA_RC_ERROR;
+    MEPA_ENTER(dev);
+    phy25g_phy_state_t *data = (phy25g_phy_state_t *)dev->data;
+    rc = LAN80XX_RC_COLD(lan80xx_phy_ts_ltc_adj1ns(dev, data->port_no, incr));
+    MEPA_EXIT(dev);
+    return rc;
+}
+
 static mepa_rc lan80xx_ts_clock_egress_latency_get(mepa_device_t *dev, mepa_timeinterval_t *const latency)
 {
     mepa_rc rc = MEPA_RC_ERROR;
@@ -792,7 +802,7 @@ mepa_ts_driver_t lan80xx_ts_drivers = {
     .mepa_driver_ts_ingress_latency_get        = lan80xx_ts_clock_ingress_latency_get,
     .mepa_driver_ts_ingress_latency_set        = lan80xx_ts_clock_ingress_latency_set,
     .mepa_driver_ts_pps_conf_set               = lan80xx_ts_pps_conf_set,
-    .mepa_driver_ts_clock_adj1ns               = NULL,
+    .mepa_driver_ts_clock_adj1ns               = lan80xx_ts_clock_adj1ns,
     .mepa_driver_ts_pps_conf_get               = lan80xx_ts_pps_conf_get,
     .mepa_driver_ts_stats_get                  = lan80xx_ts_stats_get,
     .mepa_driver_ts_event_get                  = lan80xx_ts_event_get,
