@@ -3315,6 +3315,33 @@ static vtss_rc fa_dsm_wm_set(vtss_state_t *vtss_state, const vtss_port_no_t port
     return VTSS_RC_OK;
 }
 
+#if defined(VTSS_ARCH_LAN932X)
+/* The cell bus shaper (HSCH:CB_SHAPER) limits the rate from the queue system to the port. */
+static vtss_rc fa_cb_shaper_set(vtss_state_t           *vtss_state,
+                                const vtss_port_no_t    port_no,
+                                const vtss_port_speed_t speed)
+{
+    u32 port = VTSS_CHIP_PORT(port_no), rate;
+
+    switch (speed) {
+    case VTSS_SPEED_10M:   rate = 1U; break;
+    case VTSS_SPEED_100M:  rate = 2U; break;
+    case VTSS_SPEED_1G:    rate = 3U; break;
+    case VTSS_SPEED_2500M: rate = 4U; break;
+    case VTSS_SPEED_5G:    rate = 5U; break;
+    default:               rate = 6U; break; /* 10G */
+    }
+
+    REG_WRM(VTSS_HSCH_CB_SHAPER(port),
+            VTSS_F_HSCH_CB_SHAPER_CBSHP_RATE(rate) | VTSS_F_HSCH_CB_SHAPER_CBSHP_BURST(0U) |
+                VTSS_F_HSCH_CB_SHAPER_CB_HALF_RATE(1U),
+            VTSS_M_HSCH_CB_SHAPER_CBSHP_RATE | VTSS_M_HSCH_CB_SHAPER_CBSHP_BURST |
+                VTSS_M_HSCH_CB_SHAPER_CB_HALF_RATE);
+
+    return VTSS_RC_OK;
+}
+#endif
+
 /* Configure 802.1Qbb Priority Flow Control */
 static vtss_rc fa_port_pfc(vtss_state_t *vtss_state, u32 port, vtss_port_conf_t *conf)
 {
@@ -4424,6 +4451,9 @@ static vtss_rc fa_port_conf_2g5_set(vtss_state_t *vtss_state, const vtss_port_no
 
     /* Set DSM Watermark */
     VTSS_RC(fa_dsm_wm_set(vtss_state, port_no));
+#if defined(VTSS_ARCH_LAN932X)
+    VTSS_RC(fa_cb_shaper_set(vtss_state, port_no, conf->speed));
+#endif
 
     /* Setup QoS - in reset */
     VTSS_RC(vtss_fa_qos_port_change(vtss_state, port_no, TRUE));
@@ -4628,6 +4658,9 @@ static vtss_rc fa_port_conf_high_set(vtss_state_t *vtss_state, const vtss_port_n
 
     /* Set DSM Watermark */
     VTSS_RC(fa_dsm_wm_set(vtss_state, port_no));
+#if defined(VTSS_ARCH_LAN932X)
+    VTSS_RC(fa_cb_shaper_set(vtss_state, port_no, conf->speed));
+#endif
 
     /* Always update FCS, needed for Frame Preemption */
     value = 2U;
