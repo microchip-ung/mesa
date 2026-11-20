@@ -3028,7 +3028,7 @@ vtss_rc vtss_vce_del(const vtss_inst_t inst, const vtss_vce_id_t vce_id)
 #if defined(VTSS_FEATURE_PSFP)
 static vtss_rc vtss_psfp_gate_id_check(vtss_state_t *vtss_state, const vtss_psfp_gate_id_t id)
 {
-    if (id < VTSS_PSFP_GATE_CNT) {
+    if (id < VTSS_SCALE(psfp_gate_cnt)) {
         return VTSS_RC_OK;
     }
     VTSS_E("illegal gate id: %u", id);
@@ -5625,6 +5625,20 @@ vtss_rc vtss_l2_restart_sync(struct vtss_state_s *vtss_state)
 
 /* - Instance create and initialization ---------------------------- */
 
+void vtss_l2_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem)
+{
+#if defined(VTSS_FEATURE_PSFP)
+    vtss_l2_state_t   *state = &vtss_state->l2;
+    vtss_inst_scale_t *scale = &vtss_state->scale.status;
+
+    state->psfp.gate = vtss_scale_mem_get(mem, scale->psfp_gate_cnt, sizeof(vtss_psfp_gate_conf_t));
+    state->psfp.admin_gcl = vtss_scale_mem_get(mem, scale->psfp_gate_cnt, sizeof(vtss_psfp_gcl_t));
+    state->psfp.oper_gcl = vtss_scale_mem_get(mem, scale->psfp_gate_cnt, sizeof(vtss_psfp_gcl_t));
+    state->psfp.oper_conf =
+        vtss_scale_mem_get(mem, scale->psfp_gate_cnt, sizeof(vtss_psfp_gcl_conf_t));
+#endif
+}
+
 vtss_rc vtss_l2_inst_create(struct vtss_state_s *vtss_state)
 {
     vtss_l2_state_t       *state = &vtss_state->l2;
@@ -7451,7 +7465,7 @@ static void vtss_debug_print_psfp(vtss_state_t                  *vtss_state,
         pr("\n");
     }
 
-    for (i = 0; i < VTSS_PSFP_GATE_CNT; i++) {
+    for (i = 0; i < VTSS_SCALE(psfp_gate_cnt); i++) {
         vtss_psfp_gate_conf_t  *conf = &psfp->gate[i];
         vtss_psfp_gate_status_t status;
         if (info->full || conf->enable) {

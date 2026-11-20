@@ -255,6 +255,8 @@ static vtss_rc vtss_scale_resolve(const char *name, u32 val, u32 max, u32 *cnt)
 
 static vtss_rc vtss_scale_check(const vtss_inst_scale_t *conf, vtss_inst_scale_t *status)
 {
+    u32 max;
+
     VTSS_MEMSET(status, 0, sizeof(*status));
 
     // VCAP rules
@@ -267,7 +269,12 @@ static vtss_rc vtss_scale_check(const vtss_inst_scale_t *conf, vtss_inst_scale_t
     VTSS_RC(vtss_scale_resolve("iflow_cnt", conf->iflow_cnt, 0U, &status->iflow_cnt));
     VTSS_RC(vtss_scale_resolve("eflow_cnt", conf->eflow_cnt, 0U, &status->eflow_cnt));
     VTSS_RC(vtss_scale_resolve("policer_cnt", conf->policer_cnt, 0U, &status->policer_cnt));
-    VTSS_RC(vtss_scale_resolve("psfp_gate_cnt", conf->psfp_gate_cnt, 0U, &status->psfp_gate_cnt));
+#if defined(VTSS_FEATURE_PSFP)
+    max = VTSS_PSFP_GATE_CNT;
+#else
+    max = 0U;
+#endif
+    VTSS_RC(vtss_scale_resolve("psfp_gate_cnt", conf->psfp_gate_cnt, max, &status->psfp_gate_cnt));
     VTSS_RC(vtss_scale_resolve("psfp_filter_cnt", conf->psfp_filter_cnt, 0U,
                                &status->psfp_filter_cnt));
     VTSS_RC(vtss_scale_resolve("frer_mstream_cnt", conf->frer_mstream_cnt, 0U,
@@ -287,7 +294,12 @@ static vtss_rc vtss_scale_check(const vtss_inst_scale_t *conf, vtss_inst_scale_t
 }
 
 // Get or calculate memory for scaled tables
-static void vtss_scale_init(vtss_state_t *vtss_state, vtss_scale_mem_t *mem) {}
+static void vtss_scale_init(vtss_state_t *vtss_state, vtss_scale_mem_t *mem)
+{
+#if defined(VTSS_FEATURE_LAYER2)
+    vtss_l2_scale_init(vtss_state, mem);
+#endif
+}
 
 // Allocate scaled tables in one block
 static vtss_rc vtss_scale_alloc(vtss_state_t *vtss_state)

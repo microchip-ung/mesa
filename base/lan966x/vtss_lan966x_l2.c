@@ -1612,7 +1612,7 @@ static vtss_rc lan966x_debug_psfp(vtss_state_t                  *vtss_state,
         pr("\n");
     }
 
-    for (i = 0; i < VTSS_PSFP_GATE_CNT; i++) {
+    for (i = 0; i < VTSS_SCALE(psfp_gate_cnt); i++) {
         if (info->full || vtss_state->l2.psfp.gate[i].enable) {
             VTSS_FMT(buf, "PSFP Gate %u", i);
             vtss_lan966x_debug_reg_header(ss, buf.s);

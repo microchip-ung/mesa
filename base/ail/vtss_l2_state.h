@@ -310,10 +310,10 @@ typedef struct {
 } vtss_psfp_gcl_t;
 
 typedef struct {
-    vtss_psfp_gate_conf_t   gate[VTSS_PSFP_GATE_CNT];
-    vtss_psfp_gcl_t         admin_gcl[VTSS_PSFP_GATE_CNT];
-    vtss_psfp_gcl_t         oper_gcl[VTSS_PSFP_GATE_CNT];
-    vtss_psfp_gcl_conf_t    oper_conf[VTSS_PSFP_GATE_CNT];
+    vtss_psfp_gate_conf_t  *gate;      // Gate table, scale.status.psfp_gate_cnt entries
+    vtss_psfp_gcl_t        *admin_gcl; // Admin GCL table
+    vtss_psfp_gcl_t        *oper_gcl;  // Operational GCL table
+    vtss_psfp_gcl_conf_t   *oper_conf; // Operational GCL configuration table
     vtss_psfp_filter_conf_t filter[VTSS_PSFP_FILTER_CNT];
 } vtss_psfp_state_t;
 #endif
@@ -930,6 +930,7 @@ typedef struct {
 } vtss_l2_state_t;
 
 vtss_rc vtss_l2_inst_create(struct vtss_state_s *vtss_state);
+void    vtss_l2_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem);
 vtss_rc vtss_l2_restart_sync(struct vtss_state_s *vtss_state);
 
 vtss_rc vtss_vid_check(const vtss_vid_t vid);

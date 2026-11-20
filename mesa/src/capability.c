@@ -271,6 +271,8 @@ static uint32_t mesa_feature(mesa_inst_t inst, uint32_t f)
 uint32_t mesa_capability(mesa_inst_t inst, mesa_cap_t cap)
 {
     uint32_t c = 0U;
+    // The state is NULL if the instance is not created
+    vtss_state_t *vtss_state = (inst == NULL ? vtss_default_inst : (vtss_inst_t)inst);
 
     switch (cap) {
     // Port
@@ -448,14 +450,14 @@ uint32_t mesa_capability(mesa_inst_t inst, mesa_cap_t cap)
         break;
 
     case MESA_CAP_MISC_CPU_TYPE: {
-        vtss_state_t *vtss_state;
+        vtss_state_t *state;
 
-        if ((vtss_state = vtss_inst_check_no_persist((const vtss_inst_t)inst)) == NULL) {
+        if ((state = vtss_inst_check_no_persist((const vtss_inst_t)inst)) == NULL) {
             VTSS_E("Unable to get state from inst = %p", (uintptr_t)inst);
-            MESA_ASSERT(vtss_state != NULL);
+            MESA_ASSERT(state != NULL);
         }
 
-        c = (vtss_state->init_conf.spi_bus || vtss_state->sys_config.using_pcie)
+        c = (state->init_conf.spi_bus || state->sys_config.using_pcie)
                 ? (uint32_t)MESA_CPU_TYPE_EXTERNAL
                 : (uint32_t)MESA_CPU_TYPE_VCORE_III;
     }
@@ -807,9 +809,7 @@ uint32_t mesa_capability(mesa_inst_t inst, mesa_cap_t cap)
         break;
 
     case MESA_CAP_L2_PSFP_GATE_CNT:
-#if defined(VTSS_PSFP_GATE_CNT)
-        c = VTSS_PSFP_GATE_CNT;
-#endif
+        c = VTSS_SCALE_CHK(psfp_gate_cnt); // Resolved scale
         break;
 
     case MESA_CAP_L2_PSFP_FILTER_CNT:

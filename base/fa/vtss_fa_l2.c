@@ -3323,7 +3323,7 @@ static vtss_rc fa_debug_psfp(vtss_state_t                  *vtss_state,
         pr("\n");
     }
 
-    for (i = 0; i < VTSS_PSFP_GATE_CNT; i++) {
+    for (i = 0; i < VTSS_SCALE(psfp_gate_cnt); i++) {
         if (info->full || vtss_state->l2.psfp.gate[i].enable) {
             id = fa_psfp_sgid(i);
             VTSS_FMT(buf, "PSFP Gate %u (%u)", i, id);
