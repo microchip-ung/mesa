@@ -34,6 +34,15 @@
 #define VTSS_PORT_BF_GET(a, port_no)    VTSS_BF_GET(a, (u8)port_no)
 #define VTSS_PORT_BF_SET(a, port_no, v) VTSS_BF_SET(a, (u8)port_no, v)
 
+// Memory for scaled tables, only the size is calculated if base is NULL
+typedef struct {
+    u8    *base; // Start of memory block
+    size_t size; // Size used
+} vtss_scale_mem_t;
+
+// Get memory for a scaled table, returns NULL if no memory or zero entries
+void *vtss_scale_mem_get(vtss_scale_mem_t *mem, u32 cnt, size_t size);
+
 #if defined(VTSS_FEATURE_MISC)
 #include "vtss_misc_state.h"
 #endif
@@ -287,6 +296,18 @@ vtss_rc vtss_cil_register_access_mode_set(struct vtss_state_s *vtss_state);
 /* State cookie */
 #define VTSS_STATE_COOKIE 0x53727910U
 
+// Scale state
+typedef struct {
+    vtss_inst_scale_t status; // Resolved scale
+    void             *mem;    // Memory for scaled tables
+} vtss_scale_state_t;
+
+// Resolved scale of feature
+#define VTSS_SCALE(field) (vtss_state->scale.status.field)
+
+// Resolved scale of feature, zero if there is no state
+#define VTSS_SCALE_CHK(field) (vtss_state == NULL ? 0U : VTSS_SCALE(field))
+
 /* State structure */
 typedef struct vtss_state_s {
     /* Initialization */
@@ -294,6 +315,7 @@ typedef struct vtss_state_s {
     vtss_arch_t        arch; /* Architecture */
     vtss_inst_create_t create;
     vtss_init_conf_t   init_conf;
+    vtss_scale_state_t scale;
     BOOL               restart_updated; /* Restart has been detected */
     BOOL               warm_start_cur;  /* Current warm start status */
     BOOL               warm_start_prev; /* Previous warm start status */

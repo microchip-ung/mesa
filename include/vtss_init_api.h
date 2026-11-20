@@ -116,6 +116,45 @@ vtss_rc vtss_inst_create(const vtss_inst_create_t *const create, vtss_inst_t *co
  **/
 vtss_rc vtss_inst_destroy(const vtss_inst_t inst);
 
+// Feature disabled, zero entries
+#define VTSS_SCALE_NONE 0xffffffffU
+
+// Scale of features, the number of entries for each feature.
+// In vtss_init_conf_t, zero means default and VTSS_SCALE_NONE means disabled.
+// From vtss_inst_scale_status_get(), the values are the resulting number of entries.
+// Counts are independent, shared resources are sized from them. Rule counts do not depend on
+// the key size. Adding an entry may fail before a count is reached if hardware is full.
+typedef struct {
+    // VCAP rules
+    u32 vce_cnt;  // VLAN classification rules (VCE)
+    u32 tce_cnt;  // Egress tagging rules (TCE)
+    u32 ace_cnt;  // Ingress ACL rules (ACE)
+    u32 eace_cnt; // Egress ACL rules (E-VACL and E-PACL)
+
+    // Flows, policers and TSN
+    u32 iflow_cnt;        // Ingress flows
+    u32 eflow_cnt;        // Egress flows
+    u32 policer_cnt;      // DLB policers
+    u32 psfp_gate_cnt;    // PSFP stream gates
+    u32 psfp_filter_cnt;  // PSFP stream filters
+    u32 frer_mstream_cnt; // FRER member streams
+    u32 frer_cstream_cnt; // FRER compound streams
+
+    // Layer 2
+    u32 mac_cnt;  // MAC addresses added by the application, not learned
+    u32 ipmc_cnt; // Source specific IP multicast entries
+
+    // Layer 3
+    u32 rleg_cnt;      // Router legs
+    u32 route_cnt;     // IP routes
+    u32 neighbour_cnt; // IP neighbours
+} vtss_inst_scale_t;
+
+// Get resolved scale, the default scale is returned before vtss_init_conf_set().
+// inst [IN]    Target instance reference.
+// status [OUT] Number of entries for each feature.
+vtss_rc vtss_inst_scale_status_get(const vtss_inst_t inst, vtss_inst_scale_t *const status);
+
 /**
  * \brief Register read function
  *
@@ -549,6 +588,7 @@ typedef struct {
     BOOL packet_init_disable; /**< Skip initilization of packet interface (no
                                  CPU packet support, L26/MESA-354/BZ24450) */
 #endif
+    vtss_inst_scale_t scale; // Scale of features
 } vtss_init_conf_t;
 
 /**

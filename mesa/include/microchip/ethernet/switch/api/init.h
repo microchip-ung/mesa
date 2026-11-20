@@ -94,6 +94,45 @@ mesa_rc mesa_inst_create(const mesa_inst_create_t *const create, mesa_inst_t *co
 // inst [IN] Target instance reference.
 mesa_rc mesa_inst_destroy(const mesa_inst_t inst);
 
+// Feature disabled, zero entries
+#define MESA_SCALE_NONE 0xffffffffU
+
+// Scale of features, the number of entries for each feature.
+// In mesa_init_conf_t, zero means default and MESA_SCALE_NONE means disabled.
+// From mesa_inst_scale_status_get(), the values are the resulting number of entries.
+// Counts are independent, shared resources are sized from them. Rule counts do not depend on
+// the key size. Adding an entry may fail before a count is reached if hardware is full.
+typedef struct {
+    // VCAP rules
+    uint32_t vce_cnt;  // VLAN classification rules (VCE)
+    uint32_t tce_cnt;  // Egress tagging rules (TCE)
+    uint32_t ace_cnt;  // Ingress ACL rules (ACE)
+    uint32_t eace_cnt; // Egress ACL rules (E-VACL and E-PACL)
+
+    // Flows, policers and TSN
+    uint32_t iflow_cnt;        // Ingress flows
+    uint32_t eflow_cnt;        // Egress flows
+    uint32_t policer_cnt;      // DLB policers
+    uint32_t psfp_gate_cnt;    // PSFP stream gates
+    uint32_t psfp_filter_cnt;  // PSFP stream filters
+    uint32_t frer_mstream_cnt; // FRER member streams
+    uint32_t frer_cstream_cnt; // FRER compound streams
+
+    // Layer 2
+    uint32_t mac_cnt;  // MAC addresses added by the application, not learned
+    uint32_t ipmc_cnt; // Source specific IP multicast entries
+
+    // Layer 3
+    uint32_t rleg_cnt;      // Router legs
+    uint32_t route_cnt;     // IP routes
+    uint32_t neighbour_cnt; // IP neighbours
+} mesa_inst_scale_t;
+
+// Get resolved scale, the default scale is returned before mesa_init_conf_set().
+// inst [IN]    Target instance reference.
+// status [OUT] Number of entries for each feature.
+mesa_rc mesa_inst_scale_status_get(const mesa_inst_t inst, mesa_inst_scale_t *const status);
+
 // Register read function
 // chip_no [IN] Chip number, for targets with multiple chips
 // addr [IN]    Register address
@@ -415,6 +454,7 @@ typedef struct {
     mesa_core_clock_conf_t core_clock CAP(INIT_CORE_CLOCK); // Core clock (LCPLL) configuration
     mesa_bool_t packet_init_disable; // Skip initilization of packet interface (no CPU
                                      // packet support, L26/MESA-354/BZ24450)
+    mesa_inst_scale_t scale;         // Scale of features
 } mesa_init_conf_t;
 
 // Get default initialization configuration

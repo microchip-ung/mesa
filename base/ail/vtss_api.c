@@ -219,6 +219,112 @@ static vtss_rc vtss_ail_create(vtss_state_t *vtss_state, BOOL create_pre)
     return VTSS_RC_OK;
 }
 
+/* - Scale ---------------------------------------------------------- */
+
+void *vtss_scale_mem_get(vtss_scale_mem_t *mem, u32 cnt, size_t size)
+{
+    void  *p = NULL;
+    size_t len = (cnt * size);
+
+    if (len != 0U) {
+        // Align to 8 bytes
+        mem->size = ((mem->size + 7U) & ~(size_t)7U);
+        if (mem->base != NULL) {
+            p = &mem->base[mem->size];
+        }
+        mem->size += len;
+    }
+    return p;
+}
+
+// Resolve one scale value, a maximum of zero means not supported
+static vtss_rc vtss_scale_resolve(const char *name, u32 val, u32 max, u32 *cnt)
+{
+    if (val == 0U) {
+        *cnt = max;
+    } else if (val == VTSS_SCALE_NONE) {
+        *cnt = 0U;
+    } else if (val <= max) {
+        *cnt = val;
+    } else {
+        VTSS_E("%s: %u exceeds maximum: %u", name, val, max);
+        return VTSS_RC_ERROR;
+    }
+    return VTSS_RC_OK;
+}
+
+static vtss_rc vtss_scale_check(const vtss_inst_scale_t *conf, vtss_inst_scale_t *status)
+{
+    VTSS_MEMSET(status, 0, sizeof(*status));
+
+    // VCAP rules
+    VTSS_RC(vtss_scale_resolve("vce_cnt", conf->vce_cnt, 0U, &status->vce_cnt));
+    VTSS_RC(vtss_scale_resolve("tce_cnt", conf->tce_cnt, 0U, &status->tce_cnt));
+    VTSS_RC(vtss_scale_resolve("ace_cnt", conf->ace_cnt, 0U, &status->ace_cnt));
+    VTSS_RC(vtss_scale_resolve("eace_cnt", conf->eace_cnt, 0U, &status->eace_cnt));
+
+    // Flows, policers and TSN
+    VTSS_RC(vtss_scale_resolve("iflow_cnt", conf->iflow_cnt, 0U, &status->iflow_cnt));
+    VTSS_RC(vtss_scale_resolve("eflow_cnt", conf->eflow_cnt, 0U, &status->eflow_cnt));
+    VTSS_RC(vtss_scale_resolve("policer_cnt", conf->policer_cnt, 0U, &status->policer_cnt));
+    VTSS_RC(vtss_scale_resolve("psfp_gate_cnt", conf->psfp_gate_cnt, 0U, &status->psfp_gate_cnt));
+    VTSS_RC(vtss_scale_resolve("psfp_filter_cnt", conf->psfp_filter_cnt, 0U,
+                               &status->psfp_filter_cnt));
+    VTSS_RC(vtss_scale_resolve("frer_mstream_cnt", conf->frer_mstream_cnt, 0U,
+                               &status->frer_mstream_cnt));
+    VTSS_RC(vtss_scale_resolve("frer_cstream_cnt", conf->frer_cstream_cnt, 0U,
+                               &status->frer_cstream_cnt));
+
+    // Layer 2
+    VTSS_RC(vtss_scale_resolve("mac_cnt", conf->mac_cnt, 0U, &status->mac_cnt));
+    VTSS_RC(vtss_scale_resolve("ipmc_cnt", conf->ipmc_cnt, 0U, &status->ipmc_cnt));
+
+    // Layer 3
+    VTSS_RC(vtss_scale_resolve("rleg_cnt", conf->rleg_cnt, 0U, &status->rleg_cnt));
+    VTSS_RC(vtss_scale_resolve("route_cnt", conf->route_cnt, 0U, &status->route_cnt));
+    VTSS_RC(vtss_scale_resolve("neighbour_cnt", conf->neighbour_cnt, 0U, &status->neighbour_cnt));
+    return VTSS_RC_OK;
+}
+
+// Get or calculate memory for scaled tables
+static void vtss_scale_init(vtss_state_t *vtss_state, vtss_scale_mem_t *mem) {}
+
+// Allocate scaled tables in one block
+static vtss_rc vtss_scale_alloc(vtss_state_t *vtss_state)
+{
+    vtss_scale_mem_t mem = {NULL, 0U};
+
+    // Calculate size
+    vtss_scale_init(vtss_state, &mem);
+    if (mem.size != 0U) {
+        if ((mem.base = VTSS_OS_MALLOC(mem.size, VTSS_MEM_FLAGS_NONE)) == NULL) {
+            VTSS_E("scale allocation failed, size: %zu", mem.size);
+            return VTSS_RC_ERROR;
+        }
+        VTSS_MEMSET(mem.base, 0, mem.size);
+        vtss_state->scale.mem = mem.base;
+        mem.size = 0U;
+    }
+
+    // Assign tables
+    vtss_scale_init(vtss_state, &mem);
+    VTSS_D("scale size: %zu", mem.size);
+    return VTSS_RC_OK;
+}
+
+vtss_rc vtss_inst_scale_status_get(const vtss_inst_t inst, vtss_inst_scale_t *const status)
+{
+    vtss_state_t *vtss_state;
+    vtss_rc       rc;
+
+    VTSS_D("enter");
+    if ((rc = vtss_inst_check(inst, &vtss_state)) == VTSS_RC_OK) {
+        *status = vtss_state->scale.status;
+    }
+    VTSS_D("exit");
+    return rc;
+}
+
 vtss_rc vtss_inst_create(const vtss_inst_create_t *const create, vtss_inst_t *const inst)
 {
     vtss_rc       rc = VTSS_RC_OK;
@@ -331,6 +437,9 @@ vtss_rc vtss_inst_create(const vtss_inst_create_t *const create, vtss_inst_t *co
 
     vtss_state->arch = arch;
 
+    // Default scale
+    VTSS_RC(vtss_scale_check(&vtss_state->init_conf.scale, &vtss_state->scale.status));
+
     // Create AIL, postprocessing
     VTSS_RC(vtss_ail_create(vtss_state, FALSE));
 
@@ -359,6 +468,9 @@ vtss_rc vtss_inst_destroy(const vtss_inst_t inst)
         if (vtss_state == vtss_default_inst) {
             vtss_default_inst = NULL;
         }
+        if (vtss_state->scale.mem != NULL) {
+            VTSS_OS_FREE(vtss_state->scale.mem, VTSS_MEM_FLAGS_NONE);
+        }
         VTSS_OS_FREE(vtss_state, VTSS_MEM_FLAGS_NONE);
     }
     VTSS_D("exit");
@@ -384,14 +496,21 @@ vtss_rc vtss_init_conf_get(const vtss_inst_t inst, vtss_init_conf_t *const conf)
 /* Set initialization configuration */
 vtss_rc vtss_init_conf_set(const vtss_inst_t inst, const vtss_init_conf_t *const conf)
 {
-    vtss_state_t *vtss_state;
-    vtss_rc       rc;
+    vtss_state_t     *vtss_state;
+    vtss_inst_scale_t status;
+    vtss_rc           rc;
 
     VTSS_PROF_ENTER(LM_PROF_ID_MESA_INIT, 0);
     VTSS_D("enter");
     if ((rc = vtss_inst_check(inst, &vtss_state)) == VTSS_RC_OK) {
-        vtss_state->init_conf = *conf;
-        rc = vtss_cil_init_conf_set(vtss_state);
+        // Resolve the scale and allocate the scaled tables
+        if ((rc = vtss_scale_check(&conf->scale, &status)) == VTSS_RC_OK) {
+            vtss_state->scale.status = status;
+            vtss_state->init_conf = *conf;
+            if ((rc = vtss_scale_alloc(vtss_state)) == VTSS_RC_OK) {
+                rc = vtss_cil_init_conf_set(vtss_state);
+            }
+        }
         vtss_state->warm_start_prev = vtss_state->warm_start_cur;
     } else {
         VTSS_E("Initialization check failed");
