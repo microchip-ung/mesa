@@ -17,7 +17,9 @@ void vtss_cmn_res_init(vtss_res_t *res) { VTSS_MEMSET(res, 0, sizeof(*res)); }
 /* Check VCAP resource usage */
 vtss_rc vtss_cmn_vcap_res_check(vtss_vcap_obj_t *obj, vtss_res_chg_t *chg)
 {
-    u32 add_row, del_row, add, del, old, new, key_count, count, max_row = obj->max_count;
+    u32  add_row, del_row, add, del, old, new, key_count, count, max_row = obj->max_count;
+    u32  add_rule = 0U, del_rule = 0U;
+    BOOL rule_check = TRUE;
     vtss_vcap_key_size_t key_size;
 
     add_row = chg->add;
@@ -28,6 +30,8 @@ vtss_rc vtss_cmn_vcap_res_check(vtss_vcap_obj_t *obj, vtss_res_chg_t *chg)
         count = vtss_vcap_key_rule_count(key_size);
         add = chg->add_key[key_size];
         del = chg->del_key[key_size];
+        add_rule += add;
+        del_rule += del;
         key_count = (obj->key_count[key_size] + count - 1U);
         old = (key_count / count);
         new = ((key_count + add - del) / count);
@@ -49,9 +53,17 @@ vtss_rc vtss_cmn_vcap_res_check(vtss_vcap_obj_t *obj, vtss_res_chg_t *chg)
             /* Rows in super pool may be used */
             max_row +=
                 ((vcap_super->block.max_count - vcap_super->block.count) * vcap_super->row_count);
+            rule_check = FALSE; // Rules are allocated from the super pool
         }
     }
 #endif /* VTSS_FEATURE_VCAP_SUPER */
+
+    // The rule table may be smaller than the hardware, for example if scaled
+    if (rule_check && (obj->rule_count + add_rule) > (obj->max_rule_count + del_rule)) {
+        VTSS_I("VCAP %s rules exceeded, add: %u, del: %u, count: %u, max: %u", obj->name, add_rule,
+               del_rule, obj->rule_count, obj->max_rule_count);
+        return VTSS_RC_ERROR;
+    }
 
     if ((obj->count + add_row) > (max_row + del_row)) {
         VTSS_I("VCAP %s exceeded, add: %u, del: %u, count: %u, max: %u", obj->name, add_row,
