@@ -4136,9 +4136,11 @@ static vtss_rc hb_rgmii_setup(vtss_state_t         *vtss_state,
             rx_delay = TRUE;
         }
 
+        /* The GTX delay is applied as twice the value written in GMII_GTX_DELAY, so 1 gives
+         * the 2 ns RGMII TX clock delay and 0 gives no delay */
         REG_WRM(VTSS_HSIO_WRAP_GMII_CFG(idx),
                 VTSS_F_HSIO_WRAP_GMII_CFG_GMIIMODE(gmiimode) |
-                    VTSS_F_HSIO_WRAP_GMII_CFG_GMII_GTX_DELAY(tx_delay ? 2U : 1U) |
+                    VTSS_F_HSIO_WRAP_GMII_CFG_GMII_GTX_DELAY(tx_delay ? 1U : 0U) |
                     VTSS_F_HSIO_WRAP_GMII_CFG_PAD_RX_DELAY(rx_delay ? 1U : 0U) |
                     VTSS_F_HSIO_WRAP_GMII_CFG_TX_CLK_SEL(hb_xmii_tx_clk_sel(vtss_state, port_no,
                                                                             mode)) |
