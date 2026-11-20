@@ -2822,12 +2822,8 @@ static const hb_port_sku_t hb_port_sku_table[] = {
     {16, 17, VTSS_PORT_INTERFACE_INTERNAL_T1,   HB_PM_DEF,               SKU_ALL,            0},
     {12, 13, VTSS_PORT_INTERFACE_MII,           HB_PM_DEF,               SKU1,               0},
     {12, 13, VTSS_PORT_INTERFACE_RGMII,         HB_PM_DEF,               SKU1,               0},
-    {12, 13, VTSS_PORT_INTERFACE_RGMII_ID,      HB_PM_DEF,               SKU1,               0},
-    {12, 13, VTSS_PORT_INTERFACE_RGMII_RXID,    HB_PM_DEF,               SKU1,               0},
     {12, 13, VTSS_PORT_INTERFACE_RGMII_TXID,    HB_PM_DEF,               SKU1,               0},
     {14, 14, VTSS_PORT_INTERFACE_RGMII,         HB_PM_DEF,               SKU_ALL,            0},
-    {14, 14, VTSS_PORT_INTERFACE_RGMII_ID,      HB_PM_DEF,               SKU_ALL,            0},
-    {14, 14, VTSS_PORT_INTERFACE_RGMII_RXID,    HB_PM_DEF,               SKU_ALL,            0},
     {14, 14, VTSS_PORT_INTERFACE_RGMII_TXID,    HB_PM_DEF,               SKU_ALL,            0},
     {12, 12, VTSS_PORT_INTERFACE_RMII,          HB_PM_DEF,               SKU1,               0},
     {13, 14, VTSS_PORT_INTERFACE_RMII,          HB_PM_ALT3,              SKU1,               0},
@@ -4123,17 +4119,13 @@ static vtss_rc hb_rgmii_setup(vtss_state_t         *vtss_state,
 
     {
         u32  gmiimode = hb_xmii_gmiimode(mode), spd;
-        bool tx_delay = FALSE, rx_delay = FALSE;
+        bool tx_delay = FALSE;
 
         spd = (speed == VTSS_SPEED_10M ? 0U : speed == VTSS_SPEED_100M ? 1U : 2U);
 
         /* RGMII means no internal delay in the MAC, the PHY adds the delays */
-        if (mode == VTSS_PORT_INTERFACE_RGMII_ID || mode == VTSS_PORT_INTERFACE_RGMII_TXID) {
+        if (mode == VTSS_PORT_INTERFACE_RGMII_TXID) {
             tx_delay = TRUE;
-        }
-
-        if (mode == VTSS_PORT_INTERFACE_RGMII_ID || mode == VTSS_PORT_INTERFACE_RGMII_RXID) {
-            rx_delay = TRUE;
         }
 
         /* The GTX delay is applied as twice the value written in GMII_GTX_DELAY, so 1 gives
@@ -4141,7 +4133,7 @@ static vtss_rc hb_rgmii_setup(vtss_state_t         *vtss_state,
         REG_WRM(VTSS_HSIO_WRAP_GMII_CFG(idx),
                 VTSS_F_HSIO_WRAP_GMII_CFG_GMIIMODE(gmiimode) |
                     VTSS_F_HSIO_WRAP_GMII_CFG_GMII_GTX_DELAY(tx_delay ? 1U : 0U) |
-                    VTSS_F_HSIO_WRAP_GMII_CFG_PAD_RX_DELAY(rx_delay ? 1U : 0U) |
+                    VTSS_F_HSIO_WRAP_GMII_CFG_PAD_RX_DELAY(0U) |
                     VTSS_F_HSIO_WRAP_GMII_CFG_TX_CLK_SEL(hb_xmii_tx_clk_sel(vtss_state, port_no,
                                                                             mode)) |
                     VTSS_F_HSIO_WRAP_GMII_CFG_GMII_LINK_SPEED(spd),
