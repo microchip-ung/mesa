@@ -42,3 +42,11 @@ classify the COSID in the `mesa_vce_action_t::cosid_enable` and
 For SparX-5 and LAN969x families, the `mesa_acl_action_t::mirror` field is now
 supported for E-VACL/E-PACL rules, to mirror matching frames to the mirror port.
 Previously mirroring was only supported for I-VACL/I-PACL.
+
+=== Instance scale
+
+The application can reduce the memory used by the API by reducing the scale of
+features, for example the number of PSFP stream gates or IP routes. The scale is
+set in the `mesa_init_conf_t::scale` field before calling `mesa_init_conf_set()`.
+The resulting scale is returned by `mesa_inst_scale_status_get()`. If the scale is
+not set, the default scale is used.
