@@ -5627,16 +5627,26 @@ vtss_rc vtss_l2_restart_sync(struct vtss_state_s *vtss_state)
 
 void vtss_l2_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem)
 {
-#if defined(VTSS_FEATURE_PSFP)
     vtss_l2_state_t   *state = &vtss_state->l2;
     vtss_inst_scale_t *scale = &vtss_state->scale.status;
+    u32                i;
 
+#if defined(VTSS_FEATURE_PSFP)
     state->psfp.gate = vtss_scale_mem_get(mem, scale->psfp_gate_cnt, sizeof(vtss_psfp_gate_conf_t));
     state->psfp.admin_gcl = vtss_scale_mem_get(mem, scale->psfp_gate_cnt, sizeof(vtss_psfp_gcl_t));
     state->psfp.oper_gcl = vtss_scale_mem_get(mem, scale->psfp_gate_cnt, sizeof(vtss_psfp_gcl_t));
     state->psfp.oper_conf =
         vtss_scale_mem_get(mem, scale->psfp_gate_cnt, sizeof(vtss_psfp_gcl_conf_t));
 #endif
+
+    state->mac_table = vtss_scale_mem_get(mem, scale->mac_cnt, sizeof(vtss_mac_entry_t));
+    if (state->mac_table != NULL) {
+        for (i = 0U; i < scale->mac_cnt; i++) {
+            // Insert first in free list
+            state->mac_table[i].next = state->mac_list_free;
+            state->mac_list_free = &state->mac_table[i];
+        }
+    }
 }
 
 vtss_rc vtss_l2_inst_create(struct vtss_state_s *vtss_state)
@@ -5735,12 +5745,6 @@ vtss_rc vtss_l2_inst_create(struct vtss_state_s *vtss_state)
 
     vtss_state->l2.mirror_conf.port_no = VTSS_PORT_NO_NONE;
 
-    /* Initialize MAC address table */
-    for (i = 0U; i < VTSS_MAC_ADDRS; i++) {
-        /* Insert first in free list */
-        vtss_state->l2.mac_table[i].next = vtss_state->l2.mac_list_free;
-        vtss_state->l2.mac_list_free = &vtss_state->l2.mac_table[i];
-    }
     vtss_state->l2.mac_age_time = 300U;
 
 #if defined(VTSS_FEATURE_VCAP)
@@ -9414,8 +9418,9 @@ static void vtss_debug_print_mac_table(vtss_state_t                  *vtss_state
     u32                    pgid;
 
     vtss_debug_print_value(ss, "Age time", vtss_state->l2.mac_age_time);
-    vtss_debug_print_value(ss, "MAC table size", (u32)sizeof(vtss_mac_entry_t) * VTSS_MAC_ADDRS);
-    vtss_debug_print_value(ss, "MAC table maximum", VTSS_MAC_ADDRS);
+    vtss_debug_print_value(ss, "MAC table size",
+                           (u32)sizeof(vtss_mac_entry_t) * VTSS_SCALE(mac_cnt));
+    vtss_debug_print_value(ss, "MAC table maximum", VTSS_SCALE(mac_cnt));
     vtss_debug_print_value(ss, "MAC table count", vtss_state->l2.mac_table_count);
     pr("\n");
 

@@ -843,12 +843,12 @@ typedef struct {
     BOOL                      ipv6_mc_scope;
     vtss_mac_table_age_time_t mac_age_time;
     vtss_mac_table_status_t   mac_status;
-    u32                       mac_index_next;            /* Index for MAC table get next */
-    u32                       mac_table_count;           /* Actual number of entries in mac_table */
-    vtss_mac_entry_t         *mac_list_used;             /* Sorted list of entries */
-    vtss_mac_entry_t         *mac_list_free;             /* Free list */
-    vtss_mac_entry_t          mac_table[VTSS_MAC_ADDRS]; /* Sorted MAC address table */
-    u32                       mac_ptr_count;             /* Number of valid pointers */
+    u32                       mac_index_next;  /* Index for MAC table get next */
+    u32                       mac_table_count; /* Actual number of entries in mac_table */
+    vtss_mac_entry_t         *mac_list_used;   /* Sorted list of entries */
+    vtss_mac_entry_t         *mac_list_free;   /* Free list */
+    vtss_mac_entry_t         *mac_table;       // MAC address table, scale.status.mac_cnt entries
+    u32                       mac_ptr_count;   /* Number of valid pointers */
     vtss_mac_entry_t         *mac_list_ptr[VTSS_MAC_PTR_SIZE]; /* Pointer array */
 #if defined(VTSS_FEATURE_MAC_INDEX_TABLE)
     vtss_mac_index_table_t mac_index_table;

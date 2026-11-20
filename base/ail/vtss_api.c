@@ -288,7 +288,12 @@ static vtss_rc vtss_scale_check(const vtss_inst_scale_t *conf, vtss_inst_scale_t
                                &status->frer_cstream_cnt));
 
     // Layer 2
-    VTSS_RC(vtss_scale_resolve("mac_cnt", conf->mac_cnt, 0U, &status->mac_cnt));
+#if defined(VTSS_FEATURE_LAYER2)
+    max = VTSS_MAC_ADDRS;
+#else
+    max = 0U;
+#endif
+    VTSS_RC(vtss_scale_resolve("mac_cnt", conf->mac_cnt, max, &status->mac_cnt));
     VTSS_RC(vtss_scale_resolve("ipmc_cnt", conf->ipmc_cnt, 0U, &status->ipmc_cnt));
 
     // Layer 3
