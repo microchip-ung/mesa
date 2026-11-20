@@ -1279,11 +1279,11 @@ typedef struct {
 
 /* ES2 information */
 typedef struct {
-    vtss_vcap_obj_t   obj;                 /* Object */
-    vtss_vcap_entry_t table[VTSS_ES2_CNT]; /* Table */
+    vtss_vcap_obj_t    obj;   /* Object */
+    vtss_vcap_entry_t *table; // Table, obj.max_rule_count entries
 #if defined(VTSS_OPT_WARM_START)
-    vtss_es0_entry_t copy[VTSS_ES2_CNT]; /* Copy of entries */
-#endif                                   /* VTSS_OPT_WARM_START */
+    vtss_es0_entry_t *copy; // Copy of entries
+#endif                      /* VTSS_OPT_WARM_START */
 } vtss_es2_info_t;
 #endif /* VTSS_FEATURE_ES2 */
 
@@ -1439,6 +1439,7 @@ typedef struct {
 } vtss_vcap_state_t;
 
 vtss_rc vtss_vcap_inst_create(struct vtss_state_s *vtss_state);
+void    vtss_vcap_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem);
 vtss_rc vtss_vcap_restart_sync(struct vtss_state_s *vtss_state);
 
 void    vtss_cmn_res_init(vtss_res_t *res);

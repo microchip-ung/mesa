@@ -1982,6 +1982,33 @@ vtss_rc vtss_vcap_restart_sync(struct vtss_state_s *vtss_state)
 
 /* - Instance create and initialization ---------------------------- */
 
+void vtss_vcap_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem)
+{
+#if defined(VTSS_FEATURE_ES2)
+    vtss_es2_info_t   *es2 = &vtss_state->vcap.es2;
+    vtss_vcap_obj_t   *obj = &es2->obj;
+    vtss_vcap_entry_t *entry;
+    u32                i, cnt = VTSS_SCALE(eace_cnt);
+
+    es2->table = vtss_scale_mem_get(mem, cnt, sizeof(vtss_vcap_entry_t));
+#if defined(VTSS_OPT_WARM_START)
+    es2->copy = vtss_scale_mem_get(mem, cnt, sizeof(vtss_es0_entry_t));
+#endif /* VTSS_OPT_WARM_START */
+    obj->max_rule_count = cnt;
+    if (es2->table != NULL) {
+        // Add ES2 entries to free list
+        for (i = 0U; i < cnt; i++) {
+            entry = &es2->table[i];
+            entry->next = obj->free_list;
+            obj->free_list = entry;
+#if defined(VTSS_OPT_WARM_START)
+            entry->copy = &es2->copy[i];
+#endif /* VTSS_OPT_WARM_START */
+        }
+    }
+#endif /* VTSS_FEATURE_ES2 */
+}
+
 vtss_rc vtss_vcap_inst_create(struct vtss_state_s *vtss_state)
 {
     vtss_vcap_state_t *state = &vtss_state->vcap;
@@ -2134,25 +2161,10 @@ vtss_rc vtss_vcap_inst_create(struct vtss_state_s *vtss_state)
 #endif /* VTSS_FEATURE_ES0 */
 
 #if defined(VTSS_FEATURE_ES2)
-    {
-        vtss_es2_info_t *es2 = &vtss_state->vcap.es2;
-
-        /* Add ES2 entries to free list */
-        obj = &es2->obj;
-        obj->type = VTSS_VCAP_TYPE_ES2;
-        obj->name = "ES2";
-        if (obj->max_rule_count == 0U) {
-            obj->max_rule_count = obj->max_count;
-        }
-        for (i = 0; i < obj->max_rule_count; i++) {
-            entry = &es2->table[i];
-            entry->next = obj->free_list;
-            obj->free_list = entry;
-#if defined(VTSS_OPT_WARM_START)
-            entry->copy = &es2->copy[i];
-#endif /* VTSS_OPT_WARM_START */
-        }
-    }
+    // ES2 entries are added to the free list in vtss_vcap_scale_init()
+    obj = &vtss_state->vcap.es2.obj;
+    obj->type = VTSS_VCAP_TYPE_ES2;
+    obj->name = "ES2";
 #endif /* VTSS_FEATURE_ES2 */
 
 #if defined(VTSS_FEATURE_CLM)

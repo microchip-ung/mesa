@@ -263,7 +263,12 @@ static vtss_rc vtss_scale_check(const vtss_inst_scale_t *conf, vtss_inst_scale_t
     VTSS_RC(vtss_scale_resolve("vce_cnt", conf->vce_cnt, 0U, &status->vce_cnt));
     VTSS_RC(vtss_scale_resolve("tce_cnt", conf->tce_cnt, 0U, &status->tce_cnt));
     VTSS_RC(vtss_scale_resolve("ace_cnt", conf->ace_cnt, 0U, &status->ace_cnt));
-    VTSS_RC(vtss_scale_resolve("eace_cnt", conf->eace_cnt, 0U, &status->eace_cnt));
+#if defined(VTSS_FEATURE_ES2)
+    max = VTSS_ES2_CNT;
+#else
+    max = 0U;
+#endif
+    VTSS_RC(vtss_scale_resolve("eace_cnt", conf->eace_cnt, max, &status->eace_cnt));
 
     // Flows, policers and TSN
     VTSS_RC(vtss_scale_resolve("iflow_cnt", conf->iflow_cnt, 0U, &status->iflow_cnt));
@@ -298,6 +303,9 @@ static void vtss_scale_init(vtss_state_t *vtss_state, vtss_scale_mem_t *mem)
 {
 #if defined(VTSS_FEATURE_LAYER2)
     vtss_l2_scale_init(vtss_state, mem);
+#endif
+#if defined(VTSS_FEATURE_VCAP)
+    vtss_vcap_scale_init(vtss_state, mem);
 #endif
 }
 
