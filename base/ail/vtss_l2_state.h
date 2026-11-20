@@ -310,11 +310,11 @@ typedef struct {
 } vtss_psfp_gcl_t;
 
 typedef struct {
-    vtss_psfp_gate_conf_t  *gate;      // Gate table, scale.status.psfp_gate_cnt entries
-    vtss_psfp_gcl_t        *admin_gcl; // Admin GCL table
-    vtss_psfp_gcl_t        *oper_gcl;  // Operational GCL table
-    vtss_psfp_gcl_conf_t   *oper_conf; // Operational GCL configuration table
-    vtss_psfp_filter_conf_t filter[VTSS_PSFP_FILTER_CNT];
+    vtss_psfp_gate_conf_t   *gate;      // Gate table, scale.status.psfp_gate_cnt entries
+    vtss_psfp_gcl_t         *admin_gcl; // Admin GCL table
+    vtss_psfp_gcl_t         *oper_gcl;  // Operational GCL table
+    vtss_psfp_gcl_conf_t    *oper_conf; // Operational GCL configuration table
+    vtss_psfp_filter_conf_t *filter;    // Filter table, scale.status.psfp_filter_cnt entries
 } vtss_psfp_state_t;
 #endif
 

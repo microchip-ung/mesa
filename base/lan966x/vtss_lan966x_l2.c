@@ -1595,7 +1595,7 @@ static vtss_rc lan966x_debug_psfp(vtss_state_t                  *vtss_state,
     lmu_fmt_buf_t buf;
     BOOL          first = TRUE;
 
-    for (i = 0; i < VTSS_PSFP_FILTER_CNT; i++) {
+    for (i = 0; i < VTSS_SCALE(psfp_filter_cnt); i++) {
         vtss_psfp_filter_conf_t *conf = &vtss_state->l2.psfp.filter[i];
         if (info->full || conf->gate_enable || conf->max_sdu || conf->block_oversize.enable) {
             if (first) {

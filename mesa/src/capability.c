@@ -813,9 +813,7 @@ uint32_t mesa_capability(mesa_inst_t inst, mesa_cap_t cap)
         break;
 
     case MESA_CAP_L2_PSFP_FILTER_CNT:
-#if defined(VTSS_PSFP_FILTER_CNT)
-        c = VTSS_PSFP_FILTER_CNT;
-#endif
+        c = VTSS_SCALE_CHK(psfp_filter_cnt); // Resolved scale
         break;
 
     case MESA_CAP_L2_VCL_KEY_DMAC:

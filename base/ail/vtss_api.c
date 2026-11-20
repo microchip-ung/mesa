@@ -280,7 +280,12 @@ static vtss_rc vtss_scale_check(const vtss_inst_scale_t *conf, vtss_inst_scale_t
     max = 0U;
 #endif
     VTSS_RC(vtss_scale_resolve("psfp_gate_cnt", conf->psfp_gate_cnt, max, &status->psfp_gate_cnt));
-    VTSS_RC(vtss_scale_resolve("psfp_filter_cnt", conf->psfp_filter_cnt, 0U,
+#if defined(VTSS_FEATURE_PSFP)
+    max = VTSS_PSFP_FILTER_CNT;
+#else
+    max = 0U;
+#endif
+    VTSS_RC(vtss_scale_resolve("psfp_filter_cnt", conf->psfp_filter_cnt, max,
                                &status->psfp_filter_cnt));
     VTSS_RC(vtss_scale_resolve("frer_mstream_cnt", conf->frer_mstream_cnt, 0U,
                                &status->frer_mstream_cnt));

@@ -3192,7 +3192,7 @@ vtss_rc vtss_psfp_gate_status_get(const vtss_inst_t              inst,
 
 static vtss_rc vtss_psfp_filter_id_check(vtss_state_t *vtss_state, const vtss_psfp_filter_id_t id)
 {
-    if (id < VTSS_PSFP_FILTER_CNT) {
+    if (id < VTSS_SCALE(psfp_filter_cnt)) {
         return VTSS_RC_OK;
     }
     VTSS_E("illegal filter id: %u", id);
@@ -3225,7 +3225,10 @@ vtss_rc vtss_psfp_filter_conf_set(const vtss_inst_t                    inst,
 
     VTSS_ENTER();
     if ((rc = vtss_inst_check(inst, &vtss_state)) == VTSS_RC_OK) {
-        if ((rc = vtss_psfp_filter_id_check(vtss_state, id)) == VTSS_RC_OK) {
+        if ((rc = vtss_psfp_filter_id_check(vtss_state, id)) == VTSS_RC_OK && conf->gate_enable) {
+            rc = vtss_psfp_gate_id_check(vtss_state, conf->gate_id);
+        }
+        if (rc == VTSS_RC_OK) {
             vtss_state->l2.psfp.filter[id] = *conf;
             rc = vtss_cil_l2_psfp_filter_conf_set(vtss_state, id);
         }
@@ -4582,6 +4585,12 @@ vtss_rc vtss_iflow_conf_set(const vtss_inst_t              inst,
         if ((sdx = vtss_iflow_lookup(vtss_state, id)) == NULL) {
             rc = VTSS_RC_ERROR;
         } else {
+#if defined(VTSS_FEATURE_PSFP)
+            if (conf->psfp.filter_enable &&
+                vtss_psfp_filter_id_check(vtss_state, conf->psfp.filter_id) != VTSS_RC_OK) {
+                rc = VTSS_RC_ERROR;
+            }
+#endif
 #if defined(VTSS_FEATURE_XDLB)
             if (conf->dlb_enable) {
                 vtss_xpol_entry_t *pol = vtss_pol_lookup(vtss_state, conf->dlb_id);
@@ -5637,6 +5646,8 @@ void vtss_l2_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem)
     state->psfp.oper_gcl = vtss_scale_mem_get(mem, scale->psfp_gate_cnt, sizeof(vtss_psfp_gcl_t));
     state->psfp.oper_conf =
         vtss_scale_mem_get(mem, scale->psfp_gate_cnt, sizeof(vtss_psfp_gcl_conf_t));
+    state->psfp.filter =
+        vtss_scale_mem_get(mem, scale->psfp_filter_cnt, sizeof(vtss_psfp_filter_conf_t));
 #endif
 
     state->mac_table = vtss_scale_mem_get(mem, scale->mac_cnt, sizeof(vtss_mac_entry_t));
@@ -7443,7 +7454,7 @@ static void vtss_debug_print_psfp(vtss_state_t                  *vtss_state,
     lmu_fmt_buf_t      buf;
     vtss_psfp_state_t *psfp = &vtss_state->l2.psfp;
 
-    for (i = 0; i < VTSS_PSFP_FILTER_CNT; i++) {
+    for (i = 0; i < VTSS_SCALE(psfp_filter_cnt); i++) {
         vtss_psfp_filter_conf_t  *conf = &psfp->filter[i];
         vtss_psfp_filter_status_t status;
         u8                        block_oversize = 0U;
