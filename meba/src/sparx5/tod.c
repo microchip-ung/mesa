@@ -27,6 +27,13 @@ mesa_rc meba_tod_phy_ts_clk_info(meba_inst_t           inst,
         *freq = MEPA_TS_CLOCK_FREQ_250M;
         *src = MEPA_TS_CLOCK_SRC_EXT_1588_REF_CLOCK;
         break;
+    case BOARD_TYPE_SPARX5_PCB8415:
+        // EDSx plugin modules with LAN80xx: no external 1588 reference clock,
+        // so use the PHY's internal 156.25 MHz SYSREFCLK.
+        T_I(inst, "PCB8415 board with LAN80xx phy");
+        *freq = MEPA_TS_CLOCK_FREQ_15625M;
+        *src = MEPA_TS_CLOCK_SRC_INTERNAL;
+        break;
     default: T_I(inst, "Board type not supported: %d", board->type);
     }
 
