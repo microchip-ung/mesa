@@ -787,15 +787,11 @@ uint32_t mesa_capability(mesa_inst_t inst, mesa_cap_t cap)
         break;
 
     case MESA_CAP_L2_FRER_MSTREAM_CNT:
-#if defined(VTSS_MSTREAM_CNT)
-        c = VTSS_MSTREAM_CNT;
-#endif
+        c = VTSS_SCALE_CHK(frer_mstream_cnt); // Resolved scale
         break;
 
     case MESA_CAP_L2_FRER_CSTREAM_CNT:
-#if defined(VTSS_CSTREAM_CNT)
-        c = VTSS_CSTREAM_CNT;
-#endif
+        c = VTSS_SCALE_CHK(frer_cstream_cnt); // Resolved scale
         break;
 
     case MESA_CAP_L2_PSFP:

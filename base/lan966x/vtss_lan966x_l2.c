@@ -1545,7 +1545,7 @@ static vtss_rc lan966x_debug_frer(vtss_state_t                  *vtss_state,
     if (!header) {
         pr("\n");
     }
-    for (i = 0; i < VTSS_MSTREAM_CNT; i++) {
+    for (i = 0; i < vtss_state->l2.ms_table.hdr.max_count; i++) {
         ms = &vtss_state->l2.ms.table[i];
         if (ms->cnt == 0) {
             continue;
@@ -1567,7 +1567,7 @@ static vtss_rc lan966x_debug_frer(vtss_state_t                  *vtss_state,
             }
         }
     }
-    for (i = 0; i < VTSS_CSTREAM_CNT; i++) {
+    for (i = 0; i < VTSS_SCALE(frer_cstream_cnt); i++) {
         if (vtss_state->l2.cstream_conf[i].recovery == 0) {
             continue;
         }
@@ -1890,7 +1890,7 @@ static vtss_rc lan966x_l2_poll(vtss_state_t *vtss_state)
 #if defined(VTSS_FEATURE_FRER)
     vtss_l2_state_t *state = &vtss_state->l2;
     vtss_stat_idx_t  sidx;
-    u32              idx, i;
+    u32              idx, i, ms_cnt, cs_cnt;
 
     /* Poll counters for one SDX entry, giving 256 seconds between each poll.
        This ensures that any counter can wrap only once between each poll.
@@ -1904,20 +1904,24 @@ static vtss_rc lan966x_l2_poll(vtss_state_t *vtss_state)
     state->sdx_info.poll_idx = (idx < VTSS_EVC_STAT_CNT ? idx : 0);
 
     // Poll one FRER counter set
+    ms_cnt = state->ms_table.hdr.max_count;
+    cs_cnt = VTSS_SCALE(frer_cstream_cnt);
     idx = state->poll_idx;
-    if (idx < VTSS_MSTREAM_CNT) {
+    if (idx < ms_cnt) {
         i = idx;
         if (state->mstream_conf[i].recovery) {
             VTSS_RC(lan966x_mstream_cnt_update(vtss_state, i, NULL, FALSE));
         }
-    } else {
-        i = (idx - VTSS_MSTREAM_CNT);
+    } else if (idx < (ms_cnt + cs_cnt)) {
+        i = (idx - ms_cnt);
         if (state->cstream_conf[i].recovery) {
             VTSS_RC(lan966x_cstream_cnt_update(vtss_state, i, NULL, FALSE));
         }
+    } else {
+        // Empty on purpose
     }
     idx++;
-    state->poll_idx = (idx < (VTSS_MSTREAM_CNT + VTSS_CSTREAM_CNT) ? idx : 0);
+    state->poll_idx = (idx < (ms_cnt + cs_cnt) ? idx : 0);
 #endif
     return VTSS_RC_OK;
 }

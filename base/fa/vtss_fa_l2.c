@@ -3255,7 +3255,7 @@ static vtss_rc fa_debug_frer(vtss_state_t                  *vtss_state,
     u16               i, idx;
     lmu_fmt_buf_t     buf;
 
-    for (i = 0; i < VTSS_MSTREAM_CNT; i++) {
+    for (i = 0; i < vtss_state->l2.ms_table.hdr.max_count; i++) {
         ms = &vtss_state->l2.ms.table[i];
         if (ms->cnt == 0U) {
             continue;
@@ -3278,7 +3278,7 @@ static vtss_rc fa_debug_frer(vtss_state_t                  *vtss_state,
             }
         }
     }
-    for (i = 0; i < VTSS_CSTREAM_CNT; i++) {
+    for (i = 0; i < VTSS_SCALE(frer_cstream_cnt); i++) {
         if (!vtss_state->l2.cstream_conf[i].recovery) {
             continue;
         }
@@ -4263,8 +4263,8 @@ static vtss_rc fa_l2_poll(vtss_state_t *vtss_state)
     if (vtss_state->vtss_features[FEATURE_FRER]) {
         /* Poll counters for 10 entries, giving 1536/10 = 153 seconds between
          * each poll */
-        u32 mstream_cnt = VTSS_MSTREAM_CNT;
-        u32 cstream_cnt = VTSS_CSTREAM_CNT;
+        u32 mstream_cnt = state->ms_table.hdr.max_count;
+        u32 cstream_cnt = VTSS_SCALE(frer_cstream_cnt);
         for (i = 0U; i < 10U; i++) {
             idx = state->poll_idx;
             if (idx < mstream_cnt) {

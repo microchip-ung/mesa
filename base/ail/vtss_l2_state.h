@@ -545,9 +545,16 @@ typedef struct {
 } vtss_xms_entry_t;
 
 typedef struct {
-    vtss_xms_entry_t table[VTSS_MSTREAM_CNT];
+    vtss_xms_entry_t *table; // Member stream ID table, ms_table.hdr.max_count entries
 } vtss_xms_table_t;
+
+// Member streams reserved for normal/default traffic
+#define VTSS_MSTREAM_RSV 8U
 #endif
+
+// Size of row allocated table with cnt entries for the application and rsv entries reserved,
+// rounded up to rows of 8 entries. Only the reserved entries if cnt is zero.
+#define VTSS_XROW_TABLE_SIZE(cnt, rsv) ((cnt) == 0U ? (rsv) : ((((cnt) + (rsv)) + 7U) & ~7U))
 
 #define VTSS_EVC_VOE_IDX_NONE 0xFFFF
 #define VTSS_EVC_MIP_IDX_NONE 0xFFFF
@@ -906,13 +913,13 @@ typedef struct {
     vtss_bum_policer_state_t bum;
 #endif
 #if defined(VTSS_FEATURE_FRER)
-    vtss_ms_table_t           ms_table;
-    vtss_xms_table_t          ms;
-    vtss_frer_stream_conf_t   mstream_conf[VTSS_MSTREAM_CNT];
-    vtss_frer_stream_conf_t   cstream_conf[VTSS_CSTREAM_CNT];
-    vtss_frer_chip_counters_t ms_counters[VTSS_MSTREAM_CNT];
-    vtss_frer_chip_counters_t cs_counters[VTSS_CSTREAM_CNT];
-    u32                       poll_idx; /* Counter polling index */
+    vtss_ms_table_t            ms_table;
+    vtss_xms_table_t           ms;
+    vtss_frer_stream_conf_t   *mstream_conf; // Member streams, ms_table.hdr.max_count entries
+    vtss_frer_stream_conf_t   *cstream_conf; // Compound streams, frer_cstream_cnt entries
+    vtss_frer_chip_counters_t *ms_counters;  // Member stream counters
+    vtss_frer_chip_counters_t *cs_counters;  // Compound stream counters
+    u32                        poll_idx;     /* Counter polling index */
 #endif
 #if defined(VTSS_FEATURE_PSFP)
     vtss_psfp_state_t psfp;

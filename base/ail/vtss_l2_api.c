@@ -3725,7 +3725,7 @@ static vtss_rc vtss_l2_pol_stat_create(vtss_state_t *vtss_state)
     hdr->clear = vtss_cmn_estat_clear;
 
 #if defined(VTSS_FEATURE_FRER)
-    cnt = 8U;
+    cnt = VTSS_MSTREAM_RSV;
     hdr = &state->ms_table.hdr;
     hdr->name = "mstream";
     hdr->row = state->ms_table.row;
@@ -4183,7 +4183,7 @@ vtss_rc vtss_bum_policer_cnt_clear(const vtss_inst_t inst, const vtss_bum_police
 #if defined(VTSS_FEATURE_FRER)
 static vtss_rc vtss_frer_cstream_id_check(vtss_state_t *vtss_state, const vtss_frer_cstream_id_t id)
 {
-    if (id < VTSS_CSTREAM_CNT) {
+    if (id < VTSS_SCALE(frer_cstream_cnt)) {
         return VTSS_RC_OK;
     }
     VTSS_E("illegal cstream id: %u", id);
@@ -5648,6 +5648,21 @@ void vtss_l2_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem)
         vtss_scale_mem_get(mem, scale->psfp_gate_cnt, sizeof(vtss_psfp_gcl_conf_t));
     state->psfp.filter =
         vtss_scale_mem_get(mem, scale->psfp_filter_cnt, sizeof(vtss_psfp_filter_conf_t));
+#endif
+
+#if defined(VTSS_FEATURE_FRER)
+    {
+        // The reserved member streams are always included
+        u32 cnt = VTSS_XROW_TABLE_SIZE(scale->frer_mstream_cnt, VTSS_MSTREAM_RSV);
+
+        state->ms_table.hdr.max_count = cnt;
+        state->ms.table = vtss_scale_mem_get(mem, cnt, sizeof(vtss_xms_entry_t));
+        state->mstream_conf = vtss_scale_mem_get(mem, cnt, sizeof(vtss_frer_stream_conf_t));
+        state->ms_counters = vtss_scale_mem_get(mem, cnt, sizeof(vtss_frer_chip_counters_t));
+        cnt = scale->frer_cstream_cnt;
+        state->cstream_conf = vtss_scale_mem_get(mem, cnt, sizeof(vtss_frer_stream_conf_t));
+        state->cs_counters = vtss_scale_mem_get(mem, cnt, sizeof(vtss_frer_chip_counters_t));
+    }
 #endif
 
     state->mac_table = vtss_scale_mem_get(mem, scale->mac_cnt, sizeof(vtss_mac_entry_t));
@@ -7358,7 +7373,7 @@ static void vtss_debug_print_frer(vtss_state_t                  *vtss_state,
     }
 
     for (i = 0U; i < 2U; i++) {
-        for (j = 0; j < VTSS_CSTREAM_CNT; j++) {
+        for (j = 0; j < VTSS_SCALE(frer_cstream_cnt); j++) {
             conf = &vtss_state->l2.cstream_conf[j];
             if (!conf->recovery) {
                 continue;
