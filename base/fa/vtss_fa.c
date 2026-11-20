@@ -2642,9 +2642,19 @@ static vtss_rc la_dsm_calc_calendar(vtss_state_t *vtss_state,
                         break;
                     }
 
+#if defined(VTSS_ARCH_LAN932X)
+                    // Spread the slots evenly. Stepping slots_between_repeats (rounded up)
+                    // wraps around the calendar and packs the last slots next to the first
+                    // ones.
+                    cal_idx = ((slots_required + 1U) * cal_len) / d->slots_required;
+                    if (cal_idx >= cal_len) {
+                        cal_idx = 0U;
+                    }
+#else
                     // It doesn't matter if the remaining devices are inserted less
                     // than slots_between_repeats if the calendar wraps.
                     cal_idx = (cal_idx + d->slots_between_repeats) % cal_len;
+#endif
                 }
 
                 if (!works) {
