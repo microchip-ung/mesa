@@ -232,10 +232,8 @@ static mepa_rc lan8x8x_read_capabilities(mepa_device_t *const dev)
     if (IS_LAN932X(dev->drv->id) == ONE) {
         // Only the 1000BASE-T1 PHYs (LAN888X_I) support 1G
         priv->t1_cap.cap.dis_1000 = PHY_TRUE;
-        priv->conf.speed = MESA_SPEED_100M;
         if (IS_LAN888X_I(dev->drv->id) == ONE) {
             priv->t1_cap.cap.dis_1000 = PHY_FALSE;
-            priv->conf.speed = MESA_SPEED_1G;
         }
         priv->t1_cap.cap.dis_macsec = PHY_TRUE;
 
@@ -724,11 +722,16 @@ static mepa_rc lan8x8x_check_media(const mepa_device_t *const dev,
 
         rc = MEPA_RC_OK;
         // speed selection based on media type
-        if (media_if == MESA_PHY_MEDIA_IF_T1_100FX) {
-            if (((speed == MESA_SPEED_AUTO) &&
-                 (speed_100m_fdx != PHY_TRUE)) ||
-                ((speed != MESA_SPEED_AUTO) &&
-                 (speed != MESA_SPEED_100M))) {
+        if (!IS_SPEED_VALID(speed)) {
+            // received unsupported speed
+            T_E(MEPA_TRACE_GRP_GEN,   "PHY port=%u invalid speed=%d, rc=%d\n",
+                data->port_no, speed, rc);
+            rc = MEPA_RC_ERR_PARM;
+        } else if (media_if == MESA_PHY_MEDIA_IF_T1_100FX) {
+            if ((speed == MESA_SPEED_AUTO) &&
+                (speed_100m_fdx != PHY_TRUE)) {
+                T_E(MEPA_TRACE_GRP_GEN, "PHY port=%u media_100 & 100m_fdx not set!\n",
+                    data->port_no);
                 rc = MEPA_RC_ERR_PARM;
             }
         }
@@ -1580,9 +1583,7 @@ static mepa_rc lan8x8x_config_set(mepa_device_t *dev, const mepa_conf_t *config)
 
     // Validate the configuration
     if ((config->fdx != PHY_TRUE) ||
-        ((config->speed != MESA_SPEED_100M) &&
-         (config->speed != MESA_SPEED_1G) &&
-         (config->speed != MESA_SPEED_AUTO))) {
+        (!IS_SPEED_VALID(config->speed))) {
         if (config->admin.enable == PHY_FALSE) {
             // fdx/speed are don't-care while admin disabled
             return MEPA_RC_OK;
@@ -1917,7 +1918,11 @@ static mepa_rc lan8x8x_fill_probe_data(mepa_driver_t *drv,
     data->cd_res.link = PHY_LINKDOWN;
     lan8x8x_cd_res_init(&data->cd_res);
 
-    rc = lan8x8x_phy_setup(dev);
+    if (IS_LAN932X(dev->drv->id) != ONE) {
+        rc = lan8x8x_phy_setup(dev);
+    } else {
+        rc = phy_get_device_info(dev);
+    }
 
     T_I(MEPA_TRACE_GRP_GEN,   "phy probe port=%u probed phy_id=0x%x\n",
         data->port_no, dev->drv->id);
@@ -2098,8 +2103,11 @@ static mepa_rc lan8x8x_reset(mepa_device_t *dev, const mepa_reset_param_t *rst_c
                 (rst_conf->reset_point != MEPA_RESET_POINT_PRE)) {
                 rc = MEPA_RC_OK;
                 is_reset = PHY_FALSE;
-            } else if ((rst_conf->media_intf == MESA_PHY_MEDIA_IF_T1_100FX) ||
-                       (rst_conf->media_intf == MESA_PHY_MEDIA_IF_T1_1000FX)) {
+            } else if (!IS_SPEED_VALID(data->conf.speed)) {
+                // In case of invalid conf.speed. Run only the hardware reset;
+                is_reset = PHY_FALSE;
+                rc = lan8x8x_phy_reset(dev);
+            } else {
                 rc = lan8x8x_check_media(dev, rst_conf->media_intf, data->conf.speed,
                                          data->conf.aneg.speed_100m_fdx);
                 if (rc == MEPA_RC_OK) {
@@ -2112,9 +2120,8 @@ static mepa_rc lan8x8x_reset(mepa_device_t *dev, const mepa_reset_param_t *rst_c
                 } else {
                     //Invalid media type
                     is_reset = PHY_FALSE;
+                    rc = lan8x8x_phy_reset(dev);
                 }
-            } else {
-                //Not a T1 media type, keep the media type detected at probe
             }
         }
         if (is_reset == PHY_TRUE) {
@@ -2858,7 +2865,10 @@ static mepa_rc lan8x8x_poll_int(mepa_device_t *dev, mepa_status_t *status)
     //Current link status
     data->link_status = PHY_FALSE;
 
-    if (data->conf.speed != MESA_SPEED_AUTO) {
+    if (!IS_SPEED_VALID(data->conf.speed)) {
+        // invalid speed. Do nothing.
+        rc = MEPA_RC_OK;
+    } else if (data->conf.speed != MESA_SPEED_AUTO) {
         if (data->conf.speed == MESA_SPEED_100M) {
             //Latch-low register
             rc = lan8x8x_reg_rd(dev, data->apb_idx,

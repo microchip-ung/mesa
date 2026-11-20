@@ -74,6 +74,13 @@ static inline uint8_t IS_REV_A(uint32_t x)
     return ((x <= 1U) ? 1U : 0U);
 }
 
+static inline uint8_t IS_SPEED_VALID(mesa_port_speed_t s)
+{
+    return (((s != MESA_SPEED_AUTO) &&
+             (s != MESA_SPEED_100M) &&
+             (s != MESA_SPEED_1G)) ? 0U : 1U);
+}
+
 /*
  * Data structures
  */
