@@ -372,8 +372,14 @@ static vtss_rc vtss_scale_check(const vtss_inst_scale_t *conf, vtss_inst_scale_t
     max = 0U;
 #endif
     VTSS_RC(vtss_scale_resolve("rleg_cnt", conf->rleg_cnt, max, &status->rleg_cnt));
-    VTSS_RC(vtss_scale_resolve("route_cnt", conf->route_cnt, 0U, &status->route_cnt));
-    VTSS_RC(vtss_scale_resolve("neighbour_cnt", conf->neighbour_cnt, 0U, &status->neighbour_cnt));
+#if defined(VTSS_FEATURE_LAYER3)
+    max = VTSS_L3_NET_CNT;
+#endif
+    VTSS_RC(vtss_scale_resolve("route_cnt", conf->route_cnt, max, &status->route_cnt));
+#if defined(VTSS_FEATURE_LAYER3)
+    max = VTSS_L3_NB_CNT;
+#endif
+    VTSS_RC(vtss_scale_resolve("neighbour_cnt", conf->neighbour_cnt, max, &status->neighbour_cnt));
     return VTSS_RC_OK;
 }
 

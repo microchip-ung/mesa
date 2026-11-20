@@ -98,19 +98,19 @@ typedef struct {
 
 /* Network information */
 typedef struct {
-    vtss_l3_net_t *list;                   /* Actual list */
-    vtss_l3_net_t *free_list;              /* Free list */
-    u32            free_cnt;               /* Free count */
-    vtss_l3_net_t  table[VTSS_L3_NET_CNT]; /* Table */
-    u64            id;                     /* Next free VCAP ID */
+    vtss_l3_net_t *list;      /* Actual list */
+    vtss_l3_net_t *free_list; /* Free list */
+    u32            free_cnt;  /* Free count */
+    vtss_l3_net_t *table;     // Table, scale.status.route_cnt entries
+    u64            id;        /* Next free VCAP ID */
 } vtss_l3_net_info_t;
 
 /* Neighbour information */
 typedef struct {
-    vtss_l3_nb_t *list;                  /* Actual list */
-    vtss_l3_nb_t *free_list;             /* Free list */
-    u32           free_cnt;              /* Free count */
-    vtss_l3_nb_t  table[VTSS_L3_NB_CNT]; /* Table */
+    vtss_l3_nb_t *list;      /* Actual list */
+    vtss_l3_nb_t *free_list; /* Free list */
+    u32           free_cnt;  /* Free count */
+    vtss_l3_nb_t *table;     // Table, scale.status.neighbour_cnt entries
 } vtss_l3_nb_info_t;
 
 /* MC information */

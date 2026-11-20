@@ -915,9 +915,7 @@ uint32_t mesa_capability(mesa_inst_t inst, mesa_cap_t cap)
         break;
 
     case MESA_CAP_L3_LPM_CNT:
-#if defined(VTSS_LPM_CNT)
-        c = VTSS_LPM_CNT;
-#endif
+        c = VTSS_SCALE_CHK(route_cnt); // Resolved scale
         break;
 
     case MESA_CAP_L3_ARP_CNT:

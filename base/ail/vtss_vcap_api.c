@@ -1993,7 +1993,7 @@ void vtss_vcap_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem
         vtss_vcap_entry_t     *entry;
         u32                    i, cnt;
 
-        cnt = (scale->vce_cnt + scale->ace_cnt + scale->ipmc_cnt + VTSS_VCAP_SUPER_LPM_DEF);
+        cnt = (scale->vce_cnt + scale->ace_cnt + scale->ipmc_cnt + scale->route_cnt);
         cnt = MIN(cnt, VTSS_VCAP_SUPER_RULE_MAX);
         vcap_super->max_rule_count = cnt;
         vcap_super->table = vtss_scale_mem_get(mem, cnt, sizeof(vtss_vcap_entry_t));

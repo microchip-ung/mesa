@@ -64,6 +64,10 @@ static u32 vtss_l3_state_checksum(const struct vtss_state_s *vs)
     cnt = ((cnt + 1U) * (u32)sizeof(vtss_l3_counters_t));
     sum ^= vtss_l3_checksum(l3->statistics.interface_shadow_counter, cnt);
     sum ^= vtss_l3_checksum(l3->statistics.interface_counter, cnt);
+    cnt = (vs->scale.status.route_cnt * (u32)sizeof(vtss_l3_net_t));
+    sum ^= vtss_l3_checksum(l3->net.table, cnt);
+    cnt = (vs->scale.status.neighbour_cnt * (u32)sizeof(vtss_l3_nb_t));
+    sum ^= vtss_l3_checksum(l3->nb.table, cnt);
     return sum;
 }
 
@@ -96,7 +100,9 @@ u32 vtss_l3_rleg_stat_idx(const struct vtss_state_s *vtss_state, vtss_l3_rleg_id
 void vtss_l3_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem)
 {
     vtss_l3_state_t *l3 = &vtss_state->l3;
-    u32              cnt = VTSS_SCALE(rleg_cnt);
+    vtss_l3_net_t   *net;
+    vtss_l3_nb_t    *nb;
+    u32              i, cnt = VTSS_SCALE(rleg_cnt);
 
     l3->rleg_conf = vtss_scale_mem_get(mem, cnt, sizeof(vtss_l3_rleg_conf_t));
 
@@ -105,6 +111,27 @@ void vtss_l3_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem)
     l3->statistics.interface_shadow_counter =
         vtss_scale_mem_get(mem, cnt, sizeof(vtss_l3_counters_t));
     l3->statistics.interface_counter = vtss_scale_mem_get(mem, cnt, sizeof(vtss_l3_counters_t));
+
+    cnt = VTSS_SCALE(route_cnt);
+    l3->net.table = vtss_scale_mem_get(mem, cnt, sizeof(vtss_l3_net_t));
+    if (l3->net.table != NULL) {
+        for (i = 0U; i < cnt; i++) {
+            net = &l3->net.table[i];
+            net->next = l3->net.free_list;
+            l3->net.free_list = net;
+            l3->net.free_cnt++;
+        }
+    }
+    cnt = VTSS_SCALE(neighbour_cnt);
+    l3->nb.table = vtss_scale_mem_get(mem, cnt, sizeof(vtss_l3_nb_t));
+    if (l3->nb.table != NULL) {
+        for (i = 0U; i < cnt; i++) {
+            nb = &l3->nb.table[i];
+            nb->next = l3->nb.free_list;
+            l3->nb.free_list = nb;
+            l3->nb.free_cnt++;
+        }
+    }
 
     // The state has changed
     vtss_l3_integrity_update(vtss_state);
@@ -2528,8 +2555,6 @@ vtss_rc vtss_l3_inst_create(struct vtss_state_s *vtss_state)
     u32               i;
     vtss_l3_nh_t     *nh;
     vtss_l3_nh_grp_t *grp;
-    vtss_l3_net_t    *net;
-    vtss_l3_nb_t     *nb;
 
     if (vtss_state->create_pre) {
         // Preprocessing
@@ -2552,18 +2577,7 @@ vtss_rc vtss_l3_inst_create(struct vtss_state_s *vtss_state)
         l3->nh_grp.free_list = grp;
         l3->nh_grp.free_cnt++;
     }
-    for (i = 0; i < VTSS_L3_NET_CNT; i++) {
-        net = &l3->net.table[i];
-        net->next = l3->net.free_list;
-        l3->net.free_list = net;
-        l3->net.free_cnt++;
-    }
-    for (i = 0; i < VTSS_L3_NB_CNT; i++) {
-        nb = &l3->nb.table[i];
-        nb->next = l3->nb.free_list;
-        l3->nb.free_list = nb;
-        l3->nb.free_cnt++;
-    }
+    // Networks and neighbours are added to the free lists in vtss_l3_scale_init()
 #if VTSS_LPM_MC_CNT
     for (i = 0; i < VTSS_L3_MC_RT_CNT; i++) {
         vtss_l3_mc_rt_t *mc_net = &l3->mc_rt.table[i];
