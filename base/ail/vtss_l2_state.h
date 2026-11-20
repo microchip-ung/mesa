@@ -432,9 +432,10 @@ typedef struct {
 
 /* Table and free list for ISDX/ESDX */
 typedef struct {
-    u32               count;               /* Actual number of rules */
-    vtss_sdx_entry_t *free_list;           /* List of free entries */
-    vtss_sdx_entry_t  table[VTSS_SDX_CNT]; /* Table of entries */
+    u32               max_count; // Number of entries
+    u32               count;     /* Actual number of rules */
+    vtss_sdx_entry_t *free_list; /* List of free entries */
+    vtss_sdx_entry_t *table;     // Table of entries
 } vtss_sdx_list_t;
 
 #if defined(VTSS_EVC_STAT_CNT)
@@ -485,7 +486,7 @@ typedef struct {
 } vtss_xstat_entry_t;
 
 typedef struct {
-    vtss_xstat_entry_t table[VTSS_EVC_STAT_CNT];
+    vtss_xstat_entry_t *table; // Counter ID table, hdr.max_count entries of the counter table
 } vtss_xstat_table_t;
 
 typedef struct {
@@ -498,11 +499,15 @@ typedef struct {
     vtss_xpol_entry_t *table; // Policer ID table, pol_table.hdr.max_count entries
 } vtss_xpol_table_t;
 
-// Policers reserved for normal/default traffic
+// Policers and counters reserved for normal/default traffic
 #if defined(VTSS_ARCH_LAN966X)
-#define VTSS_POL_RSV 0U
+#define VTSS_POL_RSV   0U
+#define VTSS_ISTAT_RSV 0U
+#define VTSS_ESTAT_RSV 1U
 #else
-#define VTSS_POL_RSV 8U
+#define VTSS_POL_RSV   8U
+#define VTSS_ISTAT_RSV 8U
+#define VTSS_ESTAT_RSV 8U
 #endif
 #endif
 
@@ -568,17 +573,13 @@ typedef struct {
 
 /* SDX information */
 typedef struct {
-    u32 max_count; /* Maximum number of rules */
-    u32 poll_idx;  /* Counter polling index */
-#if defined(VTSS_ARCH_JAGUAR_2) || defined(VTSS_ARCH_FA)
-    vtss_sdx_counters_t sdx_table[VTSS_EVC_STAT_CNT];
-#else
-    vtss_sdx_counters_t
-        sdx_table[VTSS_SDX_CNT + 1]; /* Allow 1-based indexing (index zero is unused) */
-#endif
-    vtss_sdx_list_t   isdx;  /* ISDX list */
-    vtss_sdx_list_t   esdx;  /* ESDX list */
-    vtss_sdx_entry_t *iflow; /* List of allocated ingress flow entries */
+    u32                  max_count; // Maximum number of ISDX/ESDX entries supported by the chip
+    u32                  poll_idx;  /* Counter polling index */
+    u32                  stat_cnt;  // Number of counter entries
+    vtss_sdx_counters_t *sdx_table; // Counters, indexed by counter index or SDX
+    vtss_sdx_list_t      isdx;      /* ISDX list */
+    vtss_sdx_list_t      esdx;      /* ESDX list */
+    vtss_sdx_entry_t    *iflow;     /* List of allocated ingress flow entries */
 } vtss_sdx_info_t;
 #endif /* VTSS_SDX_CNT */
 
@@ -907,9 +908,9 @@ typedef struct {
     vtss_xpol_table_t     pol;
 #endif
 #if defined(VTSS_SDX_CNT)
-    vtss_sdx_info_t    sdx_info;
-    vtss_eflow_entry_t eflow[VTSS_SDX_CNT];
-#endif /* VTSS_SDX_CNT */
+    vtss_sdx_info_t     sdx_info;
+    vtss_eflow_entry_t *eflow; // Egress flows, sdx_info.esdx.max_count entries
+#endif                         /* VTSS_SDX_CNT */
 #if defined(VTSS_EVC_POL_CNT)
     vtss_dlb_policer_conf_t *pol_conf; // Policer configuration, pol_table.hdr.max_count entries
 #if defined(VTSS_FEATURE_PSFP)

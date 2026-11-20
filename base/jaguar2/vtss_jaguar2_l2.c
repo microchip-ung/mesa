@@ -2119,7 +2119,7 @@ static vtss_rc jr2_l2_poll(vtss_state_t *vtss_state)
             stat_idx.edx = idx;
             VTSS_RC(vtss_jr2_sdx_counters_update(vtss_state, &stat_idx, NULL, FALSE));
             idx++;
-            state->sdx_info.poll_idx = (idx < VTSS_EVC_STAT_CNT ? idx : 0);
+            state->sdx_info.poll_idx = (idx < state->sdx_info.stat_cnt ? idx : 0);
         }
     } else {
 #if defined(VTSS_FEATURE_VLAN_COUNTERS)

@@ -271,8 +271,23 @@ static vtss_rc vtss_scale_check(const vtss_inst_scale_t *conf, vtss_inst_scale_t
     VTSS_RC(vtss_scale_resolve("eace_cnt", conf->eace_cnt, max, &status->eace_cnt));
 
     // Flows, policers and TSN
-    VTSS_RC(vtss_scale_resolve("iflow_cnt", conf->iflow_cnt, 0U, &status->iflow_cnt));
-    VTSS_RC(vtss_scale_resolve("eflow_cnt", conf->eflow_cnt, 0U, &status->eflow_cnt));
+#if defined(VTSS_SDX_CNT)
+    max = VTSS_SDX_CNT;
+#else
+    max = 0U;
+#endif
+    VTSS_RC(vtss_scale_resolve("iflow_cnt", conf->iflow_cnt, max, &status->iflow_cnt));
+    VTSS_RC(vtss_scale_resolve("eflow_cnt", conf->eflow_cnt, max, &status->eflow_cnt));
+#if defined(VTSS_EVC_STAT_CNT)
+    max = (VTSS_EVC_STAT_CNT - VTSS_ISTAT_RSV);
+#else
+    max = 0U;
+#endif
+    VTSS_RC(vtss_scale_resolve("icnt_cnt", conf->icnt_cnt, max, &status->icnt_cnt));
+#if defined(VTSS_EVC_STAT_CNT)
+    max = (VTSS_EVC_STAT_CNT - VTSS_ESTAT_RSV);
+#endif
+    VTSS_RC(vtss_scale_resolve("ecnt_cnt", conf->ecnt_cnt, max, &status->ecnt_cnt));
 #if defined(VTSS_EVC_POL_CNT)
     max = (VTSS_EVC_POL_CNT - VTSS_POL_RSV);
 #else

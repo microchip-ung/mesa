@@ -4241,7 +4241,7 @@ static vtss_rc fa_l2_poll(vtss_state_t *vtss_state)
             stat_idx.edx = (u16)idx;
             VTSS_RC(vtss_fa_sdx_counters_update(vtss_state, &stat_idx, NULL, FALSE));
             idx++;
-            state->sdx_info.poll_idx = (idx < state->istat_table.hdr.max_count ? idx : 0U);
+            state->sdx_info.poll_idx = (idx < state->sdx_info.stat_cnt ? idx : 0U);
         }
     } else {
 #if defined(VTSS_FEATURE_VLAN_COUNTERS)

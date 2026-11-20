@@ -134,6 +134,8 @@ typedef struct {
     // Flows, policers and TSN
     u32 iflow_cnt;        // Ingress flows
     u32 eflow_cnt;        // Egress flows
+    u32 icnt_cnt;         // Ingress counters
+    u32 ecnt_cnt;         // Egress counters
     u32 policer_cnt;      // DLB policers
     u32 psfp_gate_cnt;    // PSFP stream gates
     u32 psfp_filter_cnt;  // PSFP stream filters

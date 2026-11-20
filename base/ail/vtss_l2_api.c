@@ -3279,7 +3279,7 @@ static vtss_rc vtss_cmn_pol_move(vtss_state_t *vtss_state, u16 idx_old, u16 idx_
     }
 
     /* Update ISDX entries referring to the old index */
-    for (i = 0; i < sdx_info->max_count; i++) {
+    for (i = 0; i < sdx_info->isdx.max_count; i++) {
         sdx = &sdx_info->isdx.table[i];
         idx = &sdx->pol_idx;
         if (sdx->port_no != VTSS_PORT_NO_NONE && *idx == idx_old) {
@@ -3329,7 +3329,7 @@ static vtss_rc vtss_cmn_istat_move(vtss_state_t *vtss_state, u16 idx_old, u16 id
     }
 
     /* Update ISDX entries referring to the old index */
-    for (i = 0; i < sdx_info->max_count; i++) {
+    for (i = 0; i < sdx_info->isdx.max_count; i++) {
         sdx = &sdx_info->isdx.table[i];
         idx = &sdx->stat_idx;
         if (sdx->port_no != VTSS_PORT_NO_NONE && *idx == idx_old) {
@@ -3662,7 +3662,7 @@ static vtss_rc vtss_mstream_move(vtss_state_t *vtss_state, u16 idx_old, u16 idx_
     }
 
     /* Update ISDX entries referring to the old index */
-    for (i = 0; i < sdx_info->max_count; i++) {
+    for (i = 0; i < sdx_info->isdx.max_count; i++) {
         sdx = &sdx_info->isdx.table[i];
         idx = &sdx->ms_idx;
         if (sdx->port_no != VTSS_PORT_NO_NONE && *idx == idx_old) {
@@ -3689,14 +3689,8 @@ static vtss_rc vtss_l2_pol_stat_create(vtss_state_t *vtss_state)
     vtss_l2_state_t    *state = &vtss_state->l2;
     vtss_xrow_header_t *hdr;
     u16                 dummy;
-    u8                  cnt;
-#if defined(VTSS_ARCH_LAN966X)
-    cnt = 0U;
-#else
-    /* Dummy blocks of 8 instances are reserved for normal/default traffic */
-    cnt = 8U;
-#endif
 
+    // Blocks are reserved for normal/default traffic
     hdr = &state->pol_table.hdr;
     hdr->name = "policer";
     hdr->row = state->pol_table.row;
@@ -3709,28 +3703,24 @@ static vtss_rc vtss_l2_pol_stat_create(vtss_state_t *vtss_state)
     hdr->name = "istat";
     hdr->row = state->istat_table.row;
     dummy = VTSS_POL_STAT_NONE;
-    VTSS_RC(vtss_xrow_alloc(vtss_state, hdr, cnt, &dummy));
+    VTSS_RC(vtss_xrow_alloc(vtss_state, hdr, VTSS_ISTAT_RSV, &dummy));
     hdr->move = vtss_cmn_istat_move;
     hdr->clear = vtss_cmn_istat_clear;
 
-#if defined(VTSS_ARCH_LAN966X)
-    cnt = 1U;
-#endif
     hdr = &state->estat_table.hdr;
     hdr->name = "estat";
     hdr->row = state->estat_table.row;
     dummy = VTSS_POL_STAT_NONE;
-    VTSS_RC(vtss_xrow_alloc(vtss_state, hdr, cnt, &dummy));
+    VTSS_RC(vtss_xrow_alloc(vtss_state, hdr, VTSS_ESTAT_RSV, &dummy));
     hdr->move = vtss_cmn_estat_move;
     hdr->clear = vtss_cmn_estat_clear;
 
 #if defined(VTSS_FEATURE_FRER)
-    cnt = VTSS_MSTREAM_RSV;
     hdr = &state->ms_table.hdr;
     hdr->name = "mstream";
     hdr->row = state->ms_table.row;
     dummy = VTSS_POL_STAT_NONE;
-    VTSS_RC(vtss_xrow_alloc(vtss_state, hdr, cnt, &dummy));
+    VTSS_RC(vtss_xrow_alloc(vtss_state, hdr, VTSS_MSTREAM_RSV, &dummy));
     hdr->move = vtss_mstream_move;
     hdr->clear = vtss_mstream_clear;
 #endif
@@ -3783,7 +3773,7 @@ vtss_rc vtss_ingress_cnt_alloc(const vtss_inst_t            inst,
     VTSS_ENTER();
     if ((rc = vtss_inst_check(inst, &vtss_state)) == VTSS_RC_OK) {
         rc = VTSS_RC_ERROR;
-        for (i = 0U; i < VTSS_EVC_STAT_CNT; i++) {
+        for (i = 0U; i < vtss_state->l2.istat_table.hdr.max_count; i++) {
             stat = &vtss_state->l2.istat.table[i];
             if (stat->cnt == 0U) {
                 if ((rc = vtss_cmn_istat_alloc(vtss_state, c, &stat->idx)) == VTSS_RC_OK) {
@@ -3807,7 +3797,7 @@ static vtss_xstat_entry_t *vtss_istat_lookup(vtss_state_t               *vtss_st
 {
     vtss_xstat_entry_t *stat;
 
-    if (id >= VTSS_EVC_STAT_CNT) {
+    if (id >= vtss_state->l2.istat_table.hdr.max_count) {
         VTSS_E("illegal id: %u", id);
         return NULL;
     }
@@ -5028,7 +5018,7 @@ vtss_rc vtss_egress_cnt_alloc(const vtss_inst_t           inst,
     VTSS_ENTER();
     if ((rc = vtss_inst_check(inst, &vtss_state)) == VTSS_RC_OK) {
         rc = VTSS_RC_ERROR;
-        for (i = 0; i < VTSS_EVC_STAT_CNT; i++) {
+        for (i = 0; i < vtss_state->l2.estat_table.hdr.max_count; i++) {
             stat = &vtss_state->l2.estat.table[i];
             if (stat->cnt == 0U) {
                 if ((rc = vtss_cmn_estat_alloc(vtss_state, c, &stat->idx)) == VTSS_RC_OK) {
@@ -5051,7 +5041,7 @@ vtss_xstat_entry_t *vtss_estat_lookup(struct vtss_state_s       *vtss_state,
 {
     vtss_xstat_entry_t *stat;
 
-    if (id >= VTSS_EVC_STAT_CNT) {
+    if (id >= vtss_state->l2.estat_table.hdr.max_count) {
         VTSS_E("illegal id: %u", id);
         return NULL;
     }
@@ -5132,7 +5122,7 @@ vtss_eflow_entry_t *vtss_eflow_lookup(struct vtss_state_s *vtss_state, vtss_eflo
 {
     vtss_eflow_entry_t *eflow;
 
-    if (id > VTSS_SDX_CNT || id == VTSS_EFLOW_ID_NONE) {
+    if (id > vtss_state->l2.sdx_info.esdx.max_count || id == VTSS_EFLOW_ID_NONE) {
         VTSS_E("illegal id: %u", id);
         return NULL;
     }
@@ -5155,7 +5145,7 @@ vtss_rc vtss_eflow_alloc(const vtss_inst_t inst, vtss_eflow_id_t *const id)
     VTSS_ENTER();
     if ((rc = vtss_inst_check(inst, &vtss_state)) == VTSS_RC_OK) {
         rc = VTSS_RC_ERROR;
-        for (i = 0; i < vtss_state->l2.sdx_info.max_count; i++) {
+        for (i = 0; i < vtss_state->l2.sdx_info.esdx.max_count; i++) {
             eflow = &vtss_state->l2.eflow[i];
             if (!eflow->used) {
                 eflow->used = TRUE;
@@ -5634,6 +5624,27 @@ vtss_rc vtss_l2_restart_sync(struct vtss_state_s *vtss_state)
 
 /* - Instance create and initialization ---------------------------- */
 
+#if defined(VTSS_SDX_CNT)
+// Allocate SDX list and add entries to the free list, SDX values are 1-based
+static void vtss_sdx_list_init(vtss_sdx_list_t *list, u32 cnt, vtss_scale_mem_t *mem)
+{
+    vtss_sdx_entry_t *sdx;
+    u32               i;
+
+    list->max_count = cnt;
+    list->table = vtss_scale_mem_get(mem, cnt, sizeof(vtss_sdx_entry_t));
+    if (list->table != NULL) {
+        for (i = 0U; i < cnt; i++) {
+            sdx = &list->table[i];
+            sdx->port_no = VTSS_PORT_NO_NONE;
+            sdx->sdx = (u16)(cnt - i);
+            sdx->next = list->free_list;
+            list->free_list = sdx;
+        }
+    }
+}
+#endif
+
 void vtss_l2_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem)
 {
     vtss_l2_state_t   *state = &vtss_state->l2;
@@ -5648,6 +5659,33 @@ void vtss_l2_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem)
         vtss_scale_mem_get(mem, scale->psfp_gate_cnt, sizeof(vtss_psfp_gcl_conf_t));
     state->psfp.filter =
         vtss_scale_mem_get(mem, scale->psfp_filter_cnt, sizeof(vtss_psfp_filter_conf_t));
+#endif
+
+#if defined(VTSS_SDX_CNT)
+    {
+        vtss_sdx_info_t *sdx_info = &state->sdx_info;
+        u32              icnt = MIN(scale->iflow_cnt, sdx_info->max_count);
+        u32              ecnt = MIN(scale->eflow_cnt, sdx_info->max_count);
+
+        vtss_sdx_list_init(&sdx_info->isdx, icnt, mem);
+        vtss_sdx_list_init(&sdx_info->esdx, ecnt, mem);
+        state->eflow = vtss_scale_mem_get(mem, ecnt, sizeof(vtss_eflow_entry_t));
+#if defined(VTSS_EVC_STAT_CNT)
+        // Counters are indexed by counter index, the reserved counters are always included
+        icnt = VTSS_XROW_TABLE_SIZE(scale->icnt_cnt, VTSS_ISTAT_RSV);
+        ecnt = VTSS_XROW_TABLE_SIZE(scale->ecnt_cnt, VTSS_ESTAT_RSV);
+        state->istat_table.hdr.max_count = icnt;
+        state->estat_table.hdr.max_count = ecnt;
+        state->istat.table = vtss_scale_mem_get(mem, icnt, sizeof(vtss_xstat_entry_t));
+        state->estat.table = vtss_scale_mem_get(mem, ecnt, sizeof(vtss_xstat_entry_t));
+        sdx_info->stat_cnt = MAX(icnt, ecnt);
+#else
+        // Counters are indexed by SDX, allowing 1-based indexing
+        sdx_info->stat_cnt = (MAX(icnt, ecnt) + 1U);
+#endif
+        sdx_info->sdx_table =
+            vtss_scale_mem_get(mem, sdx_info->stat_cnt, sizeof(vtss_sdx_counters_t));
+    }
 #endif
 
 #if defined(VTSS_EVC_POL_CNT)
@@ -5853,33 +5891,7 @@ vtss_rc vtss_l2_inst_create(struct vtss_state_s *vtss_state)
     }
 #endif
 
-#if defined(VTSS_SDX_CNT)
-    {
-        vtss_sdx_info_t  *sdx_info = &vtss_state->l2.sdx_info;
-        vtss_sdx_list_t  *isdx_list = &sdx_info->isdx;
-        vtss_sdx_list_t  *esdx_list = &sdx_info->esdx;
-        vtss_sdx_entry_t *sdx;
-        u16               idx;
-
-        /* Add SDX entries to free lists */
-        for (i = 0U; i < sdx_info->max_count; i++) {
-            idx = (u16)(sdx_info->max_count - i);
-            /* ISDX */
-            sdx = &isdx_list->table[i];
-            sdx->port_no = VTSS_PORT_NO_NONE;
-            sdx->sdx = idx;
-            sdx->next = isdx_list->free_list;
-            isdx_list->free_list = sdx;
-
-            /* ESDX */
-            sdx = &esdx_list->table[i];
-            sdx->port_no = VTSS_PORT_NO_NONE;
-            sdx->sdx = idx;
-            sdx->next = esdx_list->free_list;
-            esdx_list->free_list = sdx;
-        }
-    }
-#endif
+    // SDX entries are added to the free lists in vtss_l2_scale_init()
 #if defined(VTSS_EVC_STAT_CNT)
     VTSS_RC(vtss_l2_pol_stat_create(vtss_state));
 #endif
@@ -6986,7 +6998,7 @@ static void vtss_debug_print_eflow(vtss_state_t                  *vtss_state,
     u32                 i;
     BOOL                first = TRUE;
 
-    for (i = 0U; i < VTSS_SDX_CNT; i++) {
+    for (i = 0U; i < vtss_state->l2.sdx_info.esdx.max_count; i++) {
         eflow = &vtss_state->l2.eflow[i];
         if (!eflow->used) {
             continue;
@@ -7077,7 +7089,7 @@ static void vtss_debug_print_istat(vtss_state_t                  *vtss_state,
     BOOL                    first = TRUE;
 
     vtss_debug_print_xrow(vtss_state, ss, info, &vtss_state->l2.istat_table.hdr);
-    for (i = 0; i < VTSS_EVC_STAT_CNT; i++) {
+    for (i = 0; i < vtss_state->l2.istat_table.hdr.max_count; i++) {
         stat = &vtss_state->l2.istat.table[i];
         if (stat->cnt == 0U) {
             continue;
@@ -7136,7 +7148,7 @@ static void vtss_debug_print_estat(vtss_state_t                  *vtss_state,
     lmu_fmt_buf_t          buf;
 
     vtss_debug_print_xrow(vtss_state, ss, info, &vtss_state->l2.estat_table.hdr);
-    for (i = 0; i < VTSS_EVC_STAT_CNT; i++) {
+    for (i = 0; i < vtss_state->l2.estat_table.hdr.max_count; i++) {
         stat = &vtss_state->l2.estat.table[i];
         if (stat->cnt == 0U) {
             continue;

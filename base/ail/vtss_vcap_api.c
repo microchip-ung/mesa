@@ -97,15 +97,15 @@ vtss_rc vtss_cmn_res_check(struct vtss_state_s *vtss_state, vtss_res_t *res)
 #if defined(VTSS_SDX_CNT)
     vtss_sdx_info_t *sdx_info = &vtss_state->l2.sdx_info;
 
-    if ((sdx_info->isdx.count + res->isdx.add - res->isdx.del) > sdx_info->max_count) {
+    if ((sdx_info->isdx.count + res->isdx.add - res->isdx.del) > sdx_info->isdx.max_count) {
         VTSS_I("ISDX exceeded  isdx.count %u  isdx.add %u  isdx.del %u  max_count %u",
-               sdx_info->isdx.count, res->isdx.add, res->isdx.del, sdx_info->max_count);
+               sdx_info->isdx.count, res->isdx.add, res->isdx.del, sdx_info->isdx.max_count);
         return VTSS_RC_ERROR;
     }
 
-    if ((sdx_info->esdx.count + res->esdx.add - res->esdx.del) > sdx_info->max_count) {
+    if ((sdx_info->esdx.count + res->esdx.add - res->esdx.del) > sdx_info->esdx.max_count) {
         VTSS_I("ESDX exceeded  esdx.count %u  esdx.add %u  esdx.del %u  max_count %u",
-               sdx_info->esdx.count, res->esdx.add, res->esdx.del, sdx_info->max_count);
+               sdx_info->esdx.count, res->esdx.add, res->esdx.del, sdx_info->esdx.max_count);
         return VTSS_RC_ERROR;
     }
 #endif /* VTSS_SDX_CNT */

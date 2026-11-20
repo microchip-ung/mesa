@@ -1901,7 +1901,7 @@ static vtss_rc lan966x_l2_poll(vtss_state_t *vtss_state)
     sidx.edx = idx;
     VTSS_RC(vtss_cil_l2_counters_update(vtss_state, &sidx, FALSE));
     idx++;
-    state->sdx_info.poll_idx = (idx < VTSS_EVC_STAT_CNT ? idx : 0);
+    state->sdx_info.poll_idx = (idx < state->sdx_info.stat_cnt ? idx : 0);
 
     // Poll one FRER counter set
     ms_cnt = state->ms_table.hdr.max_count;
