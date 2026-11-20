@@ -80,6 +80,13 @@ static const uint32_t pin_conf_pcb134[VTSS_TS_IO_ARRAY_SIZE] = {
     (MEBA_PTP_IO_CAP_PIN_OUT), // used by MEBA_CAP_ONE_PPS_INT_ID
     (MEBA_PTP_IO_CAP_TIME_IF_IN | MEBA_PTP_IO_CAP_PIN_IN), (MEBA_PTP_IO_CAP_TIME_IF_OUT)};
 
+// PCB8415 (EDSx): PTP0 (GPIO 8) carries the 1PPS to the PHYs on the plugin
+// modules (LAN80xx), so it must output a 1PPS for the PHY time synchronization.
+static const uint32_t pin_conf_pcb8415[VTSS_TS_IO_ARRAY_SIZE] = {
+    (MEBA_PTP_IO_CAP_PHY_SYNC),
+    (MEBA_PTP_IO_CAP_PIN_OUT), // used by MEBA_CAP_ONE_PPS_INT_ID
+    (MEBA_PTP_IO_CAP_TIME_IF_IN | MEBA_PTP_IO_CAP_PIN_IN), (MEBA_PTP_IO_CAP_TIME_IF_OUT)};
+
 static const uint32_t pin_conf_pcb135[VTSS_TS_IO_ARRAY_SIZE] = {
     (MEBA_PTP_IO_CAP_UNUSED),  // Need to validate PIN_IN
     (MEBA_PTP_IO_CAP_PIN_OUT), // used by MEBA_CAP_ONE_PPS_INT_ID
@@ -1750,6 +1757,8 @@ static mesa_rc fa_ptp_external_io_conf_get(meba_inst_t              inst,
     }
     if (board->type == BOARD_TYPE_SPARX5_PCB135) {
         *board_assignment = pin_conf_pcb135[io_pin];
+    } else if (board->type == BOARD_TYPE_SPARX5_PCB8415) {
+        *board_assignment = pin_conf_pcb8415[io_pin];
     } else {
         *board_assignment = pin_conf_pcb134[io_pin]; // default
     }

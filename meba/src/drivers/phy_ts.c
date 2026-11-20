@@ -48,7 +48,16 @@ mepa_rc meba_phy_ts_init_conf_set(meba_inst_t                inst,
         return rc;
     }
 
-    return mepa_ts_init_conf_set(inst->phy_devices[port_no], ts_init_conf);
+    if ((rc = mepa_ts_init_conf_set(inst->phy_devices[port_no], ts_init_conf)) != MESA_RC_OK) {
+        return rc;
+    }
+
+    // Board specific configuration that requires an initialized TS block
+    if (inst->api_tod && inst->api_tod->meba_tod_phy_ts_init_done) {
+        rc = inst->api_tod->meba_tod_phy_ts_init_done(inst, port_no);
+    }
+
+    return rc;
 }
 
 mepa_rc meba_phy_ts_mode_get(meba_inst_t inst, mepa_port_no_t port_no, mepa_bool_t *const enable)

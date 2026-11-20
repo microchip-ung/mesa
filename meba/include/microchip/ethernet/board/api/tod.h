@@ -23,10 +23,18 @@ typedef mesa_rc (*meba_tod_phy_ts_clk_info_t)(struct meba_inst     *inst,
                                               mepa_timeinterval_t  *pps_load_delay,
                                               mepa_timeinterval_t  *pps_save_delay);
 
+// Optional function doing board specific PHY timestamp configuration, which can
+// only be done after the PHY timestamp block has been initialized (e.g. which
+// PHY pin receives the 1PPS used to load and save the PHY time).
+// Called by meba_phy_ts_init_conf_set() after the PHY TS block is initialized,
+// if the board provides it (NULL otherwise).
+typedef mesa_rc (*meba_tod_phy_ts_init_done_t)(struct meba_inst *inst, mepa_port_no_t port);
+
 #define MEBA_LIST_OF_API_TOD_CALLS X(meba_tod_phy_ts_clk_info)
 
 typedef struct {
-    meba_tod_phy_ts_clk_info_t meba_tod_phy_ts_clk_info;
+    meba_tod_phy_ts_clk_info_t  meba_tod_phy_ts_clk_info;
+    meba_tod_phy_ts_init_done_t meba_tod_phy_ts_init_done; // Optional
 } meba_api_tod_t;
 
 #include <microchip/ethernet/board/api/hdr_end.h>

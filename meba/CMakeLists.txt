@@ -11,6 +11,8 @@ include_directories(../include)
 include_directories(./src)
 include_directories(./src/drivers)
 include_directories(../mepa/vtss/include)
+include_directories(../mepa/common/include)
+include_directories(../mepa/microchip/lan80xx/include/microchip)
 
 option(BUILD_MEBA_ALL "Build all MEBA layers" OFF)
 mark_as_advanced(BUILD_MEBA_ALL)
@@ -134,10 +136,12 @@ MEBA_LIB(LIB_NAME ocelot_pcb121 MEBA_SRC_FOLDER ocelot_pcb121
          STATIC_DEPENDENCIES    mepa_ocelot_pcb121)
 
 MEBA_LIB(LIB_NAME sparx5 MEBA_SRC_FOLDER sparx5
-         STATIC_DEPENDENCIES    mepa_sparx5)
+         STATIC_DEPENDENCIES    mepa_sparx5
+         MEBA_DEFINES           -DMEBA_HAS_LAN80XX)
 
 MEBA_LIB(LIB_NAME sparx5_macsec MEBA_SRC_FOLDER sparx5
-         STATIC_DEPENDENCIES    mepa_sparx5_macsec)
+         STATIC_DEPENDENCIES    mepa_sparx5_macsec
+         MEBA_DEFINES           -DMEBA_HAS_LAN80XX)
 
 MEBA_LIB(LIB_NAME sparx5_bringup MEBA_SRC_FOLDER sparx5
          STATIC_DEPENDENCIES    mepa_sparx5_bringup)
