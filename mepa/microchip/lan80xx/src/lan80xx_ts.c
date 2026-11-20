@@ -403,6 +403,12 @@ static mepa_rc lan80xx_ts_ltc_ls_en(mepa_device_t *dev, mepa_ts_ls_type_t const 
 
     MEPA_ENTER(dev);
     ltc_ls_action = mepa_to_lan80xx_ls_action(ls_type);
+    if (ltc_ls_action == LAN80XX_TS_CMD_LOAD) {
+        /* lan80xx_ts_ltc_set() arms the load on the next 1PPS edge, as for the other
+         * PHYs. LOAD here completes the operation, so the time is not loaded again
+         * on a later edge. */
+        ltc_ls_action = LAN80XX_TS_CMD_IDLE;
+    }
     rc = LAN80XX_RC_COLD(lan80xx_phy_ts_ltc_ls_action_set(dev, data->port_no, ltc_ls_action));
     MEPA_EXIT(dev);
 
@@ -488,6 +494,10 @@ static mepa_rc lan80xx_ts_ltc_set(mepa_device_t *dev, const mepa_timestamp_t *co
     m25gts.subnanoseconds  = ts->picoseconds;
     MEPA_ENTER(dev);
     rc = LAN80XX_RC_COLD(lan80xx_ts_csr_ptptime_set_priv(dev, data->port_no, &m25gts));
+    if (rc == MEPA_RC_OK) {
+        /* Load the time into the LTC on the next 1PPS edge */
+        rc = LAN80XX_RC_COLD(lan80xx_phy_ts_ltc_ls_action_set(dev, data->port_no, LAN80XX_TS_CMD_LOAD));
+    }
     MEPA_EXIT(dev);
 
     return rc;

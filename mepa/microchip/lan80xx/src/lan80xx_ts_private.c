@@ -6164,6 +6164,12 @@ static mepa_rc lan80xx_phy_ts_ltc_ls_action_set_priv(mepa_device_t *dev, const m
     }
 
     switch (ls_action) {
+    case LAN80XX_TS_CMD_IDLE:
+        LAN80XX_CSR_WRM(base_port, LAN80XX_PTP_LTC_PTP_PIN_CFG(base_data->lsc_select),
+                        LAN80XX_F_PTP_LTC_PTP_PIN_CFG_PTP_PIN_ACTION(LAN80XX_TS_CMD_IDLE),
+                        LAN80XX_M_PTP_LTC_PTP_PIN_CFG_PTP_PIN_ACTION);
+        break;
+
     case  LAN80XX_TS_CMD_LOAD:
         /* Configure PIN Action to Single shot Mode for Load operation */
         LAN80XX_CSR_WRM(base_port, LAN80XX_PTP_LTC_PTP_PIN_CFG(base_data->lsc_select),
