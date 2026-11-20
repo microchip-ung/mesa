@@ -398,9 +398,9 @@ typedef struct {
 } vtss_ipmc_obj_t;
 
 typedef struct {
-    vtss_ipmc_obj_t obj;                          /* Object */
-    vtss_ipmc_src_t src_table[VTSS_IPMC_SRC_MAX]; /* Source table */
-    vtss_ipmc_dst_t dst_table[VTSS_IPMC_DST_MAX]; /* Destination table */
+    vtss_ipmc_obj_t  obj;       /* Object */
+    vtss_ipmc_src_t *src_table; // Source table, obj.src_max entries
+    vtss_ipmc_dst_t *dst_table; // Destination table, obj.dst_max entries
 } vtss_ipmc_info_t;
 
 typedef enum {

@@ -5661,6 +5661,33 @@ void vtss_l2_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem)
         vtss_scale_mem_get(mem, scale->psfp_filter_cnt, sizeof(vtss_psfp_filter_conf_t));
 #endif
 
+#if defined(VTSS_FEATURE_IPV4_MC_SIP) || defined(VTSS_FEATURE_IPV6_MC_SIP)
+    {
+        vtss_ipmc_obj_t *obj = &state->ipmc.obj;
+        vtss_ipmc_src_t *src;
+        vtss_ipmc_dst_t *dst;
+
+        // Each entry may have its own source
+        obj->src_max = MIN(scale->ipmc_cnt, VTSS_IPMC_SRC_MAX);
+        obj->dst_max = scale->ipmc_cnt;
+        state->ipmc.src_table = vtss_scale_mem_get(mem, obj->src_max, sizeof(vtss_ipmc_src_t));
+        state->ipmc.dst_table = vtss_scale_mem_get(mem, obj->dst_max, sizeof(vtss_ipmc_dst_t));
+        if (state->ipmc.src_table != NULL && state->ipmc.dst_table != NULL) {
+            // Add IPMC entries to free lists
+            for (i = 0U; i < obj->src_max; i++) {
+                src = &state->ipmc.src_table[i];
+                src->next = obj->src_free;
+                obj->src_free = src;
+            }
+            for (i = 0U; i < obj->dst_max; i++) {
+                dst = &state->ipmc.dst_table[i];
+                dst->next = obj->dst_free;
+                obj->dst_free = dst;
+            }
+        }
+    }
+#endif
+
 #if defined(VTSS_SDX_CNT)
     {
         vtss_sdx_info_t *sdx_info = &state->sdx_info;
@@ -5854,25 +5881,8 @@ vtss_rc vtss_l2_inst_create(struct vtss_state_s *vtss_state)
 #endif // VTSS_FEATURE_VCAP
 #if defined(VTSS_FEATURE_IPV4_MC_SIP) || defined(VTSS_FEATURE_IPV6_MC_SIP)
     {
-        vtss_ipmc_info_t *ipmc = &vtss_state->l2.ipmc;
-        vtss_ipmc_src_t  *src;
-        vtss_ipmc_dst_t  *dst;
-
-        ipmc->obj.src_max = VTSS_IPMC_SRC_MAX;
-        ipmc->obj.dst_max = VTSS_IPMC_DST_MAX;
-
-        /* Add IPMC entries to free list */
-        ipmc->obj.name = "IPMC";
-        for (i = 0; i < VTSS_IPMC_SRC_MAX; i++) {
-            src = &ipmc->src_table[i];
-            src->next = ipmc->obj.src_free;
-            ipmc->obj.src_free = src;
-        }
-        for (i = 0; i < VTSS_IPMC_DST_MAX; i++) {
-            dst = &ipmc->dst_table[i];
-            dst->next = ipmc->obj.dst_free;
-            ipmc->obj.dst_free = dst;
-        }
+        // IPMC entries are added to the free lists in vtss_l2_scale_init()
+        vtss_state->l2.ipmc.obj.name = "IPMC";
     }
 #endif /* VTSS_FEATURE_IPV4_MC_SIP || VTSS_FEATURE_IPV6_MC_SIP */
 

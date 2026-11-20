@@ -359,7 +359,11 @@ static vtss_rc vtss_scale_check(const vtss_inst_scale_t *conf, vtss_inst_scale_t
     max = 0U;
 #endif
     VTSS_RC(vtss_scale_resolve("mac_cnt", conf->mac_cnt, max, &status->mac_cnt));
+#if defined(VTSS_FEATURE_IPV4_MC_SIP) || defined(VTSS_FEATURE_IPV6_MC_SIP)
+    VTSS_RC(vtss_scale_resolve("ipmc_cnt", conf->ipmc_cnt, VTSS_IPMC_DST_MAX, &status->ipmc_cnt));
+#else
     VTSS_RC(vtss_scale_resolve("ipmc_cnt", conf->ipmc_cnt, 0U, &status->ipmc_cnt));
+#endif
 
     // Layer 3
     VTSS_RC(vtss_scale_resolve("rleg_cnt", conf->rleg_cnt, 0U, &status->rleg_cnt));

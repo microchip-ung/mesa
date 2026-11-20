@@ -1993,8 +1993,7 @@ void vtss_vcap_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem
         vtss_vcap_entry_t     *entry;
         u32                    i, cnt;
 
-        cnt =
-            (scale->vce_cnt + scale->ace_cnt + VTSS_VCAP_SUPER_IS2B_DEF + VTSS_VCAP_SUPER_LPM_DEF);
+        cnt = (scale->vce_cnt + scale->ace_cnt + scale->ipmc_cnt + VTSS_VCAP_SUPER_LPM_DEF);
         cnt = MIN(cnt, VTSS_VCAP_SUPER_RULE_MAX);
         vcap_super->max_rule_count = cnt;
         vcap_super->table = vtss_scale_mem_get(mem, cnt, sizeof(vtss_vcap_entry_t));
@@ -2046,7 +2045,7 @@ void vtss_vcap_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem
         vtss_is2_info_t   *is2 = &vtss_state->vcap.is2;
         vtss_vcap_obj_t   *obj = &is2->obj;
         vtss_vcap_entry_t *entry;
-        u32                i, cnt = MIN(scale->ace_cnt + VTSS_IS2_CNT + VTSS_IS2_RSV, VTSS_IS2_CNT);
+        u32 i, cnt = MIN(scale->ace_cnt + scale->ipmc_cnt + VTSS_IS2_RSV, VTSS_IS2_CNT);
 
         is2->table = vtss_scale_mem_get(mem, cnt, sizeof(vtss_vcap_entry_t));
 #if defined(VTSS_OPT_WARM_START)
