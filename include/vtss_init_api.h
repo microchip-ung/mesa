@@ -126,7 +126,7 @@ vtss_rc vtss_inst_destroy(const vtss_inst_t inst);
 // the key size. Adding an entry may fail before a count is reached if hardware is full.
 typedef struct {
     // VCAP rules
-    u32 vce_cnt;  // VLAN classification rules (VCE)
+    u32 vce_cnt;  // VLAN classification rules (VCE), shared with QCL and VLAN translation
     u32 tce_cnt;  // Egress tagging rules (TCE), shared with VLAN translation and Tx tagging
     u32 ace_cnt;  // Ingress ACL rules (ACE)
     u32 eace_cnt; // Egress ACL rules (E-VACL and E-PACL)

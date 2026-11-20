@@ -1984,12 +1984,95 @@ vtss_rc vtss_vcap_restart_sync(struct vtss_state_s *vtss_state)
 
 void vtss_vcap_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem)
 {
+    vtss_inst_scale_t *scale = &vtss_state->scale.status;
+
+#if defined(VTSS_FEATURE_VCAP_SUPER)
+    {
+        // The pool is shared by CLM, IS2, IS2_B and LPM rules
+        vtss_vcap_super_obj_t *vcap_super = &vtss_state->vcap.vcap_super;
+        vtss_vcap_entry_t     *entry;
+        u32                    i, cnt;
+
+        cnt =
+            (scale->vce_cnt + scale->ace_cnt + VTSS_VCAP_SUPER_IS2B_DEF + VTSS_VCAP_SUPER_LPM_DEF);
+        cnt = MIN(cnt, VTSS_VCAP_SUPER_RULE_MAX);
+        vcap_super->max_rule_count = cnt;
+        vcap_super->table = vtss_scale_mem_get(mem, cnt, sizeof(vtss_vcap_entry_t));
+        if (vcap_super->table != NULL) {
+            // Add VCAP_SUPER entries to free list
+            for (i = 0U; i < cnt; i++) {
+                entry = &vcap_super->table[i];
+                entry->next = vcap_super->free_list;
+                vcap_super->free_list = entry;
+            }
+        }
+    }
+#endif /* VTSS_FEATURE_VCAP_SUPER */
+
+#if defined(VTSS_FEATURE_IS1)
+    {
+        // IS1 is shared by VCL, QCL, VLAN translation and RCL rules
+        vtss_is1_info_t   *is1 = &vtss_state->vcap.is1;
+        vtss_vcap_obj_t   *obj = &is1->obj;
+        vtss_vcap_entry_t *entry;
+        u32                i, cnt = scale->vce_cnt;
+
+        is1->table = vtss_scale_mem_get(mem, cnt, sizeof(vtss_vcap_entry_t));
+#if defined(VTSS_OPT_WARM_START) || defined(VTSS_ARCH_OCELOT) || defined(VTSS_ARCH_LAN966X)
+#if !VTSS_OPT_LIGHT
+        is1->copy = vtss_scale_mem_get(mem, cnt, sizeof(vtss_is1_entry_t));
+#endif
+#endif
+        obj->max_rule_count = cnt;
+        if (is1->table != NULL) {
+            // Add IS1 entries to free list
+            for (i = 0U; i < cnt; i++) {
+                entry = &is1->table[i];
+                entry->next = obj->free_list;
+                obj->free_list = entry;
+#if defined(VTSS_OPT_WARM_START) || defined(VTSS_ARCH_OCELOT) || defined(VTSS_ARCH_LAN966X)
+#if !VTSS_OPT_LIGHT
+                entry->copy = &is1->copy[i];
+#endif
+#endif
+            }
+        }
+    }
+#endif /* VTSS_FEATURE_IS1 */
+
+#if defined(VTSS_FEATURE_IS2) && VTSS_IS2_CNT > 0
+    {
+        // IS2 is shared by ACL, IPMC and internal rules
+        vtss_is2_info_t   *is2 = &vtss_state->vcap.is2;
+        vtss_vcap_obj_t   *obj = &is2->obj;
+        vtss_vcap_entry_t *entry;
+        u32                i, cnt = MIN(scale->ace_cnt + VTSS_IS2_CNT + VTSS_IS2_RSV, VTSS_IS2_CNT);
+
+        is2->table = vtss_scale_mem_get(mem, cnt, sizeof(vtss_vcap_entry_t));
+#if defined(VTSS_OPT_WARM_START)
+        is2->copy = vtss_scale_mem_get(mem, cnt, sizeof(vtss_is2_entry_t));
+#endif /* VTSS_OPT_WARM_START */
+        obj->max_rule_count = cnt;
+        if (is2->table != NULL) {
+            // Add IS2 entries to free list
+            for (i = 0U; i < cnt; i++) {
+                entry = &is2->table[i];
+                entry->next = obj->free_list;
+                obj->free_list = entry;
+#if defined(VTSS_OPT_WARM_START)
+                entry->copy = &is2->copy[i];
+#endif /* VTSS_OPT_WARM_START */
+            }
+        }
+    }
+#endif /* VTSS_FEATURE_IS2 */
+
 #if defined(VTSS_FEATURE_ES0)
     {
         vtss_es0_info_t   *es0 = &vtss_state->vcap.es0;
         vtss_vcap_obj_t   *obj = &es0->obj;
         vtss_vcap_entry_t *entry;
-        u32                i, cnt = VTSS_SCALE(tce_cnt);
+        u32                i, cnt = scale->tce_cnt;
 
         es0->table = vtss_scale_mem_get(mem, cnt, sizeof(vtss_vcap_entry_t));
 #if defined(VTSS_OPT_WARM_START)
@@ -2014,7 +2097,7 @@ void vtss_vcap_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem
     vtss_es2_info_t   *es2 = &vtss_state->vcap.es2;
     vtss_vcap_obj_t   *obj = &es2->obj;
     vtss_vcap_entry_t *entry;
-    u32                i, cnt = VTSS_SCALE(eace_cnt);
+    u32                i, cnt = scale->eace_cnt;
 
     es2->table = vtss_scale_mem_get(mem, cnt, sizeof(vtss_vcap_entry_t));
 #if defined(VTSS_OPT_WARM_START)
@@ -2038,9 +2121,7 @@ void vtss_vcap_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem
 vtss_rc vtss_vcap_inst_create(struct vtss_state_s *vtss_state)
 {
     vtss_vcap_state_t *state = &vtss_state->vcap;
-    vtss_vcap_entry_t *entry;
     vtss_vcap_obj_t   *obj;
-    u32                i;
 
     if (vtss_state->create_pre) {
         // Preprocessing
@@ -2079,19 +2160,16 @@ vtss_rc vtss_vcap_inst_create(struct vtss_state_s *vtss_state)
     {
         vtss_vcap_super_obj_t *vcap_super = &vtss_state->vcap.vcap_super;
 
-        /* Add VCAP_SUPER entries to free list */
+        // VCAP_SUPER entries are added to the free list in vtss_vcap_scale_init()
         vcap_super->row_count = VTSS_VCAP_SUPER_ROW_CNT;
-        for (i = 0U; i < vcap_super->max_rule_count; i++) {
-            entry = &vcap_super->table[i];
-            entry->next = vcap_super->free_list;
-            vcap_super->free_list = entry;
-        }
     }
 #endif /* VTSS_FEATURE_VCAP_SUPER */
 
 #if defined(VTSS_FEATURE_IS0)
     {
-        vtss_is0_info_t *is0 = &vtss_state->vcap.is0;
+        vtss_is0_info_t   *is0 = &vtss_state->vcap.is0;
+        vtss_vcap_entry_t *entry;
+        u32                i;
 
         /* Add IS0 entries to free list */
         obj = &is0->obj;
@@ -2114,22 +2192,10 @@ vtss_rc vtss_vcap_inst_create(struct vtss_state_s *vtss_state)
     {
         vtss_is1_info_t *is1 = &vtss_state->vcap.is1;
 
-        /* Add IS1 entries to free list */
+        // IS1 entries are added to the free list in vtss_vcap_scale_init()
         obj = &is1->obj;
         obj->type = VTSS_VCAP_TYPE_IS1;
         obj->name = "IS1";
-        if (obj->max_rule_count == 0)
-            obj->max_rule_count = obj->max_count;
-        for (i = 0; i < obj->max_rule_count; i++) {
-            entry = &is1->table[i];
-            entry->next = obj->free_list;
-            obj->free_list = entry;
-#if defined(VTSS_OPT_WARM_START) || defined(VTSS_ARCH_OCELOT) || defined(VTSS_ARCH_LAN966X)
-#if !VTSS_OPT_LIGHT
-            entry->copy = &is1->copy[i];
-#endif
-#endif
-        }
     }
 #endif /* VTSS_FEATURE_IS1 */
 
@@ -2138,23 +2204,10 @@ vtss_rc vtss_vcap_inst_create(struct vtss_state_s *vtss_state)
     {
         vtss_is2_info_t *is2 = &vtss_state->vcap.is2;
 
-        /* Add IS2 entries to free list */
+        // IS2 entries are added to the free list in vtss_vcap_scale_init()
         obj = &is2->obj;
         obj->type = VTSS_VCAP_TYPE_IS2;
         obj->name = "IS2";
-        if (obj->max_rule_count == 0U) {
-            obj->max_rule_count = obj->max_count;
-        }
-        for (i = 0U; i < obj->max_rule_count; i++) {
-#if VTSS_IS2_CNT > 0
-            entry = &is2->table[i];
-            entry->next = obj->free_list;
-            obj->free_list = entry;
-#if defined(VTSS_OPT_WARM_START)
-            entry->copy = &is2->copy[i];
-#endif /* VTSS_OPT_WARM_START */
-#endif
-        }
     }
 #endif /* VTSS_FEATURE_IS2 */
 

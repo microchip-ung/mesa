@@ -104,7 +104,7 @@ mesa_rc mesa_inst_destroy(const mesa_inst_t inst);
 // the key size. Adding an entry may fail before a count is reached if hardware is full.
 typedef struct {
     // VCAP rules
-    uint32_t vce_cnt;  // VLAN classification rules (VCE)
+    uint32_t vce_cnt;  // VLAN classification rules (VCE), shared with QCL and VLAN translation
     uint32_t tce_cnt;  // Egress tagging rules (TCE), shared with VLAN translation and Tx tagging
     uint32_t ace_cnt;  // Ingress ACL rules (ACE)
     uint32_t eace_cnt; // Egress ACL rules (E-VACL and E-PACL)

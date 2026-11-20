@@ -46,9 +46,10 @@
 #endif
 #define VTSS_VCAP_SUPER_ROW_CNT 256U /* Number of rows in one VCAP super block (full rules) */
 #endif                               /* VTSS_ARCH_SERVAL_T */
-#define VTSS_VCAP_SUPER_RULE_CNT                                                                   \
+#define VTSS_VCAP_SUPER_RULE_MAX                                                                   \
     (VTSS_VCAP_SUPER_BLK_CNT * VTSS_VCAP_SUPER_ROW_CNT * 8U) /* Eight rules per row */
-#endif                                                       /* VTSS_ARCH_JAGUAR_2 */
+#define VTSS_VCAP_SUPER_RULE_CNT VTSS_VCAP_SUPER_RULE_MAX
+#endif /* VTSS_ARCH_JAGUAR_2 */
 
 #if defined(VTSS_ARCH_FA)
 #define VTSS_FEATURE_VCAP_SUPER /* VCAP_SUPER pool */
@@ -68,13 +69,28 @@
 #else
 #define VTSS_VCAP_SUPER_ROW_CNT 256U /* Number of rows in one block (full rules) */
 #endif
+#define VTSS_VCAP_SUPER_RULE_MAX                                                                   \
+    (VTSS_VCAP_SUPER_BLK_CNT * VTSS_VCAP_SUPER_ROW_CNT * 6U) /* Six rules per row */
 #if defined(VTSS_STREAM_CNT)
 // Full CLM rules, X1 LPM rules, full IS2 rules (ACL), half/quarter IS2-B rules (IPMC)
-#define VTSS_VCAP_SUPER_RULE_CNT (VTSS_STREAM_CNT + VTSS_LPM_CNT + VTSS_ACE_CNT + VTSS_STREAM_CNT)
-#else
+#define VTSS_VCAP_SUPER_CLM_DEF  VTSS_STREAM_CNT
+#define VTSS_VCAP_SUPER_IS2_DEF  VTSS_ACE_CNT
+#define VTSS_VCAP_SUPER_IS2B_DEF VTSS_STREAM_CNT
+#define VTSS_VCAP_SUPER_LPM_DEF  VTSS_LPM_CNT
 #define VTSS_VCAP_SUPER_RULE_CNT                                                                   \
-    (VTSS_VCAP_SUPER_BLK_CNT * VTSS_VCAP_SUPER_ROW_CNT * 6U) /* Six rules per row */
+    (VTSS_VCAP_SUPER_CLM_DEF + VTSS_VCAP_SUPER_LPM_DEF + VTSS_VCAP_SUPER_IS2_DEF +                 \
+     VTSS_VCAP_SUPER_IS2B_DEF)
+#else
+#define VTSS_VCAP_SUPER_RULE_CNT VTSS_VCAP_SUPER_RULE_MAX
 #endif
+#endif
+
+#if defined(VTSS_FEATURE_VCAP_SUPER) && !defined(VTSS_VCAP_SUPER_CLM_DEF)
+// Default number of VCAP_SUPER rules for each user, each user may use the whole pool
+#define VTSS_VCAP_SUPER_CLM_DEF  VTSS_VCAP_SUPER_RULE_CNT
+#define VTSS_VCAP_SUPER_IS2_DEF  VTSS_VCAP_SUPER_RULE_CNT
+#define VTSS_VCAP_SUPER_IS2B_DEF VTSS_VCAP_SUPER_RULE_CNT
+#define VTSS_VCAP_SUPER_LPM_DEF  VTSS_VCAP_SUPER_RULE_CNT
 #endif
 
 /** \brief VCAP key size */
@@ -1045,10 +1061,10 @@ typedef struct {
     vtss_rc (*block_move)(struct vtss_state_s *vtss_state, u32 block, BOOL up);
     u32                row_count; /* Number of rows in one block */
     vtss_vcap_count_t  block;
-    u32                max_rule_count;                  /* Maximum number of rules */
-    u32                rule_count;                      /* Actual number of rules */
-    vtss_vcap_entry_t  table[VTSS_VCAP_SUPER_RULE_CNT]; /* Table */
-    vtss_vcap_entry_t *free_list;                       /* Free entries */
+    u32                max_rule_count; /* Maximum number of rules */
+    u32                rule_count;     /* Actual number of rules */
+    vtss_vcap_entry_t *table;          // Table, max_rule_count entries
+    vtss_vcap_entry_t *free_list;      /* Free entries */
 } vtss_vcap_super_obj_t;
 #endif /* VTSS_FEATURE_VCAP_SUPER */
 
@@ -1156,11 +1172,11 @@ typedef struct {
 
 /* IS1 information */
 typedef struct {
-    vtss_vcap_obj_t   obj;                 /* Object */
-    vtss_vcap_entry_t table[VTSS_IS1_CNT]; /* Table */
+    vtss_vcap_obj_t    obj;   /* Object */
+    vtss_vcap_entry_t *table; // Table, obj.max_rule_count entries
 #if defined(VTSS_OPT_WARM_START) || defined(VTSS_ARCH_OCELOT) || defined(VTSS_ARCH_LAN966X)
 #if !VTSS_OPT_LIGHT
-    vtss_is1_entry_t copy[VTSS_IS1_CNT]; /* Copy of entries */
+    vtss_is1_entry_t *copy; // Copy of entries
 #endif
 #endif /* VTSS_OPT_WARM_START */
 } vtss_is1_info_t;
@@ -1189,6 +1205,7 @@ typedef struct {
 
 #if defined(VTSS_ARCH_OCELOT)
 #define VTSS_IS2_CNT VTSS_SRVL_IS2_CNT
+#define VTSS_IS2_RSV 3U // Default SMAC/SIP rules added during initialization
 #elif defined(VTSS_ARCH_LUTON26)
 #define VTSS_IS2_CNT VTSS_L26_IS2_CNT
 #elif defined(VTSS_ARCH_LAN966X)
@@ -1203,15 +1220,19 @@ typedef struct {
 #define VTSS_ES2_CNT_SIZE 2048 /* ES2 */
 #endif                         /* VTSS_ARCH_OCELOT */
 
+#if !defined(VTSS_IS2_RSV)
+#define VTSS_IS2_RSV 0U // IS2 rules reserved internally
+#endif
+
 /* IS2 information */
 typedef struct {
     vtss_vcap_obj_t obj; /* Object */
 #if VTSS_IS2_CNT > 0
-    vtss_vcap_entry_t table[VTSS_IS2_CNT]; /* Table */
-#endif
+    vtss_vcap_entry_t *table; // Table, obj.max_rule_count entries
 #if defined(VTSS_OPT_WARM_START)
-    vtss_is2_entry_t copy[VTSS_IS2_CNT]; /* Copy of entries */
-#endif                                   /* VTSS_OPT_WARM_START */
+    vtss_is2_entry_t *copy; // Copy of entries
+#endif                      /* VTSS_OPT_WARM_START */
+#endif
 } vtss_is2_info_t;
 #endif /* VTSS_FEATURE_IS2 */
 

@@ -237,11 +237,11 @@ void *vtss_scale_mem_get(vtss_scale_mem_t *mem, u32 cnt, size_t size)
     return p;
 }
 
-// Resolve one scale value, a maximum of zero means not supported
-static vtss_rc vtss_scale_resolve(const char *name, u32 val, u32 max, u32 *cnt)
+// Resolve one scale value with default value, a maximum of zero means not supported
+static vtss_rc vtss_scale_resolve_def(const char *name, u32 val, u32 def, u32 max, u32 *cnt)
 {
     if (val == 0U) {
-        *cnt = max;
+        *cnt = def;
     } else if (val == VTSS_SCALE_NONE) {
         *cnt = 0U;
     } else if (val <= max) {
@@ -253,6 +253,12 @@ static vtss_rc vtss_scale_resolve(const char *name, u32 val, u32 max, u32 *cnt)
     return VTSS_RC_OK;
 }
 
+// Resolve one scale value, the default value is the maximum
+static vtss_rc vtss_scale_resolve(const char *name, u32 val, u32 max, u32 *cnt)
+{
+    return vtss_scale_resolve_def(name, val, max, max, cnt);
+}
+
 static vtss_rc vtss_scale_check(const vtss_inst_scale_t *conf, vtss_inst_scale_t *status)
 {
     u32 max;
@@ -260,14 +266,35 @@ static vtss_rc vtss_scale_check(const vtss_inst_scale_t *conf, vtss_inst_scale_t
     VTSS_MEMSET(status, 0, sizeof(*status));
 
     // VCAP rules
-    VTSS_RC(vtss_scale_resolve("vce_cnt", conf->vce_cnt, 0U, &status->vce_cnt));
+#if defined(VTSS_FEATURE_VCAP_SUPER)
+    // The VCAP_SUPER pool may be larger than the default
+    VTSS_RC(vtss_scale_resolve_def("vce_cnt", conf->vce_cnt, VTSS_VCAP_SUPER_CLM_DEF,
+                                   VTSS_VCAP_SUPER_RULE_MAX, &status->vce_cnt));
+#else
+#if defined(VTSS_FEATURE_IS1)
+    max = VTSS_IS1_CNT;
+#else
+    max = 0U;
+#endif
+    VTSS_RC(vtss_scale_resolve("vce_cnt", conf->vce_cnt, max, &status->vce_cnt));
+#endif
 #if defined(VTSS_FEATURE_ES0)
     max = VTSS_ES0_CNT;
 #else
     max = 0U;
 #endif
     VTSS_RC(vtss_scale_resolve("tce_cnt", conf->tce_cnt, max, &status->tce_cnt));
-    VTSS_RC(vtss_scale_resolve("ace_cnt", conf->ace_cnt, 0U, &status->ace_cnt));
+#if defined(VTSS_FEATURE_VCAP_SUPER)
+    VTSS_RC(vtss_scale_resolve_def("ace_cnt", conf->ace_cnt, VTSS_VCAP_SUPER_IS2_DEF,
+                                   VTSS_VCAP_SUPER_RULE_MAX, &status->ace_cnt));
+#else
+#if defined(VTSS_FEATURE_IS2)
+    max = VTSS_IS2_CNT;
+#else
+    max = 0U;
+#endif
+    VTSS_RC(vtss_scale_resolve("ace_cnt", conf->ace_cnt, max, &status->ace_cnt));
+#endif
 #if defined(VTSS_FEATURE_ES2)
     max = VTSS_ES2_CNT;
 #else
