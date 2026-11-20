@@ -20,6 +20,13 @@ cap_check_exit("PORT_CONF_BULK")
 check_capabilities do
     $cap_fpga = $ts.dut.call("mesa_capability", "MESA_CAP_MISC_FPGA")
     assert(($cap_fpga == 0), "Feature not supported on FPGA")
+
+    # The bulk apply can restart the shared SerDes lane. On QSGMII the PHY must then reset its
+    # QSGMII block to realign the four channels, which is out of scope for this test.
+    qsgmii = $ts.dut.p[0..3].select { |p|
+        $ts.dut.call("mesa_port_conf_get", p)["if_type"] == "MESA_PORT_INTERFACE_QSGMII"
+    }
+    assert(qsgmii.empty?, "Feature not supported on QSGMII ports #{qsgmii}")
 end
 
 
