@@ -302,7 +302,10 @@ static mepa_rc lan8x8x_read_capabilities(mepa_device_t *const dev)
     }
 
     if ((val & OTP_STRAP_OVERRIDE_EN) != 0U) {
-        if ((val & OTP_STRAP_AUTO_NEG_EN) != 0U) {
+        if (IS_LAN878X(dev->drv->id) == ONE) {
+            //Read mac interface
+            mac_mode = OTP_STRAP_LAN878X_GET_MAC_MODE(val);
+        } else if ((val & OTP_STRAP_AUTO_NEG_EN) != 0U) {
             auto_neg = PHY_TRUE;
         }
 
@@ -314,17 +317,16 @@ static mepa_rc lan8x8x_read_capabilities(mepa_device_t *const dev)
         if ((val & OTP_STRAP_MST_SLV_SEL) != 0U) {
             is_master = PHY_TRUE;
         }
-        if (IS_LAN878X(dev->drv->id) == ONE) {
-            //Read mac interface
-            mac_mode = OTP_STRAP_LAN878X_GET_MAC_MODE(val);
-        }
     } else {
         rc = phy_mmd_reg_rd(dev, MDIO_MMD_VEND1, OTP_STRAP_READ_REG, &val);
         if (rc != MEPA_RC_OK) {
             return rc;
         }
 
-        if ((val & OTP_STRAP_READ_AUTO_NEG_EN) != 0U) {
+        if (IS_LAN878X(dev->drv->id) == ONE) {
+            //Read mac interface
+            mac_mode = OTP_STRAP_READ_LAN878X_GET_MAC_MODE(val);
+        } else if ((val & OTP_STRAP_READ_AUTO_NEG_EN) != 0U) {
             auto_neg = PHY_TRUE;
         }
 
@@ -335,11 +337,6 @@ static mepa_rc lan8x8x_read_capabilities(mepa_device_t *const dev)
 
         if ((val & OTP_STRAP_READ_MST_SLV_SEL) != 0U) {
             is_master = PHY_TRUE;
-        }
-
-        if (IS_LAN878X(dev->drv->id) == ONE) {
-            //Read mac interface
-            mac_mode = OTP_STRAP_READ_LAN878X_GET_MAC_MODE(val);
         }
     }
 
