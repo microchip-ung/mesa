@@ -1254,11 +1254,11 @@ typedef struct {
 
 /* ES0 information */
 typedef struct {
-    vtss_vcap_obj_t   obj;                 /* Object */
-    vtss_vcap_entry_t table[VTSS_ES0_CNT]; /* Table */
+    vtss_vcap_obj_t    obj;   /* Object */
+    vtss_vcap_entry_t *table; // Table, obj.max_rule_count entries
 #if defined(VTSS_OPT_WARM_START)
-    vtss_es0_entry_t copy[VTSS_ES0_CNT]; /* Copy of entries */
-#endif                                   /* VTSS_OPT_WARM_START */
+    vtss_es0_entry_t *copy; // Copy of entries
+#endif                      /* VTSS_OPT_WARM_START */
 } vtss_es0_info_t;
 #endif /* VTSS_FEATURE_ES0 */
 

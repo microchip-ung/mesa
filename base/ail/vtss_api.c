@@ -261,7 +261,12 @@ static vtss_rc vtss_scale_check(const vtss_inst_scale_t *conf, vtss_inst_scale_t
 
     // VCAP rules
     VTSS_RC(vtss_scale_resolve("vce_cnt", conf->vce_cnt, 0U, &status->vce_cnt));
-    VTSS_RC(vtss_scale_resolve("tce_cnt", conf->tce_cnt, 0U, &status->tce_cnt));
+#if defined(VTSS_FEATURE_ES0)
+    max = VTSS_ES0_CNT;
+#else
+    max = 0U;
+#endif
+    VTSS_RC(vtss_scale_resolve("tce_cnt", conf->tce_cnt, max, &status->tce_cnt));
     VTSS_RC(vtss_scale_resolve("ace_cnt", conf->ace_cnt, 0U, &status->ace_cnt));
 #if defined(VTSS_FEATURE_ES2)
     max = VTSS_ES2_CNT;
