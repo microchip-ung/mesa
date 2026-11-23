@@ -587,12 +587,14 @@ typedef struct {
 
 // Hierarchical ACL key
 typedef struct {
-    mesa_port_list_t        port_list; // Ingress/egress port list (unused for RACLs)
-    mesa_rleg_list_t        rleg_list; // Ingress/egress router leg list (RACLs only)
-    mesa_ace_u8_t           policy;    // Policy number
-    mesa_ace_type_t         type;      // ACE frame type
-    mesa_bool_t             type_ext;  // Use extended type for IPv4/IPv6 (I-PACL)
-    mesa_ace_vlan_t         vlan;      // Classified VLAN tag values (unused for RACLs)
+    mesa_port_list_t        port_list;    // Ingress/egress port list (unused for RACLs)
+    mesa_rleg_list_t        rleg_list;    // Ingress/egress router leg list (RACLs only)
+    mesa_ace_u8_t           policy;       // Policy number
+    mesa_ace_type_t         type;         // ACE frame type
+    mesa_bool_t             type_ext;     // Use extended type for IPv4/IPv6 (I-PACL)
+    mesa_ace_vlan_t         vlan;         // Classified VLAN tag values (unused for RACLs)
+    mesa_bool_t             iflow_enable; // Match ingress flow (E-VACL/E-PACL only)
+    mesa_iflow_id_t         iflow_id;     // Ingress flow, MESA_IFLOW_ID_NONE matches no flow
     mesa_ace_ptp_t          ptp;     // PTP header filtering for EType/IPv4/IPv6 (unused for RACLs)
     mesa_ace_bit_t          dmac_mc; // Multicast DMAC (unused for RACLs)
     mesa_ace_bit_t          dmac_bc; // Broadcast DMAC (unused for RACLs)

@@ -852,13 +852,15 @@ typedef struct {
 
 /** \brief Hierarchical ACL key */
 typedef struct {
-    BOOL port_list[VTSS_PORTS];        /**< Ingress/egress port list (unused for RACLs)
-                                        */
-    vtss_rleg_list_t        rleg_list; /**< Ingress/egress router leg list (RACLs only) */
-    vtss_ace_u8_t           policy;    /**< Policy number */
-    BOOL                    type_ext;  // Use extended type for IPv4/IPv6 (I-PACL)
-    vtss_ace_type_t         type;      /**< ACE frame type */
-    vtss_ace_vlan_t         vlan;      /**< Classified VLAN tag values (unused for RACLs) */
+    BOOL port_list[VTSS_PORTS];           /**< Ingress/egress port list (unused for RACLs)
+                                           */
+    vtss_rleg_list_t        rleg_list;    /**< Ingress/egress router leg list (RACLs only) */
+    vtss_ace_u8_t           policy;       /**< Policy number */
+    BOOL                    type_ext;     // Use extended type for IPv4/IPv6 (I-PACL)
+    vtss_ace_type_t         type;         /**< ACE frame type */
+    vtss_ace_vlan_t         vlan;         /**< Classified VLAN tag values (unused for RACLs) */
+    BOOL                    iflow_enable; // Match ingress flow (E-VACL/E-PACL only)
+    vtss_iflow_id_t         iflow_id;     // Ingress flow, VTSS_IFLOW_ID_NONE matches no flow
     vtss_ace_ptp_t          ptp; /**< PTP header filtering for EType/IPv4/IPv6 (unused for RACLs) */
     vtss_ace_bit_t          dmac_mc; /**< Multicast DMAC (unused for RACLs) */
     vtss_ace_bit_t          dmac_bc; /**< Broadcast DMAC (unused for RACLs) */

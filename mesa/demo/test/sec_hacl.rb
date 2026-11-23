@@ -435,6 +435,22 @@ test_table =
          f_0: {cmd: "ipv6 next 10 data hex 010203040506"},
          f_1: {cmd: "ipv6 next 10 data hex 010203040507"}
      },
+     {
+         txt: "iflow",
+         acl: "eacl",
+         vce: {etype: {v: [0xaa,0xaa], m: [0xff,0xff]}},
+         ace: {type: "ANY", iflow: true},
+         f_0: {cmd: "et 0xaaaa"},
+         f_1: {cmd: "et 0xbbbb"}
+     },
+     {
+         txt: "no iflow",
+         acl: "eacl",
+         vce: {etype: {v: [0xaa,0xaa], m: [0xff,0xff]}},
+         ace: {type: "ANY", iflow: false},
+         f_0: {cmd: "et 0xbbbb"},
+         f_1: {cmd: "et 0xaaaa"}
+     },
     ]
 
 def ace_test(t, acl)
@@ -450,6 +466,21 @@ def ace_test(t, acl)
     ace_bit_set(k, "dmac_bc", v, :dmac_bc)
     vcap_vm_set(k, "dmac", v, :dmac)
     vcap_vm_set(k, "smac", v, :smac)
+
+    if (t.key?:vce)
+        # Frames from the Tx port matching the VCE are mapped to an ingress flow
+        iflow = $ts.dut.call("mesa_iflow_alloc")
+        vce = $ts.dut.call("mesa_vce_init", "MESA_VCE_TYPE_ETYPE")
+        vce["id"] = 1
+        vce["key"]["port_list"] = "#{$ts.dut.p[$idx_tx]}"
+        vcap_vm_set(vce["key"]["frame"]["etype"], "etype", t[:vce], :etype)
+        vce["action"]["flow_id"] = iflow
+        $ts.dut.call("mesa_vce_add", 0, vce)
+    end
+    if (v.key?:iflow)
+        k["iflow_enable"] = true
+        k["iflow_id"] = (v[:iflow] ? iflow : 0)
+    end
 
     k = k["vlan"]
     ace_bit_set(k, "tagged", v, :tagged)
@@ -544,6 +575,10 @@ def ace_test(t, acl)
     end
 
     $ts.dut.call("mesa_hace_del", hacl_type, ace["id"])
+    if (t.key?:vce)
+        $ts.dut.call("mesa_vce_del", vce["id"])
+        $ts.dut.call("mesa_iflow_free", iflow)
+    end
 end
 
 # Run all or selected test
@@ -564,6 +599,8 @@ test_table.each do |t|
         acl_list = ["IPACL", "EPACL"]
     when "vacl"
         acl_list = ["IVACL", "EVACL"]
+    when "eacl"
+        acl_list = ["EVACL", "EPACL"]
     end
 
     acl_list.each do |acl|

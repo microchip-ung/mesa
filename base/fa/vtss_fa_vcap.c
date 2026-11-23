@@ -4203,7 +4203,9 @@ static vtss_rc fa_es2_entry_add(vtss_state_t     *vtss_state,
     fa_ace_key_bit_set(data, ES2_KO_X6_L2_MC, key->dmac_mc);
     fa_ace_key_bit_set(data, ES2_KO_X6_L2_BC, key->dmac_bc);
     /* Unused: ES2_KO_X6_SERVICE_FRM */
-    /* Unused: ES2_KO_X6_ISDX */
+    if (key->iflow_enable) {
+        FA_KEY_SET(ES2, X6_ISDX, key->iflow_id, fa_u32_mask(ES2_KL_X6_ISDX));
+    }
     FA_KEY_SET(ES2, X6_EGR_PORT_MASK_RNG, entry->rng, fa_u32_mask(ES2_KL_X6_EGR_PORT_MASK_RNG));
     /* Unused: ES2_KO_X6_EGR_PORT_MASK_SEL */
     FA_KEY_SET(ES2, X6_EGR_PORT_MASK, 0, ~entry->mask[0]);
@@ -4770,6 +4772,13 @@ vtss_rc vtss_cil_vcap_hace_add(struct vtss_state_s     *vtss_state,
         break;
     }
     VTSS_RC(rc);
+
+    /* Check ingress flow */
+    if (key->iflow_enable && key->iflow_id != VTSS_IFLOW_ID_NONE &&
+        vtss_iflow_lookup(vtss_state, key->iflow_id) == NULL) {
+        VTSS_E("illegal iflow_id: %u", key->iflow_id);
+        return VTSS_RC_ERROR;
+    }
 
     /* Look for old rules */
     range_old = fa_vcap_range_get(vtss_state, obj->type);
