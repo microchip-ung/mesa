@@ -897,6 +897,23 @@ static vtss_rc vtss_phy_10g_set_1588_pkt_mode(vtss_state_t *vtss_state, const vt
 }
 #endif
 #if defined(VTSS_CHIP_10G_PHY) || defined(VTSS_FEATURE_MACSEC)
+#ifdef VTSS_CHIP_10G_PHY
+static vtss_port_no_t malibu_spi_1588_port(vtss_state_t *vtss_state, vtss_port_no_t port_no,
+                                           u16 mmd, u32 addr, vtss_port_no_t port)
+{
+    u32  base_addr, target, offset;
+    BOOL use_base_port = TRUE;
+
+    if (vtss_state->phy_10g_state[port_no].family != VTSS_PHY_FAMILY_MALIBU || mmd != 0x1e) {
+        return port;
+    }
+    if (get_base_adr(vtss_state, port_no, mmd, addr, &base_addr, &target, &offset, &use_base_port) != VTSS_RC_OK) {
+        return port;
+    }
+    return use_base_port ? port : port_no;
+}
+#endif
+
 vtss_rc csr_rd(vtss_state_t *vtss_state, vtss_port_no_t port_no, u16 mmd, BOOL is32, u32 addr, u32 *value)
 {
     BOOL                       clause45 = FALSE;
@@ -931,6 +948,7 @@ vtss_rc csr_rd(vtss_state_t *vtss_state, vtss_port_no_t port_no, u16 mmd, BOOL i
                         port = (mmd == 0x1e) ? PHY_BASE_PORT(port_no) : (is_cross_connected == TRUE) ? vtss_state->phy_10g_state[port_no].alt_port_no : port_no;
                     else
                         port = (mmd == 0x1e) ? PHY_BASE_PORT(port_no) : port_no;
+                    port = malibu_spi_1588_port(vtss_state, port_no, mmd, addr, port);
                     VTSS_RC(vtss_state->init_conf.spi_32bit_read_write(vtss_state, port, 1, (u8)mmd, (u16)addr, value));
                 } else {
                     VTSS_RC(vtss_phy_10g_spi_read_write(vtss_state, port_no, 1, (u8)mmd, (u16)addr, value));
@@ -1019,6 +1037,7 @@ vtss_rc csr_wr(vtss_state_t *vtss_state, vtss_port_no_t port_no, u16 mmd, BOOL i
                         port = (mmd == 0x1e) ? PHY_BASE_PORT(port_no) : (is_cross_connected == TRUE) ? vtss_state->phy_10g_state[port_no].alt_port_no : port_no;
                     else
                         port = (mmd == 0x1e) ? PHY_BASE_PORT(port_no) : port_no;
+                    port = malibu_spi_1588_port(vtss_state, port_no, mmd, addr, port);
                     VTSS_RC(vtss_state->init_conf.spi_32bit_read_write(vtss_state, port, 0, (u8)mmd, (u16)addr, &value));
                     return VTSS_RC_OK;
                 } else {
