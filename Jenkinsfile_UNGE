@@ -571,9 +571,9 @@ pipeline {
                         sh ".cmake/aggr-artifacts.rb"
                     }
                 }
-                // The SBOM and its browsable HTML outline, so they can be picked
-                // up and viewed straight from the build page.
-                archiveArtifacts artifacts: 'images/mesa-sbom.spdx.json, images/mesa-sbom-outline.html', allowEmptyArchive: true
+                // The SBOMs, the VEX file and their browsable HTML outlines, so they
+                // can be picked up and viewed straight from the build page.
+                archiveArtifacts artifacts: 'images/mesa-binary.spdx.json, images/mesa-binary-outline.html, images/mesa-source.spdx.json, images/mesa-source-outline.html, images/mesa-source.openvex.json', allowEmptyArchive: true
             }
         }
     }

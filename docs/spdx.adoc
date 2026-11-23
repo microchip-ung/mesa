@@ -118,12 +118,14 @@ merged collections) and its dependencies likewise, giving
 
 === Browsable HTML outline
 
-`aggr-artifacts.rb` bakes the release SBOM into a standalone, foldable HTML
-viewer with `spdx-outline-inline.rb`, shipped next to the JSON as
-`mesa-sbom-outline.html`. It renders the package/relationship tree with no server
-and no file picker (drag/drop still works to load another document), so the SBOM
-can be inspected by just opening the file. Both the JSON and the HTML are copied
-into `images/` and archived by the CI build for direct pickup.
+`aggr-artifacts.rb` generates two SBOMs: the release SBOM
+`mesa-binary.spdx.json` and the source-only SBOM `mesa-source.spdx.json`. It bakes
+each into a standalone, foldable HTML viewer with `spdx-outline-inline.rb`, shipped
+next to the JSON as `mesa-binary-outline.html` and `mesa-source-outline.html`. The
+viewer renders the package/relationship tree with no server and no file picker
+(drag/drop still works to load another document), so the SBOM can be inspected by
+just opening the file. The JSON and HTML files (and `mesa-source.openvex.json`, if
+present) are copied into `images/` and archived by the CI build for direct pickup.
 
 == [[external-spdx]] Importing external SPDX (buildroot rootfs, ARM-TF)
 
@@ -217,7 +219,7 @@ dr ruby .cmake/sbom-spdx --source
 dr ruby .cmake/sbom-spdx --build build-arm -n "MESA library SBOM" -o out.spdx.json
 
 # Release SBOM: mirror the assembled bin/ tree of the release
-dr ruby .cmake/sbom-spdx --release --bin-tree <release>/bin -o mesa-release-sbom.spdx.json
+dr ruby .cmake/sbom-spdx --release --bin-tree <release>/bin -o mesa-binary.spdx.json
 ----
 
 The full-graph database (`cmake_target_db_full.txt`) the release mode needs is
