@@ -3798,6 +3798,9 @@ static vtss_rc fa_sd_power_save(vtss_state_t        *vtss_state,
                     VTSS_F_SD10G_LANE_TARGET_LANE_06_CFG_PD_DRIVER(power_down),
                     VTSS_M_SD10G_LANE_TARGET_LANE_06_CFG_PD_DRIVER);
         }
+#elif defined(VTSS_ARCH_LAN932X)
+        (void)sd_tgt;
+        VTSS_RC(hb_sd_tx_power_down(vtss_state, indx, power_down));
 #else
         (void)sd_tgt;
 #endif

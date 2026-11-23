@@ -833,7 +833,7 @@ static vtss_rc hb_sd_lane_cfg(vtss_state_t       *vtss_state,
  * or of port_no when the mask is empty. Called from fa_serdes_set() in
  * vtss_fa_port.c, which caches the mode in port.sd28_mode[] afterwards.
  *  - DISABLE/NONE are ignored: the SerDes is left as it is (power down is
- *    handled by fa_sd_power_save, which is a no-op on LAN932X).
+ *    handled by fa_sd_power_save, which powers the TX driver down).
  *  - Ports without a SerDes in their current mode are skipped silently.
  *  - In QSGMII/QXGMII/DXGMII several ports share a SerDes; "done" makes sure
  *    it is only configured once per call. */
@@ -974,6 +974,15 @@ static vtss_rc hb_sd_txref_set(vtss_state_t        *vtss_state,
     REG_WRM(VTSS_SICR_SERDES_TXPLL_CONTROL_0(tgt), VTSS_F_SICR_SERDES_TXPLL_CONTROL_0_TXPLL_PD(0),
             VTSS_M_SICR_SERDES_TXPLL_CONTROL_0_TXPLL_PD);
     return hb_sd_lock_chk(vtss_state, sd);
+}
+
+/* Power the TX driver of a SerDes down or up (LANEA_TXPWR_CTRL_0.TXPDA). */
+vtss_rc hb_sd_tx_power_down(vtss_state_t *vtss_state, u32 sd, BOOL power_down)
+{
+    REG_WRM(VTSS_SICR_SERDES_LANEA_TXPWR_CTRL_0(hb_sd_tgt(sd)),
+            VTSS_F_SICR_SERDES_LANEA_TXPWR_CTRL_0_TXPDA(power_down ? 1U : 0U),
+            VTSS_M_SICR_SERDES_LANEA_TXPWR_CTRL_0_TXPDA);
+    return VTSS_RC_OK;
 }
 
 /* SerDes loopback (vtss_cil_port_test_conf_set).
@@ -1559,6 +1568,11 @@ vtss_rc vtss_fa_sd_cfg(vtss_state_t *vtss_state, vtss_port_no_t port_no, vtss_se
 }
 
 vtss_rc vtss_fa_serdes_init(vtss_state_t *vtss_state) { return VTSS_RC_OK; }
+
+vtss_rc hb_sd_tx_power_down(vtss_state_t *vtss_state, u32 sd, BOOL power_down)
+{
+    return VTSS_RC_OK;
+}
 
 vtss_rc hb_port_loopback_set(vtss_state_t *vtss_state, const vtss_port_no_t port_no)
 {

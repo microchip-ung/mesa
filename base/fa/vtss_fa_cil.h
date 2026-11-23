@@ -762,6 +762,7 @@ vtss_rc fa_debug_chip_serdes(vtss_state_t                  *vtss_state,
 vtss_rc fla_port_loopback_set(vtss_state_t *vtss_state, const vtss_port_no_t port_no);
 #if defined(VTSS_ARCH_LAN932X)
 vtss_rc hb_port_loopback_set(vtss_state_t *vtss_state, const vtss_port_no_t port_no);
+vtss_rc hb_sd_tx_power_down(vtss_state_t *vtss_state, u32 sd, BOOL power_down);
 #endif
 vtss_rc fa_debug_serdes_set(vtss_state_t                         *vtss_state,
                             const vtss_port_no_t                  port_no,
