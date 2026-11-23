@@ -1288,8 +1288,20 @@ vtss_rc vtss_cil_ts_status_change(struct vtss_state_s *vtss_state, vtss_port_no_
         }
         break;
     case VTSS_PORT_INTERFACE_OA3P:
+        /* TBD */
+        break;
     case VTSS_PORT_INTERFACE_INTERNAL_T1:
-        /* Internal T1 Phys, TBD */
+#if defined(VTSS_ARCH_LAN932X)
+        /* TBD: Following values have been tested via MESA demo, yet to be confirmed */
+        if (speed == VTSS_SPEED_100M) {
+            rx_delay += (100U * 9065U);
+            tx_delay += (100U * 9065U);
+        }
+        if (speed == VTSS_SPEED_1G) {
+            rx_delay += (1000U * 2631U);
+            tx_delay += (1000U * 2631U);
+        }
+#endif
         break;
 
     default: VTSS_D("MISRA NON empty default"); break;
