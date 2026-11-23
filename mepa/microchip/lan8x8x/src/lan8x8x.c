@@ -1469,6 +1469,12 @@ static mepa_rc lan8x8x_pma_baset1_setup_aneg(mepa_device_t *const dev)
     uint32_t adv_r2_mask = 0;
     uint32_t adv_r2 = 0;
 
+    // Pause bits are set only when flow control is enabled
+    if (data->conf.flow_control == PHY_TRUE) {
+        adv_r1 |= (MDIO_AN_T1_ADV_L_PAUSE_CAP |
+                   MDIO_AN_T1_ADV_L_PAUSE_ASYM);
+    }
+
     adv_r2_mask = (MDIO_AN_T1_ADV_M_B1000 |
                    MDIO_AN_T1_ADV_M_B100 |
                    MDIO_AN_T1_ADV_M_MST);
@@ -1621,7 +1627,10 @@ static mepa_rc lan8x8x_config_set(mepa_device_t *dev, const mepa_conf_t *config)
     }
 
     data->conf.fdx = PHY_TRUE;
-    data->conf.flow_control = config->flow_control;
+    if (data->conf.flow_control != config->flow_control) {
+        re_config = PHY_TRUE;
+        data->conf.flow_control = config->flow_control;
+    }
     data->conf.aneg.speed_100m_fdx = config->aneg.speed_100m_fdx;
     data->conf.aneg.speed_1g_fdx = config->aneg.speed_1g_fdx;
     data->conf.mac_if_aneg_ena = config->mac_if_aneg_ena;
@@ -1707,6 +1716,37 @@ static mepa_rc lan8x8x_int_aneg_resolve_master_slave(mepa_device_t *dev,
     return MEPA_RC_OK;
 }
 
+static mepa_rc lan8x8x_aneg_fc_status(mepa_device_t *dev,
+                                      mepa_status_t *status)
+{
+    lan8x8x_data_t *data = (lan8x8x_data_t *)dev->data;
+    uint32_t lp_l = 0;
+    mepa_rc rc;
+
+    if (data->conf.flow_control != PHY_TRUE) {
+        return MEPA_RC_OK;
+    }
+
+    // Local advertises both PAUSE_CAP and PAUSE_ASYM when flow control is
+    // enabled. Resolve partner bits: PAUSE_CAP enables generate+obey;
+    // PAUSE_ASYM only enables obey.
+    rc = lan8x8x_reg_rd(dev, data->apb_idx,
+                        T1_APB_1G_IEEE_ANEG_LP_L,
+                        MDIO_MMD_AN, MDIO_AN_T1_LP_L, &lp_l);
+    if (rc != MEPA_RC_OK) {
+        return rc;
+    }
+
+    if ((lp_l & MDIO_AN_T1_ADV_L_PAUSE_CAP) != 0U) {
+        status->aneg.generate_pause = PHY_TRUE;
+        status->aneg.obey_pause = PHY_TRUE;
+    } else if ((lp_l & MDIO_AN_T1_ADV_L_PAUSE_ASYM) != 0U) {
+        status->aneg.obey_pause = PHY_TRUE;
+    }
+
+    return MEPA_RC_OK;
+}
+
 static mepa_rc lan8x8x_int_aneg_read_status(mepa_device_t *dev,
                                             mepa_status_t *status)
 {
@@ -1737,6 +1777,11 @@ static mepa_rc lan8x8x_int_aneg_read_status(mepa_device_t *dev,
             status->speed = MEPA_SPEED_100M;
         } else {
             status->speed = MESA_SPEED_UNDEFINED;
+        }
+
+        rc = lan8x8x_aneg_fc_status(dev, status);
+        if (rc != MEPA_RC_OK) {
+            return rc;
         }
     }
 
@@ -1777,7 +1822,7 @@ static mepa_rc lan8x8x_aneg_read_status(mepa_device_t *dev,
                                         mepa_status_t *status)
 {
     mepa_rc rc;
-    uint32_t val = 0, lp_l = 0, lp_m = 0;
+    uint32_t val = 0, lp_m = 0;
     lan8x8x_data_t *data = (lan8x8x_data_t *)dev->data;
 
     if (IS_LAN932X(dev->drv->id) == ONE) {
@@ -1800,9 +1845,7 @@ static mepa_rc lan8x8x_aneg_read_status(mepa_device_t *dev,
         T_D(MEPA_TRACE_GRP_GEN, "aneg is not completed(0x%x)\r\n", val);
     } else {
         T_I(MEPA_TRACE_GRP_GEN, "aneg is complete!\r\n");
-        rc = lan8x8x_reg_rd(dev, data->apb_idx,
-                            T1_APB_1G_IEEE_ANEG_LP_L,
-                            MDIO_MMD_AN, MDIO_AN_T1_LP_L, &lp_l);
+        rc = lan8x8x_aneg_fc_status(dev, status);
         if (rc != MEPA_RC_OK) {
             return rc;
         }
@@ -1814,7 +1857,6 @@ static mepa_rc lan8x8x_aneg_read_status(mepa_device_t *dev,
             return rc;
         }
 
-        T_I(MEPA_TRACE_GRP_GEN, "aneg lp_l=0x%x, lp_m=0x%x\r\n", lp_l, lp_m);
         if (((lp_m & T1_LPA_1000FULL) == T1_LPA_1000FULL) &&
             (data->conf.aneg.speed_1g_fdx == PHY_TRUE)) {
             status->speed = MEPA_SPEED_1G;
