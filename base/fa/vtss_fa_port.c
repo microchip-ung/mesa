@@ -3328,11 +3328,8 @@ static vtss_rc fa_cb_shaper_set(vtss_state_t           *vtss_state,
     default:               rate = 6U; break; /* 10G */
     }
 
-    REG_WRM(VTSS_HSCH_CB_SHAPER(port),
-            VTSS_F_HSCH_CB_SHAPER_CBSHP_RATE(rate) | VTSS_F_HSCH_CB_SHAPER_CBSHP_BURST(0U) |
-                VTSS_F_HSCH_CB_SHAPER_CB_HALF_RATE(1U),
-            VTSS_M_HSCH_CB_SHAPER_CBSHP_RATE | VTSS_M_HSCH_CB_SHAPER_CBSHP_BURST |
-                VTSS_M_HSCH_CB_SHAPER_CB_HALF_RATE);
+    REG_WRM(VTSS_HSCH_CB_SHAPER(port), VTSS_F_HSCH_CB_SHAPER_CBSHP_RATE(rate),
+            VTSS_M_HSCH_CB_SHAPER_CBSHP_RATE);
 
     return VTSS_RC_OK;
 }
