@@ -82,7 +82,8 @@ def check_pch_cfg(pch, port_id_chk, tx_mode_chk, rx_mode_chk, err_mode_chk)
 end
 
 def check_ts_diff(diff, err_msg)
-    ts_window_check(diff, ts_window_lookup(TS_INTERNAL_DIFF_WIN), err_msg)
+    win = ts_window_lookup(TS_INTERNAL_DIFF_WIN)
+    ts_window_check(diff, (win.first..(win.last + ($t1_rx_latency || 0))), err_msg)
 end
 
 # Forcing the port mode restarts the loop link: wait for it to drop and come back, PHY ports via the PHY, others via forwarding
@@ -143,6 +144,14 @@ test "conf" do
     loop_port_mode_set($loop_port0 + 1, "1000fdx")
     loop_port_mode_set($loop_port1 + 1, "1000fdx")
     wait_loop_ports_up()
+
+    # The measured path includes the RX PHY of an internal T1 loop port, add half the T1 loop latency
+    $t1_rx_latency = 0
+    conf = $ts.dut.call("mesa_port_conf_get", $loop_port1)
+    if (conf["if_type"] == "MESA_PORT_INTERFACE_INTERNAL_T1")
+        $t1_rx_latency = { "MESA_SPEED_1G" => 2631, "MESA_SPEED_100M" => 907 }.fetch(conf["speed"], 0)
+        t_i("Loop port #{$loop_port1} is internal T1 at #{conf["speed"]}, RX PHY latency #{$t1_rx_latency}")
+    end
 
     ts_conf_base(flush: true)
     ts_npi_setup($npi_port, $cpu_queue)
