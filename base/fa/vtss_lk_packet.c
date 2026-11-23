@@ -11,7 +11,8 @@
 
 #define PIE_BD_PTR_SZ 24
 #define PIE_BD_MASK   0x00FFFFFF
-#define MIN_FLEN      64
+// Ethernet minimum without FCS; the PIE appends the FCS bytes (STX_PIE_INS_FCS)
+#define MIN_FLEN 60
 
 #define PIE_REG(reg_name, c) VTSS_PIE_CHN_##reg_name(lk_pie_tgt(c->cpu_port), c->chnl_id)
 
@@ -643,11 +644,12 @@ vtss_rc lk_pie_chnl_tx(vtss_state_t                     *vtss_state,
     txid = lk_crc_get_wr_idx(&c->pc_tx_ring_ctl);
     bp = c->pc_tx_bmem + (c->pc_buff_sz * txid);
     VTSS_MEMCPY(bp, ifh->ifh, ifh->length);
+    VTSS_MEMCPY(bp + ifh->length, frame, flen);
     if (flen < MIN_FLEN) {
-        VTSS_MEMSET(bp + ifh->length, 0, MIN_FLEN); // if flen < 64 must pad frame with all zeros
+        // Zero-pad the missing bytes
+        VTSS_MEMSET(bp + ifh->length + flen, 0, MIN_FLEN - flen);
         flen = MIN_FLEN;
     }
-    VTSS_MEMCPY(bp + ifh->length, frame, flen);
     VTSS_MEMSET(&tx_desc, 0, sizeof(tx_desc));
     tx_desc.valid = 1;
     tx_desc.sop = 1;
