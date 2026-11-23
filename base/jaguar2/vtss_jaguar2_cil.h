@@ -376,7 +376,8 @@ vtss_rc vtss_jr2_port_policer_fc_set(vtss_state_t        *vtss_state,
                                      u32                  chipport);
 vtss_rc vtss_jr2_policer_conf_set(vtss_state_t            *vtss_state,
                                   u32                      idx,
-                                  vtss_dlb_policer_conf_t *dlb_conf);
+                                  vtss_dlb_policer_conf_t *dlb_conf,
+                                  BOOL                     frame_rate);
 vtss_rc vtss_jr2_qos_debug_print(vtss_state_t                  *vtss_state,
                                  lmu_ss_t                      *ss,
                                  const vtss_debug_info_t *const info);

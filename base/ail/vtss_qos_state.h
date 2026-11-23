@@ -687,7 +687,9 @@ typedef struct {
 
 #if defined(VTSS_ARCH_FA)
     vtss_qos_lb_group_t lb_groups[LB_GROUP_CNT];
-    u16                 lb_set_grp_idx[LB_SET_CNT]; /* The LB group index for this LB set */
+    u16                 lb_set_grp_idx[LB_SET_CNT];    /* The LB group index for this LB set */
+    BOOL                lb_set_frame_rate[LB_SET_CNT]; /* The LB set is frame based (rate in
+                                                          fps, burst in frames) */
 #endif
 
 #if defined(VTSS_ARCH_OCELOT) || defined(VTSS_ARCH_LAN966X)

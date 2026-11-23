@@ -271,11 +271,13 @@ static vtss_rc lb_config(vtss_state_t  *vtss_state,
 
     /* Revert the return values to interface */
     if (frame_rate) {
-        ir_in_bps = ir_in_bps / (u64)group->frame_size * 8U;
-        bs_in_bytes = bs_in_bytes / group->frame_size;
+        /* Rate in fps and burst in frames */
+        *ir = (u32)(ir_in_bps / ((u64)group->frame_size * 8U));
+        *bs = bs_in_bytes / group->frame_size;
+    } else {
+        *ir = (u32)(ir_in_bps / (u64)1000);
+        *bs = bs_in_bytes;
     }
-    *ir = (u32)(ir_in_bps / (u64)1000);
-    *bs = bs_in_bytes;
 
     VTSS_D("Exit");
 
@@ -751,18 +753,20 @@ static vtss_rc lb_group_lb_set_add(vtss_state_t            *vtss_state,
     /* Calculate the CIR Inherent mode and configure the CIR LB*/
     inherent_cir_calc(cos_id, cos_highest, conf, &inherent);
     VTSS_RC(lb_config(vtss_state, grp_idx, lb_set_idx, 0U, &conf->cir, &conf->cbs,
-                      LB_THRES_HYS_NONE, &inherent, (0 == 1)));
+                      LB_THRES_HYS_NONE, &inherent, vtss_state->qos.lb_set_frame_rate[lb_set_idx]));
 
     /* Calculate the EIR Inherent mode and configure the EIR LB */
     inherent_eir_calc(cos_id, cos_highest, conf, &inherent);
     VTSS_RC(lb_config(vtss_state, grp_idx, lb_set_idx, 1U, &conf->eir, &conf->ebs,
-                      LB_THRES_HYS_NONE, &inherent, (0 == 1)));
+                      LB_THRES_HYS_NONE, &inherent, vtss_state->qos.lb_set_frame_rate[lb_set_idx]));
 
     /* Configure the CIR and EIR common */
     REG_WR(VTSS_ANA_AC_SDLB_INH_LBSET_ADDR(lb_set_idx),
            VTSS_F_ANA_AC_SDLB_INH_LBSET_ADDR_INH_LBSET_ADDR(inheritor_idx));
     REG_WR(VTSS_ANA_AC_SDLB_DLB_MISC(lb_set_idx),
-           VTSS_F_ANA_AC_SDLB_DLB_MISC_DLB_FRM_RATE_ENA(0U) |
+           VTSS_F_ANA_AC_SDLB_DLB_MISC_DLB_FRM_RATE_ENA(vtss_state->qos.lb_set_frame_rate[lb_set_idx]
+                                                            ? 1U
+                                                            : 0U) |
                VTSS_F_ANA_AC_SDLB_DLB_MISC_MARK_ALL_FRMS_RED_ENA(mark_all_red) |
                VTSS_F_ANA_AC_SDLB_DLB_MISC_DLB_FRM_ADJ(conf->line_rate ? 20U : 0U));
     REG_WR(VTSS_ANA_AC_SDLB_DLB_CFG(lb_set_idx),
@@ -841,21 +845,24 @@ static vtss_rc lb_group_lb_set_add(vtss_state_t            *vtss_state,
         if (conf->share_cir && inheritor_conf->enable && (inheritor_conf->inherit_eir != 0U)) {
             inherent_eir_calc(inheritor_cos_id, cos_highest, inheritor_conf, &inherent);
             VTSS_RC(lb_config(vtss_state, inheritor_grp, inheritor_idx, 1U, &inheritor_conf->eir,
-                              &inheritor_conf->ebs, LB_THRES_HYS_NONE, &inherent, (0 == 1)));
+                              &inheritor_conf->ebs, LB_THRES_HYS_NONE, &inherent,
+                              vtss_state->qos.lb_set_frame_rate[inheritor_idx]));
         }
     } else {
         if (conf->share_cir && inheritor_conf->enable && (inheritor_conf->inherit_cir != 0U)) {
             /* Share of CIR and the inheritor LB is enabled and is configured to inherit CIR */
             inherent_cir_calc(inheritor_cos_id, cos_highest, inheritor_conf, &inherent);
             VTSS_RC(lb_config(vtss_state, inheritor_grp, inheritor_idx, 0U, &inheritor_conf->cir,
-                              &inheritor_conf->cbs, LB_THRES_HYS_NONE, &inherent, (0 == 1)));
+                              &inheritor_conf->cbs, LB_THRES_HYS_NONE, &inherent,
+                              vtss_state->qos.lb_set_frame_rate[inheritor_idx]));
         }
 
         if (conf->share_eir && inheritor_conf->enable && (inheritor_conf->inherit_eir != 0U)) {
             /* Share of EIR and the inheritor LB is enabled and is configured to inherit EIR */
             inherent_eir_calc(inheritor_cos_id, cos_highest, inheritor_conf, &inherent);
             VTSS_RC(lb_config(vtss_state, inheritor_grp, inheritor_idx, 1U, &inheritor_conf->eir,
-                              &inheritor_conf->ebs, LB_THRES_HYS_NONE, &inherent, (0 == 1)));
+                              &inheritor_conf->ebs, LB_THRES_HYS_NONE, &inherent,
+                              vtss_state->qos.lb_set_frame_rate[inheritor_idx]));
         }
     }
 
@@ -905,6 +912,10 @@ static vtss_rc fa_qos_lb_init(vtss_state_t *vtss_state)
     for (i = 0U; i < RT_LB_SET_CNT; ++i) {
         vtss_state->qos.lb_set_grp_idx[i] = RT_LB_GROUP_CNT;
     }
+    /* Enable frame rate policing in the SDLB. Without it, an LB set with
+     * DLB_MISC.DLB_FRM_RATE_ENA set is still charged the frame bytes instead of
+     * FRM_RATE_TOKENS per frame. Bit rate LB sets are not affected. */
+    REG_WR(VTSS_ANA_AC_SDLB_MISC_RATE_CTRL, VTSS_F_ANA_AC_SDLB_MISC_RATE_CTRL_FRM_RATE_ENA(1U));
 
     VTSS_D("Exit");
 
@@ -1116,11 +1127,23 @@ static vtss_rc fa_port_policer_set(vtss_state_t       *vtss_state,
 
 vtss_rc vtss_fa_policer_conf_set(vtss_state_t            *vtss_state,
                                  u32                      lb_set_idx,
-                                 vtss_dlb_policer_conf_t *conf)
+                                 vtss_dlb_policer_conf_t *conf,
+                                 BOOL                     frame_rate)
 {
     u32 max_rate, grp_idx1 = (RT_LB_GROUP_CNT - 1U), grp_idx2 = grp_idx1;
 
-    VTSS_D("Enter  lb_set_idx %u, enable %u", lb_set_idx, conf->enable);
+    VTSS_D("Enter  lb_set_idx %u, enable %u, frame_rate %u", lb_set_idx, conf->enable, frame_rate);
+
+    if (lb_set_idx >= RT_LB_SET_CNT) {
+        VTSS_E("Invalid LB set index %u", lb_set_idx);
+        return VTSS_RC_ERROR;
+    }
+
+    if (frame_rate && (conf->type != VTSS_POLICER_TYPE_SINGLE)) {
+        /* Frame rate is only supported for single bucket policers */
+        VTSS_E("Frame rate requires a single bucket policer");
+        return VTSS_RC_ERROR;
+    }
 
     if (conf->type == VTSS_POLICER_TYPE_SINGLE) {
         /* Single bucket, disable EIR */
@@ -1133,9 +1156,12 @@ vtss_rc vtss_fa_policer_conf_set(vtss_state_t            *vtss_state,
     /* Start removing the LB from any possible group */
     VTSS_RC(lb_group_lb_set_remove(vtss_state, lb_set_idx));
 
+    /* Used by lb_group_lb_set_add() and when the LB set is re-configured */
+    vtss_state->qos.lb_set_frame_rate[lb_set_idx] = frame_rate;
+
     if (conf->enable) { /* The LB is enabled. Find the suitable group */
         max_rate = conf->cir + conf->inherit_cir;
-        VTSS_RC(lb_group_find(vtss_state, max_rate, conf->cbs, LB_THRES_HYS_NONE, (0 == 1),
+        VTSS_RC(lb_group_find(vtss_state, max_rate, conf->cbs, LB_THRES_HYS_NONE, frame_rate,
                               &grp_idx1));
         if ((conf->eir != 0U) || (conf->inherit_eir != 0U) || (conf->cf && (conf->cir != 0U))) {
             /* EIR present, create LB 2. In case of coupling, the max rate is
@@ -1154,22 +1180,25 @@ vtss_rc vtss_fa_policer_conf_set(vtss_state_t            *vtss_state,
     return VTSS_RC_OK;
 }
 
-static vtss_rc fa_queue_policer_set(vtss_state_t   *vtss_state,
-                                    u32             port,
-                                    u32             queue,
-                                    vtss_policer_t *conf)
+static vtss_rc fa_queue_policer_set(vtss_state_t       *vtss_state,
+                                    u32                 port,
+                                    u32                 queue,
+                                    vtss_policer_t     *conf,
+                                    vtss_policer_mode_t mode)
 {
     if (port < RT_CHIP_PORTS) {
         u32                     pol_idx = RT_QUEUE_POL_IDX(port, queue);
         vtss_dlb_policer_conf_t dlb_conf;
+        BOOL                    frame_rate = (mode == VTSS_POLICER_MODE_FRAME);
 
         VTSS_MEMSET(&dlb_conf, 0, sizeof(dlb_conf));
         dlb_conf.type = VTSS_POLICER_TYPE_SINGLE;
         dlb_conf.enable = (conf->rate == VTSS_BITRATE_DISABLED) ? FALSE : TRUE;
-        dlb_conf.line_rate = TRUE;
-        dlb_conf.cir = conf->rate;
-        dlb_conf.cbs = conf->level;
-        if (VTSS_RC_OK != vtss_fa_policer_conf_set(vtss_state, pol_idx, &dlb_conf)) {
+        /* In frame rate mode, no IFG/preamble is added (DLB_FRM_ADJ = 0) */
+        dlb_conf.line_rate = (mode == VTSS_POLICER_MODE_LINE);
+        dlb_conf.cir = conf->rate;  /* kbps, or fps in frame rate mode */
+        dlb_conf.cbs = conf->level; /* bytes, or frames in frame rate mode */
+        if (VTSS_RC_OK != vtss_fa_policer_conf_set(vtss_state, pol_idx, &dlb_conf, frame_rate)) {
             return VTSS_RC_ERROR;
         }
 #if !VTSS_OPT_LIGHT
@@ -1988,12 +2017,13 @@ vtss_rc vtss_cil_qos_port_conf_update(struct vtss_state_s *vtss_state, const vts
     {
         /* Queue policer configuration */
         for (queue = 0U; queue < 8U; queue++) {
+            /* Do not configure unchanged policer as it will be temporary disabled then */
             if ((conf->policer_queue[queue].level != old_conf->policer_queue[queue].level) ||
-                (conf->policer_queue[queue].rate !=
-                 old_conf->policer_queue[queue].rate)) { /* Do not configure unchanged policer as it
-                                                             will be temporary disabled then */
+                (conf->policer_queue[queue].rate != old_conf->policer_queue[queue].rate) ||
+                (conf->policer_queue_mode[queue] != old_conf->policer_queue_mode[queue])) {
                 VTSS_RC(fa_queue_policer_set(vtss_state, chip_port, queue,
-                                             &conf->policer_queue[queue]));
+                                             &conf->policer_queue[queue],
+                                             conf->policer_queue_mode[queue]));
             }
         }
     }

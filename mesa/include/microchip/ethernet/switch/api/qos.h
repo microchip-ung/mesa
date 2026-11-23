@@ -309,8 +309,9 @@ typedef struct {
 
 // QoS configuration per (port, queue)
 typedef struct {
-    mesa_policer_t            policer; // Ingress queue policer
-    mesa_shaper_t             shaper;  // Egress queue shapers
+    mesa_policer_t            policer;      // Ingress queue policer
+    mesa_policer_mode_t       policer_mode; // Ingress queue policer mode. Default is line rate.
+    mesa_shaper_t             shaper;       // Egress queue shapers
     mesa_pct_t                pct; // The DWRR Queue percentage if DWRR is enabled ('dwrr_enable')
     mesa_bool_t excess_enable CAP(QOS_EGRESS_QUEUE_SHAPERS_EB); // Allow this queue to use excess
                                                                 // bandwidth

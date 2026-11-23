@@ -1237,6 +1237,7 @@ static void vtss_qos_port_conf_default(vtss_qos_port_conf_t *qos)
     for (i = VTSS_QUEUE_START; i < VTSS_QUEUE_END; i++) {
         qos->policer_queue[i].level = level;
         qos->policer_queue[i].rate = VTSS_BITRATE_DISABLED;
+        qos->policer_queue_mode[i] = VTSS_POLICER_MODE_LINE;
     }
 
     qos->shaper_port.rate = VTSS_BITRATE_DISABLED;
@@ -2349,7 +2350,7 @@ void vtss_qos_debug_print(struct vtss_state_s           *vtss_state,
     pr("\n");
 
     pr("QoS Queue Ingress Policer Config:\n\n");
-    pr("Port Queue Burst      Rate\n");
+    pr("Port Queue Burst      Rate       Mode\n");
     for (port_no = VTSS_PORT_NO_START; port_no < vtss_state->port_count; port_no++) {
         vtss_qos_port_conf_t *port_conf = &vtss_state->qos.port_conf[port_no];
         int                   queue;
@@ -2358,8 +2359,12 @@ void vtss_qos_debug_print(struct vtss_state_s           *vtss_state,
         }
         pr("%4u ", port_no);
         for (queue = 0; queue < VTSS_QUEUE_ARRAY_SIZE; queue++) {
-            pr("%5d 0x%08x 0x%08x\n     ", queue, port_conf->policer_queue[queue].level,
-               port_conf->policer_queue[queue].rate);
+            vtss_policer_mode_t mode = port_conf->policer_queue_mode[queue];
+            pr("%5d 0x%08x 0x%08x %s\n     ", queue, port_conf->policer_queue[queue].level,
+               port_conf->policer_queue[queue].rate,
+               mode == VTSS_POLICER_MODE_DATA    ? "Data"
+               : mode == VTSS_POLICER_MODE_FRAME ? "Frame"
+                                                 : "Line");
         }
         pr("\r");
     }

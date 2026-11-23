@@ -406,6 +406,9 @@ typedef struct {
 
     vtss_policer_t policer_queue[VTSS_QUEUE_ARRAY_SIZE]; /**< Ingress queue policers */
 
+    vtss_policer_mode_t policer_queue_mode[VTSS_QUEUE_ARRAY_SIZE]; /**< Ingress queue policer
+                                                                      mode. Default is line rate */
+
     vtss_shaper_t shaper_port; /**< Egress port shaper */
 
     vtss_shaper_t shaper_queue[VTSS_QUEUE_ARRAY_SIZE]; /**< Egress queue shapers */

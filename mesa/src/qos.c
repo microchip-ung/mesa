@@ -105,6 +105,8 @@ mesa_rc mesa_conv2_vtss_qos_port_conf_t_to_mesa_qos_port_conf_t(const vtss_qos_p
     for (queue = 0U; queue < VTSS_QUEUES; queue++) {
         mesa_conv_vtss_policer_t_to_mesa_policer_t(&in->policer_queue[queue],
                                                    &out->queue[queue].policer);
+        mesa_conv_vtss_policer_mode_t_to_mesa_policer_mode_t(&in->policer_queue_mode[queue],
+                                                             &out->queue[queue].policer_mode);
         mesa_conv_vtss_shaper_t_to_mesa_shaper_t(&in->shaper_queue[queue],
                                                  &out->queue[queue].shaper);
         out->queue[queue].pct = in->queue_pct[queue];
@@ -171,6 +173,8 @@ mesa_rc mesa_conv2_mesa_qos_port_conf_t_to_vtss_qos_port_conf_t(const mesa_qos_p
     for (queue = 0U; queue < VTSS_QUEUES; queue++) {
         mesa_conv_mesa_policer_t_to_vtss_policer_t(&in->queue[queue].policer,
                                                    &out->policer_queue[queue]);
+        mesa_conv_mesa_policer_mode_t_to_vtss_policer_mode_t(&in->queue[queue].policer_mode,
+                                                             &out->policer_queue_mode[queue]);
         mesa_conv_mesa_shaper_t_to_vtss_shaper_t(&in->queue[queue].shaper,
                                                  &out->shaper_queue[queue]);
         out->queue_pct[queue] = in->queue[queue].pct;

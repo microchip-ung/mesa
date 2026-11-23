@@ -559,6 +559,13 @@ typedef enum {
     VTSS_STORM_POLICER_MODE_CPU_ONLY       /**< Police CPU destination only */
 } vtss_storm_policer_mode_t;
 
+/** \brief Policer mode */
+typedef enum {
+    VTSS_POLICER_MODE_LINE,  /**< Bit rate, line */
+    VTSS_POLICER_MODE_DATA,  /**< Bit rate, data */
+    VTSS_POLICER_MODE_FRAME, /**< Frame rate, policer rate/level in fps/frames */
+} vtss_policer_mode_t;
+
 /** \brief DSCP value (0-63) */
 typedef u8 vtss_dscp_t;
 

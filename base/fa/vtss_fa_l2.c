@@ -1077,9 +1077,9 @@ vtss_rc vtss_cil_l2_policer_update(struct vtss_state_s *vtss_state, const u16 id
 // VELOCITYSP this is not accepted behaviour so a copy is passed.
 #if VTSS_OPT_LIGHT
     vtss_dlb_policer_conf_t conf = vtss_state->l2.pol_conf[idx];
-    return vtss_fa_policer_conf_set(vtss_state, idx, &conf);
+    return vtss_fa_policer_conf_set(vtss_state, idx, &conf, FALSE);
 #else
-    return vtss_fa_policer_conf_set(vtss_state, idx, &vtss_state->l2.pol_conf[idx]);
+    return vtss_fa_policer_conf_set(vtss_state, idx, &vtss_state->l2.pol_conf[idx], FALSE);
 #endif
 }
 

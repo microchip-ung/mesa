@@ -175,13 +175,19 @@ static vtss_rc jr2_port_policer_set(vtss_state_t       *vtss_state,
     return VTSS_RC_OK;
 }
 
+/* In frame rate mode, the rate is in fps and each frame costs 1024 bytes (8192
+ * bits) of tokens. Otherwise, the rate is in kbps */
+#define JR2_SDLB_FRAME_BITS 8192U
+
 vtss_rc vtss_jr2_policer_conf_set(vtss_state_t            *vtss_state,
                                   u32                      idx,
-                                  vtss_dlb_policer_conf_t *dlb_conf)
+                                  vtss_dlb_policer_conf_t *dlb_conf,
+                                  BOOL                     frame_rate)
 {
     vtss_dlb_policer_conf_t conf = *dlb_conf;
     u64                     rate, interval;
     u32                     scale, cf, i, level;
+    u32                     unit = (frame_rate ? JR2_SDLB_FRAME_BITS : 1000U); /* Bits per unit */
 
     switch (conf.type) {
     case VTSS_POLICER_TYPE_MEF: break;
@@ -200,16 +206,16 @@ vtss_rc vtss_jr2_policer_conf_set(vtss_state_t            *vtss_state,
         /* Coupling mode, PIR = EIR + CIR */
         conf.eir += conf.cir;
     }
-    rate = MAX(conf.cir, conf.eir);
-    if (rate > 2000000) {
+    rate = (u64)MAX(conf.cir, conf.eir) * unit; /* bps */
+    if (rate > 2000000000ULL) {
         /* More than 2 Gbps */
         scale = 0;
         interval = 8192524;
-    } else if (rate > 260000) {
+    } else if (rate > 260000000ULL) {
         /* More than 260 Mbps */
         scale = 1;
         interval = 1024066;
-    } else if (rate > 32000) {
+    } else if (rate > 32000000ULL) {
         /* More than 32 Mbps */
         scale = 2;
         interval = 128008;
@@ -219,6 +225,9 @@ vtss_rc vtss_jr2_policer_conf_set(vtss_state_t            *vtss_state,
         interval = 16001;
     }
 
+    JR2_WRM(VTSS_ANA_AC_POL_SDLB_MISC_CFG(idx),
+            VTSS_F_ANA_AC_POL_SDLB_MISC_CFG_FRAME_RATE_ENA(frame_rate),
+            VTSS_M_ANA_AC_POL_SDLB_MISC_CFG_FRAME_RATE_ENA);
     JR2_WR(VTSS_ANA_AC_POL_SDLB_DLB_CFG(idx),
            VTSS_F_ANA_AC_POL_SDLB_DLB_CFG_COUPLING_MODE(cf) |
                VTSS_F_ANA_AC_POL_SDLB_DLB_CFG_COLOR_AWARE_LVL(conf.cm ? 0 : 3) |
@@ -235,11 +244,11 @@ vtss_rc vtss_jr2_policer_conf_set(vtss_state_t            *vtss_state,
             rate = conf.eir;
             level = conf.ebs;
         }
-        rate = VTSS_DIV_ROUND_UP((rate * 1000), interval);
+        rate = VTSS_DIV_ROUND_UP((rate * unit), interval);
         if (rate > 0x7ff || conf.enable == 0) {
             rate = 0x7ff;
         }
-        level = VTSS_DIV_ROUND_UP(level, 2048);
+        level = VTSS_DIV_ROUND_UP(level, frame_rate ? 2U : 2048U); /* 2 frames or 2048 bytes */
         if (level > 0x7f) {
             level = 0x7f;
         } else if (level == 0) {
@@ -256,10 +265,11 @@ vtss_rc vtss_jr2_policer_conf_set(vtss_state_t            *vtss_state,
     return VTSS_RC_OK;
 }
 
-static vtss_rc jr2_queue_policer_set(vtss_state_t   *vtss_state,
-                                     u32             port,
-                                     u32             queue,
-                                     vtss_policer_t *conf)
+static vtss_rc jr2_queue_policer_set(vtss_state_t       *vtss_state,
+                                     u32                 port,
+                                     u32                 queue,
+                                     vtss_policer_t     *conf,
+                                     vtss_policer_mode_t mode)
 {
     if (port < VTSS_CHIP_PORTS) {
         u32                     pol_idx = VTSS_QUEUE_POL_IDX(port, queue);
@@ -268,10 +278,11 @@ static vtss_rc jr2_queue_policer_set(vtss_state_t   *vtss_state,
         VTSS_MEMSET(&dlb_conf, 0, sizeof(dlb_conf));
         dlb_conf.type = VTSS_POLICER_TYPE_SINGLE;
         dlb_conf.enable = 1;
-        dlb_conf.line_rate = 1;
-        dlb_conf.cir = conf->rate;
-        dlb_conf.cbs = conf->level;
-        return vtss_jr2_policer_conf_set(vtss_state, pol_idx, &dlb_conf);
+        dlb_conf.line_rate = (mode == VTSS_POLICER_MODE_LINE);
+        dlb_conf.cir = conf->rate;  /* kbps, or fps in frame rate mode */
+        dlb_conf.cbs = conf->level; /* bytes, or frames in frame rate mode */
+        return vtss_jr2_policer_conf_set(vtss_state, pol_idx, &dlb_conf,
+                                         mode == VTSS_POLICER_MODE_FRAME);
     }
     return VTSS_RC_OK;
 }
@@ -809,7 +820,8 @@ vtss_rc vtss_cil_qos_port_conf_update(vtss_state_t *vtss_state, const vtss_port_
 
     /* Queue policer configuration */
     for (queue = 0; queue < 8; queue++) {
-        VTSS_RC(jr2_queue_policer_set(vtss_state, chip_port, queue, &conf->policer_queue[queue]));
+        VTSS_RC(jr2_queue_policer_set(vtss_state, chip_port, queue, &conf->policer_queue[queue],
+                                      conf->policer_queue_mode[queue]));
     }
 
     /* Update policer flow control configuration */
@@ -2140,7 +2152,7 @@ static vtss_rc jr2_qos_init(vtss_state_t *vtss_state)
             if (i < VTSS_PORT_POLICERS) {
                 VTSS_RC(jr2_port_policer_set(vtss_state, port, i, &pol_conf, &pol_ext_conf));
             }
-            VTSS_RC(jr2_queue_policer_set(vtss_state, port, i, &pol_conf));
+            VTSS_RC(jr2_queue_policer_set(vtss_state, port, i, &pol_conf, VTSS_POLICER_MODE_LINE));
         }
     }
 

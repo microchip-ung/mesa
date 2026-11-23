@@ -433,6 +433,7 @@ vtss_rc vtss_cil_qos_port_conf_update(vtss_state_t *vtss_state, const vtss_port_
     int                     pcp, dei, queue, class, dpl;
     u8                      cost[6];
     vtss_l26_policer_conf_t pol_cfg;
+    vtss_policer_mode_t     qmode;
     u32                     tag_remark_mode, shaping_ena = 0, exs_ena = 0, avb_ena = 0, m;
     BOOL                    tag_default_dei;
 
@@ -573,10 +574,15 @@ vtss_rc vtss_cil_qos_port_conf_update(vtss_state_t *vtss_state, const vtss_port_
 
     /* Queue policer configuration */
     for (queue = 0; queue < 8; queue++) {
+        qmode = conf->policer_queue_mode[queue];
         VTSS_MEMSET(&pol_cfg, 0, sizeof(pol_cfg));
+        pol_cfg.data_rate = (qmode == VTSS_POLICER_MODE_DATA);
         if (conf->policer_queue[queue].rate != VTSS_BITRATE_DISABLED) {
+            pol_cfg.frame_rate = (qmode == VTSS_POLICER_MODE_FRAME);
             pol_cfg.eir = conf->policer_queue[queue].rate;
-            pol_cfg.ebs = conf->policer_queue[queue].level;
+            pol_cfg.ebs = pol_cfg.frame_rate ? 64 : conf->policer_queue[queue].level; /* If
+                                                         frame_rate we always use 64 frames as
+                                                         burst value, as for the port policer */
         }
         VTSS_RC(l26_queue_policer_set(vtss_state, port, queue,
                                       conf->policer_queue[queue].rate != VTSS_BITRATE_DISABLED,

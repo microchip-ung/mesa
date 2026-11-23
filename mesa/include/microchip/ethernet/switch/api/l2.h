@@ -738,13 +738,6 @@ mesa_rc mesa_bum_conf_set(const mesa_inst_t inst, const mesa_bum_conf_t *const c
 // BUM policer ID, zero-based
 typedef uint16_t mesa_bum_policer_id_t;
 
-// Policer mode
-typedef enum {
-    MESA_POLICER_MODE_LINE,  // Bit rate, line
-    MESA_POLICER_MODE_DATA,  // Bit rate, data
-    MESA_POLICER_MODE_FRAME, // Frame rate, policer rate/level in fps/frames
-} mesa_policer_mode_t;
-
 // BUM policer configuration
 typedef struct {
     mesa_policer_mode_t mode;                        // Policer mode

@@ -93,6 +93,13 @@ typedef enum {
     MESA_STORM_POLICER_MODE_CPU_ONLY       // Police CPU destination only
 } mesa_storm_policer_mode_t;
 
+// Policer mode
+typedef enum {
+    MESA_POLICER_MODE_LINE,  // Bit rate, line
+    MESA_POLICER_MODE_DATA,  // Bit rate, data
+    MESA_POLICER_MODE_FRAME, // Frame rate, policer rate/level in fps/frames
+} mesa_policer_mode_t;
+
 // DSCP value (0-63)
 typedef uint8_t mesa_dscp_t;
 

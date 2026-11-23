@@ -107,11 +107,42 @@ void mesa_cap_callback_add(mesa_inst_t inst, mesa_cap_callback_data_t *hook)
 #define VTSS_QOS_QUEUE_POLICER_BIT_BURST_MIN VTSS_QOS_PORT_POLICER_BIT_BURST_MIN
 #define VTSS_QOS_QUEUE_POLICER_BIT_BURST_MAX VTSS_QOS_PORT_POLICER_BIT_BURST_MAX
 
-/* Queue policer frame rate is currently not supported */
-#define VTSS_QOS_QUEUE_POLICER_FRAME_RATE_MIN  0
-#define VTSS_QOS_QUEUE_POLICER_FRAME_RATE_MAX  0
-#define VTSS_QOS_QUEUE_POLICER_FRAME_BURST_MIN 0
-#define VTSS_QOS_QUEUE_POLICER_FRAME_BURST_MAX 0
+#if defined(VTSS_ARCH_LUTON26) || defined(VTSS_ARCH_OCELOT) || defined(VTSS_ARCH_LAN966X)
+/* The queue policers use the same policer type as the port policers, so the
+ * frame rate range is the same */
+#define VTSS_QOS_QUEUE_POLICER_FRAME_RATE_MIN  VTSS_QOS_PORT_POLICER_FRAME_RATE_MIN
+#define VTSS_QOS_QUEUE_POLICER_FRAME_RATE_MAX  VTSS_QOS_PORT_POLICER_FRAME_RATE_MAX
+#define VTSS_QOS_QUEUE_POLICER_FRAME_BURST_MIN VTSS_QOS_PORT_POLICER_FRAME_BURST_MIN
+#define VTSS_QOS_QUEUE_POLICER_FRAME_BURST_MAX VTSS_QOS_PORT_POLICER_FRAME_BURST_MAX
+#elif defined(VTSS_ARCH_FA)
+/* The queue policers are service DLB (SDLB) policers. In frame rate mode each
+ * frame costs FRM_RATE_TOKENS = 64 bytes of tokens, i.e. 512 bits, so the frame
+ * rate range is the LB group bit rate range divided by 512 */
+#define VTSS_QOS_QUEUE_POLICER_FRAME_RATE_MIN                                                      \
+    25U /* fps. Slowest LB group min rate (8 * core clock / 0x7ffff bps) / 512 */
+#if defined(VTSS_ARCH_SPARX5)
+#define VTSS_QOS_QUEUE_POLICER_FRAME_RATE_MAX VTSS_QOS_PORT_POLICER_FRAME_RATE_MAX
+#else
+#define VTSS_QOS_QUEUE_POLICER_FRAME_RATE_MAX 4882812U /* fps. Fastest LB group (2.5 Gbps) / 512 */
+#endif
+#define VTSS_QOS_QUEUE_POLICER_FRAME_BURST_MIN                                                     \
+    16U /* frames. Smallest LB group min burst (1024 bytes) / 64 */
+#define VTSS_QOS_QUEUE_POLICER_FRAME_BURST_MAX                                                     \
+    16368U /* frames. Smallest LB group max burst (1024 * 0x3ff bytes) / 64 */
+#elif defined(VTSS_ARCH_JAGUAR_2)
+/* The queue policers are service DLB (SDLB) policers. In frame rate mode each
+ * frame costs 1024 bytes of tokens, i.e. 8192 bits */
+#define VTSS_QOS_QUEUE_POLICER_FRAME_RATE_MIN                                                      \
+    2U /* fps.           1 *  16.001/8192 ~          1,95 fps.      */
+#define VTSS_QOS_QUEUE_POLICER_FRAME_RATE_MAX                                                      \
+    2046130U /* fps.   0x7fe * 8.192.524/8192 ~  2.046.130 fps.       */
+#define VTSS_QOS_QUEUE_POLICER_FRAME_BURST_MIN                                                     \
+    2U /* frames.        1 *    2048/1024 =              2 frames.  */
+#define VTSS_QOS_QUEUE_POLICER_FRAME_BURST_MAX                                                     \
+    254U /* frames.     0x7f *    2048/1024 =            254 frames.  */
+#else
+#error "Add architecture here!"
+#endif
 
 #if defined(VTSS_ARCH_LUTON26)
 #define VTSS_QOS_PORT_SHAPER_BIT_RATE_MIN                                                          \

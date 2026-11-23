@@ -106,7 +106,7 @@ libvsc7410.so:
   :chip: libvsc7410.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7410.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -139,6 +139,10 @@ libvsc7410.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7410.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7410.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -388,6 +392,14 @@ libvsc7410.so:
   :int: 435
   :val: 127
   :chip: libvsc7410.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 0
+  :chip: libvsc7410.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7410.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -598,19 +610,19 @@ libvsc7410.so:
   :chip: libvsc7410.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 2
   :chip: libvsc7410.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 2046130
   :chip: libvsc7410.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 2
   :chip: libvsc7410.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 254
   :chip: libvsc7410.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -836,6 +848,10 @@ libvsc7410.so:
   :int: 820
   :val: 0
   :chip: libvsc7410.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 0
+  :chip: libvsc7410.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
   :val: 0
@@ -1018,6 +1034,10 @@ libvsc7410.so:
   :chip: libvsc7410.so
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
+  :val: 0
+  :chip: libvsc7410.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
   :val: 0
   :chip: libvsc7410.so
 - :str: MESA_CAP_VOP
@@ -1326,7 +1346,7 @@ libvsc7410.so:
   :chip: libvsc7410.so
 - :str: MESA_CAP_MEP_LBR_MCE_HW_SUPPORT
   :int: 1903
-  :val: 
+  :val:
   :chip: libvsc7410.so
 - :str: MESA_CAP_MEP_TST_BITRATE_MBPS
   :int: 1904
@@ -1471,7 +1491,7 @@ libvsc7415.so:
   :chip: libvsc7415.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7415.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -1504,6 +1524,10 @@ libvsc7415.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7415.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7415.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -1753,6 +1777,14 @@ libvsc7415.so:
   :int: 435
   :val: 127
   :chip: libvsc7415.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 0
+  :chip: libvsc7415.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7415.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -1963,19 +1995,19 @@ libvsc7415.so:
   :chip: libvsc7415.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 2
   :chip: libvsc7415.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 2046130
   :chip: libvsc7415.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 2
   :chip: libvsc7415.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 254
   :chip: libvsc7415.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -2201,6 +2233,10 @@ libvsc7415.so:
   :int: 820
   :val: 0
   :chip: libvsc7415.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 0
+  :chip: libvsc7415.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
   :val: 0
@@ -2383,6 +2419,10 @@ libvsc7415.so:
   :chip: libvsc7415.so
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
+  :val: 0
+  :chip: libvsc7415.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
   :val: 0
   :chip: libvsc7415.so
 - :str: MESA_CAP_VOP
@@ -2691,7 +2731,7 @@ libvsc7415.so:
   :chip: libvsc7415.so
 - :str: MESA_CAP_MEP_LBR_MCE_HW_SUPPORT
   :int: 1903
-  :val: 
+  :val:
   :chip: libvsc7415.so
 - :str: MESA_CAP_MEP_TST_BITRATE_MBPS
   :int: 1904
@@ -2836,7 +2876,7 @@ libvsc7423.so:
   :chip: libvsc7423.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7423.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -2868,6 +2908,10 @@ libvsc7423.so:
   :chip: libvsc7423.so
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
+  :val: 0
+  :chip: libvsc7423.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
   :val: 0
   :chip: libvsc7423.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
@@ -3118,6 +3162,14 @@ libvsc7423.so:
   :int: 435
   :val: 0
   :chip: libvsc7423.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 0
+  :chip: libvsc7423.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 0
+  :chip: libvsc7423.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 0
@@ -3328,19 +3380,19 @@ libvsc7423.so:
   :chip: libvsc7423.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 100
   :chip: libvsc7423.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 3276700
   :chip: libvsc7423.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 32
   :chip: libvsc7423.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 2067
   :chip: libvsc7423.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -3566,6 +3618,10 @@ libvsc7423.so:
   :int: 820
   :val: 0
   :chip: libvsc7423.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 0
+  :chip: libvsc7423.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
   :val: 0
@@ -3748,6 +3804,10 @@ libvsc7423.so:
   :chip: libvsc7423.so
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
+  :val: 0
+  :chip: libvsc7423.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
   :val: 0
   :chip: libvsc7423.so
 - :str: MESA_CAP_VOP
@@ -4201,7 +4261,7 @@ libvsc7424.so:
   :chip: libvsc7424.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7424.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -4233,6 +4293,10 @@ libvsc7424.so:
   :chip: libvsc7424.so
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
+  :val: 0
+  :chip: libvsc7424.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
   :val: 0
   :chip: libvsc7424.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
@@ -4483,6 +4547,14 @@ libvsc7424.so:
   :int: 435
   :val: 0
   :chip: libvsc7424.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 0
+  :chip: libvsc7424.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 0
+  :chip: libvsc7424.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 0
@@ -4693,19 +4765,19 @@ libvsc7424.so:
   :chip: libvsc7424.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 100
   :chip: libvsc7424.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 3276700
   :chip: libvsc7424.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 32
   :chip: libvsc7424.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 2067
   :chip: libvsc7424.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -4931,6 +5003,10 @@ libvsc7424.so:
   :int: 820
   :val: 0
   :chip: libvsc7424.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 0
+  :chip: libvsc7424.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
   :val: 0
@@ -5113,6 +5189,10 @@ libvsc7424.so:
   :chip: libvsc7424.so
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
+  :val: 0
+  :chip: libvsc7424.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
   :val: 0
   :chip: libvsc7424.so
 - :str: MESA_CAP_VOP
@@ -5566,7 +5646,7 @@ libvsc7425.so:
   :chip: libvsc7425.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7425.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -5598,6 +5678,10 @@ libvsc7425.so:
   :chip: libvsc7425.so
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
+  :val: 0
+  :chip: libvsc7425.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
   :val: 0
   :chip: libvsc7425.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
@@ -5848,6 +5932,14 @@ libvsc7425.so:
   :int: 435
   :val: 0
   :chip: libvsc7425.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 0
+  :chip: libvsc7425.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 0
+  :chip: libvsc7425.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 0
@@ -6058,19 +6150,19 @@ libvsc7425.so:
   :chip: libvsc7425.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 100
   :chip: libvsc7425.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 3276700
   :chip: libvsc7425.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 32
   :chip: libvsc7425.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 2067
   :chip: libvsc7425.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -6296,6 +6388,10 @@ libvsc7425.so:
   :int: 820
   :val: 0
   :chip: libvsc7425.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 0
+  :chip: libvsc7425.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
   :val: 0
@@ -6478,6 +6574,10 @@ libvsc7425.so:
   :chip: libvsc7425.so
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
+  :val: 0
+  :chip: libvsc7425.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
   :val: 0
   :chip: libvsc7425.so
 - :str: MESA_CAP_VOP
@@ -6931,7 +7031,7 @@ libvsc7426.so:
   :chip: libvsc7426.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7426.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -6963,6 +7063,10 @@ libvsc7426.so:
   :chip: libvsc7426.so
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
+  :val: 0
+  :chip: libvsc7426.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
   :val: 0
   :chip: libvsc7426.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
@@ -7213,6 +7317,14 @@ libvsc7426.so:
   :int: 435
   :val: 0
   :chip: libvsc7426.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 0
+  :chip: libvsc7426.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 0
+  :chip: libvsc7426.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 0
@@ -7423,19 +7535,19 @@ libvsc7426.so:
   :chip: libvsc7426.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 100
   :chip: libvsc7426.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 3276700
   :chip: libvsc7426.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 32
   :chip: libvsc7426.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 2067
   :chip: libvsc7426.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -7661,6 +7773,10 @@ libvsc7426.so:
   :int: 820
   :val: 0
   :chip: libvsc7426.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 0
+  :chip: libvsc7426.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
   :val: 0
@@ -7843,6 +7959,10 @@ libvsc7426.so:
   :chip: libvsc7426.so
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
+  :val: 0
+  :chip: libvsc7426.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
   :val: 0
   :chip: libvsc7426.so
 - :str: MESA_CAP_VOP
@@ -8296,7 +8416,7 @@ libvsc7427.so:
   :chip: libvsc7427.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7427.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -8328,6 +8448,10 @@ libvsc7427.so:
   :chip: libvsc7427.so
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
+  :val: 0
+  :chip: libvsc7427.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
   :val: 0
   :chip: libvsc7427.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
@@ -8578,6 +8702,14 @@ libvsc7427.so:
   :int: 435
   :val: 0
   :chip: libvsc7427.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 0
+  :chip: libvsc7427.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 0
+  :chip: libvsc7427.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 0
@@ -8788,19 +8920,19 @@ libvsc7427.so:
   :chip: libvsc7427.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 100
   :chip: libvsc7427.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 3276700
   :chip: libvsc7427.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 32
   :chip: libvsc7427.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 2067
   :chip: libvsc7427.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -9026,6 +9158,10 @@ libvsc7427.so:
   :int: 820
   :val: 0
   :chip: libvsc7427.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 0
+  :chip: libvsc7427.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
   :val: 0
@@ -9208,6 +9344,10 @@ libvsc7427.so:
   :chip: libvsc7427.so
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
+  :val: 0
+  :chip: libvsc7427.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
   :val: 0
   :chip: libvsc7427.so
 - :str: MESA_CAP_VOP
@@ -9661,7 +9801,7 @@ libvsc7428.so:
   :chip: libvsc7428.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7428.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -9693,6 +9833,10 @@ libvsc7428.so:
   :chip: libvsc7428.so
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
+  :val: 0
+  :chip: libvsc7428.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
   :val: 0
   :chip: libvsc7428.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
@@ -9943,6 +10087,14 @@ libvsc7428.so:
   :int: 435
   :val: 0
   :chip: libvsc7428.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 0
+  :chip: libvsc7428.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 0
+  :chip: libvsc7428.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 0
@@ -10153,19 +10305,19 @@ libvsc7428.so:
   :chip: libvsc7428.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 100
   :chip: libvsc7428.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 3276700
   :chip: libvsc7428.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 32
   :chip: libvsc7428.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 2067
   :chip: libvsc7428.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -10391,6 +10543,10 @@ libvsc7428.so:
   :int: 820
   :val: 0
   :chip: libvsc7428.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 0
+  :chip: libvsc7428.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
   :val: 0
@@ -10573,6 +10729,10 @@ libvsc7428.so:
   :chip: libvsc7428.so
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
+  :val: 0
+  :chip: libvsc7428.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
   :val: 0
   :chip: libvsc7428.so
 - :str: MESA_CAP_VOP
@@ -11026,7 +11186,7 @@ libvsc7429.so:
   :chip: libvsc7429.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7429.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -11058,6 +11218,10 @@ libvsc7429.so:
   :chip: libvsc7429.so
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
+  :val: 0
+  :chip: libvsc7429.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
   :val: 0
   :chip: libvsc7429.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
@@ -11308,6 +11472,14 @@ libvsc7429.so:
   :int: 435
   :val: 0
   :chip: libvsc7429.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 0
+  :chip: libvsc7429.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 0
+  :chip: libvsc7429.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 0
@@ -11518,19 +11690,19 @@ libvsc7429.so:
   :chip: libvsc7429.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 100
   :chip: libvsc7429.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 3276700
   :chip: libvsc7429.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 32
   :chip: libvsc7429.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 2067
   :chip: libvsc7429.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -11756,6 +11928,10 @@ libvsc7429.so:
   :int: 820
   :val: 0
   :chip: libvsc7429.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 0
+  :chip: libvsc7429.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
   :val: 0
@@ -11938,6 +12114,10 @@ libvsc7429.so:
   :chip: libvsc7429.so
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
+  :val: 0
+  :chip: libvsc7429.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
   :val: 0
   :chip: libvsc7429.so
 - :str: MESA_CAP_VOP
@@ -12391,7 +12571,7 @@ libvsc7430.so:
   :chip: libvsc7430.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7430.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -12424,6 +12604,10 @@ libvsc7430.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7430.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7430.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -12673,6 +12857,14 @@ libvsc7430.so:
   :int: 435
   :val: 127
   :chip: libvsc7430.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 0
+  :chip: libvsc7430.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7430.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -12883,19 +13075,19 @@ libvsc7430.so:
   :chip: libvsc7430.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 2
   :chip: libvsc7430.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 2046130
   :chip: libvsc7430.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 2
   :chip: libvsc7430.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 254
   :chip: libvsc7430.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -13121,6 +13313,10 @@ libvsc7430.so:
   :int: 820
   :val: 0
   :chip: libvsc7430.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 0
+  :chip: libvsc7430.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
   :val: 0
@@ -13303,6 +13499,10 @@ libvsc7430.so:
   :chip: libvsc7430.so
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
+  :val: 0
+  :chip: libvsc7430.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
   :val: 0
   :chip: libvsc7430.so
 - :str: MESA_CAP_VOP
@@ -13611,7 +13811,7 @@ libvsc7430.so:
   :chip: libvsc7430.so
 - :str: MESA_CAP_MEP_LBR_MCE_HW_SUPPORT
   :int: 1903
-  :val: 
+  :val:
   :chip: libvsc7430.so
 - :str: MESA_CAP_MEP_TST_BITRATE_MBPS
   :int: 1904
@@ -13756,7 +13956,7 @@ libvsc7435.so:
   :chip: libvsc7435.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7435.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -13789,6 +13989,10 @@ libvsc7435.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7435.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7435.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -14038,6 +14242,14 @@ libvsc7435.so:
   :int: 435
   :val: 127
   :chip: libvsc7435.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 0
+  :chip: libvsc7435.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7435.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -14248,19 +14460,19 @@ libvsc7435.so:
   :chip: libvsc7435.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 2
   :chip: libvsc7435.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 2046130
   :chip: libvsc7435.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 2
   :chip: libvsc7435.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 254
   :chip: libvsc7435.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -14486,6 +14698,10 @@ libvsc7435.so:
   :int: 820
   :val: 0
   :chip: libvsc7435.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 0
+  :chip: libvsc7435.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
   :val: 0
@@ -14668,6 +14884,10 @@ libvsc7435.so:
   :chip: libvsc7435.so
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
+  :val: 0
+  :chip: libvsc7435.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
   :val: 0
   :chip: libvsc7435.so
 - :str: MESA_CAP_VOP
@@ -14976,7 +15196,7 @@ libvsc7435.so:
   :chip: libvsc7435.so
 - :str: MESA_CAP_MEP_LBR_MCE_HW_SUPPORT
   :int: 1903
-  :val: 
+  :val:
   :chip: libvsc7435.so
 - :str: MESA_CAP_MEP_TST_BITRATE_MBPS
   :int: 1904
@@ -15121,7 +15341,7 @@ libvsc7436.so:
   :chip: libvsc7436.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7436.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -15154,6 +15374,10 @@ libvsc7436.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7436.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7436.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -15403,6 +15627,14 @@ libvsc7436.so:
   :int: 435
   :val: 127
   :chip: libvsc7436.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 0
+  :chip: libvsc7436.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7436.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -15613,19 +15845,19 @@ libvsc7436.so:
   :chip: libvsc7436.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 2
   :chip: libvsc7436.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 2046130
   :chip: libvsc7436.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 2
   :chip: libvsc7436.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 254
   :chip: libvsc7436.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -15851,6 +16083,10 @@ libvsc7436.so:
   :int: 820
   :val: 0
   :chip: libvsc7436.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 0
+  :chip: libvsc7436.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
   :val: 0
@@ -16033,6 +16269,10 @@ libvsc7436.so:
   :chip: libvsc7436.so
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
+  :val: 0
+  :chip: libvsc7436.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
   :val: 0
   :chip: libvsc7436.so
 - :str: MESA_CAP_VOP
@@ -16341,7 +16581,7 @@ libvsc7436.so:
   :chip: libvsc7436.so
 - :str: MESA_CAP_MEP_LBR_MCE_HW_SUPPORT
   :int: 1903
-  :val: 
+  :val:
   :chip: libvsc7436.so
 - :str: MESA_CAP_MEP_TST_BITRATE_MBPS
   :int: 1904
@@ -16486,7 +16726,7 @@ libvsc7437.so:
   :chip: libvsc7437.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7437.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -16519,6 +16759,10 @@ libvsc7437.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7437.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7437.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -16768,6 +17012,14 @@ libvsc7437.so:
   :int: 435
   :val: 127
   :chip: libvsc7437.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 0
+  :chip: libvsc7437.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7437.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -16978,19 +17230,19 @@ libvsc7437.so:
   :chip: libvsc7437.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 2
   :chip: libvsc7437.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 2046130
   :chip: libvsc7437.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 2
   :chip: libvsc7437.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 254
   :chip: libvsc7437.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -17216,6 +17468,10 @@ libvsc7437.so:
   :int: 820
   :val: 0
   :chip: libvsc7437.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 0
+  :chip: libvsc7437.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
   :val: 0
@@ -17398,6 +17654,10 @@ libvsc7437.so:
   :chip: libvsc7437.so
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
+  :val: 0
+  :chip: libvsc7437.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
   :val: 0
   :chip: libvsc7437.so
 - :str: MESA_CAP_VOP
@@ -17706,7 +17966,7 @@ libvsc7437.so:
   :chip: libvsc7437.so
 - :str: MESA_CAP_MEP_LBR_MCE_HW_SUPPORT
   :int: 1903
-  :val: 
+  :val:
   :chip: libvsc7437.so
 - :str: MESA_CAP_MEP_TST_BITRATE_MBPS
   :int: 1904
@@ -17851,7 +18111,7 @@ libvsc7438.so:
   :chip: libvsc7438.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7438.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -17884,6 +18144,10 @@ libvsc7438.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7438.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7438.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -18133,6 +18397,14 @@ libvsc7438.so:
   :int: 435
   :val: 1023
   :chip: libvsc7438.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 0
+  :chip: libvsc7438.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7438.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -18343,19 +18615,19 @@ libvsc7438.so:
   :chip: libvsc7438.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 2
   :chip: libvsc7438.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 2046130
   :chip: libvsc7438.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 2
   :chip: libvsc7438.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 254
   :chip: libvsc7438.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -18581,6 +18853,10 @@ libvsc7438.so:
   :int: 820
   :val: 0
   :chip: libvsc7438.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 0
+  :chip: libvsc7438.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
   :val: 0
@@ -18763,6 +19039,10 @@ libvsc7438.so:
   :chip: libvsc7438.so
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
+  :val: 0
+  :chip: libvsc7438.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
   :val: 0
   :chip: libvsc7438.so
 - :str: MESA_CAP_VOP
@@ -19071,7 +19351,7 @@ libvsc7438.so:
   :chip: libvsc7438.so
 - :str: MESA_CAP_MEP_LBR_MCE_HW_SUPPORT
   :int: 1903
-  :val: 
+  :val:
   :chip: libvsc7438.so
 - :str: MESA_CAP_MEP_TST_BITRATE_MBPS
   :int: 1904
@@ -19216,7 +19496,7 @@ libvsc7440.so:
   :chip: libvsc7440.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7440.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -19249,6 +19529,10 @@ libvsc7440.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7440.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7440.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -19498,6 +19782,14 @@ libvsc7440.so:
   :int: 435
   :val: 127
   :chip: libvsc7440.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 0
+  :chip: libvsc7440.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7440.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -19708,19 +20000,19 @@ libvsc7440.so:
   :chip: libvsc7440.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 2
   :chip: libvsc7440.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 2046130
   :chip: libvsc7440.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 2
   :chip: libvsc7440.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 254
   :chip: libvsc7440.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -19946,6 +20238,10 @@ libvsc7440.so:
   :int: 820
   :val: 0
   :chip: libvsc7440.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 0
+  :chip: libvsc7440.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
   :val: 0
@@ -20128,6 +20424,10 @@ libvsc7440.so:
   :chip: libvsc7440.so
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
+  :val: 0
+  :chip: libvsc7440.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
   :val: 0
   :chip: libvsc7440.so
 - :str: MESA_CAP_VOP
@@ -20436,7 +20736,7 @@ libvsc7440.so:
   :chip: libvsc7440.so
 - :str: MESA_CAP_MEP_LBR_MCE_HW_SUPPORT
   :int: 1903
-  :val: 
+  :val:
   :chip: libvsc7440.so
 - :str: MESA_CAP_MEP_TST_BITRATE_MBPS
   :int: 1904
@@ -20581,7 +20881,7 @@ libvsc7442.so:
   :chip: libvsc7442.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7442.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -20614,6 +20914,10 @@ libvsc7442.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7442.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7442.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -20863,6 +21167,14 @@ libvsc7442.so:
   :int: 435
   :val: 1023
   :chip: libvsc7442.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 0
+  :chip: libvsc7442.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7442.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -21073,19 +21385,19 @@ libvsc7442.so:
   :chip: libvsc7442.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 2
   :chip: libvsc7442.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 2046130
   :chip: libvsc7442.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 2
   :chip: libvsc7442.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 254
   :chip: libvsc7442.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -21311,6 +21623,10 @@ libvsc7442.so:
   :int: 820
   :val: 0
   :chip: libvsc7442.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 0
+  :chip: libvsc7442.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
   :val: 0
@@ -21493,6 +21809,10 @@ libvsc7442.so:
   :chip: libvsc7442.so
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
+  :val: 0
+  :chip: libvsc7442.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
   :val: 0
   :chip: libvsc7442.so
 - :str: MESA_CAP_VOP
@@ -21801,7 +22121,7 @@ libvsc7442.so:
   :chip: libvsc7442.so
 - :str: MESA_CAP_MEP_LBR_MCE_HW_SUPPORT
   :int: 1903
-  :val: 
+  :val:
   :chip: libvsc7442.so
 - :str: MESA_CAP_MEP_TST_BITRATE_MBPS
   :int: 1904
@@ -21946,7 +22266,7 @@ libvsc7444.so:
   :chip: libvsc7444.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7444.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -21979,6 +22299,10 @@ libvsc7444.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7444.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7444.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -22228,6 +22552,14 @@ libvsc7444.so:
   :int: 435
   :val: 1023
   :chip: libvsc7444.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 0
+  :chip: libvsc7444.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7444.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -22438,19 +22770,19 @@ libvsc7444.so:
   :chip: libvsc7444.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 2
   :chip: libvsc7444.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 2046130
   :chip: libvsc7444.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 2
   :chip: libvsc7444.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 254
   :chip: libvsc7444.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -22676,6 +23008,10 @@ libvsc7444.so:
   :int: 820
   :val: 0
   :chip: libvsc7444.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 0
+  :chip: libvsc7444.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
   :val: 0
@@ -22858,6 +23194,10 @@ libvsc7444.so:
   :chip: libvsc7444.so
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
+  :val: 0
+  :chip: libvsc7444.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
   :val: 0
   :chip: libvsc7444.so
 - :str: MESA_CAP_VOP
@@ -23166,7 +23506,7 @@ libvsc7444.so:
   :chip: libvsc7444.so
 - :str: MESA_CAP_MEP_LBR_MCE_HW_SUPPORT
   :int: 1903
-  :val: 
+  :val:
   :chip: libvsc7444.so
 - :str: MESA_CAP_MEP_TST_BITRATE_MBPS
   :int: 1904
@@ -23311,7 +23651,7 @@ libvsc7448.so:
   :chip: libvsc7448.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7448.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -23344,6 +23684,10 @@ libvsc7448.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7448.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7448.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -23593,6 +23937,14 @@ libvsc7448.so:
   :int: 435
   :val: 1023
   :chip: libvsc7448.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 0
+  :chip: libvsc7448.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7448.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -23803,19 +24155,19 @@ libvsc7448.so:
   :chip: libvsc7448.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 2
   :chip: libvsc7448.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 2046130
   :chip: libvsc7448.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 2
   :chip: libvsc7448.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 254
   :chip: libvsc7448.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -24041,6 +24393,10 @@ libvsc7448.so:
   :int: 820
   :val: 0
   :chip: libvsc7448.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 0
+  :chip: libvsc7448.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
   :val: 0
@@ -24223,6 +24579,10 @@ libvsc7448.so:
   :chip: libvsc7448.so
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
+  :val: 0
+  :chip: libvsc7448.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
   :val: 0
   :chip: libvsc7448.so
 - :str: MESA_CAP_VOP
@@ -24531,7 +24891,7 @@ libvsc7448.so:
   :chip: libvsc7448.so
 - :str: MESA_CAP_MEP_LBR_MCE_HW_SUPPORT
   :int: 1903
-  :val: 
+  :val:
   :chip: libvsc7448.so
 - :str: MESA_CAP_MEP_TST_BITRATE_MBPS
   :int: 1904
@@ -24676,7 +25036,7 @@ libvsc7449.so:
   :chip: libvsc7449.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7449.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -24709,6 +25069,10 @@ libvsc7449.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7449.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7449.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -24958,6 +25322,14 @@ libvsc7449.so:
   :int: 435
   :val: 1023
   :chip: libvsc7449.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 0
+  :chip: libvsc7449.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7449.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -25168,19 +25540,19 @@ libvsc7449.so:
   :chip: libvsc7449.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 2
   :chip: libvsc7449.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 2046130
   :chip: libvsc7449.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 2
   :chip: libvsc7449.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 254
   :chip: libvsc7449.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -25406,6 +25778,10 @@ libvsc7449.so:
   :int: 820
   :val: 0
   :chip: libvsc7449.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 0
+  :chip: libvsc7449.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
   :val: 0
@@ -25588,6 +25964,10 @@ libvsc7449.so:
   :chip: libvsc7449.so
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
+  :val: 0
+  :chip: libvsc7449.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
   :val: 0
   :chip: libvsc7449.so
 - :str: MESA_CAP_VOP
@@ -25896,7 +26276,7 @@ libvsc7449.so:
   :chip: libvsc7449.so
 - :str: MESA_CAP_MEP_LBR_MCE_HW_SUPPORT
   :int: 1903
-  :val: 
+  :val:
   :chip: libvsc7449.so
 - :str: MESA_CAP_MEP_TST_BITRATE_MBPS
   :int: 1904
@@ -26041,7 +26421,7 @@ libvsc7464.so:
   :chip: libvsc7464.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7464.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -26074,6 +26454,10 @@ libvsc7464.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7464.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7464.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -26323,6 +26707,14 @@ libvsc7464.so:
   :int: 435
   :val: 1023
   :chip: libvsc7464.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 0
+  :chip: libvsc7464.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7464.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -26533,19 +26925,19 @@ libvsc7464.so:
   :chip: libvsc7464.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 2
   :chip: libvsc7464.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 2046130
   :chip: libvsc7464.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 2
   :chip: libvsc7464.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 254
   :chip: libvsc7464.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -26771,6 +27163,10 @@ libvsc7464.so:
   :int: 820
   :val: 0
   :chip: libvsc7464.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 0
+  :chip: libvsc7464.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
   :val: 0
@@ -26953,6 +27349,10 @@ libvsc7464.so:
   :chip: libvsc7464.so
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
+  :val: 0
+  :chip: libvsc7464.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
   :val: 0
   :chip: libvsc7464.so
 - :str: MESA_CAP_VOP
@@ -27261,7 +27661,7 @@ libvsc7464.so:
   :chip: libvsc7464.so
 - :str: MESA_CAP_MEP_LBR_MCE_HW_SUPPORT
   :int: 1903
-  :val: 
+  :val:
   :chip: libvsc7464.so
 - :str: MESA_CAP_MEP_TST_BITRATE_MBPS
   :int: 1904
@@ -27406,7 +27806,7 @@ libvsc7468.so:
   :chip: libvsc7468.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7468.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -27439,6 +27839,10 @@ libvsc7468.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7468.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7468.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -27688,6 +28092,14 @@ libvsc7468.so:
   :int: 435
   :val: 1023
   :chip: libvsc7468.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 0
+  :chip: libvsc7468.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7468.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -27898,19 +28310,19 @@ libvsc7468.so:
   :chip: libvsc7468.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 2
   :chip: libvsc7468.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 2046130
   :chip: libvsc7468.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 2
   :chip: libvsc7468.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 254
   :chip: libvsc7468.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -28136,6 +28548,10 @@ libvsc7468.so:
   :int: 820
   :val: 0
   :chip: libvsc7468.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 0
+  :chip: libvsc7468.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
   :val: 0
@@ -28318,6 +28734,10 @@ libvsc7468.so:
   :chip: libvsc7468.so
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
+  :val: 0
+  :chip: libvsc7468.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
   :val: 0
   :chip: libvsc7468.so
 - :str: MESA_CAP_VOP
@@ -28626,7 +29046,7 @@ libvsc7468.so:
   :chip: libvsc7468.so
 - :str: MESA_CAP_MEP_LBR_MCE_HW_SUPPORT
   :int: 1903
-  :val: 
+  :val:
   :chip: libvsc7468.so
 - :str: MESA_CAP_MEP_TST_BITRATE_MBPS
   :int: 1904
@@ -28771,7 +29191,7 @@ libvsc7511.so:
   :chip: libvsc7511.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7511.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -28804,6 +29224,10 @@ libvsc7511.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7511.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7511.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -29053,6 +29477,14 @@ libvsc7511.so:
   :int: 435
   :val: 0
   :chip: libvsc7511.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 0
+  :chip: libvsc7511.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7511.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 0
@@ -29263,19 +29695,19 @@ libvsc7511.so:
   :chip: libvsc7511.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 100
   :chip: libvsc7511.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 3276700
   :chip: libvsc7511.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 32
   :chip: libvsc7511.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 2067
   :chip: libvsc7511.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -29501,6 +29933,10 @@ libvsc7511.so:
   :int: 820
   :val: 0
   :chip: libvsc7511.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 0
+  :chip: libvsc7511.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
   :val: 0
@@ -29685,6 +30121,10 @@ libvsc7511.so:
   :int: 1106
   :val: 0
   :chip: libvsc7511.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
+  :val: 0
+  :chip: libvsc7511.so
 - :str: MESA_CAP_VOP
   :int: 1200
   :val: 1
@@ -29735,7 +30175,7 @@ libvsc7511.so:
   :chip: libvsc7511.so
 - :str: MESA_CAP_VOP_USED_AS_PTP_PROTOCOL
   :int: 1212
-  :val: 
+  :val:
   :chip: libvsc7511.so
 - :str: MESA_CAP_VOP_EVENT_ARRAY_SIZE
   :int: 1213
@@ -29867,7 +30307,7 @@ libvsc7511.so:
   :chip: libvsc7511.so
 - :str: MESA_CAP_TS_PPS_VIA_CONFIGURABLE_IO_PINS
   :int: 1519
-  :val: 0
+  :val: 1
   :chip: libvsc7511.so
 - :str: MESA_CAP_TS_PPS_MODE_OVERRULES_CLK_OUT
   :int: 1520
@@ -30136,7 +30576,7 @@ libvsc7512.so:
   :chip: libvsc7512.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7512.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -30169,6 +30609,10 @@ libvsc7512.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7512.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7512.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -30418,6 +30862,14 @@ libvsc7512.so:
   :int: 435
   :val: 0
   :chip: libvsc7512.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 0
+  :chip: libvsc7512.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7512.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 0
@@ -30628,19 +31080,19 @@ libvsc7512.so:
   :chip: libvsc7512.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 100
   :chip: libvsc7512.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 3276700
   :chip: libvsc7512.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 32
   :chip: libvsc7512.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 2067
   :chip: libvsc7512.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -30866,6 +31318,10 @@ libvsc7512.so:
   :int: 820
   :val: 0
   :chip: libvsc7512.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 0
+  :chip: libvsc7512.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
   :val: 0
@@ -31050,6 +31506,10 @@ libvsc7512.so:
   :int: 1106
   :val: 0
   :chip: libvsc7512.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
+  :val: 0
+  :chip: libvsc7512.so
 - :str: MESA_CAP_VOP
   :int: 1200
   :val: 1
@@ -31100,7 +31560,7 @@ libvsc7512.so:
   :chip: libvsc7512.so
 - :str: MESA_CAP_VOP_USED_AS_PTP_PROTOCOL
   :int: 1212
-  :val: 
+  :val:
   :chip: libvsc7512.so
 - :str: MESA_CAP_VOP_EVENT_ARRAY_SIZE
   :int: 1213
@@ -31232,7 +31692,7 @@ libvsc7512.so:
   :chip: libvsc7512.so
 - :str: MESA_CAP_TS_PPS_VIA_CONFIGURABLE_IO_PINS
   :int: 1519
-  :val: 0
+  :val: 1
   :chip: libvsc7512.so
 - :str: MESA_CAP_TS_PPS_MODE_OVERRULES_CLK_OUT
   :int: 1520
@@ -31501,7 +31961,7 @@ libvsc7513.so:
   :chip: libvsc7513.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7513.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -31534,6 +31994,10 @@ libvsc7513.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7513.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7513.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -31783,6 +32247,14 @@ libvsc7513.so:
   :int: 435
   :val: 0
   :chip: libvsc7513.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 0
+  :chip: libvsc7513.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7513.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 0
@@ -31993,19 +32465,19 @@ libvsc7513.so:
   :chip: libvsc7513.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 100
   :chip: libvsc7513.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 3276700
   :chip: libvsc7513.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 32
   :chip: libvsc7513.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 2067
   :chip: libvsc7513.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -32231,6 +32703,10 @@ libvsc7513.so:
   :int: 820
   :val: 0
   :chip: libvsc7513.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 0
+  :chip: libvsc7513.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
   :val: 0
@@ -32415,6 +32891,10 @@ libvsc7513.so:
   :int: 1106
   :val: 0
   :chip: libvsc7513.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
+  :val: 0
+  :chip: libvsc7513.so
 - :str: MESA_CAP_VOP
   :int: 1200
   :val: 1
@@ -32465,7 +32945,7 @@ libvsc7513.so:
   :chip: libvsc7513.so
 - :str: MESA_CAP_VOP_USED_AS_PTP_PROTOCOL
   :int: 1212
-  :val: 
+  :val:
   :chip: libvsc7513.so
 - :str: MESA_CAP_VOP_EVENT_ARRAY_SIZE
   :int: 1213
@@ -32597,7 +33077,7 @@ libvsc7513.so:
   :chip: libvsc7513.so
 - :str: MESA_CAP_TS_PPS_VIA_CONFIGURABLE_IO_PINS
   :int: 1519
-  :val: 0
+  :val: 1
   :chip: libvsc7513.so
 - :str: MESA_CAP_TS_PPS_MODE_OVERRULES_CLK_OUT
   :int: 1520
@@ -32866,7 +33346,7 @@ libvsc7514.so:
   :chip: libvsc7514.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7514.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -32899,6 +33379,10 @@ libvsc7514.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7514.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7514.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -33148,6 +33632,14 @@ libvsc7514.so:
   :int: 435
   :val: 0
   :chip: libvsc7514.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 0
+  :chip: libvsc7514.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7514.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 0
@@ -33358,19 +33850,19 @@ libvsc7514.so:
   :chip: libvsc7514.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 100
   :chip: libvsc7514.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 3276700
   :chip: libvsc7514.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 32
   :chip: libvsc7514.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 2067
   :chip: libvsc7514.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -33596,6 +34088,10 @@ libvsc7514.so:
   :int: 820
   :val: 0
   :chip: libvsc7514.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 0
+  :chip: libvsc7514.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
   :val: 0
@@ -33780,6 +34276,10 @@ libvsc7514.so:
   :int: 1106
   :val: 0
   :chip: libvsc7514.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
+  :val: 0
+  :chip: libvsc7514.so
 - :str: MESA_CAP_VOP
   :int: 1200
   :val: 1
@@ -33830,7 +34330,7 @@ libvsc7514.so:
   :chip: libvsc7514.so
 - :str: MESA_CAP_VOP_USED_AS_PTP_PROTOCOL
   :int: 1212
-  :val: 
+  :val:
   :chip: libvsc7514.so
 - :str: MESA_CAP_VOP_EVENT_ARRAY_SIZE
   :int: 1213
@@ -33962,7 +34462,7 @@ libvsc7514.so:
   :chip: libvsc7514.so
 - :str: MESA_CAP_TS_PPS_VIA_CONFIGURABLE_IO_PINS
   :int: 1519
-  :val: 0
+  :val: 1
   :chip: libvsc7514.so
 - :str: MESA_CAP_TS_PPS_MODE_OVERRULES_CLK_OUT
   :int: 1520
@@ -34231,7 +34731,7 @@ libvsc7546.so:
   :chip: libvsc7546.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7546.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -34264,6 +34764,10 @@ libvsc7546.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7546.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7546.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -34513,6 +35017,14 @@ libvsc7546.so:
   :int: 435
   :val: 1023
   :chip: libvsc7546.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 1
+  :chip: libvsc7546.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7546.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -34723,19 +35235,19 @@ libvsc7546.so:
   :chip: libvsc7546.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 25
   :chip: libvsc7546.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 5242870
   :chip: libvsc7546.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 16
   :chip: libvsc7546.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 16368
   :chip: libvsc7546.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -34915,7 +35427,7 @@ libvsc7546.so:
   :chip: libvsc7546.so
 - :str: MESA_CAP_ACL_KEY_LOOKUP
   :int: 809
-  :val: 0
+  :val: 1
   :chip: libvsc7546.so
 - :str: MESA_CAP_ACL_KEY_ISDX
   :int: 810
@@ -34960,6 +35472,10 @@ libvsc7546.so:
 - :str: MESA_CAP_ACL_MAC_IGR
   :int: 820
   :val: 0
+  :chip: libvsc7546.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 1
   :chip: libvsc7546.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
@@ -35144,6 +35660,10 @@ libvsc7546.so:
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
   :val: 0
+  :chip: libvsc7546.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
+  :val: 72
   :chip: libvsc7546.so
 - :str: MESA_CAP_VOP
   :int: 1200
@@ -35596,7 +36116,7 @@ libvsc7546TSN.so:
   :chip: libvsc7546TSN.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7546TSN.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -35629,6 +36149,10 @@ libvsc7546TSN.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7546TSN.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7546TSN.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -35878,6 +36402,14 @@ libvsc7546TSN.so:
   :int: 435
   :val: 1023
   :chip: libvsc7546TSN.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 1
+  :chip: libvsc7546TSN.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7546TSN.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -36088,19 +36620,19 @@ libvsc7546TSN.so:
   :chip: libvsc7546TSN.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 25
   :chip: libvsc7546TSN.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 5242870
   :chip: libvsc7546TSN.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 16
   :chip: libvsc7546TSN.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 16368
   :chip: libvsc7546TSN.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -36280,7 +36812,7 @@ libvsc7546TSN.so:
   :chip: libvsc7546TSN.so
 - :str: MESA_CAP_ACL_KEY_LOOKUP
   :int: 809
-  :val: 0
+  :val: 1
   :chip: libvsc7546TSN.so
 - :str: MESA_CAP_ACL_KEY_ISDX
   :int: 810
@@ -36325,6 +36857,10 @@ libvsc7546TSN.so:
 - :str: MESA_CAP_ACL_MAC_IGR
   :int: 820
   :val: 0
+  :chip: libvsc7546TSN.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 1
   :chip: libvsc7546TSN.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
@@ -36509,6 +37045,10 @@ libvsc7546TSN.so:
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
   :val: 0
+  :chip: libvsc7546TSN.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
+  :val: 72
   :chip: libvsc7546TSN.so
 - :str: MESA_CAP_VOP
   :int: 1200
@@ -36961,7 +37501,7 @@ libvsc7549.so:
   :chip: libvsc7549.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7549.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -36994,6 +37534,10 @@ libvsc7549.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7549.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7549.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -37243,6 +37787,14 @@ libvsc7549.so:
   :int: 435
   :val: 1023
   :chip: libvsc7549.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 1
+  :chip: libvsc7549.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7549.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -37453,19 +38005,19 @@ libvsc7549.so:
   :chip: libvsc7549.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 25
   :chip: libvsc7549.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 5242870
   :chip: libvsc7549.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 16
   :chip: libvsc7549.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 16368
   :chip: libvsc7549.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -37645,7 +38197,7 @@ libvsc7549.so:
   :chip: libvsc7549.so
 - :str: MESA_CAP_ACL_KEY_LOOKUP
   :int: 809
-  :val: 0
+  :val: 1
   :chip: libvsc7549.so
 - :str: MESA_CAP_ACL_KEY_ISDX
   :int: 810
@@ -37690,6 +38242,10 @@ libvsc7549.so:
 - :str: MESA_CAP_ACL_MAC_IGR
   :int: 820
   :val: 0
+  :chip: libvsc7549.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 1
   :chip: libvsc7549.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
@@ -37874,6 +38430,10 @@ libvsc7549.so:
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
   :val: 0
+  :chip: libvsc7549.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
+  :val: 72
   :chip: libvsc7549.so
 - :str: MESA_CAP_VOP
   :int: 1200
@@ -38326,7 +38886,7 @@ libvsc7549TSN.so:
   :chip: libvsc7549TSN.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7549TSN.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -38359,6 +38919,10 @@ libvsc7549TSN.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7549TSN.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7549TSN.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -38608,6 +39172,14 @@ libvsc7549TSN.so:
   :int: 435
   :val: 1023
   :chip: libvsc7549TSN.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 1
+  :chip: libvsc7549TSN.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7549TSN.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -38818,19 +39390,19 @@ libvsc7549TSN.so:
   :chip: libvsc7549TSN.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 25
   :chip: libvsc7549TSN.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 5242870
   :chip: libvsc7549TSN.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 16
   :chip: libvsc7549TSN.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 16368
   :chip: libvsc7549TSN.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -39010,7 +39582,7 @@ libvsc7549TSN.so:
   :chip: libvsc7549TSN.so
 - :str: MESA_CAP_ACL_KEY_LOOKUP
   :int: 809
-  :val: 0
+  :val: 1
   :chip: libvsc7549TSN.so
 - :str: MESA_CAP_ACL_KEY_ISDX
   :int: 810
@@ -39055,6 +39627,10 @@ libvsc7549TSN.so:
 - :str: MESA_CAP_ACL_MAC_IGR
   :int: 820
   :val: 0
+  :chip: libvsc7549TSN.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 1
   :chip: libvsc7549TSN.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
@@ -39239,6 +39815,10 @@ libvsc7549TSN.so:
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
   :val: 0
+  :chip: libvsc7549TSN.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
+  :val: 72
   :chip: libvsc7549TSN.so
 - :str: MESA_CAP_VOP
   :int: 1200
@@ -39691,7 +40271,7 @@ libvsc7552.so:
   :chip: libvsc7552.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7552.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -39724,6 +40304,10 @@ libvsc7552.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7552.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7552.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -39973,6 +40557,14 @@ libvsc7552.so:
   :int: 435
   :val: 1023
   :chip: libvsc7552.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 1
+  :chip: libvsc7552.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7552.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -40183,19 +40775,19 @@ libvsc7552.so:
   :chip: libvsc7552.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 25
   :chip: libvsc7552.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 5242870
   :chip: libvsc7552.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 16
   :chip: libvsc7552.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 16368
   :chip: libvsc7552.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -40375,7 +40967,7 @@ libvsc7552.so:
   :chip: libvsc7552.so
 - :str: MESA_CAP_ACL_KEY_LOOKUP
   :int: 809
-  :val: 0
+  :val: 1
   :chip: libvsc7552.so
 - :str: MESA_CAP_ACL_KEY_ISDX
   :int: 810
@@ -40420,6 +41012,10 @@ libvsc7552.so:
 - :str: MESA_CAP_ACL_MAC_IGR
   :int: 820
   :val: 0
+  :chip: libvsc7552.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 1
   :chip: libvsc7552.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
@@ -40604,6 +41200,10 @@ libvsc7552.so:
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
   :val: 0
+  :chip: libvsc7552.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
+  :val: 72
   :chip: libvsc7552.so
 - :str: MESA_CAP_VOP
   :int: 1200
@@ -41056,7 +41656,7 @@ libvsc7552TSN.so:
   :chip: libvsc7552TSN.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7552TSN.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -41089,6 +41689,10 @@ libvsc7552TSN.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7552TSN.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7552TSN.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -41338,6 +41942,14 @@ libvsc7552TSN.so:
   :int: 435
   :val: 1023
   :chip: libvsc7552TSN.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 1
+  :chip: libvsc7552TSN.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7552TSN.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -41548,19 +42160,19 @@ libvsc7552TSN.so:
   :chip: libvsc7552TSN.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 25
   :chip: libvsc7552TSN.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 5242870
   :chip: libvsc7552TSN.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 16
   :chip: libvsc7552TSN.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 16368
   :chip: libvsc7552TSN.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -41740,7 +42352,7 @@ libvsc7552TSN.so:
   :chip: libvsc7552TSN.so
 - :str: MESA_CAP_ACL_KEY_LOOKUP
   :int: 809
-  :val: 0
+  :val: 1
   :chip: libvsc7552TSN.so
 - :str: MESA_CAP_ACL_KEY_ISDX
   :int: 810
@@ -41785,6 +42397,10 @@ libvsc7552TSN.so:
 - :str: MESA_CAP_ACL_MAC_IGR
   :int: 820
   :val: 0
+  :chip: libvsc7552TSN.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 1
   :chip: libvsc7552TSN.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
@@ -41969,6 +42585,10 @@ libvsc7552TSN.so:
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
   :val: 0
+  :chip: libvsc7552TSN.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
+  :val: 72
   :chip: libvsc7552TSN.so
 - :str: MESA_CAP_VOP
   :int: 1200
@@ -42421,7 +43041,7 @@ libvsc7556.so:
   :chip: libvsc7556.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7556.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -42454,6 +43074,10 @@ libvsc7556.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7556.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7556.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -42703,6 +43327,14 @@ libvsc7556.so:
   :int: 435
   :val: 1023
   :chip: libvsc7556.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 1
+  :chip: libvsc7556.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7556.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -42913,19 +43545,19 @@ libvsc7556.so:
   :chip: libvsc7556.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 25
   :chip: libvsc7556.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 5242870
   :chip: libvsc7556.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 16
   :chip: libvsc7556.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 16368
   :chip: libvsc7556.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -43105,7 +43737,7 @@ libvsc7556.so:
   :chip: libvsc7556.so
 - :str: MESA_CAP_ACL_KEY_LOOKUP
   :int: 809
-  :val: 0
+  :val: 1
   :chip: libvsc7556.so
 - :str: MESA_CAP_ACL_KEY_ISDX
   :int: 810
@@ -43150,6 +43782,10 @@ libvsc7556.so:
 - :str: MESA_CAP_ACL_MAC_IGR
   :int: 820
   :val: 0
+  :chip: libvsc7556.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 1
   :chip: libvsc7556.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
@@ -43334,6 +43970,10 @@ libvsc7556.so:
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
   :val: 0
+  :chip: libvsc7556.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
+  :val: 72
   :chip: libvsc7556.so
 - :str: MESA_CAP_VOP
   :int: 1200
@@ -43786,7 +44426,7 @@ libvsc7556TSN.so:
   :chip: libvsc7556TSN.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7556TSN.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -43819,6 +44459,10 @@ libvsc7556TSN.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7556TSN.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7556TSN.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -44068,6 +44712,14 @@ libvsc7556TSN.so:
   :int: 435
   :val: 1023
   :chip: libvsc7556TSN.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 1
+  :chip: libvsc7556TSN.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7556TSN.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -44278,19 +44930,19 @@ libvsc7556TSN.so:
   :chip: libvsc7556TSN.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 25
   :chip: libvsc7556TSN.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 5242870
   :chip: libvsc7556TSN.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 16
   :chip: libvsc7556TSN.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 16368
   :chip: libvsc7556TSN.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -44470,7 +45122,7 @@ libvsc7556TSN.so:
   :chip: libvsc7556TSN.so
 - :str: MESA_CAP_ACL_KEY_LOOKUP
   :int: 809
-  :val: 0
+  :val: 1
   :chip: libvsc7556TSN.so
 - :str: MESA_CAP_ACL_KEY_ISDX
   :int: 810
@@ -44515,6 +45167,10 @@ libvsc7556TSN.so:
 - :str: MESA_CAP_ACL_MAC_IGR
   :int: 820
   :val: 0
+  :chip: libvsc7556TSN.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 1
   :chip: libvsc7556TSN.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
@@ -44699,6 +45355,10 @@ libvsc7556TSN.so:
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
   :val: 0
+  :chip: libvsc7556TSN.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
+  :val: 72
   :chip: libvsc7556TSN.so
 - :str: MESA_CAP_VOP
   :int: 1200
@@ -45151,7 +45811,7 @@ libvsc7558.so:
   :chip: libvsc7558.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7558.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -45184,6 +45844,10 @@ libvsc7558.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7558.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7558.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -45433,6 +46097,14 @@ libvsc7558.so:
   :int: 435
   :val: 1023
   :chip: libvsc7558.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 1
+  :chip: libvsc7558.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7558.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -45643,19 +46315,19 @@ libvsc7558.so:
   :chip: libvsc7558.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 25
   :chip: libvsc7558.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 5242870
   :chip: libvsc7558.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 16
   :chip: libvsc7558.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 16368
   :chip: libvsc7558.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -45835,7 +46507,7 @@ libvsc7558.so:
   :chip: libvsc7558.so
 - :str: MESA_CAP_ACL_KEY_LOOKUP
   :int: 809
-  :val: 0
+  :val: 1
   :chip: libvsc7558.so
 - :str: MESA_CAP_ACL_KEY_ISDX
   :int: 810
@@ -45880,6 +46552,10 @@ libvsc7558.so:
 - :str: MESA_CAP_ACL_MAC_IGR
   :int: 820
   :val: 0
+  :chip: libvsc7558.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 1
   :chip: libvsc7558.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
@@ -46064,6 +46740,10 @@ libvsc7558.so:
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
   :val: 0
+  :chip: libvsc7558.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
+  :val: 72
   :chip: libvsc7558.so
 - :str: MESA_CAP_VOP
   :int: 1200
@@ -46516,7 +47196,7 @@ libvsc7558TSN.so:
   :chip: libvsc7558TSN.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libvsc7558TSN.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -46549,6 +47229,10 @@ libvsc7558TSN.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: libvsc7558TSN.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: libvsc7558TSN.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -46798,6 +47482,14 @@ libvsc7558TSN.so:
   :int: 435
   :val: 1023
   :chip: libvsc7558TSN.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 1
+  :chip: libvsc7558TSN.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libvsc7558TSN.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -47008,19 +47700,19 @@ libvsc7558TSN.so:
   :chip: libvsc7558TSN.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 25
   :chip: libvsc7558TSN.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 5242870
   :chip: libvsc7558TSN.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 16
   :chip: libvsc7558TSN.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 16368
   :chip: libvsc7558TSN.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -47200,7 +47892,7 @@ libvsc7558TSN.so:
   :chip: libvsc7558TSN.so
 - :str: MESA_CAP_ACL_KEY_LOOKUP
   :int: 809
-  :val: 0
+  :val: 1
   :chip: libvsc7558TSN.so
 - :str: MESA_CAP_ACL_KEY_ISDX
   :int: 810
@@ -47245,6 +47937,10 @@ libvsc7558TSN.so:
 - :str: MESA_CAP_ACL_MAC_IGR
   :int: 820
   :val: 0
+  :chip: libvsc7558TSN.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 1
   :chip: libvsc7558TSN.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
@@ -47429,6 +48125,10 @@ libvsc7558TSN.so:
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
   :val: 0
+  :chip: libvsc7558TSN.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
+  :val: 72
   :chip: libvsc7558TSN.so
 - :str: MESA_CAP_VOP
   :int: 1200
@@ -47881,7 +48581,7 @@ liblan966x.so:
   :chip: liblan966x.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: liblan966x.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -47914,6 +48614,10 @@ liblan966x.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: liblan966x.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: liblan966x.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -48163,6 +48867,14 @@ liblan966x.so:
   :int: 435
   :val: 0
   :chip: liblan966x.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 0
+  :chip: liblan966x.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: liblan966x.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 0
@@ -48373,19 +49085,19 @@ liblan966x.so:
   :chip: liblan966x.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 100
   :chip: liblan966x.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 3276700
   :chip: liblan966x.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 32
   :chip: liblan966x.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 2067
   :chip: liblan966x.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -48611,6 +49323,10 @@ liblan966x.so:
   :int: 820
   :val: 0
   :chip: liblan966x.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 0
+  :chip: liblan966x.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
   :val: 0
@@ -48793,6 +49509,10 @@ liblan966x.so:
   :chip: liblan966x.so
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
+  :val: 0
+  :chip: liblan966x.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
   :val: 0
   :chip: liblan966x.so
 - :str: MESA_CAP_VOP
@@ -49246,7 +49966,7 @@ liblan9698RED.so:
   :chip: liblan9698RED.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: liblan9698RED.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -49279,6 +49999,10 @@ liblan9698RED.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: liblan9698RED.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: liblan9698RED.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -49528,6 +50252,14 @@ liblan9698RED.so:
   :int: 435
   :val: 127
   :chip: liblan9698RED.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 1
+  :chip: liblan9698RED.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: liblan9698RED.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -49738,19 +50470,19 @@ liblan9698RED.so:
   :chip: liblan9698RED.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 25
   :chip: liblan9698RED.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 4882812
   :chip: liblan9698RED.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 16
   :chip: liblan9698RED.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 16368
   :chip: liblan9698RED.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -49930,7 +50662,7 @@ liblan9698RED.so:
   :chip: liblan9698RED.so
 - :str: MESA_CAP_ACL_KEY_LOOKUP
   :int: 809
-  :val: 0
+  :val: 1
   :chip: liblan9698RED.so
 - :str: MESA_CAP_ACL_KEY_ISDX
   :int: 810
@@ -49974,6 +50706,10 @@ liblan9698RED.so:
   :chip: liblan9698RED.so
 - :str: MESA_CAP_ACL_MAC_IGR
   :int: 820
+  :val: 1
+  :chip: liblan9698RED.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
   :val: 1
   :chip: liblan9698RED.so
 - :str: MESA_CAP_EVC_EVC_CNT
@@ -50158,6 +50894,10 @@ liblan9698RED.so:
   :chip: liblan9698RED.so
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
+  :val: 0
+  :chip: liblan9698RED.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
   :val: 0
   :chip: liblan9698RED.so
 - :str: MESA_CAP_VOP
@@ -50611,7 +51351,7 @@ liblan969x.so:
   :chip: liblan969x.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: liblan969x.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -50644,6 +51384,10 @@ liblan969x.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 0
+  :chip: liblan969x.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 1
   :chip: liblan969x.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -50893,6 +51637,14 @@ liblan969x.so:
   :int: 435
   :val: 127
   :chip: liblan969x.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 1
+  :chip: liblan969x.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: liblan969x.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -51103,19 +51855,19 @@ liblan969x.so:
   :chip: liblan969x.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 25
   :chip: liblan969x.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 4882812
   :chip: liblan969x.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 16
   :chip: liblan969x.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 16368
   :chip: liblan969x.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -51295,7 +52047,7 @@ liblan969x.so:
   :chip: liblan969x.so
 - :str: MESA_CAP_ACL_KEY_LOOKUP
   :int: 809
-  :val: 0
+  :val: 1
   :chip: liblan969x.so
 - :str: MESA_CAP_ACL_KEY_ISDX
   :int: 810
@@ -51339,6 +52091,10 @@ liblan969x.so:
   :chip: liblan969x.so
 - :str: MESA_CAP_ACL_MAC_IGR
   :int: 820
+  :val: 1
+  :chip: liblan969x.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
   :val: 1
   :chip: liblan969x.so
 - :str: MESA_CAP_EVC_EVC_CNT
@@ -51523,6 +52279,10 @@ liblan969x.so:
   :chip: liblan969x.so
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
+  :val: 0
+  :chip: liblan969x.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
   :val: 0
   :chip: liblan969x.so
 - :str: MESA_CAP_VOP
@@ -51976,7 +52736,7 @@ libp64h.so:
   :chip: libp64h.so
 - :str: MESA_CAP_PORT_10GBASE_KR_V3
   :int: 114
-  :val: 
+  :val:
   :chip: libp64h.so
 - :str: MESA_CAP_PORT_KR
   :int: 115
@@ -52009,6 +52769,10 @@ libp64h.so:
 - :str: MESA_CAP_PORT_CPU_MASQUERADING
   :int: 122
   :val: 1
+  :chip: libp64h.so
+- :str: MESA_CAP_SERDES_PRBS_TEST
+  :int: 123
+  :val: 0
   :chip: libp64h.so
 - :str: MESA_CAP_PACKET_RX_QUEUE_CNT
   :int: 200
@@ -52258,6 +53022,14 @@ libp64h.so:
   :int: 435
   :val: 127
   :chip: libp64h.so
+- :str: MESA_CAP_L2_VCL_EXT_LOOKUP
+  :int: 436
+  :val: 1
+  :chip: libp64h.so
+- :str: MESA_CAP_L2_VCL_KEY_SEL
+  :int: 437
+  :val: 1
+  :chip: libp64h.so
 - :str: MESA_CAP_L3
   :int: 500
   :val: 1
@@ -52468,19 +53240,19 @@ libp64h.so:
   :chip: libp64h.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MIN
   :int: 648
-  :val: 0
+  :val: 25
   :chip: libp64h.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_RATE_MAX
   :int: 649
-  :val: 0
+  :val: 4882812
   :chip: libp64h.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MIN
   :int: 650
-  :val: 0
+  :val: 16
   :chip: libp64h.so
 - :str: MESA_CAP_QOS_QUEUE_POLICER_FRAME_BURST_MAX
   :int: 651
-  :val: 0
+  :val: 16368
   :chip: libp64h.so
 - :str: MESA_CAP_QOS_PORT_SHAPER_BIT_RATE_MIN
   :int: 652
@@ -52660,7 +53432,7 @@ libp64h.so:
   :chip: libp64h.so
 - :str: MESA_CAP_ACL_KEY_LOOKUP
   :int: 809
-  :val: 0
+  :val: 1
   :chip: libp64h.so
 - :str: MESA_CAP_ACL_KEY_ISDX
   :int: 810
@@ -52705,6 +53477,10 @@ libp64h.so:
 - :str: MESA_CAP_ACL_MAC_IGR
   :int: 820
   :val: 0
+  :chip: libp64h.so
+- :str: MESA_CAP_ACL_EXT_LOOKUP
+  :int: 821
+  :val: 1
   :chip: libp64h.so
 - :str: MESA_CAP_EVC_EVC_CNT
   :int: 900
@@ -52888,6 +53664,10 @@ libp64h.so:
   :chip: libp64h.so
 - :str: MESA_CAP_HQOS_SHAPER_RT
   :int: 1106
+  :val: 0
+  :chip: libp64h.so
+- :str: MESA_CAP_HQOS_L0_INPUT_CNT
+  :int: 1107
   :val: 0
   :chip: libp64h.so
 - :str: MESA_CAP_VOP

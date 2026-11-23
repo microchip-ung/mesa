@@ -920,7 +920,7 @@ vtss_rc vtss_cil_l2_ecnt_get(vtss_state_t *vtss_state, u16 idx, vtss_egress_coun
 
 vtss_rc vtss_cil_l2_policer_update(vtss_state_t *vtss_state, u16 idx)
 {
-    return vtss_jr2_policer_conf_set(vtss_state, idx, &vtss_state->l2.pol_conf[idx]);
+    return vtss_jr2_policer_conf_set(vtss_state, idx, &vtss_state->l2.pol_conf[idx], FALSE);
 }
 
 vtss_rc vtss_cil_l2_counters_update(vtss_state_t *vtss_state, vtss_stat_idx_t *stat_idx, BOOL clear)

@@ -1243,13 +1243,6 @@ vtss_rc vtss_bum_conf_set(const vtss_inst_t inst, const vtss_bum_conf_t *const c
 // BUM policer ID, zero-based
 typedef u16 vtss_bum_policer_id_t;
 
-// Policer mode
-typedef enum {
-    VTSS_POLICER_MODE_LINE,  // Bit rate, line
-    VTSS_POLICER_MODE_DATA,  // Bit rate, data
-    VTSS_POLICER_MODE_FRAME, // Frame rate, policer rate/level in fps/frames
-} vtss_policer_mode_t;
-
 // BUM policer configuration
 typedef struct {
     vtss_policer_mode_t mode;                        // Policer mode
