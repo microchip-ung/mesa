@@ -69,6 +69,26 @@
 #define HB_RXPLL_VCO_MAX    5156250U
 #define HB_RXPLL_REFDIV_MAX 7U /* RXPLL_REFDIVA values searched: 1..7 */
 
+/* TX driver settings of a port, see hb_sd_mode_get() and hb_sd_tx_eq_get() */
+typedef struct {
+    u32 ampl; /* DRVR_COEFF_AMPL 0..7: 0 = maximum, ~1000 mVppd */
+    u32 cm1;  /* Pre-cursor tap c-1, 0..63 */
+    u32 c0;   /* Main tap c0, 0..63 */
+    u32 cp1;  /* Post-cursor tap c+1, 0..63 */
+} hb_tx_eq_t;
+
+#define HB_SD_TAP_MAX 63U /* c-1, c0 and c+1 are 6 bit codes */
+
+/* TX driver presets, from the validation framework (sicr_control.py PRESETS). */
+static const hb_tx_eq_t hb_tx_eq_dac = {.ampl = 0U, .cm1 = 2U, .c0 = 52U, .cp1 = 4U};
+static const hb_tx_eq_t hb_tx_eq_sr10 = {.ampl = 2U, .cm1 = 2U, .c0 = 52U, .cp1 = 6U};
+static const hb_tx_eq_t hb_tx_eq_sr5 = {.ampl = 2U, .cm1 = 0U, .c0 = 56U, .cp1 = 7U};
+static const hb_tx_eq_t hb_tx_eq_usx10 = {.ampl = 3U, .cm1 = 0U, .c0 = 55U, .cp1 = 8U};
+static const hb_tx_eq_t hb_tx_eq_usx5 = {.ampl = 3U, .cm1 = 0U, .c0 = 58U, .cp1 = 5U};
+static const hb_tx_eq_t hb_tx_eq_qsgmii = {.ampl = 3U, .cm1 = 0U, .c0 = 58U, .cp1 = 5U};
+static const hb_tx_eq_t hb_tx_eq_sgmii25 = {.ampl = 4U, .cm1 = 0U, .c0 = 60U, .cp1 = 3U};
+static const hb_tx_eq_t hb_tx_eq_sgmii = {.ampl = 4U, .cm1 = 0U, .c0 = 63U, .cp1 = 0U};
+
 /* What one MESA serdes mode needs from the SerDes (filled by hb_sd_mode_get) */
 typedef struct {
     const char *name;     /* Mode name used in trace, same as the validation mode names */
@@ -79,6 +99,7 @@ typedef struct {
     BOOL        div2;     /* Wants the SD ref-clk /2 divider on a 100 MHz reference */
     BOOL        tx_inv;   /* Invert the TX data (port conf serdes.tx_invert) */
     BOOL        rx_inv;   /* Invert the RX data (port conf serdes.rx_invert) */
+    hb_tx_eq_t  eq;       /* TX driver settings (preset, see hb_sd_tx_eq_get), not 100FX */
 } hb_sd_mode_t;
 
 /* PLL divider settings (filled by hb_sd_div_calc). Each field is written
@@ -178,6 +199,7 @@ static vtss_rc hb_sd_mode_get(vtss_serdes_mode_t mode, vtss_port_speed_t speed, 
     m->fx100 = FALSE;
     m->xfi = FALSE;
     m->div2 = FALSE;
+    m->eq = (hb_tx_eq_t){0U, 0U, 0U, 0U};
 
     switch (mode) {
     case VTSS_SERDES_MODE_SGMII:
@@ -185,11 +207,13 @@ static vtss_rc hb_sd_mode_get(vtss_serdes_mode_t mode, vtss_port_speed_t speed, 
         m->name = "SGMII";
         m->rate = 1250000U;
         m->bit_mode = 1U;
+        m->eq = hb_tx_eq_sgmii;
         break;
     case VTSS_SERDES_MODE_2G5:
         m->name = "SGMII2G5";
         m->rate = 3125000U;
         m->bit_mode = 1U;
+        m->eq = hb_tx_eq_sgmii25;
         break;
     case VTSS_SERDES_MODE_100FX:
         m->name = "FX100";
@@ -201,6 +225,7 @@ static vtss_rc hb_sd_mode_get(vtss_serdes_mode_t mode, vtss_port_speed_t speed, 
         m->name = "QSGMII";
         m->rate = 5000000U;
         m->bit_mode = 3U;
+        m->eq = hb_tx_eq_qsgmii;
         break;
     case VTSS_SERDES_MODE_SFI:
     case VTSS_SERDES_MODE_SFI_DAC:
@@ -213,6 +238,7 @@ static vtss_rc hb_sd_mode_get(vtss_serdes_mode_t mode, vtss_port_speed_t speed, 
         /* SFI is XFI; the port speed selects 5G or 10G */
         m->xfi = TRUE;
         m->bit_mode = 4U;
+        m->eq = hb_tx_eq_dac;
         if (speed == VTSS_SPEED_5G) {
             m->name = "XFI5G";
             m->rate = 5156250U;
@@ -228,11 +254,13 @@ static vtss_rc hb_sd_mode_get(vtss_serdes_mode_t mode, vtss_port_speed_t speed, 
         m->name = "USXGMII10G";
         m->rate = 10312500U;
         m->bit_mode = 4U;
+        m->eq = hb_tx_eq_usx10;
         break;
     case VTSS_SERDES_MODE_DXGMII_5G: /* 'F' 2x2G5 */
         m->name = "USXGMII5G";
         m->rate = 5156250U;
         m->bit_mode = 4U;
+        m->eq = hb_tx_eq_usx5;
         m->div2 = TRUE;
         break;
     default: VTSS_E("serdes mode %d not supported", mode); return VTSS_RC_ERROR;
@@ -417,36 +445,85 @@ static vtss_rc hb_sd_lock_chk(vtss_state_t *vtss_state, u32 sd)
     return VTSS_RC_OK;
 }
 
-/* XFI (5G/10G) TX emphasis and RX equalization.
+/* Board override of one tap: init_conf.serdes_tap_get (typically MEBA, which
+ * knows the board layout) returns the tap code, or an error for no override. */
+static void hb_sd_tap_override(vtss_state_t               *vtss_state,
+                               vtss_port_no_t              port_no,
+                               vtss_port_speed_t           speed,
+                               vtss_port_serdes_tap_enum_t tap,
+                               const char                 *name,
+                               u32                        *code)
+{
+    u32 value = 0U;
+
+    if (vtss_state->init_conf.serdes_tap_get(NULL, port_no, speed, tap, &value) != VTSS_RC_OK) {
+        return;
+    }
+    if (value > HB_SD_TAP_MAX) {
+        VTSS_E("port %u: board %s tap %u is out of range (max %u), ignored", port_no, name, value,
+               HB_SD_TAP_MAX);
+        return;
+    }
+    *code = value;
+}
+
+/* Refine the TX settings of a port (m->eq holds the preset of its mode): an XFI
+ * port takes the preset of its media type, then the board can override each
+ * tap. The override has no amplitude: the amplitude comes from the preset.
+ * Pre/main/post map to c-1/c0/c+1 (on SD10G the callout main tap is the
+ * amplitude, which Hallberg sets with its own field). */
+static void hb_sd_tx_eq_get(vtss_state_t *vtss_state, vtss_port_no_t port_no, hb_sd_mode_t *m)
+{
+    vtss_port_conf_t *conf = &vtss_state->port.conf[port_no];
+    hb_tx_eq_t       *eq = &m->eq;
+    BOOL              sr = (conf->serdes.media_type == VTSS_SD10G_MEDIA_SR ||
+               conf->serdes.media_type == VTSS_SD10G_MEDIA_ZR);
+
+    if (m->xfi && sr) {
+        *eq = (conf->speed == VTSS_SPEED_5G) ? hb_tx_eq_sr5 : hb_tx_eq_sr10;
+    }
+    if (vtss_state->init_conf.serdes_tap_get != NULL) {
+        hb_sd_tap_override(vtss_state, port_no, conf->speed, VTSS_SERDES_PRE_CURSOR, "pre",
+                           &eq->cm1);
+        hb_sd_tap_override(vtss_state, port_no, conf->speed, VTSS_SERDES_MAIN_CURSOR, "main",
+                           &eq->c0);
+        hb_sd_tap_override(vtss_state, port_no, conf->speed, VTSS_SERDES_POST_CURSOR, "post",
+                           &eq->cp1);
+    }
+}
+#define HB_SD_DONE_POLLS 10U /* TX FSM / RxCal done polls, 1 ms apart */
+
+/* RXCAL_C_CTLE_FREQUENCY, the CTLE lookup band RxCal searches, per line rate
+ * (appnote pin list p.214, sicr_rates.py ctle_freq): 0 below 2.5 Gb/s, 1 up to
+ * 5.0, 2 up to 8.0 and 3 above. QSGMII (exactly 5.0) is 1, the value SiCr gave
+ * at that band edge. */
+static u32 hb_sd_ctle_freq(u32 rate)
+{
+    return (rate > 8000000U ? 3U : rate > 5000000U ? 2U : rate >= 2500000U ? 1U : 0U);
+}
+
+/* TX emphasis and RX equalization, every mode but 100FX.
  *
- * At 5G/10G the reset values (TX driver without emphasis, CDR receive path,
+ * At 5G/10G XFI the reset values (TX driver without emphasis, CDR receive path,
  * RxCal held in reset) do not give a usable link over a DAC: the CDR locks,
  * but the 10G PCS gets no block lock. The settings follow the SiCr bring-up
- * in the validation framework (sicr_control.bring_up with the 10GDAC preset):
- *  - TX: the driver coefficient FSM with maximum amplitude and the FFE taps
- *    below, which gave an error free PRBS31 link over the bench DAC.
- *  - RX: the DFE and eye monitor paths powered up, RX data from the DFE path,
- *    and RxCal enabled and out of reset, so hb_sd_rx_cal() can tune CTLE and
- *    DFE once the CDR has locked.
- * Only the DAC medium has been tested. The other modes are not changed. */
-#define HB_SD_XFI_TX_AMPL 0U  /* DRVR_COEFF_AMPL: 0 = maximum, ~1000 mVppd */
-#define HB_SD_XFI_TX_CM1  2U  /* Pre-cursor tap c-1 */
-#define HB_SD_XFI_TX_C0   52U /* Main tap c0 */
-#define HB_SD_XFI_TX_CP1  4U  /* Post-cursor tap c+1 */
-#define HB_SD_DONE_POLLS  10U /* TX FSM / RxCal done polls, 1 ms apart */
-
-static vtss_rc hb_sd_xfi_eq_cfg(vtss_state_t *vtss_state, u32 sd, const hb_sd_mode_t *m)
+ * in the validation framework (sicr_control.bring_up and sicr_init.rx_setup):
+ *  - TX: the driver coefficient FSM with the amplitude and FFE taps of
+ *    m->eq (hb_sd_mode_get, hb_sd_tx_eq_get). The DAC preset (maximum
+ *    amplitude) gave an error free PRBS31 link over the bench DAC.
+ *  - RX: the DFE and eye monitor paths powered up, and RxCal enabled and out
+ *    of reset, so hb_sd_rx_cal() can tune CTLE and DFE once the CDR has locked.
+ *    XFI receives from the DFE path, the other modes from the CDR path (the
+ *    framework only selects the DFE path for its 10G presets).
+ * Only the XFI DAC settings have been tested. */
+static vtss_rc hb_sd_eq_cfg(vtss_state_t *vtss_state, u32 sd, const hb_sd_mode_t *m)
 {
     u32 tgt = hb_sd_tgt(sd), value = 0U, i;
-    u32 coeff = (HB_SD_XFI_TX_CP1 << 12U) | (HB_SD_XFI_TX_C0 << 6U) | HB_SD_XFI_TX_CM1;
-    u32 ctle_freq = (m->rate > 6000000U ? 3U : 2U);
+    u32 coeff = (m->eq.cp1 << 12U) | (m->eq.c0 << 6U) | m->eq.cm1;
+    u32 ctle_freq = hb_sd_ctle_freq(m->rate);
 
-    if (!m->xfi) {
-        /* Other modes: put back the reset values of what XFI changes below, so
-         * that a mode change (e.g. XFI -> SGMII 2G5) ends in the same state as
-         * configuring the mode straight after reset: receive from the CDR path,
-         * DFE and eye monitor paths powered down, RxCal disabled and held in
-         * reset, and the TX driver without the coefficient FSM. */
+    if (m->fx100) {
+        /* 100FX: put back the reset values */
         REG_WRM(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt),
                 VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_RXDATA_SELECTA(0),
                 VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_RXDATA_SELECTA);
@@ -469,18 +546,19 @@ static vtss_rc hb_sd_xfi_eq_cfg(vtss_state_t *vtss_state, u32 sd, const hb_sd_mo
         return VTSS_RC_OK;
     }
 
-    /* RX: DFE and eye monitor paths on, receive data from the DFE path */
+    /* RX: DFE and eye monitor paths on; XFI receives from the DFE path, the other
+     * modes from the CDR path */
     REG_WRM(VTSS_SICR_SERDES_LANEA_POWERDOWN_0(tgt),
             VTSS_F_SICR_SERDES_LANEA_POWERDOWN_0_PDDFEA(0) |
                 VTSS_F_SICR_SERDES_LANEA_POWERDOWN_0_PDEMA(0),
             VTSS_M_SICR_SERDES_LANEA_POWERDOWN_0_PDDFEA |
                 VTSS_M_SICR_SERDES_LANEA_POWERDOWN_0_PDEMA);
     REG_WRM(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt),
-            VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_RXDATA_SELECTA(1),
+            VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_RXDATA_SELECTA(m->xfi ? 1U : 0U),
             VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_RXDATA_SELECTA);
 
-    /* RxCal owns the CTLE, is enabled for the rate's CTLE band (2 = 5G,
-     * 3 = 10G) and is taken out of reset (the reset value is 1, and a run
+    /* RxCal owns the CTLE, is enabled for the rate's CTLE band
+     * (hb_sd_ctle_freq) and is taken out of reset (the reset value is 1, and a run
      * request is then ignored) */
     REG_WRM(VTSS_SICR_SERDES_RXA_DESCAL_OVR_0(tgt),
             VTSS_F_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_CDRCTLEA(0) |
@@ -512,7 +590,7 @@ static vtss_rc hb_sd_xfi_eq_cfg(vtss_state_t *vtss_state, u32 sd, const hb_sd_mo
     REG_WRM(VTSS_SICR_SERDES_TXA_DRVR_FSM_0(tgt),
             VTSS_F_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_ENA(1) |
                 VTSS_F_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_VALA(coeff) |
-                VTSS_F_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_AMPLA(HB_SD_XFI_TX_AMPL) |
+                VTSS_F_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_AMPLA(m->eq.ampl) |
                 VTSS_F_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_UPDATEA(0),
             VTSS_M_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_ENA |
                 VTSS_M_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_VALA |
@@ -533,8 +611,8 @@ static vtss_rc hb_sd_xfi_eq_cfg(vtss_state_t *vtss_state, u32 sd, const hb_sd_mo
     } else if (VTSS_X_SICR_SERDES_TXA_DRVR_FSM_RSP_0_DRVR_COEFF_RJCTA(value) != 0U) {
         VTSS_E("serdes %u: TX driver coefficients rejected", sd);
     } else {
-        VTSS_D("serdes %u: TX ampl %u, c-1/c0/c+1 %u/%u/%u", sd, HB_SD_XFI_TX_AMPL,
-               HB_SD_XFI_TX_CM1, HB_SD_XFI_TX_C0, HB_SD_XFI_TX_CP1);
+        VTSS_D("serdes %u: TX ampl %u, c-1/c0/c+1 %u/%u/%u", sd, m->eq.ampl, m->eq.cm1, m->eq.c0,
+               m->eq.cp1);
     }
     return VTSS_RC_OK;
 }
@@ -732,8 +810,8 @@ static vtss_rc hb_sd_lane_cfg(vtss_state_t       *vtss_state,
     REG_WRM(VTSS_SICR_SERDES_TOP_PD_RST_0(tgt), VTSS_F_SICR_SERDES_TOP_PD_RST_0_RESETDESA(0),
             VTSS_M_SICR_SERDES_TOP_PD_RST_0_RESETDESA);
 
-    /* 6b. XFI: TX emphasis and the DFE receive path (see hb_sd_xfi_eq_cfg) */
-    VTSS_RC(hb_sd_xfi_eq_cfg(vtss_state, sd, m));
+    /* 6b. TX emphasis and the RX equalizer setup (see hb_sd_eq_cfg) */
+    VTSS_RC(hb_sd_eq_cfg(vtss_state, sd, m));
 
     /* 7. PLL lock check (trace only, never fails the configuration) */
     VTSS_RC(hb_sd_lock_chk(vtss_state, sd));
@@ -783,6 +861,9 @@ vtss_rc vtss_fa_sd_cfg(vtss_state_t *vtss_state, vtss_port_no_t port_no, vtss_se
          * configures the SerDes, so it must be the same on all of them */
         m.tx_inv = vtss_state->port.conf[p].serdes.tx_invert;
         m.rx_inv = vtss_state->port.conf[p].serdes.rx_invert;
+        if (!m.fx100) { /* 100FX has no TX coefficient FSM setup (hb_sd_eq_cfg) */
+            hb_sd_tx_eq_get(vtss_state, p, &m);
+        }
         VTSS_I("serdes %u (chip port %u): %s, tx_inv %u, rx_inv %u", sd_indx, VTSS_CHIP_PORT(p),
                m.name, m.tx_inv, m.rx_inv);
         /* done != 0: the other SerDes was configured earlier in this call */
