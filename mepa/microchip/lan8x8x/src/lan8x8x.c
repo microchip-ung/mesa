@@ -1631,8 +1631,14 @@ static mepa_rc lan8x8x_config_set(mepa_device_t *dev, const mepa_conf_t *config)
         re_config = PHY_TRUE;
         data->conf.flow_control = config->flow_control;
     }
-    data->conf.aneg.speed_100m_fdx = config->aneg.speed_100m_fdx;
-    data->conf.aneg.speed_1g_fdx = config->aneg.speed_1g_fdx;
+
+    if ((data->conf.aneg.speed_100m_fdx != config->aneg.speed_100m_fdx) ||
+        (data->conf.aneg.speed_1g_fdx != config->aneg.speed_1g_fdx)) {
+        re_config = PHY_TRUE;
+        data->conf.aneg.speed_100m_fdx = config->aneg.speed_100m_fdx;
+        data->conf.aneg.speed_1g_fdx = config->aneg.speed_1g_fdx;
+    }
+
     data->conf.mac_if_aneg_ena = config->mac_if_aneg_ena;
     data->conf.speed = config->speed;
 
