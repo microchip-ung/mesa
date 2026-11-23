@@ -176,9 +176,11 @@ ENDFOREACH()
 add_custom_target(mesa_cache DEPENDS ${API_MESA_CACHE_OUT})
 
 # Create the auto generated mesa header/src (using the earlier created cache).
+list(TRANSFORM API_ME_CACHE_IN PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/ OUTPUT_VARIABLE API_ME_CACHE_DEPS)
 add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/mesa-ag/mesa.h ${CMAKE_CURRENT_BINARY_DIR}/mesa-ag/mesa.c
                    COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/mesa/scripts/ag.rb -b ${CMAKE_CURRENT_SOURCE_DIR} -o ${CMAKE_CURRENT_BINARY_DIR}/mesa-ag ${API_MESA_CACHE_IN} ${API_ME_CACHE_IN}
-                   DEPENDS mesa_cache ${CMAKE_CURRENT_SOURCE_DIR}/mesa/scripts/ag.rb
+                   DEPENDS mesa_cache ${API_MESA_CACHE_OUT} ${API_ME_CACHE_DEPS}
+                           ${CMAKE_CURRENT_SOURCE_DIR}/mesa/scripts/ag.rb ${CMAKE_CURRENT_SOURCE_DIR}/mesa/scripts/hdr_parser.rb
                    COMMENT "Generate mesa.h/mesa.c")
 add_custom_target(mesa_src DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/mesa-ag/mesa.h ${CMAKE_CURRENT_BINARY_DIR}/mesa-ag/mesa.c)
 list(APPEND API_MESA_SRC ${CMAKE_CURRENT_BINARY_DIR}/mesa-ag/mesa.c)
