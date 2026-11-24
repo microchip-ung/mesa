@@ -157,6 +157,7 @@
 #define MDIO_PMA_PMD_BT1_STAT           MDIO_PCS_1000BT1_STAT
 #define MDIO_PMA_PMD_BT1_LINK_STS       (0x0001U)
 
+#define MDIO_AN_T1_ADV_L_SEL_IEEE_8023  (0x0001U)   /* Selector Field Encoding IEEE Std 802.3 */
 #define MDIO_AN_T1_ADV_L_FORCE_MS       (0x1000U)   /* Force Master/slave Configuration */
 #define MDIO_AN_T1_LP_L_FORCE_MS        (0x1000U)   /* LP Force Master/slave Configuration */
 #define MDIO_AN_T1_ADV_M_MST            (0x0010U)   /* advertise master preference */
