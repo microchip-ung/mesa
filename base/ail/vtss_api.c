@@ -237,11 +237,58 @@ void *vtss_scale_mem_get(vtss_scale_mem_t *mem, u32 cnt, size_t size)
     return p;
 }
 
-// Resolve one scale value with default value, a maximum of zero means not supported
-static vtss_rc vtss_scale_resolve_def(const char *name, u32 val, u32 def, u32 max, u32 *cnt)
+#if VTSS_OPT_LIGHT
+// Default scale of LIGHT builds, values up to the maximum may be configured.
+// To be removed when the application configures the scale.
+#define VTSS_LIGHT_STREAM_CNT 64U
+#if defined(VTSS_ARCH_LAN966X)
+#define VTSS_LIGHT_VCE_CNT  (4U * VTSS_LIGHT_STREAM_CNT) // Quarter IS1 rules
+#define VTSS_LIGHT_ECNT_CNT (VTSS_LIGHT_STREAM_CNT - 1U) // One egress counter is reserved
+#else
+#define VTSS_LIGHT_VCE_CNT  VTSS_LIGHT_STREAM_CNT
+#define VTSS_LIGHT_ECNT_CNT VTSS_LIGHT_STREAM_CNT
+#endif
+
+// Use the LIGHT default if the default is requested and it is less than the resolved value
+static void vtss_scale_light_def(u32 val, u32 def, u32 *cnt)
+{
+    if ((val == 0U) && (def < *cnt)) {
+        *cnt = def;
+    }
+}
+
+static void vtss_scale_light(const vtss_inst_scale_t *conf, vtss_inst_scale_t *status)
+{
+    u32 def = VTSS_LIGHT_STREAM_CNT;
+
+    vtss_scale_light_def(conf->vce_cnt, VTSS_LIGHT_VCE_CNT, &status->vce_cnt);
+    vtss_scale_light_def(conf->tce_cnt, def, &status->tce_cnt);
+#if defined(VTSS_FEATURE_VCAP_SUPER)
+    vtss_scale_light_def(conf->ace_cnt, VTSS_ACE_CNT, &status->ace_cnt);
+#endif
+    vtss_scale_light_def(conf->eace_cnt, def, &status->eace_cnt);
+    vtss_scale_light_def(conf->iflow_cnt, def, &status->iflow_cnt);
+    vtss_scale_light_def(conf->eflow_cnt, def, &status->eflow_cnt);
+    vtss_scale_light_def(conf->icnt_cnt, def, &status->icnt_cnt);
+    vtss_scale_light_def(conf->ecnt_cnt, VTSS_LIGHT_ECNT_CNT, &status->ecnt_cnt);
+    vtss_scale_light_def(conf->policer_cnt, def, &status->policer_cnt);
+    vtss_scale_light_def(conf->psfp_gate_cnt, def, &status->psfp_gate_cnt);
+    vtss_scale_light_def(conf->psfp_filter_cnt, def, &status->psfp_filter_cnt);
+    vtss_scale_light_def(conf->frer_mstream_cnt, def - 8U, &status->frer_mstream_cnt); // 8 reserved
+    vtss_scale_light_def(conf->frer_cstream_cnt, def / 2U, &status->frer_cstream_cnt);
+    vtss_scale_light_def(conf->mac_cnt, VTSS_MAC_ADDRS, &status->mac_cnt);
+    vtss_scale_light_def(conf->ipmc_cnt, def, &status->ipmc_cnt);
+    vtss_scale_light_def(conf->rleg_cnt, 32U, &status->rleg_cnt);
+    vtss_scale_light_def(conf->route_cnt, 128U, &status->route_cnt);
+    vtss_scale_light_def(conf->neighbour_cnt, 128U, &status->neighbour_cnt);
+}
+#endif
+
+// Resolve one scale value, the default is the maximum, a maximum of zero means not supported
+static vtss_rc vtss_scale_resolve(const char *name, u32 val, u32 max, u32 *cnt)
 {
     if (val == 0U) {
-        *cnt = def;
+        *cnt = max;
     } else if (val == VTSS_SCALE_NONE) {
         *cnt = 0U;
     } else if (val <= max) {
@@ -251,12 +298,6 @@ static vtss_rc vtss_scale_resolve_def(const char *name, u32 val, u32 def, u32 ma
         return VTSS_RC_ERROR;
     }
     return VTSS_RC_OK;
-}
-
-// Resolve one scale value, the default value is the maximum
-static vtss_rc vtss_scale_resolve(const char *name, u32 val, u32 max, u32 *cnt)
-{
-    return vtss_scale_resolve_def(name, val, max, max, cnt);
 }
 
 static vtss_rc vtss_scale_check(const vtss_inst_scale_t *conf, vtss_inst_scale_t *status)
@@ -274,17 +315,13 @@ static vtss_rc vtss_scale_check(const vtss_inst_scale_t *conf, vtss_inst_scale_t
 
     // VCAP rules
 #if defined(VTSS_FEATURE_VCAP_SUPER)
-    // The VCAP_SUPER pool may be larger than the default
-    VTSS_RC(vtss_scale_resolve_def("vce_cnt", conf->vce_cnt, VTSS_VCAP_SUPER_CLM_DEF,
-                                   VTSS_VCAP_SUPER_RULE_MAX, &status->vce_cnt));
-#else
-#if defined(VTSS_FEATURE_IS1)
+    max = VTSS_VCAP_SUPER_RULE_MAX;
+#elif defined(VTSS_FEATURE_IS1)
     max = VTSS_IS1_CNT;
 #else
     max = 0U;
 #endif
     VTSS_RC(vtss_scale_resolve("vce_cnt", conf->vce_cnt, max, &status->vce_cnt));
-#endif
 #if defined(VTSS_FEATURE_ES0)
     max = VTSS_ES0_CNT;
 #else
@@ -292,16 +329,13 @@ static vtss_rc vtss_scale_check(const vtss_inst_scale_t *conf, vtss_inst_scale_t
 #endif
     VTSS_RC(vtss_scale_resolve("tce_cnt", conf->tce_cnt, max, &status->tce_cnt));
 #if defined(VTSS_FEATURE_VCAP_SUPER)
-    VTSS_RC(vtss_scale_resolve_def("ace_cnt", conf->ace_cnt, VTSS_VCAP_SUPER_IS2_DEF,
-                                   VTSS_VCAP_SUPER_RULE_MAX, &status->ace_cnt));
-#else
-#if defined(VTSS_FEATURE_IS2)
+    max = VTSS_VCAP_SUPER_RULE_MAX;
+#elif defined(VTSS_FEATURE_IS2)
     max = VTSS_IS2_CNT;
 #else
     max = 0U;
 #endif
     VTSS_RC(vtss_scale_resolve("ace_cnt", conf->ace_cnt, max, &status->ace_cnt));
-#endif
 #if defined(VTSS_FEATURE_ES2)
     max = VTSS_ES2_CNT;
 #else
@@ -361,7 +395,7 @@ static vtss_rc vtss_scale_check(const vtss_inst_scale_t *conf, vtss_inst_scale_t
 
     // Layer 2
 #if defined(VTSS_FEATURE_LAYER2)
-    max = VTSS_MAC_ADDRS;
+    max = VTSS_MAC_ADDRS_MAX;
 #else
     max = 0U;
 #endif
@@ -387,6 +421,9 @@ static vtss_rc vtss_scale_check(const vtss_inst_scale_t *conf, vtss_inst_scale_t
     max = VTSS_L3_NB_CNT;
 #endif
     VTSS_RC(vtss_scale_resolve("neighbour_cnt", conf->neighbour_cnt, max, &status->neighbour_cnt));
+#if VTSS_OPT_LIGHT
+    vtss_scale_light(conf, status);
+#endif
     return VTSS_RC_OK;
 }
 

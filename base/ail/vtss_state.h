@@ -442,7 +442,7 @@ char (*_check_port_kr_train_state)[VTSS_PORTS*sizeof(vtss_port_kr_state_t)] = 1;
 #endif
 char (*_check_l2_state)[sizeof(vtss_l2_state_t)] = 1;
 char (*_check_l2_vlan_state)[VTSS_VIDS*sizeof(vtss_vlan_entry_t)] = 1;
-char (*_check_l2_mac_state)[VTSS_MAC_ADDRS*sizeof(vtss_mac_entry_t)] = 1;
+char (*_check_l2_mac_state)[VTSS_MAC_ADDRS_MAX*sizeof(vtss_mac_entry_t)] = 1;
 char (*_check_l2_pgid_state)[VTSS_PGIDS*sizeof(vtss_pgid_entry_t)] = 1;
 char (*_check_l2_psfp_state)[sizeof(vtss_psfp_state_t)] = 1;
 char (*_check_l2_mstream_state)[VTSS_MSTREAM_CNT*sizeof(vtss_frer_stream_conf_t)] = 1;

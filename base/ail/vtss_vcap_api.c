@@ -2128,7 +2128,7 @@ vtss_rc vtss_vcap_inst_create(struct vtss_state_s *vtss_state)
         vtss_vcap_super_obj_t *vcap_super = &vtss_state->vcap.vcap_super;
 
         vcap_super->block.max_count = VTSS_VCAP_SUPER_BLK_CNT;
-        vcap_super->max_rule_count = VTSS_VCAP_SUPER_RULE_CNT;
+        vcap_super->max_rule_count = VTSS_VCAP_SUPER_RULE_MAX;
 #endif /* VTSS_FEATURE_VCAP_SUPER */
 #if defined(VTSS_FEATURE_IS0)
         state->is0.obj.max_count = VTSS_IS0_CNT;

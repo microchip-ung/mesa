@@ -324,16 +324,14 @@ typedef struct {
 #define VTSS_IPMC_SRC_MAX 256
 #define VTSS_IPMC_DST_MAX 2048
 #else
-#if defined(VTSS_STREAM_CNT)
-#define VTSS_IPMC_DST_MAX VTSS_STREAM_CNT
-#elif defined(VTSS_ARCH_OCELOT) || defined(VTSS_ARCH_LAN966X)
-#define VTSS_IPMC_DST_MAX (2 * 64) /* Half IS2 rules */
+#if defined(VTSS_ARCH_OCELOT) || defined(VTSS_ARCH_LAN966X)
+#define VTSS_IPMC_DST_MAX (2U * 64U) /* Half IS2 rules */
 #elif defined(VTSS_ARCH_SERVAL_T)
 #define VTSS_IPMC_DST_MAX (4 * 6 * 64) /* Quarter IS2 rules in VCAP_SUPER */
 #elif defined(VTSS_ARCH_JAGUAR_2)
 #define VTSS_IPMC_DST_MAX (4 * 4 * 256) /* JR2: Quarter IS2 rules in VCAP_SUPER */
 #else
-#define VTSS_IPMC_DST_MAX (4 * 5 * 256) /* FA: Quarter IS2 rules in VCAP_SUPER */
+#define VTSS_IPMC_DST_MAX (4U * 5U * 256U) /* FA: Quarter IS2 rules in VCAP_SUPER */
 #endif
 #define VTSS_IPMC_SRC_MAX VTSS_IPMC_DST_MAX
 #endif

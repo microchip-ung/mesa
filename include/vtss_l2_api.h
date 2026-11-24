@@ -56,14 +56,17 @@ extern "C" {
 
     By default, automatic learning and ageing is enabled.
 */
-#if VTSS_OPT_LIGHT
-#define VTSS_MAC_ADDRS 256U /**< Number of MAC addresses */
-#elif defined(VTSS_ARCH_JAGUAR_2)
-#define VTSS_MAC_ADDRS 32768U /**< Number of MAC addresses */
+#if defined(VTSS_ARCH_JAGUAR_2)
+#define VTSS_MAC_ADDRS_MAX 32768U /**< Maximum number of MAC addresses */
 #elif defined(VTSS_ARCH_LAN969X)
-#define VTSS_MAC_ADDRS 16384U /**< Number of MAC addresses */
+#define VTSS_MAC_ADDRS_MAX 16384U /**< Maximum number of MAC addresses */
 #else
-#define VTSS_MAC_ADDRS 8192U /**< Number of MAC addresses */
+#define VTSS_MAC_ADDRS_MAX 8192U /**< Maximum number of MAC addresses */
+#endif
+#if VTSS_OPT_LIGHT
+#define VTSS_MAC_ADDRS 256U /**< Default number of MAC addresses */
+#else
+#define VTSS_MAC_ADDRS VTSS_MAC_ADDRS_MAX /**< Number of MAC addresses */
 #endif
 
 #if defined(VTSS_FEATURE_VSTAX)

@@ -146,24 +146,25 @@
 
 // SparX-5 has 10 super VCAP blocks, each with 256 rows of 12 entries (52 bits
 // each). This means that a single block will give us 256*12 = 3072 entries.
-#if VTSS_OPT_LIGHT
-#define VTSS_RLEG_CNT   32U  /**< Length of RLEG table */
-#define VTSS_LPM_CNT    128U /**< Length of LPM table */
-#define VTSS_ARP_CNT    0U   /**< Length of ARP table */
-#define VTSS_LPM_MC_CNT 0U   /**< Length of LPM table for multicast entries */
-#define VTSS_MC_TBL_CNT 0U   /**< Length of MC RLEG bit-mask table */
-#else
 #if defined(VTSS_ARCH_SPARX5)
-#define VTSS_RLEG_CNT   128U  /**< Length of RLEG table */
+#define VTSS_RLEG_CNT 128U /**< Length of RLEG table */
+#else
+#define VTSS_RLEG_CNT 126U /**< Length of RLEG table */
+#endif
+#define VTSS_LPM_CNT 3072U /**< Length of LPM table */
+#if VTSS_OPT_LIGHT
+// ARP and IP multicast routing are not supported
+#define VTSS_ARP_CNT    0U /**< Length of ARP table */
+#define VTSS_LPM_MC_CNT 0U /**< Length of LPM table for multicast entries */
+#define VTSS_MC_TBL_CNT 0U /**< Length of MC RLEG bit-mask table */
+#elif defined(VTSS_ARCH_SPARX5)
 #define VTSS_ARP_CNT    2048U /**< Length of ARP table */
+#define VTSS_LPM_MC_CNT 1536U /**< Length of LPM table for multicast entries */
 #define VTSS_MC_TBL_CNT 2048U /**< Length of MC RLEG bit-mask table */
 #else
-#define VTSS_RLEG_CNT   126U  /**< Length of RLEG table */
 #define VTSS_ARP_CNT    1024U /**< Length of ARP table */
-#define VTSS_MC_TBL_CNT 1024U /**< Length of MC RLEG bit-mask table */
-#endif
-#define VTSS_LPM_CNT    3072U /**< Length of LPM table */
 #define VTSS_LPM_MC_CNT 1536U /**< Length of LPM table for multicast entries */
+#define VTSS_MC_TBL_CNT 1024U /**< Length of MC RLEG bit-mask table */
 #endif
 // A IPv4 unicast address occupies 1 entry in the LPM VCAP while
 // IPv6 unicast address occupies 2 entries.

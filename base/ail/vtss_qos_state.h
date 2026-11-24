@@ -86,15 +86,9 @@ typedef struct {
 #endif /* VTSS_ARCH_OCELOT */
 
 #if defined(VTSS_ARCH_LAN966X)
-#if defined(VTSS_STREAM_CNT)
-#define VTSS_SDX_CNT      VTSS_STREAM_CNT
-#define VTSS_EVC_POL_CNT  VTSS_STREAM_CNT
-#define VTSS_EVC_STAT_CNT VTSS_STREAM_CNT
-#else
 #define VTSS_SDX_CNT      255U
 #define VTSS_EVC_POL_CNT  240U /* DLB policers (port/queue/ACL policers reserved) */
 #define VTSS_EVC_STAT_CNT 256U /* ISDX/ESDX statistics */
-#endif
 #endif
 
 #define VTSS_POL_STAT_NONE 0U /* The NO Policer/SDX statistics value */
@@ -118,15 +112,9 @@ typedef struct {
 #define VTSS_JR_STAT_CNT 8192U /* EVC statistics */
 #endif
 #define VTSS_QUEUE_POL_IDX(port, queue) (VTSS_JR_POL_CNT + (port * 8U) + queue)
-#if defined(VTSS_STREAM_CNT)
-#define VTSS_SDX_CNT      VTSS_STREAM_CNT
-#define VTSS_EVC_POL_CNT  (VTSS_STREAM_CNT + 8U) // 8 policers used internally
-#define VTSS_EVC_STAT_CNT (VTSS_STREAM_CNT + 8U) // 8 policers used internally
-#else
-#define VTSS_SDX_CNT      VTSS_JR_SDX_CNT
-#define VTSS_EVC_POL_CNT  VTSS_JR_POL_CNT
-#define VTSS_EVC_STAT_CNT VTSS_JR_STAT_CNT
-#endif
+#define VTSS_SDX_CNT                    VTSS_JR_SDX_CNT
+#define VTSS_EVC_POL_CNT                VTSS_JR_POL_CNT
+#define VTSS_EVC_STAT_CNT               VTSS_JR_STAT_CNT
 #endif /* VTSS_ARCH_JAGUAR_2 */
 
 #if defined(VTSS_FEATURE_QOS_INGRESS_MAP)

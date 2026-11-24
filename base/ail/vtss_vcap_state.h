@@ -48,8 +48,7 @@
 #endif                               /* VTSS_ARCH_SERVAL_T */
 #define VTSS_VCAP_SUPER_RULE_MAX                                                                   \
     (VTSS_VCAP_SUPER_BLK_CNT * VTSS_VCAP_SUPER_ROW_CNT * 8U) /* Eight rules per row */
-#define VTSS_VCAP_SUPER_RULE_CNT VTSS_VCAP_SUPER_RULE_MAX
-#endif /* VTSS_ARCH_JAGUAR_2 */
+#endif                                                       /* VTSS_ARCH_JAGUAR_2 */
 
 #if defined(VTSS_ARCH_FA)
 #define VTSS_FEATURE_VCAP_SUPER /* VCAP_SUPER pool */
@@ -71,26 +70,6 @@
 #endif
 #define VTSS_VCAP_SUPER_RULE_MAX                                                                   \
     (VTSS_VCAP_SUPER_BLK_CNT * VTSS_VCAP_SUPER_ROW_CNT * 6U) /* Six rules per row */
-#if defined(VTSS_STREAM_CNT)
-// Full CLM rules, X1 LPM rules, full IS2 rules (ACL), half/quarter IS2-B rules (IPMC)
-#define VTSS_VCAP_SUPER_CLM_DEF  VTSS_STREAM_CNT
-#define VTSS_VCAP_SUPER_IS2_DEF  VTSS_ACE_CNT
-#define VTSS_VCAP_SUPER_IS2B_DEF VTSS_STREAM_CNT
-#define VTSS_VCAP_SUPER_LPM_DEF  VTSS_LPM_CNT
-#define VTSS_VCAP_SUPER_RULE_CNT                                                                   \
-    (VTSS_VCAP_SUPER_CLM_DEF + VTSS_VCAP_SUPER_LPM_DEF + VTSS_VCAP_SUPER_IS2_DEF +                 \
-     VTSS_VCAP_SUPER_IS2B_DEF)
-#else
-#define VTSS_VCAP_SUPER_RULE_CNT VTSS_VCAP_SUPER_RULE_MAX
-#endif
-#endif
-
-#if defined(VTSS_FEATURE_VCAP_SUPER) && !defined(VTSS_VCAP_SUPER_CLM_DEF)
-// Default number of VCAP_SUPER rules for each user, each user may use the whole pool
-#define VTSS_VCAP_SUPER_CLM_DEF  VTSS_VCAP_SUPER_RULE_CNT
-#define VTSS_VCAP_SUPER_IS2_DEF  VTSS_VCAP_SUPER_RULE_CNT
-#define VTSS_VCAP_SUPER_IS2B_DEF VTSS_VCAP_SUPER_RULE_CNT
-#define VTSS_VCAP_SUPER_LPM_DEF  VTSS_VCAP_SUPER_RULE_CNT
 #endif
 
 /** \brief VCAP key size */
@@ -1160,12 +1139,8 @@ typedef struct {
 #if defined(VTSS_ARCH_OCELOT)
 #define VTSS_IS1_CNT VTSS_SRVL_IS1_CNT
 #elif defined(VTSS_ARCH_LAN966X)
-#if defined(VTSS_STREAM_CNT)
-#define VTSS_LAN966X_IS1_CNT (VTSS_STREAM_CNT * 4)
-#else
-#define VTSS_LAN966X_IS1_CNT (192 * 4)
-#endif
-#define VTSS_IS1_CNT VTSS_LAN966X_IS1_CNT
+#define VTSS_LAN966X_IS1_CNT (192U * 4U)
+#define VTSS_IS1_CNT         VTSS_LAN966X_IS1_CNT
 #else
 #define VTSS_IS1_CNT VTSS_L26_IS1_CNT
 #endif
@@ -1252,19 +1227,13 @@ typedef struct {
 #elif defined(VTSS_ARCH_OCELOT)
 #define VTSS_ES0_CNT VTSS_SRVL_ES0_CNT
 #elif defined(VTSS_ARCH_LAN966X)
-#if defined(VTSS_STREAM_CNT)
-#define VTSS_LAN966X_ES0_CNT VTSS_STREAM_CNT
-#else
-#define VTSS_LAN966X_ES0_CNT 256
-#endif
-#define VTSS_ES0_CNT VTSS_LAN966X_ES0_CNT
+#define VTSS_LAN966X_ES0_CNT 256U
+#define VTSS_ES0_CNT         VTSS_LAN966X_ES0_CNT
 #elif defined(VTSS_ARCH_FA)
-#if defined(VTSS_STREAM_CNT)
-#define VTSS_FA_ES0_CNT VTSS_STREAM_CNT
-#elif defined(VTSS_ARCH_LAN969X)
-#define VTSS_FA_ES0_CNT 1536
+#if defined(VTSS_ARCH_LAN969X)
+#define VTSS_FA_ES0_CNT 1536U
 #elif defined(VTSS_ARCH_LAIKA)
-#define VTSS_FA_ES0_CNT 1024
+#define VTSS_FA_ES0_CNT 1024U
 #else
 #define VTSS_FA_ES0_CNT 4096U
 #endif
@@ -1292,11 +1261,7 @@ typedef struct {
 #endif
 
 #if defined(VTSS_FEATURE_ES2)
-#if VTSS_OPT_LIGHT
-#define VTSS_ES2_CNT 64U /* E-VACL/E-PACL rules */
-#else
 #define VTSS_ES2_CNT VTSS_FA_ES2_CNT
-#endif
 
 /* ES2 information */
 typedef struct {
