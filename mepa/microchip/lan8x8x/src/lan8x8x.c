@@ -3106,6 +3106,9 @@ static mepa_rc lan8x8x_cable_test_report(mepa_device_t *dev,
     case LAN8X8X_CBL_OPEN:
         res->status[LAN8X8X_PAIR_0] = MEPA_CABLE_DIAG_STATUS_OPEN;
         break;
+    case LAN8X8X_CBL_NOISE:
+        res->status[LAN8X8X_PAIR_0] = MEPA_CABLE_DIAG_STATUS_NOISE;
+        break;
     case LAN8X8X_TST_ACTIVE:
         res->status[LAN8X8X_PAIR_0] = MEPA_CABLE_DIAG_STATUS_RUNNING;
         break;

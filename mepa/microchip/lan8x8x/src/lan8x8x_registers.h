@@ -292,6 +292,7 @@ static inline uint32_t LAN878X_CD_LOC(uint32_t v)
 #define LAN8X8X_CD_STS_NONE  0x0U
 #define LAN8X8X_LINK_UP      0xDU
 #define LAN8X8X_TST_ACTIVE   0x8U
+#define LAN8X8X_CBL_NOISE    0x5U
 #define LAN8X8X_CBL_OK       0x7U
 #define LAN8X8X_CBL_OPEN     0x6U
 #define LAN8X8X_CBL_SHORT    0x3U
