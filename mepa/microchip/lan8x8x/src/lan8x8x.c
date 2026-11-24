@@ -1465,7 +1465,7 @@ static mepa_rc lan8x8x_pma_baset1_setup_aneg(mepa_device_t *const dev)
 {
     lan8x8x_data_t *data = (lan8x8x_data_t *)dev->data;
     mepa_rc rc;
-    uint32_t adv_r1 = 0;
+    uint32_t adv_r1 = MDIO_AN_T1_ADV_L_SEL_IEEE_8023;
     uint32_t adv_r2_mask = 0;
     uint32_t adv_r2 = 0;
 
