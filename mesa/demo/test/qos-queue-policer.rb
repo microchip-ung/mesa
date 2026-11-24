@@ -75,9 +75,9 @@ test_table =
         chk: {size: 128, etolerance: [2]}
     },
     {
-        txt: "Policer data rate 300000 kbps (300 Mbps), 128 byte frames",
+        txt: "Policer data rate 300000 kbps (300 Mbps), 500 byte frames",
         cfg: {idx: 0, mode: :data, level: 4096, rate: 300000},
-        chk: {size: 128, etolerance: [2]}
+        chk: {size: 500, etolerance: [2]}
     },
     {
         txt: "Policer frame rate 1000 fps",
