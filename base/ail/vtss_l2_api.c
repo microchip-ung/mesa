@@ -173,10 +173,10 @@ static vtss_mac_entry_t *vtss_mac_entry_get(vtss_state_t *vtss_state, u32 mach, 
 /* Update MAC table page pointers */
 static void vtss_mac_pages_update(vtss_state_t *vtss_state)
 {
-    u32               i, count;
+    u32               i, count, max = VTSS_MAC_PTR_CNT(VTSS_SCALE(mac_cnt));
     vtss_mac_entry_t *cur = vtss_state->l2.mac_list_used;
 
-    for (i = 0U; i < VTSS_MAC_PTR_SIZE; i++) {
+    for (i = 0U; i < max; i++) {
         if (cur == NULL) {
             break;
         }
@@ -3616,6 +3616,21 @@ alloc_ok:
     return VTSS_RC_OK;
 }
 
+// Allocate rows for max_count entries and reserve the first cnt entries, like vtss_xrow_alloc()
+static void vtss_xrow_init(vtss_xrow_header_t *hdr, u8 cnt, vtss_scale_mem_t *mem)
+{
+    vtss_xrow_entry_t *row = vtss_scale_mem_get(mem, (hdr->max_count + 7U) / 8U, sizeof(*row));
+
+    hdr->row = row;
+    if (row != NULL && cnt != 0U) {
+        hdr->count = cnt;
+        hdr->count_size[cnt] = cnt;
+        row->size = cnt;
+        row->count = cnt;
+        row->col[0].used = TRUE;
+    }
+}
+
 static vtss_rc vtss_cmn_policer_alloc(vtss_state_t *vtss_state, u8 count, u16 *idx)
 {
     return vtss_xrow_alloc(vtss_state, &vtss_state->l2.pol_table.hdr, count, idx);
@@ -3688,39 +3703,26 @@ static vtss_rc vtss_l2_pol_stat_create(vtss_state_t *vtss_state)
 {
     vtss_l2_state_t    *state = &vtss_state->l2;
     vtss_xrow_header_t *hdr;
-    u16                 dummy;
 
-    // Blocks are reserved for normal/default traffic
+    // Rows and reserved entries are allocated in vtss_l2_scale_init()
     hdr = &state->pol_table.hdr;
     hdr->name = "policer";
-    hdr->row = state->pol_table.row;
-    dummy = VTSS_POL_STAT_NONE;
-    VTSS_RC(vtss_xrow_alloc(vtss_state, hdr, VTSS_POL_RSV, &dummy));
     hdr->move = vtss_cmn_pol_move;
     hdr->clear = vtss_cmn_pol_clear;
 
     hdr = &state->istat_table.hdr;
     hdr->name = "istat";
-    hdr->row = state->istat_table.row;
-    dummy = VTSS_POL_STAT_NONE;
-    VTSS_RC(vtss_xrow_alloc(vtss_state, hdr, VTSS_ISTAT_RSV, &dummy));
     hdr->move = vtss_cmn_istat_move;
     hdr->clear = vtss_cmn_istat_clear;
 
     hdr = &state->estat_table.hdr;
     hdr->name = "estat";
-    hdr->row = state->estat_table.row;
-    dummy = VTSS_POL_STAT_NONE;
-    VTSS_RC(vtss_xrow_alloc(vtss_state, hdr, VTSS_ESTAT_RSV, &dummy));
     hdr->move = vtss_cmn_estat_move;
     hdr->clear = vtss_cmn_estat_clear;
 
 #if defined(VTSS_FEATURE_FRER)
     hdr = &state->ms_table.hdr;
     hdr->name = "mstream";
-    hdr->row = state->ms_table.row;
-    dummy = VTSS_POL_STAT_NONE;
-    VTSS_RC(vtss_xrow_alloc(vtss_state, hdr, VTSS_MSTREAM_RSV, &dummy));
     hdr->move = vtss_mstream_move;
     hdr->clear = vtss_mstream_clear;
 #endif
@@ -5703,6 +5705,8 @@ void vtss_l2_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem)
         ecnt = VTSS_XROW_TABLE_SIZE(scale->ecnt_cnt, VTSS_ESTAT_RSV);
         state->istat_table.hdr.max_count = icnt;
         state->estat_table.hdr.max_count = ecnt;
+        vtss_xrow_init(&state->istat_table.hdr, VTSS_ISTAT_RSV, mem);
+        vtss_xrow_init(&state->estat_table.hdr, VTSS_ESTAT_RSV, mem);
         state->istat.table = vtss_scale_mem_get(mem, icnt, sizeof(vtss_xstat_entry_t));
         state->estat.table = vtss_scale_mem_get(mem, ecnt, sizeof(vtss_xstat_entry_t));
         sdx_info->stat_cnt = MAX(icnt, ecnt);
@@ -5721,6 +5725,7 @@ void vtss_l2_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem)
         u32 cnt = VTSS_XROW_TABLE_SIZE(scale->policer_cnt, VTSS_POL_RSV);
 
         state->pol_table.hdr.max_count = cnt;
+        vtss_xrow_init(&state->pol_table.hdr, VTSS_POL_RSV, mem);
         state->pol.table = vtss_scale_mem_get(mem, cnt, sizeof(vtss_xpol_entry_t));
         state->pol_conf = vtss_scale_mem_get(mem, cnt, sizeof(vtss_dlb_policer_conf_t));
 #if defined(VTSS_FEATURE_PSFP)
@@ -5735,6 +5740,7 @@ void vtss_l2_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem)
         u32 cnt = VTSS_XROW_TABLE_SIZE(scale->frer_mstream_cnt, VTSS_MSTREAM_RSV);
 
         state->ms_table.hdr.max_count = cnt;
+        vtss_xrow_init(&state->ms_table.hdr, VTSS_MSTREAM_RSV, mem);
         state->ms.table = vtss_scale_mem_get(mem, cnt, sizeof(vtss_xms_entry_t));
         state->mstream_conf = vtss_scale_mem_get(mem, cnt, sizeof(vtss_frer_stream_conf_t));
         state->ms_counters = vtss_scale_mem_get(mem, cnt, sizeof(vtss_frer_chip_counters_t));
@@ -5744,6 +5750,8 @@ void vtss_l2_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem)
     }
 #endif
 
+    state->mac_list_ptr =
+        vtss_scale_mem_get(mem, VTSS_MAC_PTR_CNT(scale->mac_cnt), sizeof(vtss_mac_entry_t *));
     state->mac_table = vtss_scale_mem_get(mem, scale->mac_cnt, sizeof(vtss_mac_entry_t));
     if (state->mac_table != NULL) {
         for (i = 0U; i < scale->mac_cnt; i++) {

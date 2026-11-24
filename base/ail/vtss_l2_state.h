@@ -56,8 +56,8 @@ typedef struct {
 #define VTSS_PGID_NONE VTSS_PGIDS
 
 /* Size of lookup page and pointer array */
-#define VTSS_MAC_PAGE_SIZE 128U
-#define VTSS_MAC_PTR_SIZE  (VTSS_MAC_ADDRS / VTSS_MAC_PAGE_SIZE)
+#define VTSS_MAC_PAGE_SIZE    128U
+#define VTSS_MAC_PTR_CNT(cnt) (((cnt) + VTSS_MAC_PAGE_SIZE - 1U) / VTSS_MAC_PAGE_SIZE)
 
 /* MAC address table users */
 #define VTSS_MAC_USER_NONE 0U /* Normal entries added by the application */
@@ -444,10 +444,6 @@ typedef struct {
     u16 edx; /* Egress index */
 } vtss_stat_idx_t;
 
-/* Number of policer/SDX rows, each with 8 values */
-#define VTSS_EVC_POL_ROW_CNT  (VTSS_EVC_POL_CNT / 8)
-#define VTSS_EVC_STAT_ROW_CNT (VTSS_EVC_STAT_CNT / 8)
-
 typedef struct {
     BOOL used; /* Used/free indication */
     u16 *ref;  /* Reference to allocated value */
@@ -466,17 +462,15 @@ typedef struct {
     const char *name;              /* Name for debugging */
     vtss_rc (*move)(struct vtss_state_s *vtss_state, u16 idx_old, u16 idx_new, u16 count);
     vtss_rc (*clear)(struct vtss_state_s *vtss_state, u16 idx);
-    vtss_xrow_entry_t *row; /* Pointer to first row */
+    vtss_xrow_entry_t *row; // Rows, max_count / 8 entries rounded up
 } vtss_xrow_header_t;
 
 typedef struct {
     vtss_xrow_header_t hdr;
-    vtss_xrow_entry_t  row[VTSS_EVC_POL_ROW_CNT];
 } vtss_evc_pol_table_t;
 
 typedef struct {
     vtss_xrow_header_t hdr;
-    vtss_xrow_entry_t  row[VTSS_EVC_STAT_ROW_CNT];
 } vtss_evc_stat_table_t;
 
 typedef struct {
@@ -547,7 +541,6 @@ typedef struct {
 #if defined(VTSS_FEATURE_FRER)
 typedef struct {
     vtss_xrow_header_t hdr;
-    vtss_xrow_entry_t  row[VTSS_MSTREAM_CNT / 8];
 } vtss_ms_table_t;
 
 typedef struct {
@@ -864,7 +857,7 @@ typedef struct {
     vtss_mac_entry_t         *mac_list_free;   /* Free list */
     vtss_mac_entry_t         *mac_table;       // MAC address table, scale.status.mac_cnt entries
     u32                       mac_ptr_count;   /* Number of valid pointers */
-    vtss_mac_entry_t         *mac_list_ptr[VTSS_MAC_PTR_SIZE]; /* Pointer array */
+    vtss_mac_entry_t        **mac_list_ptr;    // Pointer array, one entry per page of mac_cnt
 #if defined(VTSS_FEATURE_MAC_INDEX_TABLE)
     vtss_mac_index_table_t mac_index_table;
 #endif

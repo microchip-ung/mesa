@@ -291,7 +291,7 @@ vtss_rc vtss_fa_sdx_counters_update(vtss_state_t              *vtss_state,
 
     /* Update ingress counters, if active */
     idx = stat_idx->idx;
-    row = &vtss_state->l2.istat_table.row[idx / 8U];
+    row = &vtss_state->l2.istat_table.hdr.row[idx / 8U];
     if (row->size != 0U && row->col[row->size * ((idx % 8U) / row->size)].used) {
         /* ISDX counters */
         c = &vtss_state->l2.sdx_info.sdx_table[idx];
@@ -312,7 +312,7 @@ vtss_rc vtss_fa_sdx_counters_update(vtss_state_t              *vtss_state,
 
     /* Update egress counters, if active */
     idx = stat_idx->edx;
-    row = &vtss_state->l2.estat_table.row[idx / 8U];
+    row = &vtss_state->l2.estat_table.hdr.row[idx / 8U];
     if (row->size != 0U && row->col[row->size * ((idx % 8U) / row->size)].used) {
         c = &vtss_state->l2.sdx_info.sdx_table[idx];
         REG_WR(VTSS_XQS_STAT_CFG, VTSS_F_XQS_STAT_CFG_STAT_VIEW(idx));

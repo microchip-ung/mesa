@@ -262,7 +262,7 @@ vtss_rc vtss_jr2_sdx_counters_update(vtss_state_t              *vtss_state,
 
     /* Update ingress counters, if active */
     idx = stat_idx->idx;
-    row = &vtss_state->l2.istat_table.row[idx / 8];
+    row = &vtss_state->l2.istat_table.hdr.row[idx / 8];
     if (row->size != 0 && row->col[row->size * ((idx % 8) / row->size)].used) {
         /* ISDX counters */
         c = &vtss_state->l2.sdx_info.sdx_table[idx];
@@ -287,7 +287,7 @@ vtss_rc vtss_jr2_sdx_counters_update(vtss_state_t              *vtss_state,
 
     /* Update egress counters, if active */
     idx = stat_idx->edx;
-    row = &vtss_state->l2.estat_table.row[idx / 8];
+    row = &vtss_state->l2.estat_table.hdr.row[idx / 8];
     if (row->size != 0 && row->col[row->size * ((idx % 8) / row->size)].used) {
         c = &vtss_state->l2.sdx_info.sdx_table[idx];
 #if defined(VTSS_ARCH_JAGUAR_2_C)
