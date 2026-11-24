@@ -668,7 +668,10 @@ static mepa_rc lan80xx_ts_port_init(const mepa_device_t  *dev, const mepa_port_n
     mepa_bool_t macsec_enable = 0, macsec_bypass = 0, rs_fec_25g = 0, speed = SPEED_1G;
     macsec_enable = data->macsec_conf.glb.init.enable;
     macsec_bypass = !data->macsec_conf.glb.init.enable;
-    rs_fec_25g = data->conf.conf_25g.rs_fec_25g;
+    if (data->port_state.speed == SPEED_25G) {
+        LAN80XX_CSR_RD(dev, port_no, LAN80XX_LINE_PCS_CFG_PCS25G_RSFEC_CFG, &value);
+        rs_fec_25g = LAN80XX_X_LINE_PCS_CFG_PCS25G_RSFEC_CFG_FEC91_ENA(value);
+    }
 
     rc = lan80xx_ts_base_port_get_priv(dev, &base_port, &base_data);
     if (rc != MEPA_RC_OK) {
@@ -685,7 +688,7 @@ static mepa_rc lan80xx_ts_port_init(const mepa_device_t  *dev, const mepa_port_n
         port_clk_div_mode = 3;
     } else {
         speed = 2;
-        if (data->conf.conf_25g.rs_fec_25g) {
+        if (rs_fec_25g) {
             latency_table_physpeed_index = 12;
         } else {
             latency_table_physpeed_index = 0;
@@ -695,6 +698,11 @@ static mepa_rc lan80xx_ts_port_init(const mepa_device_t  *dev, const mepa_port_n
 
     //Ingress port index in the latency table.
     latency_table_matchindex = latency_table_physpeed_index + (data->port_state.port_mode.oper_mode * 2);
+
+    /* A NULL configuration reapplies only LINE speed/FEC timing. */
+    if (conf == NULL) {
+        goto port_timing;
+    }
 
     /* Check mch enabled or not */
     if (data->phy_ts_port_conf.mch_conf.mch_en) {
@@ -795,24 +803,23 @@ static mepa_rc lan80xx_ts_port_init(const mepa_device_t  *dev, const mepa_port_n
     MEPA_RC(LAN80XX_PHY_TS_WRITE_CSR(port_no, LAN80XX_PHY_TS_PROC_BLK_ID(0),
                                      LAN80XX_PTP_PROC_EGR_TSFIFO_CSR, &value));
 
-    //Configure the EGR_SOF_PHAD_CTRL for all phy speeds with Non-RFFEC spec.
-    if (!data->conf.conf_25g.rs_fec_25g) {
-        // Configure EGR_IP_1588_SOF_PHAD,
-        LAN80XX_CSR_WRM(port_no, LAN80XX_PTP_PROC_EGR_SOF_PHAD_CTRL,
-                        LAN80XX_F_PTP_PROC_EGR_SOF_PHAD_CTRL_EGR_CFG_DIV_MODE(port_clk_div_mode),
-                        LAN80XX_M_PTP_PROC_EGR_SOF_PHAD_CTRL_EGR_CFG_DIV_MODE);
+port_timing:
+    /* PHAD divider for the port clock. The 1588 block has three PHADs: egress SOF, ingress SOF
+     * and egress RS-FEC; there is no ingress RS-FEC PHAD, so ingress always uses the SOF PHAD.
+     * The SOF PHADs are therefore configured for every speed and FEC mode (the DIV_MODE reset
+     * value is 0), the egress RS-FEC PHAD in addition when line RS-FEC is on. INGR_RSFEC_PHAD_CTRL
+     * exists in the register map but has no effect, so it is not written. */
+    LAN80XX_CSR_WRM(port_no, LAN80XX_PTP_PROC_EGR_SOF_PHAD_CTRL,
+                    LAN80XX_F_PTP_PROC_EGR_SOF_PHAD_CTRL_EGR_CFG_DIV_MODE(port_clk_div_mode),
+                    LAN80XX_M_PTP_PROC_EGR_SOF_PHAD_CTRL_EGR_CFG_DIV_MODE);
 
-        LAN80XX_CSR_WRM(port_no, LAN80XX_PTP_PROC_INGR_SOF_PHAD_CTRL,
-                        LAN80XX_F_PTP_PROC_INGR_SOF_PHAD_CTRL_INGR_CFG_DIV_MODE(port_clk_div_mode),
-                        LAN80XX_M_PTP_PROC_INGR_SOF_PHAD_CTRL_INGR_CFG_DIV_MODE);
-    } else {
+    LAN80XX_CSR_WRM(port_no, LAN80XX_PTP_PROC_INGR_SOF_PHAD_CTRL,
+                    LAN80XX_F_PTP_PROC_INGR_SOF_PHAD_CTRL_INGR_CFG_DIV_MODE(port_clk_div_mode),
+                    LAN80XX_M_PTP_PROC_INGR_SOF_PHAD_CTRL_INGR_CFG_DIV_MODE);
+    if (rs_fec_25g) {
         LAN80XX_CSR_WRM(port_no, LAN80XX_PTP_PROC_EGR_RSFEC_PHAD_CTRL,
                         LAN80XX_F_PTP_PROC_EGR_RSFEC_PHAD_CTRL_EGR_CFG_DIV_MODE(port_clk_div_mode),
                         LAN80XX_M_PTP_PROC_EGR_RSFEC_PHAD_CTRL_EGR_CFG_DIV_MODE);
-
-        LAN80XX_CSR_WRM(port_no, LAN80XX_PTP_PROC_INGR_RSFEC_PHAD_CTRL,
-                        LAN80XX_F_PTP_PROC_INGR_RSFEC_PHAD_CTRL_INGR_CFG_DIV_MODE(port_clk_div_mode),
-                        LAN80XX_M_PTP_PROC_INGR_RSFEC_PHAD_CTRL_INGR_CFG_DIV_MODE);
     }
 
     //configure the stall latency for egress path.
@@ -827,7 +834,11 @@ static mepa_rc lan80xx_ts_port_init(const mepa_device_t  *dev, const mepa_port_n
         cfg_stall_latency_sns = phy25g_ts_local_latency[index_value].cfg_stall_latency_sns;
         value = LAN80XX_F_PTP_PROC_EGR_CFG_STALL_LATENCY_SNS_EGR_CFG_STALL_LATENCY_SNS(cfg_stall_latency_sns);
         MEPA_RC(LAN80XX_PHY_TS_WRITE_CSR(port_no, LAN80XX_PHY_TS_PROC_BLK_ID(0), LAN80XX_PTP_PROC_EGR_CFG_STALL_LATENCY_SNS, &value));
-
+    } else {
+        // MAC/MACsec path is not used, stall latency must be zero.
+        value = 0;
+        MEPA_RC(LAN80XX_PHY_TS_WRITE_CSR(port_no, LAN80XX_PHY_TS_PROC_BLK_ID(0), LAN80XX_PTP_PROC_EGR_CFG_STALL_LATENCY, &value));
+        MEPA_RC(LAN80XX_PHY_TS_WRITE_CSR(port_no, LAN80XX_PHY_TS_PROC_BLK_ID(0), LAN80XX_PTP_PROC_EGR_CFG_STALL_LATENCY_SNS, &value));
     }
 
     //configure the Local latency for ingress.
@@ -880,6 +891,23 @@ static mepa_rc lan80xx_ts_port_init(const mepa_device_t  *dev, const mepa_port_n
     value  =  LAN80XX_F_PTP_PROC_EGR_PCS_SERDES_LOCAL_LATENCY_SNS_EGR_PS_LOCAL_LATENCY_SNS(value);
     MEPA_RC(LAN80XX_PHY_TS_WRITE_CSR(port_no, LAN80XX_PHY_TS_PROC_BLK_ID(0),
                                      LAN80XX_PTP_PROC_EGR_PCS_SERDES_LOCAL_LATENCY_SNS, &value));
+
+    if (conf == NULL) {
+        /* Preserve all other TSP_CTRL fields, FIFO, delays and shared clocks. */
+        LAN80XX_CSR_WRM(port_no, LAN80XX_PTP_PROC_INGR_TSP_CTRL_REG,
+                        LAN80XX_F_PTP_PROC_INGR_TSP_CTRL_INGR_SPEED_25G(speed) |
+                        LAN80XX_F_PTP_PROC_INGR_TSP_CTRL_INGR_RSFEC_ENABLE(rs_fec_25g),
+                        LAN80XX_M_PTP_PROC_INGR_TSP_CTRL_INGR_SPEED_25G |
+                        LAN80XX_M_PTP_PROC_INGR_TSP_CTRL_INGR_RSFEC_ENABLE);
+
+        LAN80XX_CSR_WRM(port_no, LAN80XX_PTP_PROC_EGR_TSP_CTRL_REG,
+                        LAN80XX_F_PTP_PROC_EGR_TSP_CTRL_EGR_SPEED_25G(speed) |
+                        LAN80XX_F_PTP_PROC_EGR_TSP_CTRL_EGR_RSFEC_ENABLE(rs_fec_25g),
+                        LAN80XX_M_PTP_PROC_EGR_TSP_CTRL_EGR_SPEED_25G |
+                        LAN80XX_M_PTP_PROC_EGR_TSP_CTRL_EGR_RSFEC_ENABLE);
+
+        return MEPA_RC_OK;
+    }
 
     /* Configure delay asymmetry */
     value = LAN80XX_PHY_TS_TIME_INTERVAL_ADJUST_32(1);
@@ -1043,6 +1071,9 @@ static mepa_rc lan80xx_ts_port_init(const mepa_device_t  *dev, const mepa_port_n
     value |= LAN80XX_F_PTP_PROC_EGR_TSP_CTRL_EGR_LOAD_DELAYS(1);
     LAN80XX_CSR_WR (dev, port_no, LAN80XX_PTP_PROC_EGR_TSP_CTRL_REG, value);
 
+    data->phy_ts_port_conf.ts_speed = data->port_state.speed;
+    data->phy_ts_port_conf.ts_line_rs_fec = rs_fec_25g;
+    data->phy_ts_port_conf.ts_oper_mode = data->port_state.port_mode.oper_mode;
     return MEPA_RC_OK;
 }
 
@@ -5283,6 +5314,28 @@ mepa_rc lan80xx_phy_ts_fifo_get(mepa_device_t           *dev,
     return rc;
 }
 
+/* PHAD lock state used for timestamping: egress SOF PHAD (or the egress RS-FEC PHAD with line
+ * RS-FEC) and the ingress SOF PHAD. The 1588 block has no ingress RS-FEC PHAD: its status
+ * register always reads "not locked", so it must not be checked. */
+static mepa_rc lan80xx_ts_phad_locked_get_priv(const mepa_device_t *dev, const mepa_port_no_t port_no,
+                                               const mepa_bool_t rs_fec_25g, mepa_bool_t *const egr_locked,
+                                               mepa_bool_t *const ingr_locked)
+{
+    phy25g_phy_state_t *data = (phy25g_phy_state_t *)dev->data; /* used by LAN80XX_CSR_RD */
+    u32 value = 0;
+
+    if (rs_fec_25g) {
+        LAN80XX_CSR_RD(dev, port_no, LAN80XX_PTP_PROC_EGR_RSFEC_PHAD_CTRL, &value);
+        *egr_locked = LAN80XX_X_PTP_PROC_EGR_RSFEC_PHAD_CTRL_EGR_STAT_LOCKED(value);
+    } else {
+        LAN80XX_CSR_RD(dev, port_no, LAN80XX_PTP_PROC_EGR_SOF_PHAD_CTRL, &value);
+        *egr_locked = LAN80XX_X_PTP_PROC_EGR_SOF_PHAD_CTRL_EGR_STAT_LOCKED(value);
+    }
+    LAN80XX_CSR_RD(dev, port_no, LAN80XX_PTP_PROC_INGR_SOF_PHAD_CTRL, &value);
+    *ingr_locked = LAN80XX_X_PTP_PROC_INGR_SOF_PHAD_CTRL_INGR_STAT_LOCKED(value);
+    return MEPA_RC_OK;
+}
+
 static mepa_rc lan80xx_ts_csr_set_priv(mepa_device_t *dev,
                                        const mepa_port_no_t port_no,
                                        const phy25g_ts_proc_conf_t conf)
@@ -5295,7 +5348,7 @@ static mepa_rc lan80xx_ts_csr_set_priv(mepa_device_t *dev,
     mepa_rc      rc = MEPA_RC_OK;
     phy25g_timeinterval_t ti;
     u32 value, mask = 0, ingr_latency = 0, egr_latency = 0;
-    mepa_bool_t enable;
+    mepa_bool_t enable, rs_fec_25g = FALSE;
     phy25g_ts_event_t event = 0;
     i64 adj;
     u64 tod_inc, val, tod_delta, tod_trunk;
@@ -5304,6 +5357,13 @@ static mepa_rc lan80xx_ts_csr_set_priv(mepa_device_t *dev,
     rc = lan80xx_ts_base_port_get_priv(dev, &base_port, &base_data);
     if (rc != MEPA_RC_OK) {
         return rc;
+    }
+
+    if (data->port_state.speed == SPEED_25G &&
+        (conf == LAN80XX_PHY_TS_EGR_LATENCY_SET || conf == LAN80XX_PHY_TS_ING_LATENCY_SET ||
+         conf == LAN80XX_PHY_TS_PORT_ENA_SET)) {
+        LAN80XX_CSR_RD(dev, port_no, LAN80XX_LINE_PCS_CFG_PCS25G_RSFEC_CFG, &value);
+        rs_fec_25g = LAN80XX_X_LINE_PCS_CFG_PCS25G_RSFEC_CFG_FEC91_ENA(value);
     }
 
     if ((conf == LAN80XX_PHY_TS_EGR_LATENCY_SET) || (conf == LAN80XX_PHY_TS_ING_LATENCY_SET)) {
@@ -5319,7 +5379,7 @@ static mepa_rc lan80xx_ts_csr_set_priv(mepa_device_t *dev,
 
 
         case SPEED_25G:
-            if (data->conf.conf_25g.rs_fec_25g) {
+            if (rs_fec_25g) {
                 latency_table_physpeed_index = 12;
             } else {
                 latency_table_physpeed_index = 0;
@@ -5544,42 +5604,26 @@ static mepa_rc lan80xx_ts_csr_set_priv(mepa_device_t *dev,
         u8 u8timeout = 0;
         mepa_bool_t locked = FALSE;
         if (enable) {
+            mepa_bool_t egr_locked = FALSE, ingr_locked = FALSE;
 
+            /* Check PHAD lock to the port clock: egress SOF or RS-FEC PHAD, ingress SOF PHAD
+             * (there is no ingress RS-FEC PHAD). */
             while (u8timeout < 50) {
-                /* Check PHAD_LOCK to port clock */
-                if (!data->conf.conf_25g.rs_fec_25g) {
-                    LAN80XX_CSR_RD(dev, port_no, LAN80XX_PTP_PROC_EGR_SOF_PHAD_CTRL, &value);
-                    if (LAN80XX_X_PTP_PROC_EGR_SOF_PHAD_CTRL_EGR_STAT_LOCKED(value)) {
-                        T_I(MEPA_TRACE_GRP_TS, "SOF egress phad locked to port clock\n");
-                        LAN80XX_CSR_RD(dev, port_no, LAN80XX_PTP_PROC_INGR_SOF_PHAD_CTRL, &value);
-
-                        if (LAN80XX_X_PTP_PROC_INGR_SOF_PHAD_CTRL_INGR_STAT_LOCKED(value)) {
-                            locked = TRUE;
-                            T_I(MEPA_TRACE_GRP_TS, "SOF ingress phad locked to port clock\n");
-                            break;
-                        }
-                    }
-                } else {
-                    LAN80XX_CSR_RD(dev, port_no, LAN80XX_PTP_PROC_EGR_RSFEC_PHAD_CTRL, &value);
-                    if (LAN80XX_X_PTP_PROC_EGR_RSFEC_PHAD_CTRL_EGR_STAT_LOCKED(value)) {
-                        T_I(MEPA_TRACE_GRP_TS, "RS-FEC egress phad locked to port clock\n");
-                        LAN80XX_CSR_RD(dev, port_no, LAN80XX_PTP_PROC_INGR_RSFEC_PHAD_CTRL, &value);
-                        if (LAN80XX_X_PTP_PROC_INGR_RSFEC_PHAD_CTRL_INGR_STAT_LOCKED(value)) {
-                            T_I(MEPA_TRACE_GRP_TS, "RS-FEC ingress phad locked to port clock\n");
-                            locked = TRUE;
-                            break;
-                        }
-                    }
+                MEPA_RC(lan80xx_ts_phad_locked_get_priv(dev, port_no, rs_fec_25g, &egr_locked, &ingr_locked));
+                if (egr_locked && ingr_locked) {
+                    locked = TRUE;
+                    break;
                 }
                 MEPA_MSLEEP(1);
                 u8timeout++;
             }
-            if (locked == FALSE) {
-                if (!data->conf.conf_25g.rs_fec_25g) {
-                    T_E(MEPA_TRACE_GRP_TS, "SOF PHAD lock timeout on port %u\n", port_no);
-                } else {
-                    T_E(MEPA_TRACE_GRP_TS, "RS-FEC PHAD lock timeout on port %u\n", port_no);
-                }
+            if (locked) {
+                T_I(MEPA_TRACE_GRP_TS, "%s egress and SOF ingress PHAD locked to port clock on port %u",
+                    rs_fec_25g ? "RS-FEC" : "SOF", port_no);
+            } else {
+                T_E(MEPA_TRACE_GRP_TS, "PHAD lock timeout on port %u: %s egress %s, SOF ingress %s",
+                    port_no, rs_fec_25g ? "RS-FEC" : "SOF", egr_locked ? "locked" : "not locked",
+                    ingr_locked ? "locked" : "not locked");
                 data->phy_ts_port_conf.port_ena = FALSE;
                 rc = MEPA_RC_ERROR;
             }
@@ -6118,6 +6162,87 @@ mepa_rc lan80xx_phy_ts_epps_conf_set(mepa_device_t *dev, const mepa_port_no_t   
 }
 
 
+
+/* Reset the 1588 ingress/egress datapath of the port. The timestamp predictors take their
+ * codeword/block alignment once after this reset, from the next PCS lock, so it must be
+ * repeated whenever the line PCS is reset. Configuration registers are not affected, but
+ * the delays must be loaded again (LOAD_DELAYS). Pending egress timestamps are dropped. */
+static mepa_rc lan80xx_ts_datapath_reset_priv(mepa_device_t *dev)
+{
+    phy25g_phy_state_t *data = (phy25g_phy_state_t *)dev->data;
+    mepa_port_no_t port_no = data->port_no;
+    u32 mask = LAN80XX_M_LINE_SLICE_LINE_IP1588_RESET_IP1588_INGR_RST |
+               LAN80XX_M_LINE_SLICE_LINE_IP1588_RESET_IP1588_EGR_RST;
+
+    LAN80XX_CSR_WRM(port_no, LAN80XX_LINE_SLICE_LINE_IP1588_RESET, mask, mask);
+    LAN80XX_CSR_WRM(port_no, LAN80XX_LINE_SLICE_LINE_IP1588_RESET, 0, mask);
+
+    LAN80XX_CSR_WRM(port_no, LAN80XX_PTP_PROC_INGR_TSP_CTRL_REG,
+                    LAN80XX_M_PTP_PROC_INGR_TSP_CTRL_INGR_LOAD_DELAYS,
+                    LAN80XX_M_PTP_PROC_INGR_TSP_CTRL_INGR_LOAD_DELAYS);
+    LAN80XX_CSR_WRM(port_no, LAN80XX_PTP_PROC_EGR_TSP_CTRL_REG,
+                    LAN80XX_M_PTP_PROC_EGR_TSP_CTRL_EGR_LOAD_DELAYS,
+                    LAN80XX_M_PTP_PROC_EGR_TSP_CTRL_EGR_LOAD_DELAYS);
+
+    T_D(MEPA_TRACE_GRP_TS, "1588 datapath reset and delays reloaded on port %u", (u32)port_no);
+    return MEPA_RC_OK;
+}
+
+mepa_rc lan80xx_ts_port_reconfigure_priv(mepa_device_t *dev, const mepa_bool_t reset_datapath)
+{
+    phy25g_phy_state_t *data = (phy25g_phy_state_t *)dev->data;
+    phy25g_phy_ts_port_conf_t *ts_conf = &data->phy_ts_port_conf;
+    phy25g_phy_state_t *base_data = (data->base_dev != NULL) ? (phy25g_phy_state_t *)data->base_dev->data : NULL;
+    mepa_bool_t rs_fec_25g = FALSE;
+
+    if (data->warm_start_cur) {
+        return MEPA_RC_OK;
+    }
+
+    /* mepa_conf_set() resets the line PCS, whichever side is configured, so the caller asks
+     * for a 1588 datapath reset to re-align the timestamp predictors. Only do this while
+     * traffic is stopped; callers that do not reset the PCS must pass FALSE.
+     * This is also done before TS init: mepa_ts_init_conf_set() does not reset the datapath,
+     * so a stale alignment from an earlier conf_set (e.g. host, then line) would be kept.
+     * LOAD_DELAYS before TS init is harmless; TS init loads the delays again.
+     * Skipped on SKUs without 1588. */
+    if (reset_datapath && base_data != NULL && base_data->features.ptp_1588_disable == 0U) {
+        MEPA_RC(lan80xx_ts_datapath_reset_priv(dev));
+    }
+
+    if (!ts_conf->port_ts_init_done) {
+        return MEPA_RC_OK;
+    }
+
+    if (data->port_state.speed == SPEED_NONE) {
+        ts_conf->ts_speed = SPEED_NONE;
+        return MEPA_RC_OK;
+    }
+    if (data->port_state.speed == SPEED_25G) {
+        u32 value;
+        LAN80XX_CSR_RD(dev, data->port_no, LAN80XX_LINE_PCS_CFG_PCS25G_RSFEC_CFG, &value);
+        rs_fec_25g = LAN80XX_X_LINE_PCS_CFG_PCS25G_RSFEC_CFG_FEC91_ENA(value);
+    }
+    if (ts_conf->ts_speed == data->port_state.speed &&
+        ts_conf->ts_line_rs_fec == rs_fec_25g &&
+        ts_conf->ts_oper_mode == data->port_state.port_mode.oper_mode) {
+        return MEPA_RC_OK;
+    }
+
+    /* Leave the cache invalid on any error, so the next conf_set retries. */
+    ts_conf->ts_speed = SPEED_NONE;
+    MEPA_RC(lan80xx_ts_port_init(dev, data->port_no, NULL));
+    /* Rebase saved corrections on the new defaults and load both delay banks. */
+    MEPA_RC(lan80xx_ts_csr_set_priv(dev, data->port_no, LAN80XX_PHY_TS_ING_LATENCY_SET));
+    MEPA_RC(lan80xx_ts_csr_set_priv(dev, data->port_no, LAN80XX_PHY_TS_EGR_LATENCY_SET));
+
+    ts_conf->ts_speed = data->port_state.speed;
+    ts_conf->ts_line_rs_fec = rs_fec_25g;
+    ts_conf->ts_oper_mode = data->port_state.port_mode.oper_mode;
+    T_I(MEPA_TRACE_GRP_TS, "TS timing refreshed on port %u: speed %u, line RS-FEC %u, mode %u",
+        (u32)data->port_no, (u32)ts_conf->ts_speed, (u32)rs_fec_25g, (u32)ts_conf->ts_oper_mode);
+    return MEPA_RC_OK;
+}
 
 mepa_rc lan80xx_ts_mode_set_priv(mepa_device_t *dev,
                                  const mepa_bool_t   enable)

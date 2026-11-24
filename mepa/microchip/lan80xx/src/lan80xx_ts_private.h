@@ -674,6 +674,9 @@ typedef i64 phy25g_ts_scaled_ppb_t;
 
 typedef struct {
     mepa_bool_t                         port_ts_init_done; /* PHY TS init done */
+    uint8_t                            ts_speed; /* Last applied TS speed; SPEED_NONE forces a refresh */
+    mepa_bool_t                         ts_line_rs_fec;
+    mepa_bool_t                         ts_oper_mode;
     mepa_port_no_t                      base_port; /* base port for multi-channel PHY */
     mepa_bool_t                         port_ena;
     mepa_port_no_t                      alt_port;
@@ -795,6 +798,12 @@ mepa_rc lan80xx_phy_ts_init_conf_get(mepa_device_t *dev, mepa_port_no_t port_no,
 mepa_rc lan80xx_phy_ts_init(const mepa_device_t *dev,
                             const  mepa_port_no_t port_no,
                             const phy25g_phy_ts_init_conf_t  *const conf);
+
+/* Refresh an initialized port after a PCS or operating-mode configuration, with the MEPA lock held.
+ * If the line speed, line RS-FEC or operating mode changed, re-applies the speed/FEC dependent
+ * TS timing. reset_datapath = TRUE also resets the 1588 datapath to re-align the timestamp
+ * predictors: use it only after a line PCS reset, with traffic stopped. */
+mepa_rc lan80xx_ts_port_reconfigure_priv(mepa_device_t *dev, const mepa_bool_t reset_datapath);
 
 mepa_rc lan80xx_ts_get_1588_version(const mepa_device_t *dev,
                                     const mepa_port_no_t port_no, uint32_t *version);

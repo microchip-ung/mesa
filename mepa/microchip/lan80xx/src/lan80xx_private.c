@@ -2695,6 +2695,16 @@ mepa_rc lan80xx_operating_mode_set_priv(const mepa_device_t *dev, const mepa_por
         LAN80XX_CSR_WRM(port_no, LAN80XX_PTP_PROC_INGR_CFG_OPERATION_MODE, 0, LAN80XX_M_PTP_PROC_INGR_CFG_OPERATION_MODE_INGR_CFG_RETIMING_MODE);
     }
     T_I(MEPA_TRACE_GRP_GEN, "PHY is in %s mode on port_no : %d\n", data->port_state.port_mode.oper_mode ? "MAC-RETIMER" : "PCS-RETIMER", port_no);
+
+    /* The TS latency rows depend on the operating mode: refresh them if TS is already initialized.
+     * The line PCS is not reset here and traffic may be running (also when called from
+     * MACsec init), so the 1588 datapath is not reset. */
+    if (phy_mode != old_mode) {
+        if (lan80xx_ts_port_reconfigure_priv((mepa_device_t *)dev, FALSE) != MEPA_RC_OK) {
+            T_E(MEPA_TRACE_GRP_TS, "Error in refreshing timestamp timing on port no : %d", port_no);
+            return MEPA_RC_ERROR;
+        }
+    }
     return MEPA_RC_OK;
 }
 
@@ -2961,7 +2971,7 @@ static mepa_rc lan80xx_mode_set_init(mepa_device_t *dev, const mepa_port_no_t po
 {
 
     phy25g_phy_state_t *data = (phy25g_phy_state_t *) dev->data;
-    mepa_rc rc = MEPA_RC_ERROR;
+    mepa_rc rc = MEPA_RC_ERROR, ts_rc = MEPA_RC_OK;
 
     /* Stop traffic before reconfiguration */
     rc = lan80xx_traffic_stop(dev, port_no);
@@ -3021,13 +3031,6 @@ static mepa_rc lan80xx_mode_set_init(mepa_device_t *dev, const mepa_port_no_t po
                         LAN80XX_M_MAC_FC_BUFFER_MAC_FC_BUFFER_FC_READ_THRESH_CFG_RX_READ_THRESH);
     }
 
-    /* Resume traffic after reconfiguration */
-    rc = lan80xx_traffic_resume(dev, port_no);
-    if (rc != MEPA_RC_OK) {
-        T_E(MEPA_TRACE_GRP_GEN, "Error in resuming traffic on port no : %d", port_no);
-        return rc;
-    }
-
     mode->oper_mode = data->port_state.port_mode.oper_mode;
     /* MAC Retimer configuration will be done by "lan80xx_operating_mode_set" API */
     T_D(MEPA_TRACE_GRP_GEN, "Serdes and PCS Configuration Done on port : %d\n", port_no);
@@ -3050,7 +3053,22 @@ static mepa_rc lan80xx_mode_set_init(mepa_device_t *dev, const mepa_port_no_t po
         data->port_state.speed = SPEED_NONE;
         break;
     }
-    return rc;
+
+    /* Apply the new LINE PCS timing before packets resume. Traffic is resumed even if
+     * this fails, so a timestamp error does not leave the port stopped. */
+    /* Traffic is stopped and the line PCS is held in reset: re-align the 1588 datapath too. */
+    ts_rc = lan80xx_ts_port_reconfigure_priv(dev, TRUE);
+    if (ts_rc != MEPA_RC_OK) {
+        T_E(MEPA_TRACE_GRP_TS, "Error in refreshing timestamp timing on port no : %d", port_no);
+    }
+
+    /* Resume traffic after reconfiguration */
+    rc = lan80xx_traffic_resume(dev, port_no);
+    if (rc != MEPA_RC_OK) {
+        T_E(MEPA_TRACE_GRP_GEN, "Error in resuming traffic on port no : %d", port_no);
+        return rc;
+    }
+    return ts_rc;
 }
 
 mepa_rc lan80xx_reset_point(mepa_device_t *dev, const mepa_reset_param_t *rst_conf)

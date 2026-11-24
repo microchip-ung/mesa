@@ -954,7 +954,7 @@
  * Field: ::LAN80XX_PTP_PROC_INGR_TSP_CTRL . INGR_SPEED_25G
  */
 #define  LAN80XX_F_PTP_PROC_INGR_TSP_CTRL_INGR_SPEED_25G(x)                                         (LAN80XX_ENCODE_BITFIELD(x,7,2))
-#define  LAN80XX_M_PTP_PROC_INGR_TSP_CTRL_INGR_SPEED_25G                                            (LAN80XX_BIT(8))
+#define  LAN80XX_M_PTP_PROC_INGR_TSP_CTRL_INGR_SPEED_25G                                            (LAN80XX_ENCODE_BITMASK(7,2))
 #define  LAN80XX_X_PTP_PROC_INGR_TSP_CTRL_INGR_SPEED_25G(x)                                         (LAN80XX_EXTRACT_BITFIELD(x,7,2))
 
 /**
@@ -3200,7 +3200,7 @@
  * Field: ::LAN80XX_PTP_PROC_EGR_TSP_CTRL . EGR_SPEED_25G
  */
 #define  LAN80XX_F_PTP_PROC_EGR_TSP_CTRL_EGR_SPEED_25G(x)                                           (LAN80XX_ENCODE_BITFIELD((x),7,2))
-#define  LAN80XX_M_PTP_PROC_EGR_TSP_CTRL_EGR_SPEED_25G                                              (LAN80XX_BIT(8))
+#define  LAN80XX_M_PTP_PROC_EGR_TSP_CTRL_EGR_SPEED_25G                                              (LAN80XX_ENCODE_BITMASK(7,2))
 #define  LAN80XX_X_PTP_PROC_EGR_TSP_CTRL_EGR_SPEED_25G(x)                                           (LAN80XX_EXTRACT_BITFIELD(x,7,2))
 
 /**
@@ -4403,7 +4403,7 @@
  *
  * Register: \a PTP_PROC:EGR_IP_1588_RSFEC_PHAD:EGR_RSFEC_PHAD_CTRL
  */
-#define LAN80XX_PTP_PROC_EGR_RSFEC_PHAD_CTRL                                                        (LAN80XX_IOREG(MMD_ID_PTP_BLOCK, 1, 9087))
+#define LAN80XX_PTP_PROC_EGR_RSFEC_PHAD_CTRL                                                        (LAN80XX_IOREG(MMD_ID_PTP_BLOCK, 1, 0x9087))
 /**
  * \brief
  * Enable phase detector. The default is enabled

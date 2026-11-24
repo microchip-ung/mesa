@@ -695,7 +695,33 @@ the PHY how to process the Packet.
 NOTE: By default MACsec Engine Will be in TCAM Mode.
 
 == PTP APIs
- 
+
+=== Timestamp timing after speed or FEC changes
+
+In `MAC_RETIMER` mode, the line-side RS-FEC enable at 25G selects the PTP
+latency defaults, ingress/egress RS-FEC timestamp mode, and PHAD. Host-side
+FEC does not select these settings; 1G and 10G use non-RS-FEC timing.
+Configure the PHY port and operating mode before `mepa_ts_init_conf_set()`.
+For fixed-speed ports, later `mepa_conf_set()` and `lan80xx_operating_mode_set()`
+calls refresh timestamp timing; in `mepa_conf_set()` this is done before traffic
+resumes. Automatic refresh after auto-negotiation is not supported by this update.
+No additional public API is needed.
+
+Every `mepa_conf_set()` resets the line PCS, whichever side is configured, so it
+also resets the port's 1588 datapath and reloads the delays. This re-aligns the
+timestamp predictors to the new PCS lock. This is done also for `mepa_conf_set()`
+calls made before `mepa_ts_init_conf_set()`, because TS init does not reset the
+datapath itself. Egress timestamps still pending in the
+timestamp FIFO at that point are dropped. `lan80xx_operating_mode_set()` (also
+called by MACsec init) does not reset the line PCS, so it only refreshes the
+latency defaults and does not reset the 1588 datapath.
+
+The refresh preserves LTC/STI, the timestamp FIFO configuration, enable state,
+analyzers, path delay, asymmetry, and saved latency corrections. Corrections are
+applied relative to the new defaults; use the latency-set APIs if board calibration
+requires different values. Refresh errors are returned by `mepa_conf_set()`;
+traffic is resumed anyway and subsequent configuration calls retry the update.
+
 === LSC Pin Input config for PPS signal to PHY
    * `lan80xx_phy_ts_pps_input_confset()` -- Configures LSC Pin as PPS input Pin and selects the mode of LTC Save
 
