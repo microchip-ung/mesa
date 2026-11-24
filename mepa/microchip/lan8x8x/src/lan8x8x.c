@@ -1820,6 +1820,18 @@ static mepa_rc lan8x8x_aneg_read_status(mepa_device_t *dev,
     return rc;
 }
 
+static void lan8x8x_cd_res_init(mepa_cable_diag_result_t *const res)
+{
+    for (uint8_t i = 0U; i < LAN8X8X_MAX_PAIRS; i++) {
+        res->length[i] = 0U;
+        if (i == LAN8X8X_PAIR_0) {
+            res->status[i] = MEPA_CABLE_DIAG_STATUS_UNKNOWN;
+        } else {
+            res->status[i] = MEPA_CABLE_DIAG_STATUS_ABSENT;
+        }
+    }
+}
+
 static mepa_rc lan8x8x_fill_probe_data(mepa_driver_t *drv,
                                        mepa_device_t *dev,
                                        lan8x8x_data_t *data,
@@ -1905,8 +1917,7 @@ static mepa_rc lan8x8x_fill_probe_data(mepa_driver_t *drv,
 
     //Cable diag data reset
     data->cd_res.link = PHY_LINKDOWN;
-    data->cd_res.length[0] = 0;
-    data->cd_res.status[0] = MESA_VERIPHY_STATUS_UNKNOWN;
+    lan8x8x_cd_res_init(&data->cd_res);
 
     rc = lan8x8x_phy_setup(dev);
 
@@ -3080,24 +3091,26 @@ static mepa_rc lan8x8x_cable_test_report(mepa_device_t *dev,
     uint32_t status = LAN8X8X_CD_STS_GET(cd_sts);
     uint32_t location;
 
+    lan8x8x_cd_res_init(res);
+
     // Set status
     switch (status) {
     case LAN8X8X_CD_STS_NONE:
     case LAN8X8X_LINK_UP:
     case LAN8X8X_CBL_OK:
-        res->status[LAN8X8X_PAIR_0] = MESA_VERIPHY_STATUS_OK;
+        res->status[LAN8X8X_PAIR_0] = MEPA_CABLE_DIAG_STATUS_OK;
         break;
     case LAN8X8X_CBL_SHORT:
-        res->status[LAN8X8X_PAIR_0] = MESA_VERIPHY_STATUS_SHORT;
+        res->status[LAN8X8X_PAIR_0] = MEPA_CABLE_DIAG_STATUS_SHORT;
         break;
     case LAN8X8X_CBL_OPEN:
-        res->status[LAN8X8X_PAIR_0] = MESA_VERIPHY_STATUS_OPEN;
+        res->status[LAN8X8X_PAIR_0] = MEPA_CABLE_DIAG_STATUS_OPEN;
         break;
     case LAN8X8X_TST_ACTIVE:
-        res->status[LAN8X8X_PAIR_0] = MESA_VERIPHY_STATUS_RUNNING;
+        res->status[LAN8X8X_PAIR_0] = MEPA_CABLE_DIAG_STATUS_RUNNING;
         break;
     default:
-        res->status[LAN8X8X_PAIR_0] = MESA_VERIPHY_STATUS_UNKNOWN;
+        res->status[LAN8X8X_PAIR_0] = MEPA_CABLE_DIAG_STATUS_UNKNOWN;
         break;
     }
 
@@ -3122,7 +3135,7 @@ static mepa_rc lan8x8x_cable_diag_async(mepa_device_t *dev)
     mepa_rc rc = MEPA_RC_INV_STATE;
 
     if ((data->init_done) && (data->conf.admin.enable)) {
-        data->cd_res.status[LAN8X8X_PAIR_0] = MESA_VERIPHY_STATUS_ABNORM;
+        data->cd_res.status[LAN8X8X_PAIR_0] = MEPA_CABLE_DIAG_STATUS_ABNORM;
 
         if ((IS_LAN878X(dev->drv->id) == ONE) || (IS_LAN878X_I(dev->drv->id) == ONE)) {
             return lan8x8x_reg_mod32(dev, data->apb_idx, T1_APB_100T1_CABLE_DIAG,
@@ -3224,7 +3237,7 @@ static mepa_rc lan8x8x_phy_cable_diag_start(mepa_device_t *dev)
 
         mepa_cable_diag_result_t *res = (mepa_cable_diag_result_t *const) & (data->cd_res);
 
-        res->status[0] = MESA_VERIPHY_STATUS_ABNORM;
+        res->status[0] = MEPA_CABLE_DIAG_STATUS_ABNORM;
 
         if ((IS_LAN878X(dev->drv->id) == ONE) || (IS_LAN878X_I(dev->drv->id) == ONE)) {
             rc = lan8x8x_reg_mod32(dev, data->apb_idx, T1_APB_100T1_CABLE_DIAG,
@@ -3330,12 +3343,11 @@ static mepa_rc lan8x8x_cable_diag_start_int(mepa_device_t *dev)
     }
 
     data->cd_res.link = data->link_status;
-    data->cd_res.length[LAN8X8X_PAIR_0] = 0U;
-    data->cd_res.status[LAN8X8X_PAIR_0] = MESA_VERIPHY_STATUS_UNKNOWN;
+    lan8x8x_cd_res_init(&data->cd_res);
 
     if (data->link_status == PHY_LINKUP) {
         rc = MEPA_RC_OK;
-        data->cd_res.status[LAN8X8X_PAIR_0] = MESA_VERIPHY_STATUS_OK;
+        data->cd_res.status[LAN8X8X_PAIR_0] = MEPA_CABLE_DIAG_STATUS_OK;
     } else {
         rc = lan8x8x_phy_cable_diag_start(dev);
         if (rc != MEPA_RC_OK) {
@@ -3378,12 +3390,11 @@ static mepa_rc lan8x8x_cable_diag_start_async(mepa_device_t *dev, int32_t mode)
             rc = lan8x8x_poll_int(dev, &link_status);
             if (rc == MEPA_RC_OK) {
                 data->cd_res.link = data->link_status;
-                data->cd_res.length[LAN8X8X_PAIR_0] = 0U;
-                data->cd_res.status[LAN8X8X_PAIR_0] = MESA_VERIPHY_STATUS_UNKNOWN;
+                lan8x8x_cd_res_init(&data->cd_res);
 
                 if (data->link_status == PHY_LINKUP) {
                     data->cd_res.status[LAN8X8X_PAIR_0] =
-                        MESA_VERIPHY_STATUS_OK;
+                        MEPA_CABLE_DIAG_STATUS_OK;
                     data->cd_state = LAN8X8X_CD_DONE;
                 } else {
                     rc = lan8x8x_cable_diag_async(dev);
@@ -3453,8 +3464,7 @@ static mepa_rc lan8x8x_cable_diag_stop_async(mepa_device_t *dev)
             (void) lan8x8x_phy_setup(dev);
 
             // Clear the stored cable diag result
-            data->cd_res.length[LAN8X8X_PAIR_0] = 0U;
-            data->cd_res.status[LAN8X8X_PAIR_0] = MESA_VERIPHY_STATUS_UNKNOWN;
+            lan8x8x_cd_res_init(&data->cd_res);
             data->cd_state = LAN8X8X_CD_IDLE;
         }
 

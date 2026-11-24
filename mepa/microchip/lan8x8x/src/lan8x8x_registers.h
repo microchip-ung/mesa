@@ -286,6 +286,7 @@ static inline uint32_t LAN878X_CD_LOC(uint32_t v)
 #define LAN8X8X_CD_LOC14 (0x3FU)
 
 #define LAN8X8X_PAIR_0 (0U)
+#define LAN8X8X_MAX_PAIRS (4U)
 
 // Cable Diagonistics status
 #define LAN8X8X_CD_STS_NONE  0x0U
