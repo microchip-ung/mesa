@@ -45,6 +45,7 @@ static void cli_cmd_cable_diagnostics(cli_req_t *req)
     demo_phy_info_t          phy_family;
     char                    *CableDiagStatusStrings[] = {"OK", "OPEN", "SHORT", NULL, "ABNORM"};
     char                    *PairNameStrings[] = {"A", "B", "C", "D"};
+    const char              *status_str;
 
     if ((rc = phy_family_detect(meba_phy_diag_inst, req->port_no, &phy_family)) != MEPA_RC_OK) {
         T_E("\n Error in Detecting PHY Family on Port %d\n", req->port_no);
@@ -92,8 +93,21 @@ static void cli_cmd_cable_diagnostics(cli_req_t *req)
     cli_printf("\n%-6s %-6s %-10s %-6s\n", "Link", "Pair", "Status", "Length");
 
     for (int i = 0; i < 4; i++) {
+        if (result.status[i] == MESA_VERIPHY_STATUS_ABSENT) {
+            continue;
+        }
+        // Not every status has an entry in CableDiagStatusStrings
+        status_str = NULL;
+        if ((uint32_t)result.status[i] <
+            (sizeof(CableDiagStatusStrings) / sizeof(CableDiagStatusStrings[0]))) {
+            status_str = CableDiagStatusStrings[result.status[i]];
+        } else if (result.status[i] == MESA_VERIPHY_STATUS_RUNNING) {
+            status_str = "RUNNING";
+        } else if (result.status[i] == MESA_VERIPHY_STATUS_NOISE) {
+            status_str = "NOISE";
+        }
         cli_printf("%-6d %-6s %-10s %-6d\n", result.link, PairNameStrings[i],
-                   CableDiagStatusStrings[result.status[i]], result.length[i]);
+                   (status_str != NULL) ? status_str : "UNKNOWN", result.length[i]);
     }
     return;
 }
