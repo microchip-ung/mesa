@@ -378,7 +378,7 @@ end
 
 def time_jump_test(eg, ig, domain, stop_before_restart)
     # Based on JIRA MESA-977
-    frame_size = 500
+    frame_size = 1000
     frame_tx_time_nano = (frame_size+20)*8    # One bit takes one nano sec to transmit at 1G
     frame_tx_interval_count = 1000            # Number of frame transmitted in a GCL entry time interval
     time_interval = frame_tx_interval_count * frame_tx_time_nano
@@ -1301,7 +1301,7 @@ def equal_interval_gcl_reconfig_test
     eg = 0
     ig = [1,2,3]
 
-    frame_size = 500
+    frame_size = 1000
     frame_tx_time_nano = (frame_size+20)*8                       # One bit takes one nano sec to transmit at 1G
     frame_tx_interval_count = 1000                               # Number of frame transmitted in a GCL entry time interval
     time_interval = frame_tx_interval_count * frame_tx_time_nano # number of nano for each interval
@@ -1512,7 +1512,7 @@ def equal_interval_gcl_reconfig_test
     $ts.dut.run("mesa-cmd mac flush")
     $ts.pc.run("sudo ef tx #{$ts.pc.p[eg]} eth dmac 00:00:00:00:01:02 smac 00:00:00:00:01:01 ipv4 dscp 0")
     check_rate({
-        ig: ig, eg: eg, size: frame_size, erate: [0,0,(DUT_TEST_RATE*1000)], etolerance: [pcp0,pcp3,pcp7],
+        ig: ig, eg: eg, size: 500, erate: [0,0,(DUT_TEST_RATE*1000)], etolerance: [pcp0,pcp3,pcp7],    # Tolerances are frame counts at this size
         with_pre_tx: true, pcp: [0,3,7]
     }) # On SparX-5 some lower priority frames are slipping through
 end
