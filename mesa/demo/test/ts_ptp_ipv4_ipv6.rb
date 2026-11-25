@@ -112,6 +112,10 @@ def ptp_frame_tx_fields(ip, ptp_act, ptp_ts, pdu)
     time_b = Time.now()
 
     pkts = $ts.pc.get_pcap("#{$ts.links[$port0][:pc]}.pcap")
+    if (pkts[0] == nil)
+        t_e("get_pcap did not return any received frame")
+        return nil
+    end
     data = pkts[0][:data].each_byte.map{|c| c.to_i}
     t_i("data #{data}")
 
@@ -194,11 +198,12 @@ def ptp_origin_timestamp_test(ip)
     # SYNC frame carrying the origin timestamp of the sequence action
     ptp_domain_tod_set(seconds, domain)
     r = ptp_frame_tx_fields(ip, "MESA_PACKET_PTP_ACTION_ORIGIN_TIMESTAMP_SEQ", 0xFEFEFEFE0000, sync_pdu_create())
-    ptp_origin_check("SYNC", r, seconds)
+    ptp_origin_check("SYNC", r, seconds) if (r != nil)
 
     # REQUEST frame carrying both the origin timestamp and the correction field
     ptp_domain_tod_set(seconds, domain)
     r = ptp_frame_tx_fields(ip, "MESA_PACKET_PTP_ACTION_ORIGIN_TIMESTAMP", 0xFEFEFEFE0000, request_pdu_create(requestClockId, requestPortNumber))
+    return if (r == nil)
 
     t_i("REQUEST nano_correction #{r[:corr]}")
     if (r[:corr] > 1000) || (r[:corr] < 300)
@@ -215,6 +220,7 @@ def ptp_one_step_request_test(ip)
     ptp_domain_tod_set(seconds, domain)
 
     r = ptp_frame_tx_fields(ip, "MESA_PACKET_PTP_ACTION_ONE_STEP", (seconds * 1_000_000_000) << 16, request_pdu_create(requestClockId, requestPortNumber))
+    return if (r == nil)
 
     # Correction is the live TOD minus the fixed IFH timestamp, so its expected
     # value must track the measured console round trip, not a fixed window.

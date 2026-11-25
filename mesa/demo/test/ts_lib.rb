@@ -36,6 +36,10 @@ def nano_corr_lowest_measure(ip: "", port0:, port1:)
         frame_cfg = { frame: frametx, port: port0, frame0: false, capture_size: size, port0: port0, port1: port1, npi_port: nil }
         frame_tx(frame_cfg)
         pkts = $ts.pc.get_pcap "#{$ts.links[port1][:pc]}.pcap"
+        if (pkts[0] == nil)
+            t_e("get_pcap did not return any received frame")
+            next
+        end
         data = pkts[0][:data].each_byte.map{|c| c.to_i}
 
         # Calculate the lowest correction value based on frame timestamp

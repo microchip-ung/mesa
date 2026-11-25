@@ -141,9 +141,14 @@ test "ct-common" do
     t = []
     idx_list.each do |idx|
         p = $ts.pc.get_pcap("#{$ts.pc.p[idx]}.pcap")
+        if (p[1] == nil)
+            t_e("get_pcap did not return two frames on #{$ts.pc.p[idx]}")
+            next
+        end
         t[idx] = (p[1][:us] - p[0][:us])
     end
     t_i("t: #{t}")
+    next if ((t[idx_tx] == nil) || (t[idx_rx] == nil))
 
     # The latency difference is apprimately 10 usec, but the clocks of the ports
     # of the test PC may have drifted a couple of microseconds between the frames

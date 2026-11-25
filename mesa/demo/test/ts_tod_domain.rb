@@ -158,6 +158,10 @@ def loop_two_step_sync_check(domain, domain_def)
 
     t_i("Calculate the IFH and decode it")
     pkts = $ts.pc.get_pcap "#{$ts.links[$npi_port][:pc]}.pcap"
+    if (pkts[1] == nil)
+        t_e("get_pcap did not return any received frame")
+        return false
+    end
     ifh = rx_ifh_extract(pkts[1])   # both transmitted and received frame is in 'pkts'
     meta = { no_wait: false, chip_no: 0, xtr_qu: 0, etype: 0, fcs: 0, sw_tstamp: { hw_cnt: 0 }, length: 0}
     $frame_info = $ts.dut.call("mesa_packet_rx_hdr_decode", meta, ifh)
@@ -185,6 +189,7 @@ def loop_two_step_sync_check(domain, domain_def)
         t_e("Not the expected TX timestamp. ts_tx[id] = #{ts_tx["id"]}  idx[ts_id] = #{idx["ts_id"]}  ts_tx[ts_valid] = #{ts_tx["ts_valid"]}")
     end
     $tx_tc = ts_tx["ts"] >> 16
+    return true
 end
 
 def loop_calculated_rx_tc_check
@@ -241,7 +246,7 @@ def tod_domain_test(domain, seconds)
 
     return if ($loop_port0 == nil)
 
-    loop_two_step_sync_check(domain, domain_def)
+    return if (!loop_two_step_sync_check(domain, domain_def))
     loop_calculated_rx_tc_check()
 end
 

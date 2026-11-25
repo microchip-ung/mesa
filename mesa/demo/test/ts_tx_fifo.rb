@@ -51,6 +51,10 @@ def tod_tx_fifo_test
 
     t_i "Calculate the IFH and decode it"
     pkts = $ts.pc.get_pcap "#{$ts.links[$npi_port][:pc]}.pcap"
+    if (pkts[1] == nil)
+        t_e("get_pcap did not return any received frame")
+        next
+    end
     ifh = rx_ifh_extract(pkts[1])   # both transmitted and received frame is in 'pkts'
     meta = { no_wait: false, chip_no: 0, xtr_qu: 0, etype: 0, fcs: 0, sw_tstamp: { hw_cnt: 0 }, length: 0}
     $frame_info = $ts.dut.call("mesa_packet_rx_hdr_decode", meta, ifh)
