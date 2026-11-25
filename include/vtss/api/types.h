@@ -341,7 +341,7 @@ typedef u32 vtss_phys_port_no_t;
 #if defined(VTSS_ARCH_LAN932X)
 #if (VTSS_PORT_COUNT < 18)
 #undef VTSS_PORT_COUNT
-#define VTSS_PORT_COUNT 18
+#define VTSS_PORT_COUNT 18U
 #endif
 #endif
 
