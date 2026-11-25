@@ -462,8 +462,9 @@ vtss_rc vtss_cil_l2_mac_table_status_get(vtss_state_t *vtss_state, vtss_mac_tabl
                     VTSS_M_LRN_COMMON_EVENT_STICKY_AUTO_LRN_FAILED_STICKY |
                     VTSS_M_LRN_COMMON_EVENT_STICKY_AUTO_LRN_REPLACE_FAILED_STICKY));
 
-    /* Detect learn events */
-    if (value & VTSS_M_LRN_COMMON_EVENT_STICKY_AUTO_LRN_INSERT_STICKY)
+    /* Detect learn events, a replaced entry is also learned */
+    if (value & (VTSS_M_LRN_COMMON_EVENT_STICKY_AUTO_LRN_INSERT_STICKY |
+                 VTSS_M_LRN_COMMON_EVENT_STICKY_AUTO_LRN_REPLACE_STICKY))
         status->learned = 1;
 
     /* Detect replace events */

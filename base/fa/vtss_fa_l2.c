@@ -505,8 +505,9 @@ vtss_rc vtss_cil_l2_mac_table_status_get(struct vtss_state_s           *vtss_sta
               VTSS_M_LRN_EVENT_STICKY_AUTO_LRN_REPLACE_FAILED_STICKY);
     REG_WR(VTSS_LRN_EVENT_STICKY, value);
 
-    /* Detect learn events */
-    if ((value & VTSS_M_LRN_EVENT_STICKY_AUTO_LRN_INSERT_STICKY) > 0U) {
+    /* Detect learn events, a replaced entry is also learned */
+    if ((value & (VTSS_M_LRN_EVENT_STICKY_AUTO_LRN_INSERT_STICKY |
+                  VTSS_M_LRN_EVENT_STICKY_AUTO_LRN_REPLACE_STICKY)) > 0U) {
         status->learned = TRUE;
     }
 
