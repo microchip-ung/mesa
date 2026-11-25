@@ -460,6 +460,22 @@ static void cli_cmd_debug_serdes(cli_req_t *req)
             }
             continue;
         }
+        if (mreq->has_dfe && mreq->value_cnt == 0) {
+            memset(&conf, 0, sizeof(conf));
+            conf.debug_type = MESA_SERDES_DFE_PRM;
+            if (mesa_port_serdes_debug_get(NULL, iport, &conf) != MESA_RC_OK) {
+                cli_printf("Port %u: dfe read failed\n", port);
+            } else if (conf.serdes_prm[9] == 5) {
+                cli_printf("Port %u: h1:%u h2:%u h3:%u h4:%u h5:%u\n", port, conf.serdes_prm[0],
+                           conf.serdes_prm[1], conf.serdes_prm[2], conf.serdes_prm[3],
+                           conf.serdes_prm[4]);
+            } else {
+                cli_printf("Port %u: h1:%u h2:%u h3:%u h4:%u h5:%u dlev:%u\n", port,
+                           conf.serdes_prm[0], conf.serdes_prm[1], conf.serdes_prm[2],
+                           conf.serdes_prm[3], conf.serdes_prm[4], conf.serdes_prm[5]);
+            }
+            continue;
+        }
         if (mreq->has_ctle && mreq->value_cnt == 0) {
             memset(&conf, 0, sizeof(conf));
             conf.debug_type = MESA_SERDES_CTLE_PRM;
@@ -489,9 +505,9 @@ static void cli_cmd_debug_serdes(cli_req_t *req)
             return;
         }
 
-        if (mreq->has_dfe && (mreq->value_cnt != 6)) {
+        if (mreq->has_dfe && (mreq->value_cnt != 6 && mreq->value_cnt != 1)) {
             cli_printf(
-                "Error. Expecting 6 values for dfe (<h1,h2,h3,h4,h5,dlev> or <h1,h2,h3,h4,h5,0>)\n");
+                "Error. Expecting 6 values for dfe (<h1,h2,h3,h4,h5,dlev> or <h1,h2,h3,h4,h5,0>) or 255\n");
             return;
         } else if (mreq->has_ctle && (mreq->value_cnt < 1 || mreq->value_cnt > 4)) {
             cli_printf("Error. Expecting 1, 3 or 4 values for ctle (<rx_eq>, <eqr,eqc,vga> or "
@@ -591,7 +607,8 @@ static cli_cmd_t cli_cmd_table[] = {
      cli_cmd_debug_symreg_write},
     {"Debug Sym Query <word128>", "Display the matched register(s)", cli_cmd_debug_symreg_query},
     {"Debug serdes <port_list> [dfe] [ctle] [txeq] [pol] [eye] [height] [<value_list>]",
-     "deb serdes <port> dfe h1,h2,h3,h4,h5,0 (10g) or h1,h2,h3,h4,h5,dlev (25g)\n "
+     "deb serdes <port> dfe h1,h2,h3,h4,h5,0 (10g) or h1,h2,h3,h4,h5,dlev (25g) (no values: read)\n "
+     "deb serdes <port> dfe 255 (restart the calibration)\n "
      "deb serdes <port> ctle r,c,vga,0 (10g)  or vga_r,vga_c,c,gain (25g) (no values: read)\n "
      "deb serdes <port> ctle cst1,cst2,rst1,rst2 (0-3 each), ctle 255 (restart the calibration)\n "
      "deb serdes <port> txeq pre,main,post[,ampl] (no values: read the settings)\n "

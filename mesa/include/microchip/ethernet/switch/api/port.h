@@ -967,7 +967,12 @@ typedef mesa_rc (*mesa_port_serdes_tap_get_t)(const mesa_inst_t                 
 
 /** \brief Serdes debug parameters */
 typedef enum {
-    MESA_SERDES_DFE_PRM,    /**< DFE prms. in this order : h1,h2,h3,h4,h5,dlev */
+    MESA_SERDES_DFE_PRM,    /**< DFE prms. in this order : h1,h2,h3,h4,h5,dlev.
+                               Get: serdes_prm[9]=number of values returned (5 or
+                               6), h1..h5 are 5 bit sign-magnitude (bit 4 = sign).
+                               Set: h1..h5 (0..31) as returned, kept until the
+                               port is configured again. serdes_prm[0]=255: hand
+                               the DFE back to the calibration and run it again */
     MESA_SERDES_CTLE_PRM,   /**< CTLE prms. in this order: r,c,vga. Get:
                                serdes_prm[9]=number of values returned (3 or 4),
                                4 values are in this order: cst1,cst2,rst1,rst2.

@@ -600,9 +600,11 @@ static vtss_rc hb_sd_eq_cfg(vtss_state_t *vtss_state, u32 sd, const hb_sd_mode_t
      * request is then ignored) */
     REG_WRM(VTSS_SICR_SERDES_RXA_DESCAL_OVR_0(tgt),
             VTSS_F_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_CDRCTLEA(0) |
-                VTSS_F_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_DFEEMCTLEA(0),
+                VTSS_F_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_DFEEMCTLEA(0) |
+                VTSS_F_SICR_SERDES_RXA_DESCAL_OVR_0_RXCAL_C_HVAL_EXT_SELA(0),
             VTSS_M_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_CDRCTLEA |
-                VTSS_M_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_DFEEMCTLEA);
+                VTSS_M_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_DFEEMCTLEA |
+                VTSS_M_SICR_SERDES_RXA_DESCAL_OVR_0_RXCAL_C_HVAL_EXT_SELA);
     REG_WRM(VTSS_SICR_SERDES_RXA_DESCAL_CFG_0(tgt),
             VTSS_F_SICR_SERDES_RXA_DESCAL_CFG_0_RXCAL_C_ENABLEA(1) |
                 VTSS_F_SICR_SERDES_RXA_DESCAL_CFG_0_RXCAL_C_CTLE_FREQUENCYA(ctle_freq),
@@ -1801,6 +1803,63 @@ static vtss_rc hb_ctle_set(vtss_state_t *vtss_state, vtss_port_no_t port_no, con
     return VTSS_RC_OK;
 }
 
+/* The DFE taps in use (hard-macro monitor), as 5 bit sign-magnitude values
+ * (bit 4 = sign): prm[0..4] = h1..h5 */
+static vtss_rc hb_dfe_get(vtss_state_t *vtss_state, vtss_port_no_t port_no, u32 *prm)
+{
+    u32 sd, sd_type, mon = 0U;
+
+    VTSS_RC(vtss_fa_port2sd(vtss_state, port_no, &sd, &sd_type));
+    REG_RD(VTSS_SICR_SERDES_HM_MONA_2(hb_sd_tgt(sd)), &mon);
+    prm[0] = VTSS_X_SICR_SERDES_HM_MONA_2_HM_MON_H1A(mon);
+    prm[1] = VTSS_X_SICR_SERDES_HM_MONA_2_HM_MON_H2A(mon);
+    prm[2] = VTSS_X_SICR_SERDES_HM_MONA_2_HM_MON_H3A(mon);
+    prm[3] = VTSS_X_SICR_SERDES_HM_MONA_2_HM_MON_H4A(mon);
+    prm[4] = VTSS_X_SICR_SERDES_HM_MONA_2_HM_MON_H5A(mon);
+    return VTSS_RC_OK;
+}
+
+#define HB_SD_DFE_AUTO 255U /* DFE set: hand the taps back to RxCal and run it again */
+
+/* DFE taps: prm[0..4] = h1..h5 as 5 bit sign-magnitude (0..31), the same values
+ * as the get returns. They are applied by the external control of the H taps
+ * (RXCAL_C_HVAL_EXT_SEL), which RxCal does not change, until the port is
+ * configured again or prm[0] is HB_SD_DFE_AUTO: then the taps are handed back to
+ * RxCal, which is run again (it tunes the CTLE too). prm[5] (dlev) is not used. */
+static vtss_rc hb_dfe_set(vtss_state_t *vtss_state, vtss_port_no_t port_no, const u32 *prm)
+{
+    u32 sd, sd_type, tgt, i;
+
+    VTSS_RC(vtss_fa_port2sd(vtss_state, port_no, &sd, &sd_type));
+    tgt = hb_sd_tgt(sd);
+    if (prm[0] == HB_SD_DFE_AUTO) {
+        REG_WRM(VTSS_SICR_SERDES_RXA_DESCAL_OVR_0(tgt),
+                VTSS_F_SICR_SERDES_RXA_DESCAL_OVR_0_RXCAL_C_HVAL_EXT_SELA(0),
+                VTSS_M_SICR_SERDES_RXA_DESCAL_OVR_0_RXCAL_C_HVAL_EXT_SELA);
+        return (hb_sd_rx_cal(vtss_state, sd) == VTSS_RC_OK) ? VTSS_RC_OK : VTSS_RC_ERROR;
+    }
+    for (i = 0U; i < 5U; i++) {
+        if (prm[i] > 31U) {
+            return VTSS_RC_ERROR;
+        }
+    }
+    REG_WRM(VTSS_SICR_SERDES_RXA_DFEEM_TAPCTRL_0(tgt),
+            VTSS_F_SICR_SERDES_RXA_DFEEM_TAPCTRL_0_H1A(prm[0]) |
+                VTSS_F_SICR_SERDES_RXA_DFEEM_TAPCTRL_0_H2A(prm[1]) |
+                VTSS_F_SICR_SERDES_RXA_DFEEM_TAPCTRL_0_H3A(prm[2]) |
+                VTSS_F_SICR_SERDES_RXA_DFEEM_TAPCTRL_0_H4A(prm[3]) |
+                VTSS_F_SICR_SERDES_RXA_DFEEM_TAPCTRL_0_H5A(prm[4]),
+            VTSS_M_SICR_SERDES_RXA_DFEEM_TAPCTRL_0_H1A |
+                VTSS_M_SICR_SERDES_RXA_DFEEM_TAPCTRL_0_H2A |
+                VTSS_M_SICR_SERDES_RXA_DFEEM_TAPCTRL_0_H3A |
+                VTSS_M_SICR_SERDES_RXA_DFEEM_TAPCTRL_0_H4A |
+                VTSS_M_SICR_SERDES_RXA_DFEEM_TAPCTRL_0_H5A);
+    REG_WRM(VTSS_SICR_SERDES_RXA_DESCAL_OVR_0(tgt),
+            VTSS_F_SICR_SERDES_RXA_DESCAL_OVR_0_RXCAL_C_HVAL_EXT_SELA(0x1FU),
+            VTSS_M_SICR_SERDES_RXA_DESCAL_OVR_0_RXCAL_C_HVAL_EXT_SELA);
+    return VTSS_RC_OK;
+}
+
 #else /* VTSS_OPT_FPGA: the FPGA uses its own transceivers (gtwizard), there are                   \
        * no SICR_SERDES/SD_LANE targets, and every port reports no SerDes */
 vtss_rc vtss_fa_port2sd(vtss_state_t *vtss_state, vtss_port_no_t port_no, u32 *sd_indx, u32 *sd_type)
@@ -1888,6 +1947,16 @@ static vtss_rc hb_ctle_get(vtss_state_t *vtss_state, vtss_port_no_t port_no, u32
 }
 
 static vtss_rc hb_ctle_set(vtss_state_t *vtss_state, vtss_port_no_t port_no, const u32 *prm)
+{
+    return VTSS_RC_ERROR;
+}
+
+static vtss_rc hb_dfe_get(vtss_state_t *vtss_state, vtss_port_no_t port_no, u32 *prm)
+{
+    return VTSS_RC_ERROR;
+}
+
+static vtss_rc hb_dfe_set(vtss_state_t *vtss_state, vtss_port_no_t port_no, const u32 *prm)
 {
     return VTSS_RC_ERROR;
 }
@@ -1987,6 +2056,9 @@ vtss_rc fa_debug_serdes_set(vtss_state_t                         *vtss_state,
     if (conf->debug_type == VTSS_SERDES_CTLE_PRM) {
         return hb_ctle_set(vtss_state, port_no, conf->serdes_prm);
     }
+    if (conf->debug_type == VTSS_SERDES_DFE_PRM) {
+        return hb_dfe_set(vtss_state, port_no, conf->serdes_prm);
+    }
     return VTSS_RC_OK;
 }
 
@@ -2025,6 +2097,10 @@ vtss_rc fa_debug_serdes_get(vtss_state_t                   *vtss_state,
         /* serdes_prm[0..3] = cst1, cst2, rst1, rst2 */
         VTSS_RC(hb_ctle_get(vtss_state, port_no, conf->serdes_prm));
         conf->serdes_prm[9] = 4U; /* Number of values returned */
+    } else if (conf->debug_type == VTSS_SERDES_DFE_PRM) {
+        /* serdes_prm[0..4] = h1..h5 */
+        VTSS_RC(hb_dfe_get(vtss_state, port_no, conf->serdes_prm));
+        conf->serdes_prm[9] = 5U; /* Number of values returned */
     }
     return VTSS_RC_OK;
 }
