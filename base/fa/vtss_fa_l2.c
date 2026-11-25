@@ -500,7 +500,9 @@ vtss_rc vtss_cil_l2_mac_table_status_get(struct vtss_state_s           *vtss_sta
     value &= (VTSS_M_LRN_EVENT_STICKY_AUTO_LRN_REPLACE_STICKY |
               VTSS_M_LRN_EVENT_STICKY_AUTO_LRN_INSERT_STICKY |
               VTSS_M_LRN_EVENT_STICKY_AUTOAGE_REMOVE_STICKY |
-              VTSS_M_LRN_EVENT_STICKY_AUTOAGE_AGED_STICKY);
+              VTSS_M_LRN_EVENT_STICKY_AUTOAGE_AGED_STICKY |
+              VTSS_M_LRN_EVENT_STICKY_AUTO_LRN_FAILED_STICKY |
+              VTSS_M_LRN_EVENT_STICKY_AUTO_LRN_REPLACE_FAILED_STICKY);
     REG_WR(VTSS_LRN_EVENT_STICKY, value);
 
     /* Detect learn events */
@@ -517,6 +519,12 @@ vtss_rc vtss_cil_l2_mac_table_status_get(struct vtss_state_s           *vtss_sta
     if ((value & (VTSS_M_LRN_EVENT_STICKY_AUTOAGE_AGED_STICKY |
                   VTSS_M_LRN_EVENT_STICKY_AUTOAGE_REMOVE_STICKY)) > 0U) {
         status->aged = TRUE;
+    }
+
+    /* Detect failed automatic learning */
+    if ((value & (VTSS_M_LRN_EVENT_STICKY_AUTO_LRN_FAILED_STICKY |
+                  VTSS_M_LRN_EVENT_STICKY_AUTO_LRN_REPLACE_FAILED_STICKY)) > 0U) {
+        status->learn_failed = TRUE;
     }
 
     return VTSS_RC_OK;

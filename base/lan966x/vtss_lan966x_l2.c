@@ -429,13 +429,15 @@ vtss_rc vtss_cil_l2_mac_table_status_get(vtss_state_t *vtss_state, vtss_mac_tabl
     /* Read and clear sticky register */
     REG_RD(ANA_ANEVENTS, &value);
     REG_WR(ANA_ANEVENTS, value & (ANA_ANEVENTS_AUTO_MOVED_M | ANA_ANEVENTS_AUTO_LEARNED_M |
-                                  ANA_ANEVENTS_LEARN_REMOVE_M | ANA_ANEVENTS_AGED_ENTRY_M));
+                                  ANA_ANEVENTS_LEARN_REMOVE_M | ANA_ANEVENTS_AGED_ENTRY_M |
+                                  ANA_ANEVENTS_AUTO_LEARN_FAILED_M));
 
     /* Detect events */
     status->learned = VTSS_BOOL(value & ANA_ANEVENTS_AUTO_LEARNED_M);
     status->replaced = VTSS_BOOL(value & ANA_ANEVENTS_LEARN_REMOVE_M);
     status->moved = VTSS_BOOL(value & ANA_ANEVENTS_AUTO_MOVED_M);
     status->aged = VTSS_BOOL(value & ANA_ANEVENTS_AGED_ENTRY_M);
+    status->learn_failed = VTSS_BOOL(value & ANA_ANEVENTS_AUTO_LEARN_FAILED_M);
     return VTSS_RC_OK;
 }
 

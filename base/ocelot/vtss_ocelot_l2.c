@@ -381,7 +381,8 @@ vtss_rc vtss_cil_l2_mac_table_status_get(vtss_state_t *vtss_state, vtss_mac_tabl
     SRVL_RD(VTSS_ANA_ANA_ANEVENTS, &value);
     SRVL_WR(VTSS_ANA_ANA_ANEVENTS,
             value & (VTSS_F_ANA_ANA_ANEVENTS_AUTO_MOVED | VTSS_F_ANA_ANA_ANEVENTS_AUTO_LEARNED |
-                     VTSS_F_ANA_ANA_ANEVENTS_LEARN_REMOVE | VTSS_F_ANA_ANA_ANEVENTS_AGED_ENTRY));
+                     VTSS_F_ANA_ANA_ANEVENTS_LEARN_REMOVE | VTSS_F_ANA_ANA_ANEVENTS_AGED_ENTRY |
+                     VTSS_F_ANA_ANA_ANEVENTS_AUTO_LEARN_FAILED));
 
     /* Detect learn events */
     status->learned = VTSS_BOOL(value & VTSS_F_ANA_ANA_ANEVENTS_AUTO_LEARNED);
@@ -394,6 +395,9 @@ vtss_rc vtss_cil_l2_mac_table_status_get(vtss_state_t *vtss_state, vtss_mac_tabl
 
     /* Detect age events */
     status->aged = VTSS_BOOL(value & VTSS_F_ANA_ANA_ANEVENTS_AGED_ENTRY);
+
+    /* Detect failed automatic learning */
+    status->learn_failed = VTSS_BOOL(value & VTSS_F_ANA_ANA_ANEVENTS_AUTO_LEARN_FAILED);
 
     return VTSS_RC_OK;
 }
