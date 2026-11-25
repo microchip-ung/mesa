@@ -1583,11 +1583,13 @@ vtss_rc fa_cell_calendar_auto(vtss_state_t *vtss_state)
         REG_WR(VTSS_QSYS_CAL_AUTO(i), cal[i]);
     }
 
-    /* Increase grant rate of all ports to account for core clock ppm deviations
-     */
+#if !defined(VTSS_ARCH_LAN932X)
+    /* Increase grant rate of all ports to account for core clock ppm deviations.
+       LAN932X uses the default grant rate, required by the cell bus half rate mode. */
     REG_WRM(VTSS_QSYS_CAL_CTRL,
             VTSS_F_QSYS_CAL_CTRL_CAL_AUTO_GRANT_RATE(671), /* 672->671, BZ19678 */
             VTSS_M_QSYS_CAL_CTRL_CAL_AUTO_GRANT_RATE);
+#endif
 
     /* Grant idle usage to VD0-2 */
     for (i = 2U; i < 5U; i++) {
