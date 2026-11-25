@@ -50,3 +50,14 @@ features, for example the number of PSFP stream gates or IP routes. The scale is
 set in the `mesa_init_conf_t::scale` field before calling `mesa_init_conf_set()`.
 The resulting scale is returned by `mesa_inst_scale_status_get()`. If the scale is
 not set, the default scale is used.
+
+=== MAC table learn failed event
+
+The `mesa_mac_table_status_t::learn_failed` event is set if automatic learning
+failed for one or more frames, because the MAC table row was full. Like the
+other events, it is cleared when read by `mesa_mac_table_status_get()`.
+
+By default, a learned entry is replaced if the row is full, so learning only
+fails if all entries in the row are locked. For SparX-5, LAN969x and JR2
+families, the `mesa_mac_table_conf_t::replace_disable` field can be set by
+`mesa_mac_table_conf_set()` to keep the learned entries instead.
