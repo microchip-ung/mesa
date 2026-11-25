@@ -31,6 +31,7 @@ typedef enum {
     BOARD_TYPE_LAN932X_SVB_SETUP4,
     BOARD_TYPE_LAN932X_SVB_SETUP5,
     BOARD_TYPE_LAN932X_SVB_SETUP6,
+    BOARD_TYPE_LAN932X_SVB_SETUP7,
     BOARD_TYPE_LAN932X_EVB_NCS26017, // Traktor
     BOARD_TYPE_LAN932X_EVB_NCS26004,
     BOARD_TYPE_LAN932X_EVB_NCS26003,
@@ -184,6 +185,20 @@ static port_map_t port_table_svb_setup6[] = {
 
     {0,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_SFI, LAN932X_CAP_10G_FDX, MESA_BW_10G, 0, 0, {0}},
     {4,  MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_SFI, LAN932X_CAP_10G_FDX, MESA_BW_10G, 4, 0, {0}},
+};
+
+static port_map_t port_table_svb_setup7[] = {
+    {12, MESA_MIIM_CONTROLLER_1, 1, MESA_PORT_INTERFACE_RGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER, MESA_BW_1G, 0, 0, {0}},
+    {13, MESA_MIIM_CONTROLLER_2, 1, MESA_PORT_INTERFACE_RGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER, MESA_BW_1G, 0, 0, {0}},
+
+    {0,  MESA_MIIM_CONTROLLER_0, 0, MESA_PORT_INTERFACE_SGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER, MESA_BW_1G, 0, 0, {0}},
+    {4,  MESA_MIIM_CONTROLLER_0, 2, MESA_PORT_INTERFACE_SGMII, MEBA_PORT_CAP_TRI_SPEED_COPPER, MESA_BW_1G, 0, 0, {0}},
+
+    {11, MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_ETNA, MESA_BW_1G, 0, 0, {0x02050000, 0x020e0090}}, // PHY3
+    {16, MESA_MIIM_CONTROLLER_NONE, 0, MESA_PORT_INTERFACE_INTERNAL_T1, LAN932x_CAP_GRAMOS, MESA_BW_1G, 0, 0, {0x02060000, 0x020e00c0}}, // PHY4
+
+    {6,  MESA_MIIM_CONTROLLER_6, 3, MESA_PORT_INTERFACE_OA3P, LAN932x_CAP_10M, MESA_BW_1G, 0, 0, {0}, MESA_PORT_PIN_MUX_ALT1}, // OA3P-2
+    {7,  MESA_MIIM_CONTROLLER_6, 4, MESA_PORT_INTERFACE_OA3P, LAN932x_CAP_10M, MESA_BW_1G, 0, 0, {0}, MESA_PORT_PIN_MUX_ALT1}, // OA3P-3
 };
 
 static port_map_t port_table_evb_ncs26017[] = {
@@ -510,6 +525,68 @@ static mesa_rc lan932x_phy_reset_pulse(meba_inst_t inst, mesa_gpio_no_t gpio_no)
     return MESA_RC_OK;
 }
 
+// RGMII RX clock (RXC) pad skew of an external PHY. The value is the raw
+// RX_CLK_RXC_pad_oskew field of the PHY, where 7 is the PHY default.
+typedef struct {
+    mesa_port_no_t port_no;
+    uint32_t       rx_clk_skew;
+} lan932x_rgmii_skew_t;
+
+// SVB Setup-7: the LAN8841 PHYs on the two RGMII ports
+static const lan932x_rgmii_skew_t lan932x_svb_setup7_rgmii_skew[] = {
+    {0, 2}, // Chip port 12, MIIM 1
+    {1, 7}, // Chip port 13, MIIM 2
+};
+
+static mesa_rc lan932x_rgmii_skew_set(meba_inst_t                 inst,
+                                      const lan932x_rgmii_skew_t *skew,
+                                      uint32_t                    cnt)
+{
+    meba_board_state_t *board = INST2BOARD(inst);
+    mepa_tunable_t      tunable = {};
+    mesa_port_no_t      port_no;
+    mesa_rc             rc = MESA_RC_OK;
+    uint32_t            i;
+
+    tunable.link_id = MESA_LINK_ID_PHY_HOST;
+    tunable.type = MESA_TUNABLE_RGMII_RX_CLK_SKEW;
+
+    for (i = 0; i < cnt; i++) {
+        port_no = skew[i].port_no;
+        if (port_no >= board->port_cnt || board->phy_devices[port_no] == NULL) {
+            T_E(inst, "No PHY on port %u to set the RX clock skew", port_no);
+            rc = MESA_RC_ERROR;
+            continue;
+        }
+        tunable.val = skew[i].rx_clk_skew;
+        if (mepa_tunable_bulk_set(board->phy_devices[port_no], 1, &tunable) != MESA_RC_OK) {
+            T_E(inst, "Could not set the RX clock skew %u on port %u", tunable.val, port_no);
+            rc = MESA_RC_ERROR;
+        }
+    }
+
+    return rc;
+}
+
+#define LAN932X_RGMII_SKEW_SET(inst, skew)                                                         \
+    lan932x_rgmii_skew_set(inst, skew, sizeof(skew) / sizeof(skew[0]))
+
+// Board specific PHY settings, applied once the PHYs have been reset
+static mesa_rc lan932x_phy_board_conf(meba_inst_t inst)
+{
+    meba_board_state_t *board = INST2BOARD(inst);
+    mesa_rc             rc = MESA_RC_OK;
+
+    switch (board->type) {
+    case BOARD_TYPE_LAN932X_SVB_SETUP7:
+        rc = LAN932X_RGMII_SKEW_SET(inst, lan932x_svb_setup7_rgmii_skew);
+        break;
+    default: break;
+    }
+
+    return rc;
+}
+
 static mesa_rc lan932x_board_init(meba_inst_t inst)
 {
     meba_board_state_t *board = INST2BOARD(inst);
@@ -536,6 +613,9 @@ static mesa_rc lan932x_board_init(meba_inst_t inst)
         // In this setup there is no external PHY and the internal PHYs are all
         // accessed over direct memory, therefore there is not needed any MDIO
         // bus configuration
+        break;
+    case BOARD_TYPE_LAN932X_SVB_SETUP7:
+        rc = LAN932X_MIIM_PINS_SET(inst, lan932x_svb_miim_pins);
         break;
     case BOARD_TYPE_LAN932X_EVB_NCS26017:
         rc = LAN932X_MIIM_PINS_SET(inst, lan932x_ncs26017_miim_pins);
@@ -617,6 +697,9 @@ static mesa_rc lan932x_reset(meba_inst_t inst, meba_reset_point_t reset)
                 T_E(inst, "Could not post reset phy %d", port_no);
             }
         }
+        if (lan932x_phy_board_conf(inst) != MESA_RC_OK) {
+            rc = MESA_RC_ERROR;
+        }
         break;
     case MEBA_STATUS_LED_INITIALIZE:
     case MEBA_PORT_LED_INITIALIZE:
@@ -691,6 +774,7 @@ static const struct {
     {"svb_setup4", BOARD_TYPE_LAN932X_SVB_SETUP4,   MESA_TARGET_LAN93241},
     {"svb_setup5", BOARD_TYPE_LAN932X_SVB_SETUP5,   MESA_TARGET_LAN93241},
     {"svb_setup6", BOARD_TYPE_LAN932X_SVB_SETUP6,   MESA_TARGET_LAN93240},
+    {"svb_setup7", BOARD_TYPE_LAN932X_SVB_SETUP7,   MESA_TARGET_LAN93240},
     {"ncs26017",   BOARD_TYPE_LAN932X_EVB_NCS26017, MESA_TARGET_LAN93240},
     {"ncs26004",   BOARD_TYPE_LAN932X_EVB_NCS26004, MESA_TARGET_LAN93240},
     {"ncs26003",   BOARD_TYPE_LAN932X_EVB_NCS26003, MESA_TARGET_LAN93220},
@@ -804,6 +888,11 @@ meba_inst_t meba_initialize(size_t callouts_size, const meba_board_interface_t *
         port_cnt = sizeof(port_table_svb_setup6) / sizeof(port_map_t);
         lan932x_init_port_table(inst, port_cnt, port_table_svb_setup6);
         meba_port_map = port_table_svb_setup6;
+        break;
+    case BOARD_TYPE_LAN932X_SVB_SETUP7:
+        port_cnt = sizeof(port_table_svb_setup7) / sizeof(port_map_t);
+        lan932x_init_port_table(inst, port_cnt, port_table_svb_setup7);
+        meba_port_map = port_table_svb_setup7;
         break;
     case BOARD_TYPE_LAN932X_EVB_NCS26017:
         port_cnt = sizeof(port_table_evb_ncs26017) / sizeof(port_map_t);
