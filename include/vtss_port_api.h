@@ -1184,7 +1184,8 @@ typedef enum {
                                serdes_prm[9]=number of values returned (1 or 2),
                                in this order: height, width */
     VTSS_SERDES_POL_INV,    /**< Tx/Rx polarity inversion. serdes_prm[0]=tx_inv,
-                               serdes_prm[1]=rx_inv (0/1) */
+                               serdes_prm[1]=rx_inv (0/1). Get: serdes_prm[9]=number
+                               of values returned (2) */
     VTSS_SERDES_EYE_ROW,    /**< One row of the eye, get function only.
                                In: serdes_prm[0]=row (0-127, voltage level),
                                serdes_prm[4]=1 to use serdes_prm[5] as eye centre.

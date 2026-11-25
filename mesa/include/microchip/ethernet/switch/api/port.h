@@ -978,7 +978,8 @@ typedef enum {
                                serdes_prm[9]=number of values returned (1 or 2),
                                in this order: height, width */
     MESA_SERDES_POL_INV,    /**< Tx/Rx polarity inversion. serdes_prm[0]=tx_inv,
-                               serdes_prm[1]=rx_inv (0/1) */
+                               serdes_prm[1]=rx_inv (0/1). Get: serdes_prm[9]=number
+                               of values returned (2) */
     MESA_SERDES_EYE_ROW,    /**< One row of the eye, get function only.
                                In: serdes_prm[0]=row (0-127, voltage level).
                                Out: serdes_prm[1]=bits 31:0, serdes_prm[2]=bits 63:32,

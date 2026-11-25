@@ -1689,6 +1689,36 @@ static vtss_rc hb_txeq_set(vtss_state_t *vtss_state, vtss_port_no_t port_no, con
     return hb_sd_tx_fsm(vtss_state, sd, &eq);
 }
 
+/* TX and RX data inversion (0/1) */
+static vtss_rc hb_pol_get(vtss_state_t *vtss_state, vtss_port_no_t port_no, u32 *tx_inv, u32 *rx_inv)
+{
+    u32 sd, sd_type, datapath = 0U;
+
+    VTSS_RC(vtss_fa_port2sd(vtss_state, port_no, &sd, &sd_type));
+    REG_RD(VTSS_SICR_SERDES_LANEA_DATAPATH_0(hb_sd_tgt(sd)), &datapath);
+    *tx_inv = VTSS_X_SICR_SERDES_LANEA_DATAPATH_0_TXDATA_INVERTEDA(datapath);
+    *rx_inv = VTSS_X_SICR_SERDES_LANEA_DATAPATH_0_RXDATA_INVERTEDA(datapath);
+    return VTSS_RC_OK;
+}
+
+/* TX and RX data inversion, taken as given (0/1). Runtime only: the next port
+ * configuration writes the polarity of the port configuration again. */
+static vtss_rc hb_pol_set(vtss_state_t *vtss_state, vtss_port_no_t port_no, u32 tx_inv, u32 rx_inv)
+{
+    u32 sd, sd_type;
+
+    if (tx_inv > 1U || rx_inv > 1U) {
+        return VTSS_RC_ERROR;
+    }
+    VTSS_RC(vtss_fa_port2sd(vtss_state, port_no, &sd, &sd_type));
+    REG_WRM(VTSS_SICR_SERDES_LANEA_DATAPATH_0(hb_sd_tgt(sd)),
+            VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_TXDATA_INVERTEDA(tx_inv) |
+                VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_RXDATA_INVERTEDA(rx_inv),
+            VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_TXDATA_INVERTEDA |
+                VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_RXDATA_INVERTEDA);
+    return VTSS_RC_OK;
+}
+
 #else /* VTSS_OPT_FPGA: the FPGA uses its own transceivers (gtwizard), there are                   \
        * no SICR_SERDES/SD_LANE targets, and every port reports no SerDes */
 vtss_rc vtss_fa_port2sd(vtss_state_t *vtss_state, vtss_port_no_t port_no, u32 *sd_indx, u32 *sd_type)
@@ -1756,6 +1786,16 @@ static vtss_rc hb_txeq_get(vtss_state_t  *vtss_state,
 }
 
 static vtss_rc hb_txeq_set(vtss_state_t *vtss_state, vtss_port_no_t port_no, const u32 *prm)
+{
+    return VTSS_RC_ERROR;
+}
+
+static vtss_rc hb_pol_get(vtss_state_t *vtss_state, vtss_port_no_t port_no, u32 *tx_inv, u32 *rx_inv)
+{
+    return VTSS_RC_ERROR;
+}
+
+static vtss_rc hb_pol_set(vtss_state_t *vtss_state, vtss_port_no_t port_no, u32 tx_inv, u32 rx_inv)
 {
     return VTSS_RC_ERROR;
 }
@@ -1849,6 +1889,9 @@ vtss_rc fa_debug_serdes_set(vtss_state_t                         *vtss_state,
     if (conf->debug_type == VTSS_SERDES_TXEQ_PRM) {
         return hb_txeq_set(vtss_state, port_no, conf->serdes_prm);
     }
+    if (conf->debug_type == VTSS_SERDES_POL_INV) {
+        return hb_pol_set(vtss_state, port_no, conf->serdes_prm[0], conf->serdes_prm[1]);
+    }
     return VTSS_RC_OK;
 }
 
@@ -1879,6 +1922,10 @@ vtss_rc fa_debug_serdes_get(vtss_state_t                   *vtss_state,
         VTSS_RC(hb_txeq_get(vtss_state, port_no, &conf->serdes_prm[0], &conf->serdes_prm[1],
                             &conf->serdes_prm[2], &conf->serdes_prm[3]));
         conf->serdes_prm[9] = 4U; /* Number of values returned */
+    } else if (conf->debug_type == VTSS_SERDES_POL_INV) {
+        /* serdes_prm[0] = tx_inv, serdes_prm[1] = rx_inv */
+        VTSS_RC(hb_pol_get(vtss_state, port_no, &conf->serdes_prm[0], &conf->serdes_prm[1]));
+        conf->serdes_prm[9] = 2U; /* Number of values returned */
     }
     return VTSS_RC_OK;
 }

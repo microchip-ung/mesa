@@ -449,6 +449,17 @@ static void cli_cmd_debug_serdes(cli_req_t *req)
             }
             continue;
         }
+        if (mreq->has_pol && mreq->value_cnt == 0) {
+            memset(&conf, 0, sizeof(conf));
+            conf.debug_type = MESA_SERDES_POL_INV;
+            if (mesa_port_serdes_debug_get(NULL, iport, &conf) != MESA_RC_OK) {
+                cli_printf("Port %u: pol read failed\n", port);
+            } else {
+                cli_printf("Port %u: tx_inv:%u rx_inv:%u\n", port, conf.serdes_prm[0],
+                           conf.serdes_prm[1]);
+            }
+            continue;
+        }
 
         if (!mreq->has_dfe && !mreq->has_ctle && !mreq->has_txeq && !mreq->has_pol) {
             cli_printf("Usage:\n");
@@ -568,7 +579,7 @@ static cli_cmd_t cli_cmd_table[] = {
      "deb serdes <port> dfe h1,h2,h3,h4,h5,0 (10g) or h1,h2,h3,h4,h5,dlev (25g)\n "
      "deb serdes <port> ctle r,c,vga,0 (10g)  or vga_r,vga_c,c,gain (25g)\n "
      "deb serdes <port> txeq pre,main,post[,ampl] (no values: read the settings)\n "
-     "deb serdes <port> pol  <tx_inv>,<rx_inv>  (two 0/1 values, e.g. 1,0)\n "
+     "deb serdes <port> pol  <tx_inv>,<rx_inv>  (two 0/1 values, e.g. 1,0; no values: read)\n "
      "deb serdes <port> eye [<step>[,<xscale>]]  (print the eye)\n "
      "deb serdes <port> height  (read the eye height)\n ", cli_cmd_debug_serdes, CLI_CMD_FLAG_ALL_PORTS},
     {"Debug PHY cls-45 Read <port_list> <page> <addr16>", "Read PHY clause-45 register",
