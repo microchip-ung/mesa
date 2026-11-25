@@ -971,7 +971,9 @@ typedef enum {
     MESA_SERDES_CTLE_PRM,   /**< CTLE prms. in this order: r,c,vga */
     MESA_SERDES_TXEQ_PRM,   /**< TxEQ prms. in this order: tap_dly, tap_adv,
                                amplitude */
-    MESA_SERDES_EYE_HEIGHT, /**< Height of the Eye, get function only */
+    MESA_SERDES_EYE_HEIGHT, /**< Height of the Eye, get function only.
+                               serdes_prm[9]=number of values returned (1 or 2),
+                               in this order: height, width */
     MESA_SERDES_POL_INV,    /**< Tx/Rx polarity inversion. serdes_prm[0]=tx_inv,
                                serdes_prm[1]=rx_inv (0/1) */
     MESA_SERDES_EYE_ROW,    /**< One row of the eye, get function only.
@@ -979,12 +981,12 @@ typedef enum {
                                Out: serdes_prm[1]=bits 31:0, serdes_prm[2]=bits 63:32,
                                serdes_prm[3]=number of rows (128). Bit 63 is the
                                first (leftmost) point; 1 = closed, 0 = open.
-                               Hallberg only: the eye centre is measured on
-                               every call unless serdes_prm[4]=1, then
-                               serdes_prm[5] is used as centre. Out: serdes_prm[4]=1,
+                               The eye centre is measured on every call unless
+                               serdes_prm[4]=1, then serdes_prm[5] is used as
+                               centre. Out: serdes_prm[4]=1,
                                serdes_prm[5]=centre used, to pass back in the
                                next call so all rows share one reference.
-                               Also out (Hallberg): serdes_prm[6..9] hold an error
+                               Also out: serdes_prm[6..9] hold an error
                                level per point, 2 bits each, first point in the
                                lowest bits of serdes_prm[6]: 0=no mismatches,
                                1=BER below ~1e-3, 2=below ~1e-1, 3=above. */

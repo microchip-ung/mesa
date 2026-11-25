@@ -54,6 +54,7 @@ typedef struct {
     mesa_bool_t has_txeq;
     mesa_bool_t has_pol;
     mesa_bool_t has_eye;
+    mesa_bool_t has_height;
 
     char pattern[CLI_PATTERN_MAX + 1];
 } debug_cli_req_t;
@@ -421,6 +422,19 @@ static void cli_cmd_debug_serdes(cli_req_t *req)
             cli_debug_serdes_eye(iport, port, mreq);
             continue;
         }
+        if (mreq->has_height) {
+            memset(&conf, 0, sizeof(conf));
+            conf.debug_type = MESA_SERDES_EYE_HEIGHT;
+            if (mesa_port_serdes_debug_get(NULL, iport, &conf) != MESA_RC_OK) {
+                cli_printf("Port %u: height failed\n", port);
+            } else if (conf.serdes_prm[9] > 1) { /* The width is also returned */
+                cli_printf("Port %u: height:%u width:%u\n", port, conf.serdes_prm[0],
+                           conf.serdes_prm[1]);
+            } else {
+                cli_printf("Port %u: height:%u\n", port, conf.serdes_prm[0]);
+            }
+            continue;
+        }
 
         if (!mreq->has_dfe && !mreq->has_ctle && !mreq->has_txeq && !mreq->has_pol) {
             cli_printf("Usage:\n");
@@ -529,12 +543,13 @@ static cli_cmd_t cli_cmd_table[] = {
     {"Debug Sym Write <word128> <value32>", "Write one/many switch register(s)",
      cli_cmd_debug_symreg_write},
     {"Debug Sym Query <word128>", "Display the matched register(s)", cli_cmd_debug_symreg_query},
-    {"Debug serdes <port_list> [dfe] [ctle] [txeq] [pol] [eye] [<value_list>]",
+    {"Debug serdes <port_list> [dfe] [ctle] [txeq] [pol] [eye] [height] [<value_list>]",
      "deb serdes <port> dfe h1,h2,h3,h4,h5,0 (10g) or h1,h2,h3,h4,h5,dlev (25g)\n "
      "deb serdes <port> ctle r,c,vga,0 (10g)  or vga_r,vga_c,c,gain (25g)\n "
      "deb serdes <port> txeq pre,main,post\n "
      "deb serdes <port> pol  <tx_inv>,<rx_inv>  (two 0/1 values, e.g. 1,0)\n "
-     "deb serdes <port> eye [<step>[,<xscale>]]  (print the eye)\n ", cli_cmd_debug_serdes, CLI_CMD_FLAG_ALL_PORTS},
+     "deb serdes <port> eye [<step>[,<xscale>]]  (print the eye)\n "
+     "deb serdes <port> height  (read the eye height)\n ", cli_cmd_debug_serdes, CLI_CMD_FLAG_ALL_PORTS},
     {"Debug PHY cls-45 Read <port_list> <page> <addr16>", "Read PHY clause-45 register",
      cli_cmd_debug_phy_clause45_read, CLI_CMD_FLAG_ALL_PORTS},
     {"Debug PHY cls-45 Write <port_list> <page> <addr16> <value>", "Write PHY clause-45 register",
@@ -603,6 +618,8 @@ static int cli_parm_keyword(cli_req_t *req)
         mreq->has_pol = 1;
     else if (!strncmp(found, "eye", 3))
         mreq->has_eye = 1;
+    else if (!strncmp(found, "height", 6))
+        mreq->has_height = 1;
     else
         cli_printf("no match: %s\n", found);
 
@@ -762,6 +779,8 @@ static cli_parm_t cli_parm_table[] = {
     {"pol",
      "Tx/Rx polarity inversion: deb serdes <port> pol <tx_inv>,<rx_inv> (two 0/1 values, e.g. 1,0)", CLI_PARM_FLAG_NONE, cli_parm_keyword},
     {"eye", "Print the SerDes eye: deb serdes <port> eye [<step>]", CLI_PARM_FLAG_NONE,
+     cli_parm_keyword},
+    {"height", "Read the SerDes eye height: deb serdes <port> height", CLI_PARM_FLAG_NONE,
      cli_parm_keyword},
     {"<addr16>", "16-bit address (0-65535)", CLI_PARM_FLAG_NONE, cli_parm_addr_16bit},
 };

@@ -1464,22 +1464,19 @@ static vtss_rc hb_eye_sweep(vtss_state_t *vtss_state,
     return rc;
 }
 
-static vtss_rc hb_eye_row(vtss_state_t *vtss_state,
-                          u32           sd,
-                          u32           row,
-                          BOOL          have_centre,
-                          i32          *centre_io,
-                          u64          *bits,
-                          u32          *lvl)
+/* State changed by hb_eye_begin() and put back by hb_eye_end() */
+typedef struct {
+    u32 smpl;     /* RXCAL_C_DATACMP_SMPLCNT */
+    u32 dfe_only; /* RXCAL_I_EM_DFE_ONLY */
+} hb_eye_save_t;
+
+/* The CDR must be locked and the EM path and RxCal powered and enabled. Only
+ * the EM path then moves (EM_DFE_ONLY = 0), and the comparator uses the sample
+ * count above. hb_eye_end() puts both back. */
+static vtss_rc hb_eye_begin(vtss_state_t *vtss_state, u32 sd, hb_eye_save_t *sv)
 {
-    u32     tgt = hb_sd_tgt(sd), value = 0U, smpl, dfe_only, vcenter = 0U, raw0, raw1;
-    i32     centre, h0a, h0b;
-    vtss_rc rc;
+    u32 tgt = hb_sd_tgt(sd), value = 0U;
 
-    *bits = 0U;
-    VTSS_MEMSET(lvl, 0, HB_EYE_LVL_WORDS * sizeof(u32));
-
-    /* The CDR must be locked and the EM path and RxCal powered and enabled */
     REG_RD(VTSS_SICR_SERDES_LANEA_POWERDOWN_0(tgt), &value);
     if (VTSS_X_SICR_SERDES_LANEA_POWERDOWN_0_PDEMA(value) != 0U) {
         VTSS_I("serdes %u: eye needs the EM path (XFI), it is powered down", sd);
@@ -1501,18 +1498,46 @@ static vtss_rc hb_eye_row(vtss_state_t *vtss_state,
         return VTSS_RC_ERROR;
     }
 
-    /* Only the EM path moves (EM_DFE_ONLY = 0), and the comparator uses the
-     * sample count above. Both are put back at the end. */
     REG_RD(VTSS_SICR_SERDES_RXA_EM_CFG_0(tgt), &value);
-    smpl = VTSS_X_SICR_SERDES_RXA_EM_CFG_0_RXCAL_C_DATACMP_SMPLCNTA(value);
+    sv->smpl = VTSS_X_SICR_SERDES_RXA_EM_CFG_0_RXCAL_C_DATACMP_SMPLCNTA(value);
     REG_RD(VTSS_SICR_SERDES_RXCAL_TRIM_RXCALA_4(tgt), &value);
-    dfe_only = VTSS_X_SICR_SERDES_RXCAL_TRIM_RXCALA_4_RXCAL_I_EM_DFE_ONLYA(value);
+    sv->dfe_only = VTSS_X_SICR_SERDES_RXCAL_TRIM_RXCALA_4_RXCAL_I_EM_DFE_ONLYA(value);
     REG_WRM(VTSS_SICR_SERDES_RXCAL_TRIM_RXCALA_4(tgt),
             VTSS_F_SICR_SERDES_RXCAL_TRIM_RXCALA_4_RXCAL_I_EM_DFE_ONLYA(0),
             VTSS_M_SICR_SERDES_RXCAL_TRIM_RXCALA_4_RXCAL_I_EM_DFE_ONLYA);
     REG_WRM(VTSS_SICR_SERDES_RXA_EM_CFG_0(tgt),
             VTSS_F_SICR_SERDES_RXA_EM_CFG_0_RXCAL_C_DATACMP_SMPLCNTA(HB_EYE_SMPL_CNT),
             VTSS_M_SICR_SERDES_RXA_EM_CFG_0_RXCAL_C_DATACMP_SMPLCNTA);
+    return VTSS_RC_OK;
+}
+
+static vtss_rc hb_eye_end(vtss_state_t *vtss_state, u32 tgt, const hb_eye_save_t *sv)
+{
+    REG_WRM(VTSS_SICR_SERDES_RXA_EM_CFG_0(tgt),
+            VTSS_F_SICR_SERDES_RXA_EM_CFG_0_RXCAL_C_DATACMP_SMPLCNTA(sv->smpl),
+            VTSS_M_SICR_SERDES_RXA_EM_CFG_0_RXCAL_C_DATACMP_SMPLCNTA);
+    REG_WRM(VTSS_SICR_SERDES_RXCAL_TRIM_RXCALA_4(tgt),
+            VTSS_F_SICR_SERDES_RXCAL_TRIM_RXCALA_4_RXCAL_I_EM_DFE_ONLYA(sv->dfe_only),
+            VTSS_M_SICR_SERDES_RXCAL_TRIM_RXCALA_4_RXCAL_I_EM_DFE_ONLYA);
+    return VTSS_RC_OK;
+}
+
+static vtss_rc hb_sd_eye_row(vtss_state_t *vtss_state,
+                             u32           sd,
+                             u32           row,
+                             BOOL          have_centre,
+                             i32          *centre_io,
+                             u64          *bits,
+                             u32          *lvl)
+{
+    u32           tgt = hb_sd_tgt(sd), value = 0U, vcenter = 0U, raw0, raw1;
+    i32           centre, h0a, h0b;
+    hb_eye_save_t sv;
+    vtss_rc       rc;
+
+    *bits = 0U;
+    VTSS_MEMSET(lvl, 0, HB_EYE_LVL_WORDS * sizeof(u32));
+    VTSS_RC(hb_eye_begin(vtss_state, sd, &sv));
 
     /* The centre is measured unless the caller passes one measured earlier */
     rc = VTSS_RC_OK;
@@ -1539,23 +1564,37 @@ static vtss_rc hb_eye_row(vtss_state_t *vtss_state,
         }
     }
 
-    REG_WRM(VTSS_SICR_SERDES_RXA_EM_CFG_0(tgt),
-            VTSS_F_SICR_SERDES_RXA_EM_CFG_0_RXCAL_C_DATACMP_SMPLCNTA(smpl),
-            VTSS_M_SICR_SERDES_RXA_EM_CFG_0_RXCAL_C_DATACMP_SMPLCNTA);
-    REG_WRM(VTSS_SICR_SERDES_RXCAL_TRIM_RXCALA_4(tgt),
-            VTSS_F_SICR_SERDES_RXCAL_TRIM_RXCALA_4_RXCAL_I_EM_DFE_ONLYA(dfe_only),
-            VTSS_M_SICR_SERDES_RXCAL_TRIM_RXCALA_4_RXCAL_I_EM_DFE_ONLYA);
+    (void)hb_eye_end(vtss_state, tgt, &sv);
+    return rc;
+}
+
+/* Eye height (H0 codes) and width (phase steps) from the RxCal area compute.
+ * The height is limited to the +-63 H0 range, like the rows. */
+static vtss_rc hb_sd_eye_height(vtss_state_t *vtss_state, u32 sd, u32 *height, u32 *width)
+{
+    u32           tgt = hb_sd_tgt(sd), vcenter = 0U, value = 0U;
+    hb_eye_save_t sv;
+    vtss_rc       rc;
+
+    VTSS_RC(hb_eye_begin(vtss_state, sd, &sv));
+    rc = hb_eye_centre(vtss_state, tgt, &vcenter);
+    if (rc == VTSS_RC_OK) {
+        REG_RD(VTSS_SICR_SERDES_RXA_DESCAL_RESULT_0(tgt), &value);
+        *height = VTSS_X_SICR_SERDES_RXA_DESCAL_RESULT_0_RXCAL_S_EYE_HEIGHTA(value);
+        *width = VTSS_X_SICR_SERDES_RXA_DESCAL_RESULT_0_RXCAL_S_EYE_WIDTHA(value);
+    }
+    (void)hb_eye_end(vtss_state, tgt, &sv);
     return rc;
 }
 
 /* One row of the eye, see above */
-static vtss_rc hb_kr_eye_row(vtss_state_t  *vtss_state,
-                             vtss_port_no_t port_no,
-                             u32            row,
-                             BOOL           have_centre,
-                             i32           *centre,
-                             u64           *bits,
-                             u32           *lvl)
+static vtss_rc hb_eye_row(vtss_state_t  *vtss_state,
+                          vtss_port_no_t port_no,
+                          u32            row,
+                          BOOL           have_centre,
+                          i32           *centre,
+                          u64           *bits,
+                          u32           *lvl)
 {
     u32 sd, sd_type;
 
@@ -1565,7 +1604,22 @@ static vtss_rc hb_kr_eye_row(vtss_state_t  *vtss_state,
         vtss_fa_port2sd(vtss_state, port_no, &sd, &sd_type) != VTSS_RC_OK) {
         return VTSS_RC_ERROR;
     }
-    return hb_eye_row(vtss_state, sd, row, have_centre, centre, bits, lvl);
+    return hb_sd_eye_row(vtss_state, sd, row, have_centre, centre, bits, lvl);
+}
+
+/* Eye height (H0 codes) and width (phase steps), XFI ports with a locked CDR */
+static vtss_rc hb_eye_height(vtss_state_t  *vtss_state,
+                             vtss_port_no_t port_no,
+                             u32           *height,
+                             u32           *width)
+{
+    u32 sd, sd_type;
+
+    if (vtss_state->port.conf[port_no].if_type != VTSS_PORT_INTERFACE_SFI ||
+        vtss_fa_port2sd(vtss_state, port_no, &sd, &sd_type) != VTSS_RC_OK) {
+        return VTSS_RC_ERROR;
+    }
+    return hb_sd_eye_height(vtss_state, sd, height, width);
 }
 
 #else /* VTSS_OPT_FPGA: the FPGA uses its own transceivers (gtwizard), there are                   \
@@ -1604,15 +1658,23 @@ vtss_rc hb_port_loopback_set(vtss_state_t *vtss_state, const vtss_port_no_t port
     return VTSS_RC_ERROR;
 }
 
-static vtss_rc hb_kr_eye_row(vtss_state_t  *vtss_state,
-                             vtss_port_no_t port_no,
-                             u32            row,
-                             BOOL           have_centre,
-                             i32           *centre,
-                             u64           *bits,
-                             u32           *lvl)
+static vtss_rc hb_eye_row(vtss_state_t  *vtss_state,
+                          vtss_port_no_t port_no,
+                          u32            row,
+                          BOOL           have_centre,
+                          i32           *centre,
+                          u64           *bits,
+                          u32           *lvl)
 {
     *bits = 0U;
+    return VTSS_RC_ERROR;
+}
+
+static vtss_rc hb_eye_height(vtss_state_t  *vtss_state,
+                             vtss_port_no_t port_no,
+                             u32           *height,
+                             u32           *width)
+{
     return VTSS_RC_ERROR;
 }
 
@@ -1713,8 +1775,8 @@ vtss_rc fa_debug_serdes_get(vtss_state_t                   *vtss_state,
         u64 bits = 0U;
         u32 lvl[4], i;
         i32 centre = (i32)conf->serdes_prm[5];
-        VTSS_RC(hb_kr_eye_row(vtss_state, port_no, conf->serdes_prm[0], conf->serdes_prm[4] != 0U,
-                              &centre, &bits, lvl));
+        VTSS_RC(hb_eye_row(vtss_state, port_no, conf->serdes_prm[0], conf->serdes_prm[4] != 0U,
+                           &centre, &bits, lvl));
         for (i = 0U; i < 4U; i++) {
             conf->serdes_prm[6U + i] = lvl[i];
         }
@@ -1723,6 +1785,10 @@ vtss_rc fa_debug_serdes_get(vtss_state_t                   *vtss_state,
         conf->serdes_prm[1] = (u32)(bits & 0xFFFFFFFFU);
         conf->serdes_prm[2] = (u32)(bits >> 32U);
         conf->serdes_prm[3] = 128U;
+    } else if (conf->debug_type == VTSS_SERDES_EYE_HEIGHT) {
+        /* serdes_prm[0] = height (H0 codes), serdes_prm[1] = width (phase steps) */
+        VTSS_RC(hb_eye_height(vtss_state, port_no, &conf->serdes_prm[0], &conf->serdes_prm[1]));
+        conf->serdes_prm[9] = 2U; /* Number of values returned */
     }
     return VTSS_RC_OK;
 }
