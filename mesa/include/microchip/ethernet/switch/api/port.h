@@ -970,7 +970,10 @@ typedef enum {
     MESA_SERDES_DFE_PRM,    /**< DFE prms. in this order : h1,h2,h3,h4,h5,dlev */
     MESA_SERDES_CTLE_PRM,   /**< CTLE prms. in this order: r,c,vga */
     MESA_SERDES_TXEQ_PRM,   /**< TxEQ prms. in this order: tap_dly, tap_adv,
-                               amplitude */
+                               amplitude, c0. Get: serdes_prm[9]=number of values
+                               returned (3 or 4). Set: [0]=c+1, [1]=c-1, [3]=c0
+                               (0..63), [2]=amplitude (0..7) when serdes_prm[9]>=4,
+                               else unchanged. Until the port is configured again */
     MESA_SERDES_EYE_HEIGHT, /**< Height of the Eye, get function only.
                                serdes_prm[9]=number of values returned (1 or 2),
                                in this order: height, width */

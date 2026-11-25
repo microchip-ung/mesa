@@ -77,7 +77,8 @@ typedef struct {
     u32 cp1;  /* Post-cursor tap c+1, 0..63 */
 } hb_tx_eq_t;
 
-#define HB_SD_TAP_MAX 63U /* c-1, c0 and c+1 are 6 bit codes */
+#define HB_SD_TAP_MAX  63U /* c-1, c0 and c+1 are 6 bit codes */
+#define HB_SD_AMPL_MAX 7U  /* The amplitude is a 3 bit code */
 
 /* TX driver presets, from the validation framework (sicr_control.py PRESETS). */
 static const hb_tx_eq_t hb_tx_eq_dac = {.ampl = 0U, .cm1 = 2U, .c0 = 52U, .cp1 = 4U};
@@ -502,6 +503,44 @@ static u32 hb_sd_ctle_freq(u32 rate)
     return (rate > 8000000U ? 3U : rate > 5000000U ? 2U : rate >= 2500000U ? 1U : 0U);
 }
 
+/* Write the TX amplitude and taps through the driver coefficient FSM, which
+ * starts on a rising edge of UPDATE and reports on the latched DONEL */
+static vtss_rc hb_sd_tx_fsm(vtss_state_t *vtss_state, u32 sd, const hb_tx_eq_t *eq)
+{
+    u32 tgt = hb_sd_tgt(sd), value = 0U, i;
+    u32 coeff = (eq->cp1 << 12U) | (eq->c0 << 6U) | eq->cm1;
+
+    REG_WRM(VTSS_SICR_SERDES_TXA_DRVR_FSM_0(tgt),
+            VTSS_F_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_ENA(1) |
+                VTSS_F_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_VALA(coeff) |
+                VTSS_F_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_AMPLA(eq->ampl) |
+                VTSS_F_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_UPDATEA(0),
+            VTSS_M_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_ENA |
+                VTSS_M_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_VALA |
+                VTSS_M_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_AMPLA |
+                VTSS_M_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_UPDATEA);
+    REG_WRM(VTSS_SICR_SERDES_TXA_DRVR_FSM_0(tgt),
+            VTSS_F_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_UPDATEA(1),
+            VTSS_M_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_UPDATEA);
+    for (i = 0U; i < HB_SD_DONE_POLLS; i++) {
+        REG_RD(VTSS_SICR_SERDES_TXA_DRVR_FSM_RSP_0(tgt), &value);
+        if (VTSS_X_SICR_SERDES_TXA_DRVR_FSM_RSP_0_DRVR_COEFF_DONELA(value) != 0U) {
+            break;
+        }
+        VTSS_MSLEEP(1);
+    }
+    if (i == HB_SD_DONE_POLLS) {
+        VTSS_E("serdes %u: TX driver coefficient update did not complete", sd);
+        return VTSS_RC_ERROR;
+    }
+    if (VTSS_X_SICR_SERDES_TXA_DRVR_FSM_RSP_0_DRVR_COEFF_RJCTA(value) != 0U) {
+        VTSS_E("serdes %u: TX driver coefficients rejected", sd);
+        return VTSS_RC_ERROR;
+    }
+    VTSS_D("serdes %u: TX ampl %u, c-1/c0/c+1 %u/%u/%u", sd, eq->ampl, eq->cm1, eq->c0, eq->cp1);
+    return VTSS_RC_OK;
+}
+
 /* TX emphasis and RX equalization, every mode but 100FX.
  *
  * At 5G/10G XFI the reset values (TX driver without emphasis, CDR receive path,
@@ -518,8 +557,7 @@ static u32 hb_sd_ctle_freq(u32 rate)
  * Only the XFI DAC settings have been tested. */
 static vtss_rc hb_sd_eq_cfg(vtss_state_t *vtss_state, u32 sd, const hb_sd_mode_t *m)
 {
-    u32 tgt = hb_sd_tgt(sd), value = 0U, i;
-    u32 coeff = (m->eq.cp1 << 12U) | (m->eq.c0 << 6U) | m->eq.cm1;
+    u32 tgt = hb_sd_tgt(sd);
     u32 ctle_freq = hb_sd_ctle_freq(m->rate);
 
     if (m->fx100) {
@@ -585,35 +623,8 @@ static vtss_rc hb_sd_eq_cfg(vtss_state_t *vtss_state, u32 sd, const hb_sd_mode_t
             VTSS_F_SICR_SERDES_RXCAL_RXCAL_CTRLA_0_RXCAL_TC_BYP_CTRLA(0),
             VTSS_M_SICR_SERDES_RXCAL_RXCAL_CTRLA_0_RXCAL_TC_BYP_CTRLA);
 
-    /* TX: taps and amplitude through the driver coefficient FSM, which starts
-     * on a rising edge of UPDATE and reports on the latched DONEL */
-    REG_WRM(VTSS_SICR_SERDES_TXA_DRVR_FSM_0(tgt),
-            VTSS_F_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_ENA(1) |
-                VTSS_F_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_VALA(coeff) |
-                VTSS_F_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_AMPLA(m->eq.ampl) |
-                VTSS_F_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_UPDATEA(0),
-            VTSS_M_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_ENA |
-                VTSS_M_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_VALA |
-                VTSS_M_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_AMPLA |
-                VTSS_M_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_UPDATEA);
-    REG_WRM(VTSS_SICR_SERDES_TXA_DRVR_FSM_0(tgt),
-            VTSS_F_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_UPDATEA(1),
-            VTSS_M_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_UPDATEA);
-    for (i = 0U; i < HB_SD_DONE_POLLS; i++) {
-        REG_RD(VTSS_SICR_SERDES_TXA_DRVR_FSM_RSP_0(tgt), &value);
-        if (VTSS_X_SICR_SERDES_TXA_DRVR_FSM_RSP_0_DRVR_COEFF_DONELA(value) != 0U) {
-            break;
-        }
-        VTSS_MSLEEP(1);
-    }
-    if (i == HB_SD_DONE_POLLS) {
-        VTSS_E("serdes %u: TX driver coefficient update did not complete", sd);
-    } else if (VTSS_X_SICR_SERDES_TXA_DRVR_FSM_RSP_0_DRVR_COEFF_RJCTA(value) != 0U) {
-        VTSS_E("serdes %u: TX driver coefficients rejected", sd);
-    } else {
-        VTSS_D("serdes %u: TX ampl %u, c-1/c0/c+1 %u/%u/%u", sd, m->eq.ampl, m->eq.cm1, m->eq.c0,
-               m->eq.cp1);
-    }
+    /* TX: taps and amplitude through the driver coefficient FSM */
+    (void)hb_sd_tx_fsm(vtss_state, sd, &m->eq);
     return VTSS_RC_OK;
 }
 
@@ -1622,6 +1633,62 @@ static vtss_rc hb_eye_height(vtss_state_t  *vtss_state,
     return hb_sd_eye_height(vtss_state, sd, height, width);
 }
 
+/* The TX settings in use: tap_dly = c+1, tap_adv = c-1, ampl is the amplitude
+ * code and c0 the main tap. Read from the TX driver coefficient FSM, which
+ * hb_sd_eq_cfg enables in every mode but 100FX; zeros are returned when it is
+ * off. */
+static vtss_rc hb_txeq_get(vtss_state_t  *vtss_state,
+                           vtss_port_no_t port_no,
+                           u32           *tap_dly,
+                           u32           *tap_adv,
+                           u32           *ampl,
+                           u32           *c0)
+{
+    u32 sd, sd_type, value = 0U, coeff;
+
+    *tap_dly = 0U;
+    *tap_adv = 0U;
+    *ampl = 0U;
+    *c0 = 0U;
+    VTSS_RC(vtss_fa_port2sd(vtss_state, port_no, &sd, &sd_type));
+    REG_RD(VTSS_SICR_SERDES_TXA_DRVR_FSM_0(hb_sd_tgt(sd)), &value);
+    if (VTSS_X_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_ENA(value) != 0U) {
+        coeff = VTSS_X_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_VALA(value);
+        *tap_adv = coeff & HB_SD_TAP_MAX;
+        *tap_dly = (coeff >> 12U) & HB_SD_TAP_MAX;
+        *c0 = (coeff >> 6U) & HB_SD_TAP_MAX;
+        *ampl = VTSS_X_SICR_SERDES_TXA_DRVR_FSM_0_DRVR_COEFF_AMPLA(value);
+    }
+    return VTSS_RC_OK;
+}
+
+/* TX taps and amplitude. prm[0] = c+1, prm[1] = c-1, prm[3] = c0, and prm[2] =
+ * amplitude, which is only taken when prm[9] (the number of values) is 4 or
+ * more, otherwise the amplitude in use is kept. Runtime only: the next port
+ * configuration writes the preset again. */
+static vtss_rc hb_txeq_set(vtss_state_t *vtss_state, vtss_port_no_t port_no, const u32 *prm)
+{
+    u32        sd, sd_type, dly = 0U, adv = 0U, ampl = 0U, c0 = 0U;
+    hb_tx_eq_t eq;
+
+    VTSS_RC(vtss_fa_port2sd(vtss_state, port_no, &sd, &sd_type));
+    VTSS_RC(hb_txeq_get(vtss_state, port_no, &dly, &adv, &ampl, &c0));
+    if (prm[9] >= 4U) {
+        ampl = prm[2];
+    }
+    if (prm[0] > HB_SD_TAP_MAX || prm[1] > HB_SD_TAP_MAX || prm[3] > HB_SD_TAP_MAX ||
+        ampl > HB_SD_AMPL_MAX) {
+        VTSS_E("port %u: TX EQ out of range (taps max %u, amplitude max %u)", port_no,
+               HB_SD_TAP_MAX, HB_SD_AMPL_MAX);
+        return VTSS_RC_ERROR;
+    }
+    eq.ampl = ampl;
+    eq.cp1 = prm[0];
+    eq.cm1 = prm[1];
+    eq.c0 = prm[3];
+    return hb_sd_tx_fsm(vtss_state, sd, &eq);
+}
+
 #else /* VTSS_OPT_FPGA: the FPGA uses its own transceivers (gtwizard), there are                   \
        * no SICR_SERDES/SD_LANE targets, and every port reports no SerDes */
 vtss_rc vtss_fa_port2sd(vtss_state_t *vtss_state, vtss_port_no_t port_no, u32 *sd_indx, u32 *sd_type)
@@ -1674,6 +1741,21 @@ static vtss_rc hb_eye_height(vtss_state_t  *vtss_state,
                              vtss_port_no_t port_no,
                              u32           *height,
                              u32           *width)
+{
+    return VTSS_RC_ERROR;
+}
+
+static vtss_rc hb_txeq_get(vtss_state_t  *vtss_state,
+                           vtss_port_no_t port_no,
+                           u32           *tap_dly,
+                           u32           *tap_adv,
+                           u32           *ampl,
+                           u32           *c0)
+{
+    return VTSS_RC_ERROR;
+}
+
+static vtss_rc hb_txeq_set(vtss_state_t *vtss_state, vtss_port_no_t port_no, const u32 *prm)
 {
     return VTSS_RC_ERROR;
 }
@@ -1764,6 +1846,9 @@ vtss_rc fa_debug_serdes_set(vtss_state_t                         *vtss_state,
                             const vtss_port_serdes_debug_t *const conf)
 
 {
+    if (conf->debug_type == VTSS_SERDES_TXEQ_PRM) {
+        return hb_txeq_set(vtss_state, port_no, conf->serdes_prm);
+    }
     return VTSS_RC_OK;
 }
 
@@ -1789,6 +1874,11 @@ vtss_rc fa_debug_serdes_get(vtss_state_t                   *vtss_state,
         /* serdes_prm[0] = height (H0 codes), serdes_prm[1] = width (phase steps) */
         VTSS_RC(hb_eye_height(vtss_state, port_no, &conf->serdes_prm[0], &conf->serdes_prm[1]));
         conf->serdes_prm[9] = 2U; /* Number of values returned */
+    } else if (conf->debug_type == VTSS_SERDES_TXEQ_PRM) {
+        /* serdes_prm[0] = c+1, [1] = c-1, [2] = amplitude, [3] = c0 */
+        VTSS_RC(hb_txeq_get(vtss_state, port_no, &conf->serdes_prm[0], &conf->serdes_prm[1],
+                            &conf->serdes_prm[2], &conf->serdes_prm[3]));
+        conf->serdes_prm[9] = 4U; /* Number of values returned */
     }
     return VTSS_RC_OK;
 }

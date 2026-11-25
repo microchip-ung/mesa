@@ -435,12 +435,26 @@ static void cli_cmd_debug_serdes(cli_req_t *req)
             }
             continue;
         }
+        if (mreq->has_txeq && mreq->value_cnt == 0) {
+            memset(&conf, 0, sizeof(conf));
+            conf.debug_type = MESA_SERDES_TXEQ_PRM;
+            if (mesa_port_serdes_debug_get(NULL, iport, &conf) != MESA_RC_OK) {
+                cli_printf("Port %u: txeq read failed\n", port);
+            } else if (conf.serdes_prm[9] > 3) { /* The main tap and the amplitude are separate */
+                cli_printf("Port %u: pre:%u main:%u post:%u ampl:%u\n", port, conf.serdes_prm[1],
+                           conf.serdes_prm[3], conf.serdes_prm[0], conf.serdes_prm[2]);
+            } else { /* The amplitude is the main tap */
+                cli_printf("Port %u: pre:%u main:%u post:%u\n", port, conf.serdes_prm[1],
+                           conf.serdes_prm[2], conf.serdes_prm[0]);
+            }
+            continue;
+        }
 
         if (!mreq->has_dfe && !mreq->has_ctle && !mreq->has_txeq && !mreq->has_pol) {
             cli_printf("Usage:\n");
             cli_printf("dfe:  For 10G: h1,h2,h3,h4,h5,0. For 25G: h1,h2,h3,h4,h5,dlev\n");
             cli_printf("ctle: rx_eq (1 value, LAN966X) or eqr,eqc,vga (3 values)\n");
-            cli_printf("txeq: pre (C-1), main (C0), post (C+1)\n");
+            cli_printf("txeq: pre (C-1), main (C0), post (C+1)[, ampl]\n");
             cli_printf("pol:  <tx_inv>,<rx_inv> (two 0/1 values, e.g. 1,0)\n");
             cli_printf(
                 "eye:  [<step>[,<xscale>]] print the eye, one line per <step> rows (default 4)\n");
@@ -457,8 +471,8 @@ static void cli_cmd_debug_serdes(cli_req_t *req)
         } else if (mreq->has_ctle && (mreq->value_cnt < 1 || mreq->value_cnt > 3)) {
             cli_printf("Error. Expecting 1 or 3 values for ctle (<rx_eq> or <eqr,eqc,vga>)\n");
             return;
-        } else if (mreq->has_txeq && (mreq->value_cnt != 3)) {
-            cli_printf("Error. Expecting 3 values for txeq (<pre,main,post>)\n");
+        } else if (mreq->has_txeq && (mreq->value_cnt != 3 && mreq->value_cnt != 4)) {
+            cli_printf("Error. Expecting 3 or 4 values for txeq (<pre,main,post[,ampl]>)\n");
             return;
         } else if (mreq->has_pol && (mreq->value_cnt != 2)) {
             cli_printf("Error. Expecting 2 values for pol (<tx_inv,rx_inv>)\n");
@@ -479,7 +493,12 @@ static void cli_cmd_debug_serdes(cli_req_t *req)
             /* Remap from user input order <pre,main,post> to internal order */
             conf.serdes_prm[0] = mreq->value_list[2]; /* post */
             conf.serdes_prm[1] = mreq->value_list[0]; /* pre */
-            conf.serdes_prm[2] = mreq->value_list[1]; /* main */
+            conf.serdes_prm[2] = mreq->value_list[1]; /* main (the amplitude on the GUC) */
+            conf.serdes_prm[3] = mreq->value_list[1]; /* main tap C0 */
+            if (mreq->value_cnt > 3) {
+                conf.serdes_prm[2] = mreq->value_list[3]; /* amplitude */
+            }
+            conf.serdes_prm[9] = mreq->value_cnt; /* Number of values given */
             sprintf(numbuf, "%d %d %d", mreq->value_list[0], mreq->value_list[1],
                     mreq->value_list[2]);
         } else {
@@ -488,7 +507,9 @@ static void cli_cmd_debug_serdes(cli_req_t *req)
                 sprintf(numbuf + strlen(numbuf), "%d ", mreq->value_list[i]);
             }
         }
-        (void)mesa_port_serdes_debug_set(NULL, iport, &conf);
+        if (mesa_port_serdes_debug_set(NULL, iport, &conf) != MESA_RC_OK) {
+            cli_printf("Port %u: set failed\n", port);
+        }
     }
 }
 
@@ -546,7 +567,7 @@ static cli_cmd_t cli_cmd_table[] = {
     {"Debug serdes <port_list> [dfe] [ctle] [txeq] [pol] [eye] [height] [<value_list>]",
      "deb serdes <port> dfe h1,h2,h3,h4,h5,0 (10g) or h1,h2,h3,h4,h5,dlev (25g)\n "
      "deb serdes <port> ctle r,c,vga,0 (10g)  or vga_r,vga_c,c,gain (25g)\n "
-     "deb serdes <port> txeq pre,main,post\n "
+     "deb serdes <port> txeq pre,main,post[,ampl] (no values: read the settings)\n "
      "deb serdes <port> pol  <tx_inv>,<rx_inv>  (two 0/1 values, e.g. 1,0)\n "
      "deb serdes <port> eye [<step>[,<xscale>]]  (print the eye)\n "
      "deb serdes <port> height  (read the eye height)\n ", cli_cmd_debug_serdes, CLI_CMD_FLAG_ALL_PORTS},
