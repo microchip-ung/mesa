@@ -479,25 +479,26 @@ static const port_map_t port_table_ev96d50a_slot_2[] = {
     EV96D50A_PORT_MAP_ROW(63, 28, 4),
 };
 
-/* EV96D50A SFP status GPIOs live on the Malibu-10 PHY. Malibu has 4 channels
- * × 8 GPIOs; the board wires MOD_DET / TX_FAULT / LOS at fixed offsets within
- * each channel's GPIO block, with channels numbered reverse to port_no. */
-#define EV96D50A_PORTS_PER_SLOT       4
-#define MALIBU_CHANNELS_PER_CHIP      4
-#define MALIBU_GPIOS_PER_CHANNEL      8
-#define EV96D50A_GPIO_OFFSET_MOD_DET  1
-#define EV96D50A_GPIO_OFFSET_TX_FAULT 5
-#define EV96D50A_GPIO_OFFSET_LOS      6
+/* On the EV96D50A (Malibu-10) and EV57U68A (LAN80xx) plugin modules, the SFP
+ * status GPIOs live on the PHY. Both PHYs have 4 channels x 8 GPIOs, with
+ * MOD_DET / TX_FAULT / LOS at the same fixed offsets within each channel's GPIO
+ * block, and channels numbered reverse to port_no. */
+#define EDSX_PHY_PORTS_PER_SLOT       4
+#define EDSX_PHY_CHANNELS_PER_CHIP    4
+#define EDSX_PHY_GPIOS_PER_CHANNEL    8
+#define EDSX_PHY_GPIO_OFFSET_MOD_DET  1
+#define EDSX_PHY_GPIO_OFFSET_TX_FAULT 5
+#define EDSX_PHY_GPIO_OFFSET_LOS      6
 
-static mesa_rc ev96d50a_sfp_status_read(meba_inst_t        inst,
+static mesa_rc edsx_phy_sfp_status_read(meba_inst_t        inst,
                                         mesa_port_no_t     port_no,
                                         meba_sfp_status_t *sfp_status)
 {
-    const uint32_t     ch = (MALIBU_CHANNELS_PER_CHIP - 1) - (port_no % EV96D50A_PORTS_PER_SLOT);
-    const uint32_t     gpio_base = ch * MALIBU_GPIOS_PER_CHANNEL;
-    vtss_gpio_10g_no_t det = gpio_base + EV96D50A_GPIO_OFFSET_MOD_DET;
-    vtss_gpio_10g_no_t tx_fault = gpio_base + EV96D50A_GPIO_OFFSET_TX_FAULT;
-    vtss_gpio_10g_no_t los = gpio_base + EV96D50A_GPIO_OFFSET_LOS;
+    const uint32_t     ch = (EDSX_PHY_CHANNELS_PER_CHIP - 1) - (port_no % EDSX_PHY_PORTS_PER_SLOT);
+    const uint32_t     gpio_base = ch * EDSX_PHY_GPIOS_PER_CHANNEL;
+    vtss_gpio_10g_no_t det = gpio_base + EDSX_PHY_GPIO_OFFSET_MOD_DET;
+    vtss_gpio_10g_no_t tx_fault = gpio_base + EDSX_PHY_GPIO_OFFSET_TX_FAULT;
+    vtss_gpio_10g_no_t los = gpio_base + EDSX_PHY_GPIO_OFFSET_LOS;
     mepa_device_t     *mepa_dev = inst->phy_devices[port_no];
     mesa_bool_t        raw;
 
@@ -548,11 +549,11 @@ static const edsx_module_t edsx_modules[] = {
     {.port_table = {port_table_ev57u67a_slot_1, port_table_ev57u67a_slot_2},
      .port_count = 4,
      .lan80xx = true,
-     .plugin_module = {.name = "EV57U68A", .sfp_status_read = NULL}                    },
+     .plugin_module = {.name = "EV57U68A", .sfp_status_read = edsx_phy_sfp_status_read}},
     {.port_table = {port_table_ev96d50a_slot_1, port_table_ev96d50a_slot_2},
      .port_count = 4,
      .lan80xx = false,
-     .plugin_module = {.name = "EV96D50A", .sfp_status_read = ev96d50a_sfp_status_read}},
+     .plugin_module = {.name = "EV96D50A", .sfp_status_read = edsx_phy_sfp_status_read}},
     {.port_table = {port_table_ais21010_slot_1, port_table_ais21010_slot_2},
      .port_count = 1,
      .lan80xx = false,
@@ -1365,7 +1366,18 @@ static mesa_rc fa_sfp_insertion_status_get(meba_inst_t inst, mesa_port_list_t *p
         /* The 'Module Detect' is inverted i.e. '0' means detected */
         for (port_no = 0; port_no < board->port_cnt; port_no++) {
             if (is_sfp_port(board->port[port_no].map.cap)) {
-                mesa_bool_t detect = get_sfp_status(inst, port_no, data, SFP_DETECT);
+                const plugin_module_t *pm = board->port[port_no].plugin_module;
+                mesa_bool_t            detect = false;
+                if (pm) {
+                    // SFP status of plugin module cages is not on the SGPIO
+                    meba_sfp_status_t status = {};
+                    if (pm->sfp_status_read &&
+                        pm->sfp_status_read(inst, port_no, &status) == MESA_RC_OK) {
+                        detect = status.present;
+                    }
+                } else {
+                    detect = get_sfp_status(inst, port_no, data, SFP_DETECT);
+                }
                 mesa_port_list_set(present, port_no, detect);
                 T_N(inst, "port:%d, status:%d", port_no, detect);
             }
