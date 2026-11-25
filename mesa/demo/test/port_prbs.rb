@@ -5,7 +5,9 @@
 
 require_relative 'libeasy/et'
 
-$ts = get_test_setup("mesa_pc_b2b_2x", {}, "", "loop")
+# Only the looped port pairs are used, so no DUT-to-PC links are needed: this runs on setups
+# with and without ports cabled to the PC
+$ts = get_test_setup("mesa_loop_only", {}, "", "loop")
 
 #---------- Capabilities -----------------------------------------------------
 cap_check_exit("SERDES_PRBS_TEST")

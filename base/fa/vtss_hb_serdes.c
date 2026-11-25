@@ -1128,6 +1128,9 @@ vtss_rc vtss_cil_port_serdes_prbs_conf_set(struct vtss_state_s                  
     VTSS_RC(vtss_fa_port2sd(vtss_state, port_no, &sd, &sd_type));
     tgt = hb_sd_tgt(sd);
     REG_RD(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt), &datapath);
+    /* The checker counts errors until the link partner sends PRBS too, so the first
+     * status read after enable starts the count again (see status_get) */
+    vtss_state->port.prbs_chk_restart[port_no] = conf->enable;
 
     if (!conf->enable) {
         /* The TX goes back to the core, unless something else owns it */
@@ -1159,10 +1162,20 @@ vtss_rc vtss_cil_port_serdes_prbs_status_get(struct vtss_state_s                
                                              const vtss_port_no_t                  port_no,
                                              vtss_port_serdes_prbs_status_t *const status)
 {
-    u32 sd, sd_type, tgt, datapath = 0U, test3 = 0U, cnt = 0U, lock = 0U;
+    u32  sd, sd_type, tgt, datapath = 0U, test3 = 0U, cnt = 0U, lock = 0U;
+    BOOL restart = vtss_state->port.prbs_chk_restart[port_no];
 
     VTSS_RC(vtss_fa_port2sd(vtss_state, port_no, &sd, &sd_type));
     tgt = hb_sd_tgt(sd);
+
+    /* The checker is enabled before the link partner may send PRBS and counts errors
+     * meanwhile. At the first status read after enable, clear the counters and count
+     * again, so the read shows the errors of a link that is up */
+    vtss_state->port.prbs_chk_restart[port_no] = FALSE;
+    if (restart) {
+        VTSS_RC(hb_prbs_clear(vtss_state, tgt));
+        VTSS_MSLEEP(1);
+    }
 
     /* Latch the counters (0 -> 1) and read them. READ_ERROR goes back to 0
      * afterwards, which clears the counters (as the validation code does with
