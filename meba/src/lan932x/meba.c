@@ -144,7 +144,7 @@ static port_map_t port_table_svb_setup3[] = {
     {16, MESA_MIIM_CONTROLLER_6,     7, MESA_PORT_INTERFACE_OA3P, LAN932x_CAP_10M, MESA_BW_1G, 0, 0, {0}}, // OA3P-6
     {17, MESA_MIIM_CONTROLLER_6,     8, MESA_PORT_INTERFACE_OA3P, LAN932x_CAP_10M, MESA_BW_1G, 0, 0, {0}}, // OA3P-7
 
-    {12, MESA_MIIM_CONTROLLER_1,     6, MESA_PORT_INTERFACE_RGMII, LAN932x_CAP_100M, MESA_BW_1G, 0, 0, {0}},
+    {12, MESA_MIIM_CONTROLLER_1,     31, MESA_PORT_INTERFACE_RGMII, LAN932x_CAP_100M, MESA_BW_1G, 0, 0, {0}},
 };
 
 static port_map_t port_table_svb_setup4[] = {
