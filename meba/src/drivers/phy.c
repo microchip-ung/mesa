@@ -74,7 +74,17 @@ mepa_rc meba_phy_conf_set(meba_inst_t inst, mepa_port_no_t port_no, const mepa_c
             cf.aneg.speed_1g_fdx =
                 ((cap & MEBA_PORT_CAP_1G_FDX) &&
                  !(conf->speed == MESA_SPEED_AUTO && conf->adv_dis & MEPA_ADV_DIS_1G));
+            cf.aneg.speed_25g_fdx = conf->speed == MESA_SPEED_AUTO &&
+                                    (cap & MEBA_PORT_CAP_25G_FDX) &&
+                                    !(cf.adv_dis & MEPA_ADV_DIS_25G);
             cf.aneg.no_restart_aneg = !!(cf.adv_dis & MEPA_ADV_DIS_RESTART_ANEG);
+
+            /* The remaining clause-73 parameters (only used by 25G PHYs)
+             * cannot be derived from the board capabilities, so keep the
+             * caller's. */
+            cf.aneg.speed_25g_kr_s_fdx = conf->aneg.speed_25g_kr_s_fdx;
+            cf.aneg.next_page_enable = conf->aneg.next_page_enable;
+            cf.aneg.advertise_dir = conf->aneg.advertise_dir;
         }
     }
 
