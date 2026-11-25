@@ -1452,6 +1452,33 @@ vtss_rc vtss_mac_table_status_get(const vtss_inst_t inst, vtss_mac_table_status_
     return rc;
 }
 
+vtss_rc vtss_mac_table_conf_get(const vtss_inst_t inst, vtss_mac_table_conf_t *const conf)
+{
+    vtss_state_t *vtss_state;
+    vtss_rc       rc;
+
+    VTSS_ENTER();
+    if ((rc = vtss_inst_check(inst, &vtss_state)) == VTSS_RC_OK) {
+        *conf = vtss_state->l2.mac_table_conf;
+    }
+    VTSS_EXIT();
+    return rc;
+}
+
+vtss_rc vtss_mac_table_conf_set(const vtss_inst_t inst, const vtss_mac_table_conf_t *const conf)
+{
+    vtss_state_t *vtss_state;
+    vtss_rc       rc;
+
+    VTSS_ENTER();
+    if ((rc = vtss_inst_check(inst, &vtss_state)) == VTSS_RC_OK) {
+        vtss_state->l2.mac_table_conf = *conf;
+        rc = vtss_cil_l2_mac_table_conf_set(vtss_state);
+    }
+    VTSS_EXIT();
+    return rc;
+}
+
 vtss_rc vtss_learn_port_mode_get(const vtss_inst_t        inst,
                                  const vtss_port_no_t     port_no,
                                  vtss_learn_mode_t *const mode)

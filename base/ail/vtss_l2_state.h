@@ -619,6 +619,7 @@ vtss_rc vtss_cil_l2_mac_table_get_next(struct vtss_state_s          *vtss_state,
                                        vtss_mac_table_entry_t *const entry,
                                        u32                          *pgid);
 vtss_rc vtss_cil_l2_mac_table_age_time_set(struct vtss_state_s *vtss_state);
+vtss_rc vtss_cil_l2_mac_table_conf_set(struct vtss_state_s *vtss_state);
 vtss_rc vtss_cil_l2_mac_table_age(struct vtss_state_s *vtss_state,
                                   BOOL                 pgid_age,
                                   u32                  pgid,
@@ -848,6 +849,7 @@ typedef struct {
     BOOL                      ipv6_mc_flood[VTSS_PORT_ARRAY_SIZE];
     BOOL                      ipv6_mc_scope;
     vtss_mac_table_age_time_t mac_age_time;
+    vtss_mac_table_conf_t     mac_table_conf;
     vtss_mac_table_status_t   mac_status;
     u32                       mac_index_next;  /* Index for MAC table get next */
     u32                       mac_table_count; /* Actual number of entries in mac_table */

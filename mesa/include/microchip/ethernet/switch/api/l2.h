@@ -99,6 +99,19 @@ typedef struct {
 // status [OUT]  MAC address table status.
 mesa_rc mesa_mac_table_status_get(const mesa_inst_t inst, mesa_mac_table_status_t *const status);
 
+// MAC address table configuration
+typedef struct {
+    mesa_bool_t replace_disable; // Do not replace learned entries if the table row is full
+} mesa_mac_table_conf_t;
+
+// Get MAC address table configuration.
+// conf [OUT]  MAC address table configuration.
+mesa_rc mesa_mac_table_conf_get(const mesa_inst_t inst, mesa_mac_table_conf_t *const conf);
+
+// Set MAC address table configuration.
+// conf [IN]  MAC address table configuration.
+mesa_rc mesa_mac_table_conf_set(const mesa_inst_t inst, const mesa_mac_table_conf_t *const conf);
+
 // Learning mode
 typedef struct {
     mesa_bool_t          automatic; // Automatic learning done by switch chip (default enabled)

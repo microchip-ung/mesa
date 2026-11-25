@@ -343,6 +343,13 @@ vtss_rc vtss_cil_l2_mac_table_get_next(vtss_state_t                 *vtss_state,
     return jr2_mac_table_result(vtss_state, entry, pgid);
 }
 
+vtss_rc vtss_cil_l2_mac_table_conf_set(vtss_state_t *vtss_state)
+{
+    JR2_WRM_CTL(VTSS_ANA_L2_COMMON_LRN_CFG, vtss_state->l2.mac_table_conf.replace_disable,
+                VTSS_M_ANA_L2_COMMON_LRN_CFG_AUTO_LRN_REPLACE_DIS);
+    return VTSS_RC_OK;
+}
+
 vtss_rc vtss_cil_l2_mac_table_age_time_set(vtss_state_t *vtss_state)
 {
     u32 time, units;

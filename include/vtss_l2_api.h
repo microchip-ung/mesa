@@ -250,6 +250,21 @@ typedef struct {
  **/
 vtss_rc vtss_mac_table_status_get(const vtss_inst_t inst, vtss_mac_table_status_t *const status);
 
+// MAC address table configuration
+typedef struct {
+    BOOL replace_disable; // Do not replace learned entries if the table row is full
+} vtss_mac_table_conf_t;
+
+// Get MAC address table configuration.
+// inst [IN]  Target instance reference.
+// conf [OUT] MAC address table configuration.
+vtss_rc vtss_mac_table_conf_get(const vtss_inst_t inst, vtss_mac_table_conf_t *const conf);
+
+// Set MAC address table configuration.
+// inst [IN] Target instance reference.
+// conf [IN] MAC address table configuration.
+vtss_rc vtss_mac_table_conf_set(const vtss_inst_t inst, const vtss_mac_table_conf_t *const conf);
+
 /** \brief Learning mode */
 typedef struct {
     BOOL automatic; /**< Automatic learning done by switch chip (default

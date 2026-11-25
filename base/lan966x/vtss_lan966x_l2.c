@@ -377,6 +377,12 @@ vtss_rc vtss_cil_l2_mac_table_get_next(vtss_state_t                 *vtss_state,
     return lan966x_mac_table_result(vtss_state, entry, pgid);
 }
 
+vtss_rc vtss_cil_l2_mac_table_conf_set(vtss_state_t *vtss_state)
+{
+    // Learned entries are always replaced if the table row is full
+    return VTSS_RC_OK;
+}
+
 vtss_rc vtss_cil_l2_mac_table_age_time_set(vtss_state_t *vtss_state)
 {
     u32 time;
