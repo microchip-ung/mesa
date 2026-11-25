@@ -976,9 +976,21 @@ static vtss_rc hb_sd_txref_set(vtss_state_t        *vtss_state,
     return hb_sd_lock_chk(vtss_state, sd);
 }
 
-/* Power the TX driver of a SerDes down or up (LANEA_TXPWR_CTRL_0.TXPDA). */
+/* Power the TX driver of a SerDes down or up (LANEA_TXPWR_CTRL_0.TXPDA). The TX
+ * is only released when the lane is configured, which is when its TX PLL is up and
+ * locked. Before that the lane is still powered down, and the lane configuration
+ * releases the TX once the lane is programmed. Releasing it earlier starts the
+ * serializer with the wrong settings. */
 vtss_rc hb_sd_tx_power_down(vtss_state_t *vtss_state, u32 sd, BOOL power_down)
 {
+    u32 pll = 0U;
+
+    if (!power_down) {
+        REG_RD(VTSS_SICR_SERDES_TXPLL_STATUS_0(hb_sd_tgt(sd)), &pll);
+        if (VTSS_X_SICR_SERDES_TXPLL_STATUS_0_TXPLL_LOCK(pll) == 0U) {
+            return VTSS_RC_OK;
+        }
+    }
     REG_WRM(VTSS_SICR_SERDES_LANEA_TXPWR_CTRL_0(hb_sd_tgt(sd)),
             VTSS_F_SICR_SERDES_LANEA_TXPWR_CTRL_0_TXPDA(power_down ? 1U : 0U),
             VTSS_M_SICR_SERDES_LANEA_TXPWR_CTRL_0_TXPDA);
