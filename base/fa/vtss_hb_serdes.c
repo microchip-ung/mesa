@@ -1719,6 +1719,88 @@ static vtss_rc hb_pol_set(vtss_state_t *vtss_state, vtss_port_no_t port_no, u32 
     return VTSS_RC_OK;
 }
 
+/* The CTLE settings of the receive path in use (hard-macro monitor): the DFE/EM
+ * path when it feeds the data (XFI), otherwise the CDR path.
+ * prm[0..3] = cst1, cst2, rst1, rst2 (2 bits each) */
+static vtss_rc hb_ctle_get(vtss_state_t *vtss_state, vtss_port_no_t port_no, u32 *prm)
+{
+    u32 sd, sd_type, tgt, mon0 = 0U, mon3 = 0U, datapath = 0U;
+
+    VTSS_RC(vtss_fa_port2sd(vtss_state, port_no, &sd, &sd_type));
+    tgt = hb_sd_tgt(sd);
+    REG_RD(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt), &datapath);
+    REG_RD(VTSS_SICR_SERDES_HM_MONA_0(tgt), &mon0);
+    REG_RD(VTSS_SICR_SERDES_HM_MONA_3(tgt), &mon3);
+    if (VTSS_X_SICR_SERDES_LANEA_DATAPATH_0_RXDATA_SELECTA(datapath) != 0U) {
+        prm[0] = VTSS_X_SICR_SERDES_HM_MONA_0_HM_MON_CST1_DFEEMA(mon0);
+        prm[1] = VTSS_X_SICR_SERDES_HM_MONA_0_HM_MON_CST2_DFEEMA(mon0);
+        prm[2] = VTSS_X_SICR_SERDES_HM_MONA_3_HM_MON_RST1_DFEEMA(mon3);
+        prm[3] = VTSS_X_SICR_SERDES_HM_MONA_3_HM_MON_RST2_DFEEMA(mon3);
+    } else {
+        prm[0] = VTSS_X_SICR_SERDES_HM_MONA_0_HM_MON_CST1_CDRA(mon0);
+        prm[1] = VTSS_X_SICR_SERDES_HM_MONA_0_HM_MON_CST2_CDRA(mon0);
+        prm[2] = VTSS_X_SICR_SERDES_HM_MONA_3_HM_MON_RST1_CDRA(mon3);
+        prm[3] = VTSS_X_SICR_SERDES_HM_MONA_3_HM_MON_RST2_CDRA(mon3);
+    }
+    return VTSS_RC_OK;
+}
+
+#define HB_SD_CTLE_AUTO 255U /* CTLE set: hand the CTLE back to RxCal and run it again */
+
+/* CTLE of the receive path in use (see hb_ctle_get): prm[0..3] = cst1, cst2,
+ * rst1, rst2 (0..3). The override keeps RxCal from changing them, until the port
+ * is configured again or prm[0] is HB_SD_CTLE_AUTO: then the CTLE is handed back
+ * to RxCal, which is run again (it tunes the DFE too). */
+static vtss_rc hb_ctle_set(vtss_state_t *vtss_state, vtss_port_no_t port_no, const u32 *prm)
+{
+    u32 sd, sd_type, tgt, datapath = 0U, i;
+
+    VTSS_RC(vtss_fa_port2sd(vtss_state, port_no, &sd, &sd_type));
+    tgt = hb_sd_tgt(sd);
+    if (prm[0] == HB_SD_CTLE_AUTO) {
+        REG_WRM(VTSS_SICR_SERDES_RXA_DESCAL_OVR_0(tgt),
+                VTSS_F_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_CDRCTLEA(0) |
+                    VTSS_F_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_DFEEMCTLEA(0),
+                VTSS_M_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_CDRCTLEA |
+                    VTSS_M_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_DFEEMCTLEA);
+        return (hb_sd_rx_cal(vtss_state, sd) == VTSS_RC_OK) ? VTSS_RC_OK : VTSS_RC_ERROR;
+    }
+    for (i = 0U; i < 4U; i++) {
+        if (prm[i] > 3U) {
+            return VTSS_RC_ERROR;
+        }
+    }
+    REG_RD(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt), &datapath);
+    if (VTSS_X_SICR_SERDES_LANEA_DATAPATH_0_RXDATA_SELECTA(datapath) != 0U) {
+        REG_WRM(VTSS_SICR_SERDES_RXA_DFEEM_CTLE_0(tgt),
+                VTSS_F_SICR_SERDES_RXA_DFEEM_CTLE_0_CST1_DFEEMA(prm[0]) |
+                    VTSS_F_SICR_SERDES_RXA_DFEEM_CTLE_0_CST2_DFEEMA(prm[1]) |
+                    VTSS_F_SICR_SERDES_RXA_DFEEM_CTLE_0_RST1_DFEEMA(prm[2]) |
+                    VTSS_F_SICR_SERDES_RXA_DFEEM_CTLE_0_RST2_DFEEMA(prm[3]),
+                VTSS_M_SICR_SERDES_RXA_DFEEM_CTLE_0_CST1_DFEEMA |
+                    VTSS_M_SICR_SERDES_RXA_DFEEM_CTLE_0_CST2_DFEEMA |
+                    VTSS_M_SICR_SERDES_RXA_DFEEM_CTLE_0_RST1_DFEEMA |
+                    VTSS_M_SICR_SERDES_RXA_DFEEM_CTLE_0_RST2_DFEEMA);
+        REG_WRM(VTSS_SICR_SERDES_RXA_DESCAL_OVR_0(tgt),
+                VTSS_F_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_DFEEMCTLEA(1),
+                VTSS_M_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_DFEEMCTLEA);
+    } else {
+        REG_WRM(VTSS_SICR_SERDES_RXA_CDR_CTLE_0(tgt),
+                VTSS_F_SICR_SERDES_RXA_CDR_CTLE_0_CST1_CDRA(prm[0]) |
+                    VTSS_F_SICR_SERDES_RXA_CDR_CTLE_0_CST2_CDRA(prm[1]) |
+                    VTSS_F_SICR_SERDES_RXA_CDR_CTLE_0_RST1_CDRA(prm[2]) |
+                    VTSS_F_SICR_SERDES_RXA_CDR_CTLE_0_RST2_CDRA(prm[3]),
+                VTSS_M_SICR_SERDES_RXA_CDR_CTLE_0_CST1_CDRA |
+                    VTSS_M_SICR_SERDES_RXA_CDR_CTLE_0_CST2_CDRA |
+                    VTSS_M_SICR_SERDES_RXA_CDR_CTLE_0_RST1_CDRA |
+                    VTSS_M_SICR_SERDES_RXA_CDR_CTLE_0_RST2_CDRA);
+        REG_WRM(VTSS_SICR_SERDES_RXA_DESCAL_OVR_0(tgt),
+                VTSS_F_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_CDRCTLEA(1),
+                VTSS_M_SICR_SERDES_RXA_DESCAL_OVR_0_SEL_CDRCTLEA);
+    }
+    return VTSS_RC_OK;
+}
+
 #else /* VTSS_OPT_FPGA: the FPGA uses its own transceivers (gtwizard), there are                   \
        * no SICR_SERDES/SD_LANE targets, and every port reports no SerDes */
 vtss_rc vtss_fa_port2sd(vtss_state_t *vtss_state, vtss_port_no_t port_no, u32 *sd_indx, u32 *sd_type)
@@ -1796,6 +1878,16 @@ static vtss_rc hb_pol_get(vtss_state_t *vtss_state, vtss_port_no_t port_no, u32 
 }
 
 static vtss_rc hb_pol_set(vtss_state_t *vtss_state, vtss_port_no_t port_no, u32 tx_inv, u32 rx_inv)
+{
+    return VTSS_RC_ERROR;
+}
+
+static vtss_rc hb_ctle_get(vtss_state_t *vtss_state, vtss_port_no_t port_no, u32 *prm)
+{
+    return VTSS_RC_ERROR;
+}
+
+static vtss_rc hb_ctle_set(vtss_state_t *vtss_state, vtss_port_no_t port_no, const u32 *prm)
 {
     return VTSS_RC_ERROR;
 }
@@ -1892,6 +1984,9 @@ vtss_rc fa_debug_serdes_set(vtss_state_t                         *vtss_state,
     if (conf->debug_type == VTSS_SERDES_POL_INV) {
         return hb_pol_set(vtss_state, port_no, conf->serdes_prm[0], conf->serdes_prm[1]);
     }
+    if (conf->debug_type == VTSS_SERDES_CTLE_PRM) {
+        return hb_ctle_set(vtss_state, port_no, conf->serdes_prm);
+    }
     return VTSS_RC_OK;
 }
 
@@ -1926,6 +2021,10 @@ vtss_rc fa_debug_serdes_get(vtss_state_t                   *vtss_state,
         /* serdes_prm[0] = tx_inv, serdes_prm[1] = rx_inv */
         VTSS_RC(hb_pol_get(vtss_state, port_no, &conf->serdes_prm[0], &conf->serdes_prm[1]));
         conf->serdes_prm[9] = 2U; /* Number of values returned */
+    } else if (conf->debug_type == VTSS_SERDES_CTLE_PRM) {
+        /* serdes_prm[0..3] = cst1, cst2, rst1, rst2 */
+        VTSS_RC(hb_ctle_get(vtss_state, port_no, conf->serdes_prm));
+        conf->serdes_prm[9] = 4U; /* Number of values returned */
     }
     return VTSS_RC_OK;
 }

@@ -1174,7 +1174,12 @@ typedef vtss_rc (*vtss_port_serdes_tap_get_t)(const vtss_inst_t                 
 /** \brief Serdes debug parameters */
 typedef enum {
     VTSS_SERDES_DFE_PRM,    /**< DFE prms. in this order : h1,h2,h3,h4,h5,dlev */
-    VTSS_SERDES_CTLE_PRM,   /**< CTLE prms. in this order: r,c,vga */
+    VTSS_SERDES_CTLE_PRM,   /**< CTLE prms. in this order: r,c,vga. Get:
+                               serdes_prm[9]=number of values returned (3 or 4),
+                               4 values are in this order: cst1,cst2,rst1,rst2.
+                               Set: cst1,cst2,rst1,rst2 (0..3), kept until the port
+                               is configured again. serdes_prm[0]=255: hand the
+                               CTLE back to the calibration and run it again */
     VTSS_SERDES_TXEQ_PRM,   /**< TxEQ prms. in this order: tap_dly, tap_adv,
                                amplitude, c0. Get: serdes_prm[9]=number of values
                                returned (3 or 4). Set: [0]=c+1, [1]=c-1, [3]=c0
