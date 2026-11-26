@@ -1057,6 +1057,10 @@ vtss_rc hb_port_loopback_set(vtss_state_t *vtss_state, const vtss_port_no_t port
                 VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_TX_DATA_SELECTA);
     }
     if (parallel) {
+        /* The loopback FIFO is held in reset again (RESET_FIFOA is set at bring-up) */
+        REG_WRM(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt),
+                VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_RESET_FIFOA(1),
+                VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_RESET_FIFOA);
         VTSS_RC(hb_sd_txref_set(vtss_state, port_no, sd, FALSE));
     }
 
@@ -1080,8 +1084,10 @@ vtss_rc hb_port_loopback_set(vtss_state_t *vtss_state, const vtss_port_no_t port
                 VTSS_F_SICR_SERDES_LANEA_TEST2_0_LPBKFIFO_ENABLEA(1),
                 VTSS_M_SICR_SERDES_LANEA_TEST2_0_LPBKFIFO_ENABLEA);
         REG_WRM(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt),
-                VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_TX_DATA_SELECTA(HB_SD_TXDATA_LPBKFIFO),
-                VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_TX_DATA_SELECTA);
+                VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_TX_DATA_SELECTA(HB_SD_TXDATA_LPBKFIFO) |
+                    VTSS_F_SICR_SERDES_LANEA_DATAPATH_0_RESET_FIFOA(0),
+                VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_TX_DATA_SELECTA |
+                    VTSS_M_SICR_SERDES_LANEA_DATAPATH_0_RESET_FIFOA);
         break;
     case VTSS_PORT_LB_DISABLED: break; /* Already off */
     default:                    VTSS_E("serdes %u: illegal loopback %d", sd, lb); return VTSS_RC_ERROR;
