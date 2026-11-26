@@ -47,7 +47,9 @@ typedef enum {
     VTSS_VERIPHY_STATUS_COUPL_C = 14, /**< Abnormal cross-pair coupling, pair C */
     VTSS_VERIPHY_STATUS_COUPL_D = 15, /**< Abnormal cross-pair coupling, pair D */
     VTSS_VERIPHY_STATUS_UNKNOWN = 16, /**< Unknown - VeriPhy never started ? */
-    VTSS_VERIPHY_STATUS_RUNNING = 17  /**< VeriPhy is still running - No result yet */
+    VTSS_VERIPHY_STATUS_RUNNING = 17, /**< VeriPhy is still running - No result yet */
+    VTSS_VERIPHY_STATUS_ABSENT = 18,  /**< Pair not present - No result for this pair */
+    VTSS_VERIPHY_STATUS_NOISE = 19    /**< High noise - Test not valid */
 } vtss_phy_veriphy_status_t;
 
 #ifdef __cplusplus
