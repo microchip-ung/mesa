@@ -235,11 +235,12 @@ vtss_rc vtss_mac_table_vlan_port_flush(const vtss_inst_t    inst,
 
 /** \brief MAC address table status */
 typedef struct {
-    vtss_event_t learned;      // One or more entries were learned
-    vtss_event_t replaced;     // One or more entries were replaced
-    vtss_event_t moved;        // One or more entries moved to another port
-    vtss_event_t aged;         // One or more entries were aged
-    vtss_event_t learn_failed; // Automatic learning failed for one or more frames, table row full
+    vtss_event_t   learned;      // One or more entries were learned
+    vtss_event_t   replaced;     // One or more entries were replaced
+    vtss_event_t   moved;        // One or more entries moved to another port
+    vtss_event_t   aged;         // One or more entries were aged
+    vtss_event_t   learn_failed; // Automatic learning failed for one or more frames, table row full
+    vtss_vid_mac_t vid_mac;      // Latest address not learned if learn_failed is set (LAN932x)
 } vtss_mac_table_status_t;
 
 /**

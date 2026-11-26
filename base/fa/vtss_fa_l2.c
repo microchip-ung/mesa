@@ -532,6 +532,14 @@ vtss_rc vtss_cil_l2_mac_table_status_get(struct vtss_state_s           *vtss_sta
     /* Detect failed automatic learning */
     if ((value & (VTSS_M_LRN_EVENT_STICKY_AUTO_LRN_FAILED_STICKY |
                   VTSS_M_LRN_EVENT_STICKY_AUTO_LRN_REPLACE_FAILED_STICKY)) > 0U) {
+#if defined(VTSS_ARCH_LAN932X)
+        u32 mach, macl;
+
+        /* Latest address not learned */
+        REG_RD(VTSS_LRN_AUTO_LRN_STAT_0, &mach);
+        REG_RD(VTSS_LRN_AUTO_LRN_STAT_1, &macl);
+        vtss_mach_macl_set(&status->vid_mac, mach, macl);
+#endif
         status->learn_failed = TRUE;
     }
 

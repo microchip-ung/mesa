@@ -88,11 +88,12 @@ mesa_rc mesa_mac_table_vlan_port_flush(const mesa_inst_t    inst,
 
 // MAC address table status
 typedef struct {
-    mesa_event_t learned;      // One or more entries were learned
-    mesa_event_t replaced;     // One or more entries were replaced
-    mesa_event_t moved;        // One or more entries moved to another port
-    mesa_event_t aged;         // One or more entries were aged
-    mesa_event_t learn_failed; // Automatic learning failed for one or more frames, table row full
+    mesa_event_t   learned;      // One or more entries were learned
+    mesa_event_t   replaced;     // One or more entries were replaced
+    mesa_event_t   moved;        // One or more entries moved to another port
+    mesa_event_t   aged;         // One or more entries were aged
+    mesa_event_t   learn_failed; // Automatic learning failed for one or more frames, table row full
+    mesa_vid_mac_t vid_mac;      // Latest address not learned if learn_failed is set (LAN932x)
 } mesa_mac_table_status_t;
 
 // Get MAC address table status.
