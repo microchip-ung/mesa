@@ -539,6 +539,15 @@ mepa_rc mepa_aneg_restart(struct mepa_device *dev)
     return dev->drv->mepa_driver_aneg_restart(dev);
 }
 
+mepa_rc mepa_line_status_get(struct mepa_device *dev, mepa_line_status_t *const status)
+{
+    if ((dev == NULL) || (dev->drv->mepa_driver_line_status_get == NULL)) {
+        return MESA_RC_NOT_IMPLEMENTED;
+    }
+
+    return dev->drv->mepa_driver_line_status_get(dev, status);
+}
+
 mepa_rc mepa_clause22_read(struct mepa_device *dev,
                            uint32_t address,
                            uint16_t *const value)

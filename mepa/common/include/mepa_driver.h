@@ -288,6 +288,20 @@ typedef mepa_rc (*mepa_driver_aneg_status_get_t)(
 typedef mepa_rc (*mepa_driver_aneg_restart_t)(struct mepa_device *dev);
 
 /**
+ * \brief  Get the status of the PHY line side (auto-negotiation and FEC).
+ *
+ * \param dev    [IN]  Driver instance.
+ * \param status [OUT] Line side status.
+ *
+ * \return
+ *   MEPA_RC_NOT_IMPLEMENTED when not supported.\n
+ *   MEPA_RC_OK on success.\n
+ *   MEPA_RC_ERROR on error.
+ **/
+typedef mepa_rc (*mepa_driver_line_status_get_t)(struct mepa_device *dev,
+                                                 mepa_line_status_t *const status);
+
+/**
  * \brief  PHY register read access using clause22 format for debugging
  *         address : bits 0 - 4 : address within page
  *                        5 - 31: page number
@@ -986,6 +1000,7 @@ typedef struct mepa_driver {
     mepa_driver_tunable_bulk_set_t       mepa_driver_tunable_bulk_set;
     mepa_driver_tunable_get_t            mepa_driver_tunable_get;
     mepa_driver_aneg_restart_t           mepa_driver_aneg_restart;
+    mepa_driver_line_status_get_t        mepa_driver_line_status_get;
     mepa_ts_driver_t                     *mepa_ts;
     mepa_macsec_driver_t                 *mepa_macsec;
     mepa_tc10_driver_t                   *mepa_tc10;

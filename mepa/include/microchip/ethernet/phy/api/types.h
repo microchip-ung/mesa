@@ -73,6 +73,7 @@ typedef enum {
     MEPA_ADV_DIS_5G = 0x00000100,      /**< Disable 5G mode */
     MEPA_ADV_DIS_10G = 0x00000200,     /**< Disable 10G mode */
     MEPA_ADV_DIS_RESTART_ANEG = 0x00000400, /**< Do not restart aneg */
+    MEPA_ADV_DIS_25G = 0x00000800,     /**< Disable 25G mode (not part of MEPA_ADV_DIS_SPEED) */
     MEPA_ADV_DIS_SPEED =
         (MEPA_ADV_DIS_10M | MEPA_ADV_DIS_100M | MEPA_ADV_DIS_1G |
          MEPA_ADV_DIS_2500M | MEPA_ADV_DIS_5G |
@@ -945,6 +946,28 @@ typedef struct {
     uint8_t post;  /**< Post-cursor FIR tap. Maximum value is 127 */
 } mepa_serdes_tx_conf_t;
 
+/** \brief Line side auto-negotiation types, see MEPA_CAP_LINE_ANEG. */
+typedef enum {
+    MEPA_LINE_ANEG_CLAUSE_28 = 0x1, /**< Clause 28 (twisted pair) */
+    MEPA_LINE_ANEG_CLAUSE_37 = 0x2, /**< Clause 37 (1000BASE-X) */
+    MEPA_LINE_ANEG_CLAUSE_73 = 0x4, /**< Clause 73 (backplane and DAC) */
+} mepa_line_aneg_t;
+
+/** \brief Line side FEC types, see MEPA_CAP_LINE_FEC. */
+typedef enum {
+    MEPA_LINE_FEC_R_FEC  = 0x1, /**< BASE-R FEC (Clause 74) */
+    MEPA_LINE_FEC_RS_FEC = 0x2, /**< RS-FEC (Clause 108) */
+} mepa_line_fec_t;
+
+/** \brief PHY line side status, see mepa_line_status_get(). */
+typedef struct {
+    mepa_bool_t       aneg_enabled;  /**< Auto-negotiation is enabled on the line side */
+    mepa_bool_t       aneg_complete; /**< Auto-negotiation is complete */
+    mepa_port_speed_t aneg_speed;    /**< Negotiated speed, MESA_SPEED_UNDEFINED if not complete */
+    mepa_bool_t       r_fec;         /**< BASE-R FEC (Clause 74) is running on the line side */
+    mepa_bool_t       rs_fec;        /**< RS-FEC (Clause 108) is running on the line side */
+} mepa_line_status_t;
+
 /** \brief Capability info */
 typedef enum {
     /* Start MACSEC */
@@ -974,6 +997,22 @@ typedef enum {
                                              mepa_if_set(), which makes the PHY align its host
                                              side to match. Returns 0 for a PHY that adapts
                                              internally, whose host rate must be left alone. */
+
+    MEPA_CAP_LINE_ANEG,                   /* The auto-negotiation types (mepa_line_aneg_t
+                                             bitmask) that the PHY runs on its line side when
+                                             mepa_conf_t::speed is MESA_SPEED_AUTO. Returns 0
+                                             if not known. */
+
+    MEPA_CAP_LINE_FEC,                    /* The FEC types (mepa_line_fec_t bitmask) that the
+                                             PHY can run on its line side, configured with
+                                             mepa_conf_t::conf_25g. Non-zero means that the PHY
+                                             terminates the line side FEC, so the FEC towards
+                                             the link partner is independent of the FEC between
+                                             the MAC and the PHY host side. */
+
+    MEPA_CAP_LINE_PARALLEL_DETECT,        /* Returns 1 if the PHY falls back to parallel
+                                             detection on its line side when the link partner
+                                             does not run Clause 73 auto-negotiation. */
 } mepa_cap_t;
 
 #include <microchip/ethernet/hdr_end.h>  /**< ALL INCLUDE ABOVE THIS LINE */

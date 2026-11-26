@@ -574,6 +574,24 @@ mepa_rc mepa_aneg_status_get(struct mepa_device *dev,
  **/
 mepa_rc mepa_aneg_restart(struct mepa_device *dev);
 
+/**
+ * \brief  Get the status of the PHY line side.
+ *
+ * Gives the result of the line side auto-negotiation (see MEPA_CAP_LINE_ANEG)
+ * and the FEC running on the line side (see MEPA_CAP_LINE_FEC), e.g. for a
+ * PHY that runs Clause 73 auto-negotiation with a DAC link partner.
+ *
+ * \param dev    [IN]  Driver instance.
+ * \param status [OUT] Line side status.
+ *
+ * \return
+ *   MEPA_RC_NOT_IMPLEMENTED when not supported.\n
+ *   MEPA_RC_OK on success.\n
+ *   MEPA_RC_ERROR on error.
+ **/
+mepa_rc mepa_line_status_get(struct mepa_device *dev,
+                             mepa_line_status_t *const status);
+
 
 /**
  * \brief  PHY register read access using clause22 format for debugging
