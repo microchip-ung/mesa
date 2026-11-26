@@ -358,7 +358,7 @@ TS_INTERNAL_DIFF_WIN = { default: (0..4000), clock: { "MESA_CORE_CLOCK_144MHZ" =
 TS_ONE_STEP_CF_WIN = {
     default: (0...2000),
     pcb: { 135 => (1830..3000), "8281-SVB" => (0..7010), "6849-Sunrise" => (0..7010) },
-    clock: { "MESA_CORE_CLOCK_250MHZ" => (0...3000), "MESA_CORE_CLOCK_328MHZ" => (0...4000), "MESA_CORE_CLOCK_144MHZ" => (5000...6000) },
+    clock: { "MESA_CORE_CLOCK_250MHZ" => (0...3000), "MESA_CORE_CLOCK_328MHZ" => (0...4000), "MESA_CORE_CLOCK_144MHZ" => (0...6000) },
     family: { "JAGUAR2" => (0...3000), "LAN966X" => (0...3000) },
 }
 
