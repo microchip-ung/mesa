@@ -280,10 +280,21 @@ static mepa_rc lan80xx_if_set(mepa_device_t *dev, mepa_port_interface_t mac_if)
 
 static mepa_rc lan80xx_if_get(mepa_device_t *dev, mepa_port_speed_t speed, mepa_port_interface_t *mac_if)
 {
-    phy25g_phy_state_t *data = (phy25g_phy_state_t *) dev->data;
-    MEPA_ENTER(dev);
-    *mac_if = data->mac_if;
-    MEPA_EXIT(dev);
+    // The host side runs at the line side speed (see lan80xx_mode_conf_set()):
+    // 1000BASE-X at 1G, and SFI at 10G and 25G. Speed auto (KR aneg) uses SFI.
+    switch (speed) {
+    case MESA_SPEED_1G:
+        *mac_if = MESA_PORT_INTERFACE_SERDES;
+        break;
+    case MESA_SPEED_10G:
+    case MESA_SPEED_25G:
+    case MESA_SPEED_AUTO:
+        *mac_if = MESA_PORT_INTERFACE_SFI;
+        break;
+    default:
+        T_D(MEPA_TRACE_GRP_GEN, "Speed %d not supported", speed);
+        return MEPA_RC_ERROR;
+    }
     return MEPA_RC_OK;
 }
 
