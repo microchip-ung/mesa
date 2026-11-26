@@ -3354,6 +3354,40 @@ static vtss_rc fa_serdes_pol_update(vtss_state_t        *vtss_state,
     return VTSS_RC_OK;
 }
 
+static vtss_rc fa_serdes_pol_get(vtss_state_t        *vtss_state,
+                                 const vtss_port_no_t port_no,
+                                 u32                 *tx_inv,
+                                 u32                 *rx_inv)
+{
+    u32 sd_indx, sd_type, sd_tgt, value = 0U;
+
+    // Silence unused-var warning on VTSS_ARCH_LAIKA builds without
+    // VTSS_FEATURE_SD_25G — both register blocks below compile out.
+    (void)sd_tgt;
+    (void)value;
+
+    VTSS_RC(vtss_fa_port2sd(vtss_state, port_no, &sd_indx, &sd_type));
+    sd_tgt = fa_get_lane_target(vtss_state, sd_type, sd_indx);
+
+#if defined(VTSS_FEATURE_SD_25G)
+    if (sd_type == FA_SERDES_TYPE_25G) {
+        REG_RD(VTSS_SD25G_TARGET_LANE_40(sd_tgt), &value);
+        *tx_inv = VTSS_X_SD25G_TARGET_LANE_40_LN_R_TX_POL_INV(value);
+        *rx_inv = (VTSS_X_SD25G_TARGET_LANE_40_LN_R_RX_POL_INV(value) == 0U) ? 1U : 0U;
+        return VTSS_RC_OK;
+    }
+#endif
+#if !defined(VTSS_ARCH_LAIKA)
+    if (sd_type == FA_SERDES_TYPE_10G || sd_type == FA_SERDES_TYPE_6G) {
+        REG_RD(VTSS_SD10G_LANE_TARGET_LANE_83(sd_tgt), &value);
+        *tx_inv = VTSS_X_SD10G_LANE_TARGET_LANE_83_R_TX_POL_INV(value);
+        *rx_inv = (VTSS_X_SD10G_LANE_TARGET_LANE_83_R_RX_POL_INV(value) == 0U) ? 1U : 0U;
+        return VTSS_RC_OK;
+    }
+#endif
+    return VTSS_RC_ERROR;
+}
+
 vtss_rc fa_debug_serdes_set(vtss_state_t                         *vtss_state,
                             const vtss_port_no_t                  port_no,
                             const vtss_port_serdes_debug_t *const conf)
@@ -3459,20 +3493,24 @@ vtss_rc fa_debug_serdes_get(vtss_state_t                   *vtss_state,
                                    &conf->serdes_prm[3],                            /* h4 */
                                    &conf->serdes_prm[4],                            /* h5 */
                                    &conf->serdes_prm[5]));                          /* dlev */
+        conf->serdes_prm[9] = 6U; /* Number of values returned */
     } else if (conf->debug_type == VTSS_SERDES_CTLE_PRM) {
         u32 eqr, eqc, vga;
         VTSS_RC(fa_ctle_read(vtss_state, port_no, &eqr, &eqc, &vga));
         conf->serdes_prm[0] = eqr; /* r (EQR) */
         conf->serdes_prm[1] = eqc; /* c (EQC) */
         conf->serdes_prm[2] = vga; /* vga */
+        conf->serdes_prm[9] = 3U;  /* Number of values returned */
     } else if (conf->debug_type == VTSS_SERDES_TXEQ_PRM) {
         u16 tap_dly, tap_adv, ampl;
         VTSS_RC(fa_port_kr_tap_get(vtss_state, port_no, &tap_dly, &tap_adv, &ampl));
         conf->serdes_prm[0] = tap_dly;
         conf->serdes_prm[1] = tap_adv;
         conf->serdes_prm[2] = ampl;
+        conf->serdes_prm[9] = 3U; /* Number of values returned, the amplitude is C0 */
     } else if (conf->debug_type == VTSS_SERDES_EYE_HEIGHT) {
         VTSS_RC(fa_kr_eye_height(vtss_state, port_no, 3, &conf->serdes_prm[0]));
+        conf->serdes_prm[9] = 1U; /* Number of values returned */
     } else if (conf->debug_type == VTSS_SERDES_EYE_ROW) {
         u64  bits = 0U;
         u32  sd_indx = 0U, sd_type = 0U, dummy = 0U;
@@ -3496,6 +3534,10 @@ vtss_rc fa_debug_serdes_get(vtss_state_t                   *vtss_state,
         conf->serdes_prm[1] = (u32)(bits & 0xFFFFFFFFU);
         conf->serdes_prm[2] = (u32)(bits >> 32U);
         conf->serdes_prm[3] = 128U;
+    } else if (conf->debug_type == VTSS_SERDES_POL_INV) {
+        VTSS_RC(fa_serdes_pol_get(vtss_state, port_no, &conf->serdes_prm[0], /* tx_inv */
+                                  &conf->serdes_prm[1]));                    /* rx_inv */
+        conf->serdes_prm[9] = 2U; /* Number of values returned */
     } else {
         /* Empty on purpose */
     }
