@@ -1613,6 +1613,18 @@ static mepa_rc lan887x_read_capabilities(mepa_device_t *const dev)
     return MEPA_RC_OK;
 }
 
+static void lan887x_cd_res_init(mepa_cable_diag_result_t *const res)
+{
+    res->length[0] = 0;// cannot measure length
+    res->status[0] = MESA_VERIPHY_STATUS_UNKNOWN;
+
+    // The PHY has a single pair, the other pairs are not present
+    for (uint8_t i = 1U; i < LAN887X_CD_MAX_PAIRS; i++) {
+        res->length[i] = 0;
+        res->status[i] = MESA_VERIPHY_STATUS_ABSENT;
+    }
+}
+
 static mepa_rc lan887x_fill_probe_data(mepa_driver_t *drv,
                                        mepa_device_t *dev,
                                        lan887x_data_t *data,
@@ -1657,8 +1669,7 @@ static mepa_rc lan887x_fill_probe_data(mepa_driver_t *drv,
 
     //Cable diag data reset
     data->cd_res.link = PHY_LINKDOWN;
-    data->cd_res.length[0] = 0;
-    data->cd_res.status[0] = MESA_VERIPHY_STATUS_UNKNOWN;
+    lan887x_cd_res_init(&data->cd_res);
 
     //Strap data
     rc = lan887x_read_capabilities(dev);
@@ -2352,8 +2363,7 @@ static mepa_rc lan887x_cable_diag_start(mepa_device_t *dev, int32_t mode)
         (void)  phy_c45_get_link_status(dev, &link_status);
         /* read cable diag status*/
         data->cd_res.link = data->link_status;
-        data->cd_res.length[0] = 0;// cannot measure length
-        data->cd_res.status[0] = MESA_VERIPHY_STATUS_UNKNOWN;
+        lan887x_cd_res_init(&data->cd_res);
 
         if (data->link_status == PHY_LINKUP) { /* Link is up*/
 
@@ -2394,8 +2404,7 @@ static mepa_rc lan887x_cable_diag_get(struct mepa_device *dev, mepa_cable_diag_r
 
         MEPA_ENTER(dev);
         *res = data->cd_res;
-        data->cd_res.length[0] = 0;
-        data->cd_res.status[0] = MESA_VERIPHY_STATUS_UNKNOWN;
+        lan887x_cd_res_init(&data->cd_res);
 
         MEPA_EXIT(dev);
     }

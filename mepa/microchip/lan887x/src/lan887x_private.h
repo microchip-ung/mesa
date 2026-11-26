@@ -27,6 +27,9 @@
 #endif //MEPA_lan887x_static_mem
 #define LAN887X_PHY_ID_MAX      (LAN887X_PHY_MAX)
 
+// Number of pair entries in the cable diagnostics result, the PHY uses only pair A
+#define LAN887X_CD_MAX_PAIRS    (4U)
+
 #define LAN8870_PHY_ID          (0x7C1F2U)
 #define LAN887X_PHY_ID_MASK     (0xFFFF2U)
 
