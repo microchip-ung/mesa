@@ -13,6 +13,9 @@
 
 #define INTR_BIT_LEN    (8)
 
+// Number of pair entries in the cable diagnostics result, the PHY uses only pair A
+#define LAN8770_CD_MAX_PAIRS            (4U)
+
 #define MAX_LAN8770_PHY                 9U
 #define LAN8770_PHY_ID_MAX              4U
 #define LAN8770_PHY_ID_MASK             (0xFFFFF0U)

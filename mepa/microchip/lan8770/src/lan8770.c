@@ -355,8 +355,15 @@ static mepa_rc lan8770_cable_diag_get_priv(mepa_device_t *const dev, mepa_cable_
     }
 
     res->link = data->link_status;
+    res->length[0] = 0;// cannot measure length
+    res->status[0] = MESA_VERIPHY_STATUS_UNKNOWN;
+    // The PHY has a single pair, the other pairs are not present
+    for (uint8_t i = 1U; i < LAN8770_CD_MAX_PAIRS; i++) {
+        res->length[i] = 0;
+        res->status[i] = MESA_VERIPHY_STATUS_ABSENT;
+    }
+
     if (data->link_status == LAN8770_LINKUP) {
-        res->length[0] = 0;// cannot measure length
         res->status[0] = MESA_VERIPHY_STATUS_OK;
         rc = lan8770_read_mod_write_register(dev, LAN8770_PHY_BANK_DSP, LAN8770_DSP_CABLE_DIAG_STS_CTL, FALSE, FALSE);
     } else if (data->cdiags_start) {
