@@ -5612,6 +5612,29 @@ mepa_rc lan80xx_conf_set_priv(struct mepa_device *dev, const mepa_conf_t *config
             T_E(MEPA_TRACE_GRP_GEN, "MCU boot up failed");
             return MEPA_RC_ERROR;
         }
+
+        /* With ANEG on the LINE side only, the firmware only configures the LINE side, so the HOST
+         * side must already run at the rate to be negotiated, i.e. the highest advertised rate.
+         * Configure that rate as forced rate first, e.g. after a forced 1G, which disables the 25G
+         * PCS on both sides */
+        if (config->adv_dis != TRUE && config->aneg.advertise_dir == MEPA_ADV_SIDE_LINE) {
+            phy25g_port_mode_t host_mode = mode;
+
+            if (config->aneg.speed_25g_fdx || config->aneg.speed_25g_kr_s_fdx) {
+                host_mode.speed_oper_mode = LAN80XX_PHY_25G_LAN_MODE;
+            } else if (config->aneg.speed_10g_fdx) {
+                host_mode.speed_oper_mode = LAN80XX_PHY_10G_LAN_MODE;
+            } else {
+                host_mode.speed_oper_mode = LAN80XX_PHY_1G_MODE;
+            }
+
+            if (data->port_state.port_mode.speed_oper_mode != host_mode.speed_oper_mode &&
+                lan80xx_mode_set_init(dev, data->port_no, &host_mode) != MEPA_RC_OK) {
+                T_E(MEPA_TRACE_GRP_GEN, "Error in configuring the HOST side rate on port %d", data->port_no);
+                return MEPA_RC_ERROR;
+            }
+        }
+
         if (config->adv_dis == TRUE) {
             /* Disable ANEG */
             LAN80XX_CSR_WRM(data->port_no, LAN80XX_LINE_KR_AN_CFG0, 0, LAN80XX_M_LINE_KR_AN_CFG0_AN_ENABLE);
