@@ -112,7 +112,7 @@ def do_test(t)
         # Automatic ageing with short age time
         age_time = $ts.dut.call("mesa_mac_table_age_time_get")
         $ts.dut.call("mesa_mac_table_age_time_set", age)
-        sleep(3 * age)
+        test_sleep(3 * age)
         $ts.dut.call("mesa_mac_table_age_time_set", age_time)
     end
 
@@ -122,6 +122,15 @@ def do_test(t)
     ["learned", "replaced", "moved", "aged", "learn_failed"].each do |fld|
         val = ((s[fld] == true || s[fld] == 1) ? 1 : 0)
         check_counter(fld, val, fld_get(exp, fld.to_sym))
+    end
+
+    # Latest address not learned, only reported on LAN932x
+    if (fam == "LAN932X" && fld_get(exp, :learn_failed) == 1)
+        a = s["vid_mac"]
+        check_counter("vid_mac[vid]", a["vid"], 1)
+        mac = macs[t[:frm].last]
+        check_val_exp("vid_mac[mac]", a["mac"]["addr"] == mac,
+                      mac_to_txt(a["mac"]["addr"]), mac_to_txt(mac))
     end
 
     # Cleanup
