@@ -374,10 +374,10 @@ static mepa_rc lan867a_phy_diags_result_update(mepa_device_t *dev)
     /* Length not available mark as '0' */
     result->length[0] = 0;
 
-    /* T1S is single pair, mark other pairs as not available */
-    result->status[1] = MEPA_CABLE_DIAG_STATUS_UNKNOWN;
-    result->status[2] = MEPA_CABLE_DIAG_STATUS_UNKNOWN;
-    result->status[3] = MEPA_CABLE_DIAG_STATUS_UNKNOWN;
+    /* T1S is single pair, mark other pairs as not present */
+    result->status[1] = MEPA_CABLE_DIAG_STATUS_ABSENT;
+    result->status[2] = MEPA_CABLE_DIAG_STATUS_ABSENT;
+    result->status[3] = MEPA_CABLE_DIAG_STATUS_ABSENT;
 
 error:
     return rc;
@@ -480,9 +480,9 @@ mepa_rc lan867a_phy_cable_diag_start(mepa_device_t *dev, int32_t mode, mepa_bool
 
     data->cdiags_result.link = link.link;
     data->cdiags_result.status[0] = MEPA_CABLE_DIAG_STATUS_RUNNING;
-    data->cdiags_result.status[1] = MEPA_CABLE_DIAG_STATUS_UNKNOWN;
-    data->cdiags_result.status[2] = MEPA_CABLE_DIAG_STATUS_UNKNOWN;
-    data->cdiags_result.status[3] = MEPA_CABLE_DIAG_STATUS_UNKNOWN;
+    data->cdiags_result.status[1] = MEPA_CABLE_DIAG_STATUS_ABSENT;
+    data->cdiags_result.status[2] = MEPA_CABLE_DIAG_STATUS_ABSENT;
+    data->cdiags_result.status[3] = MEPA_CABLE_DIAG_STATUS_ABSENT;
 
     /* Clear first to start fresh */
     MEPA_RC_GOTO(rc, lan867a_mmd_reg_write(dev, PHY_VENDOR, LAN867A_HDD_REG, 0));

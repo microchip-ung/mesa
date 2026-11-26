@@ -143,9 +143,9 @@ static mepa_device_t *lan867a_probe(mepa_driver_t *drv,
     pdata->t1s_cfg.plca_cfg.burst_timer = 128;
     pdata->ctx_status = true;
     pdata->cdiags_result.status[0] = MEPA_CABLE_DIAG_STATUS_UNKNOWN;
-    pdata->cdiags_result.status[1] = MEPA_CABLE_DIAG_STATUS_UNKNOWN;
-    pdata->cdiags_result.status[2] = MEPA_CABLE_DIAG_STATUS_UNKNOWN;
-    pdata->cdiags_result.status[3] = MEPA_CABLE_DIAG_STATUS_UNKNOWN;
+    pdata->cdiags_result.status[1] = MEPA_CABLE_DIAG_STATUS_ABSENT;
+    pdata->cdiags_result.status[2] = MEPA_CABLE_DIAG_STATUS_ABSENT;
+    pdata->cdiags_result.status[3] = MEPA_CABLE_DIAG_STATUS_ABSENT;
 
     MEPA_RC_GOTO(rc, lan867a_miim_reg_read(pdev, LAN867A_PHY_ID1_REG, (uint16_t *)&val2));
 
