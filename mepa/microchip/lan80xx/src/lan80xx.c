@@ -5,6 +5,8 @@
 #include <mepa_driver.h>
 #include "lan80xx_types.h"
 #include "lan80xx_private.h"
+#include "lan80xx_regs_util.h"
+#include "regs_lan80xx.h"
 
 ////////  MEPA API Implementation  /////
 
@@ -144,7 +146,21 @@ static mepa_rc lan80xx_restart_conf_get(struct mepa_device *dev, mepa_restart_t 
 
 static mepa_rc lan80xx_conf_set(struct mepa_device *dev, const mepa_conf_t *config)
 {
-    mepa_rc rc = MEPA_RC_ERROR;
+    mepa_rc     rc = MEPA_RC_ERROR;
+    mepa_conf_t conf;
+
+    if (config == NULL) {
+        return MEPA_RC_ERROR;
+    }
+
+    /* KR aneg (speed auto) requires an advertise direction. Default to the line
+     * side, which is the side towards the link partner. */
+    if (config->speed == MESA_SPEED_AUTO && config->aneg.advertise_dir == MEPA_ADV_SIDE_NONE) {
+        conf = *config;
+        conf.aneg.advertise_dir = MEPA_ADV_SIDE_LINE;
+        config = &conf;
+    }
+
     MEPA_ENTER(dev);
     rc = lan80xx_conf_set_priv(dev, config);
     MEPA_EXIT(dev);
@@ -163,6 +179,73 @@ static mepa_rc lan80xx_aneg_restart(mepa_device_t *dev)
     } else {
         rc = lan80xx_kr_aneg_restart(dev, data->port_no, data->conf.aneg.advertise_dir);
     }
+    MEPA_EXIT(dev);
+    return rc;
+}
+
+/* Like LAN80XX_CSR_RD(), but without returning from the caller on error, so
+ * that the caller can release the MEPA lock. */
+static mepa_rc lan80xx_reg_rd(mepa_device_t *dev, const ioreg_blk *reg, uint32_t *const value)
+{
+    phy25g_phy_state_t *data = (phy25g_phy_state_t *)dev->data;
+
+    return lan80xx_csr_rd(dev, data->port_no, reg->mmd, reg->is32, reg->addr, value);
+}
+
+static mepa_rc lan80xx_line_status_get(mepa_device_t *dev, mepa_line_status_t *const status)
+{
+    phy25g_phy_state_t *data = (phy25g_phy_state_t *)dev->data;
+    mepa_bool_t         line_rs_fec = FALSE, line_base_r = FALSE;
+    mepa_bool_t         fec_valid;
+    uint32_t            val = 0;
+    mepa_rc             rc = MEPA_RC_OK;
+
+    if (status == NULL) {
+        return MEPA_RC_ERROR;
+    }
+
+    memset(status, 0, sizeof(*status));
+    status->aneg_speed = MESA_SPEED_UNDEFINED;
+
+    MEPA_ENTER(dev);
+
+    // KR aneg is only enabled with speed auto, and adv_dis == TRUE disables it
+    status->aneg_enabled = data->conf.speed == MESA_SPEED_AUTO && data->conf.adv_dis != TRUE;
+
+    if (status->aneg_enabled) {
+        if ((rc = lan80xx_reg_rd(dev, LAN80XX_LINE_KR_AN_STS0, &val)) != MEPA_RC_OK) {
+            goto out;
+        }
+
+        status->aneg_complete = (val & LAN80XX_M_LINE_KR_AN_STS0_AN_COMPLETE) != 0;
+
+        if (status->aneg_complete) {
+            if ((rc = lan80xx_reg_rd(dev, LAN80XX_LINE_KR_BP_ETH_STS, &val)) != MEPA_RC_OK) {
+                goto out;
+            }
+
+            if (val & (LAN80XX_M_LINE_KR_BP_ETH_STS_AN_NEG_25G_KR | LAN80XX_M_LINE_KR_BP_ETH_STS_AN_NEG_25G_KR_S)) {
+                status->aneg_speed = MESA_SPEED_25G;
+            } else if (val & LAN80XX_M_LINE_KR_BP_ETH_STS_AN_NEG_10G_KR) {
+                status->aneg_speed = MESA_SPEED_10G;
+            } else if (val & LAN80XX_M_LINE_KR_BP_ETH_STS_AN_NEG_1G_KX) {
+                status->aneg_speed = MESA_SPEED_1G;
+            }
+        }
+
+        // The FEC is resolved by the aneg
+        fec_valid = status->aneg_speed == MESA_SPEED_25G || status->aneg_speed == MESA_SPEED_10G;
+    } else {
+        fec_valid = data->port_state.speed == SPEED_25G || data->port_state.speed == SPEED_10G;
+    }
+
+    if (fec_valid &&
+        (rc = lan80xx_25g_fec_hw_get(dev, data->port_no, NULL, &line_rs_fec, NULL, &line_base_r)) == MEPA_RC_OK) {
+        status->rs_fec = line_rs_fec;
+        status->r_fec  = line_base_r;
+    }
+
+out:
     MEPA_EXIT(dev);
     return rc;
 }
@@ -351,7 +434,25 @@ static uint32_t lan80xx_phy_capability(struct mepa_device *dev, uint32_t capabil
 {
     uint32_t c = 0;
     MEPA_ENTER(dev);
-    c = lan80xx_phy_capability_priv(dev, capability);
+    switch (capability) {
+    case MEPA_CAP_LINE_ANEG:
+        // Speed auto runs KR aneg (LAN80XX_PHY_ANEG) on the line side
+        c = MEPA_LINE_ANEG_CLAUSE_73;
+        break;
+    case MEPA_CAP_LINE_FEC:
+        // RS-FEC is only supported at 25G
+        c = MEPA_LINE_FEC_R_FEC;
+        if (lan80xx_phy_capability_priv(dev, MEPA_CAP_SPEED_25G)) {
+            c |= MEPA_LINE_FEC_RS_FEC;
+        }
+        break;
+    case MEPA_CAP_LINE_PARALLEL_DETECT:
+        c = 0;
+        break;
+    default:
+        c = lan80xx_phy_capability_priv(dev, capability);
+        break;
+    }
     MEPA_EXIT(dev);
     return c;
 }
@@ -629,6 +730,7 @@ static void lan80xx_driver_create(uint32_t id, mepa_driver_t *drv)
     drv->mepa_driver_conf_set             = lan80xx_conf_set;
     drv->mepa_driver_conf_get             = lan80xx_conf_get;
     drv->mepa_driver_aneg_restart         = lan80xx_aneg_restart;
+    drv->mepa_driver_line_status_get      = lan80xx_line_status_get;
     drv->mepa_driver_if_get               = lan80xx_if_get;
     drv->mepa_driver_if_set               = lan80xx_if_set;
     drv->mepa_driver_power_set            = lan80xx_power_set;
