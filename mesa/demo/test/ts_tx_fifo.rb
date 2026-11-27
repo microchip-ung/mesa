@@ -52,8 +52,8 @@ test "conf" do
     ts_conf_base(flush: true, polling_off: true)
     $npi_restore = ts_npi_setup($npi_port, $cpu_queue, learn_disable: true)
 
-    # MAC address entry on loop1 interface to copy frame to CPU
-    ts_mac_cpu_copy_add($loop_port1, $cpu_queue)
+    # MAC address entry to copy the looped frame to CPU
+    ts_mac_cpu_copy_add($cpu_queue)
 end
 
 def tx_fifo_timestamp_test

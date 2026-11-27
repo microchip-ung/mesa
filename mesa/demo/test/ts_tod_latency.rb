@@ -357,7 +357,7 @@ end
 test "conf" do
     ts_conf_base(flush: true)
     ts_npi_setup($npi_port, $cpu_queue, learn_disable: true)
-    ts_mac_cpu_copy_add($loop_port1, $cpu_queue)
+    ts_mac_cpu_copy_add($cpu_queue)
 end
 
 def tod_latency_test(port0, port1, text)

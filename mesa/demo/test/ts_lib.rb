@@ -514,11 +514,11 @@ end
 
 TS_CPU_COPY_MAC = [0x00, 0x02, 0x03, 0x04, 0x05, 0x06]
 
-# Static MAC entry forwarding frames to TS_CPU_COPY_MAC to 'port' with a copy to 'cpu_queue'
-def ts_mac_cpu_copy_add(port, cpu_queue)
+# Static MAC entry that copies frames to TS_CPU_COPY_MAC to 'cpu_queue' only, without forwarding them
+def ts_mac_cpu_copy_add(cpu_queue)
     entry = {
         vid_mac: { vid: 1, mac: { addr: TS_CPU_COPY_MAC } },
-        destination: "#{port}",
+        destination: "",
         copy_to_cpu: true,
         copy_to_cpu_smac: false,
         locked: true,

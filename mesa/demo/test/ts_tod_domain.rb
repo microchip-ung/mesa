@@ -189,7 +189,7 @@ end
 test "conf" do
     ts_conf_base()
     ts_npi_setup($npi_port, $cpu_queue, learn_disable: true)
-    ts_mac_cpu_copy_add($loop_port1, $cpu_queue)
+    ts_mac_cpu_copy_add($cpu_queue)
     $ts.dut.run "mesa-cmd Debug Port Polling disable"
     $loop_port0, $loop_port1 = ts_sfp_loop_pair($loop_ports)
 end
