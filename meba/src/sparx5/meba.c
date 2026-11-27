@@ -563,12 +563,14 @@ typedef struct {
     const port_map_t     *port_table[2]; /* [0] = slot 1, [1] = slot 2 */
     uint32_t              port_count;    /* number of ports contributed per slot */
     mesa_bool_t           mcp9902;       /* MCP9902 with ALERT on SFP_IRQ */
+    mesa_bool_t           ts_phy;        /* The PHY does the timestamping */
 } edsx_module_t;
 
 static const edsx_module_t edsx_modules[] = {
     {.port_table = {port_table_ev57u67a_slot_1, port_table_ev57u67a_slot_2},
      .port_count = 4,
      .mcp9902 = true,
+     .ts_phy = true,
      .plugin_module = {.name = "EV57U68A", .sfp_status_read = edsx_phy_sfp_status_read}},
     {.port_table = {port_table_ev96d50a_slot_1, port_table_ev96d50a_slot_2},
      .port_count = 4,
@@ -577,7 +579,7 @@ static const edsx_module_t edsx_modules[] = {
     {.port_table = {port_table_ais21010_slot_1, port_table_ais21010_slot_2},
      .port_count = 1,
      .mcp9902 = false,
-     .plugin_module = {.name = "AIS21010", .sfp_status_read = NULL}                    },
+     .plugin_module = {.name = "AIS21010", .sfp_status_read = NULL}},
 };
 
 #define ARRAY_SIZE(arr) (sizeof(arr) / sizeof(arr[0]))
@@ -781,6 +783,7 @@ static void fa_pcb8415_init_port(meba_inst_t          inst,
         fa_init_port_table(inst, port_cnt, slots[i]->port_count, slots[i]->port_table[i]);
         for (uint32_t p = 0; p < slots[i]->port_count; p++) {
             board->port[port_cnt + p].plugin_module = &slots[i]->plugin_module;
+            board->port[port_cnt + p].ts_phy = slots[i]->ts_phy;
         }
         port_cnt += slots[i]->port_count;
     }
@@ -2775,7 +2778,7 @@ static mesa_rc fa_event_enable(meba_inst_t inst, meba_event_t event_id, mesa_boo
     case MEBA_EVENT_EGR_RW_FCS_ERR:
     case MEBA_EVENT_EGR_TIMESTAMP_CAPTURED:
     case MEBA_EVENT_EGR_FIFO_OVERFLOW:
-        if (board->type == BOARD_TYPE_SPARX5_PCB135) {
+        if (board->type == BOARD_TYPE_SPARX5_PCB135 || board->type == BOARD_TYPE_SPARX5_PCB8415) {
             mepa_ts_event_t event = meba_generic_phy_ts_source_to_event(inst, event_id);
             for (port_no = 0; port_no < board->port_cnt; port_no++) {
                 if (board->port[port_no].ts_phy &&
@@ -2935,6 +2938,28 @@ static mesa_rc kr_handler(meba_inst_t         inst,
     return MESA_RC_OK;
 }
 
+// The SFP_IRQ line (GPIO 7) of the EDSx, which is a level interrupt. Of its
+// sources, only the LAN8044 timestamp events are enabled, see
+// fa_pcb8415_alert_init() and lan80xx_phy_conf(). Polling the events clears
+// them, so the line is released before the interrupt is enabled again.
+static mesa_rc pcb8415_sfp_irq_handler(meba_inst_t         inst,
+                                       meba_board_state_t *board,
+                                       meba_event_signal_t signal_notifier)
+{
+    int handled = 0;
+
+    for (mesa_port_no_t port_no = 0; port_no < board->port_cnt; port_no++) {
+        if (board->port[port_no].ts_phy &&
+            meba_generic_phy_timestamp_check(inst, port_no, signal_notifier) == MESA_RC_OK) {
+            handled++;
+        }
+    }
+
+    // If nothing was handled, the application disables the interrupt after a
+    // few attempts, so an unexpected source cannot cause an interrupt storm
+    return handled ? MESA_RC_OK : MESA_RC_ERROR;
+}
+
 static mesa_rc fa_irq_handler(meba_inst_t         inst,
                               mesa_irq_t          chip_irq,
                               meba_event_signal_t signal_notifier)
@@ -2950,6 +2975,11 @@ static mesa_rc fa_irq_handler(meba_inst_t         inst,
     case MESA_IRQ_PUSH_BUTTON: signal_notifier(MEBA_EVENT_PUSH_BUTTON, 0); return MESA_RC_OK;
     case MESA_IRQ_SGPIO2:      return sgpio2_handler(inst, board, signal_notifier);
     case MESA_IRQ_EXT0:        return ext0_handler(inst, board, signal_notifier);
+    case MESA_IRQ_CU_PHY_0:
+        if (board->type == BOARD_TYPE_SPARX5_PCB8415) {
+            return pcb8415_sfp_irq_handler(inst, board, signal_notifier);
+        }
+        break;
     case MESA_IRQ_KR_SD10G_0:
     case MESA_IRQ_KR_SD10G_1:
     case MESA_IRQ_KR_SD10G_2:
@@ -2978,8 +3008,14 @@ static mesa_rc fa_irq_handler(meba_inst_t         inst,
 
 static mesa_rc fa_irq_requested(meba_inst_t inst, mesa_irq_t chip_irq)
 {
-    mesa_rc rc = MESA_RC_NOT_IMPLEMENTED;
+    meba_board_state_t *board = INST2BOARD(inst);
+    mesa_rc             rc = MESA_RC_NOT_IMPLEMENTED;
     switch (chip_irq) {
+    case MESA_IRQ_CU_PHY_0:
+        if (board->type == BOARD_TYPE_SPARX5_PCB8415) {
+            rc = MESA_RC_OK;
+        }
+        break;
     case MESA_IRQ_PTP_SYNC:
     case MESA_IRQ_PTP_RDY:
     case MESA_IRQ_OAM:
