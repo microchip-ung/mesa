@@ -114,6 +114,13 @@ test_table = [
         cap:  ["L3"],
         txt:  "A new router leg starts with zero counters, also when it reuses the ID of a deleted one",
     },
+    {
+        id:   "l3-rleg-3",
+        fn:   :l3_rleg_3,
+        fam:  ["SPARX5", "LAN969X", "JAGUAR2", "SERVALT"],
+        cap:  ["L3"],
+        txt:  "Enabling and disabling multicast routing adds and removes the existing multicast routes",
+    },
 ]
 
 #---------- Tests, one self-contained function per defect ---------------------
@@ -613,6 +620,72 @@ def l3_rleg_2
     $ts.dut.call("mesa_l3_rleg_add", rleg)
     c = $ts.dut.call("mesa_l3_counters_rleg_get", vid)
     c.each { |f, v| check_counter("VID #{vid} #{f}", v, 0) }
+end
+
+def l3_rleg_3
+    p = $ts.dut.port_list
+    pc = $ts.pc.p
+    vids = [2, 3]
+    rmac = "00:01:02:03:04:05"
+
+    t_i("Port index 0 in VID 2, port index 1 in VID 3, multicast routing disabled")
+    vids.each_with_index do |vid, i|
+        conf = $ts.dut.call("mesa_vlan_port_conf_get", p[i])
+        conf["pvid"] = vid
+        conf["untagged_vid"] = vid
+        $ts.dut.call("mesa_vlan_port_conf_set", p[i], conf)
+        $ts.dut.call("mesa_vlan_port_members_set", vid, "#{p[i]}")
+    end
+    $ts.dut.call("mesa_vlan_port_members_set", 1, "")
+    common = $ts.dut.call("mesa_l3_common_get")
+    common["rleg_mode"] = "MESA_ROUTING_RLEG_MAC_MODE_SINGLE"
+    common["base_address"] = { addr: rmac.split(":").map { |b| b.to_i(16) } }
+    common["mc_routing_enable"] = false
+    $ts.dut.call("mesa_l3_common_set", common)
+
+    t_i("Router legs in VID 2 and 3")
+    vids.each do |vid|
+        rleg = { rleg_enable: false, rleg_id: 0, vlan: vid,
+                 ipv4_unicast_enable: false, ipv6_unicast_enable: false,
+                 ipv4_multicast_enable: true, ipv6_multicast_enable: false,
+                 ipv4_icmp_redirect_enable: false, ipv6_icmp_redirect_enable: false,
+                 vrid0_enable: false, vrid0: 0, vrid1_enable: false, vrid1: 0,
+                 mc_ttl_limit_enable: false, mc_ttl_limit: 0 }
+        $ts.dut.call("mesa_l3_rleg_add", rleg)
+    end
+
+    # IPv4 multicast route for a group from VID 2 to VID 3
+    route_add = lambda do |grp|
+        rt = { type: false, source_rleg: 0,
+               route: { ipv4_mc: { source: IPAddr.new("10.1.1.1").to_i, group: IPAddr.new(grp).to_i } } }
+        $ts.dut.call("mesa_l3_mc_route_add", rt)
+        $ts.dut.call("mesa_l3_mc_route_rleg_add", rt, vids[1])
+    end
+
+    # Send a frame to a group into VID 2 and check if it is routed to VID 3
+    frame_check = lambda do |grp, routed|
+        ip = "ipv4 sip 10.1.1.1 dip #{grp}"
+        dmac = "01:00:5e:01:01:0#{grp.split(".").last}"
+        cmd = "sudo ef name f0 eth dmac #{dmac} smac 02:00:00:00:00:02 #{ip} ttl 64 data pattern cnt 46"
+        cmd += " name f1 eth dmac #{dmac} smac #{rmac} #{ip} ttl 63 data pattern cnt 46"
+        cmd += " tx #{pc[0]} name f0 rx #{pc[1]}#{routed ? " name f1" : ""}"
+        t_i("Group #{grp} #{routed ? "routed" : "not routed"}")
+        $ts.pc.try(cmd)
+    end
+
+    grp = ["230.1.1.1", "230.1.1.2"]
+    t_i("Add a route for #{grp[0]} while disabled, then enable multicast routing")
+    route_add.call(grp[0])
+    common["mc_routing_enable"] = true
+    $ts.dut.call("mesa_l3_common_set", common)
+    frame_check.call(grp[0], true)
+
+    t_i("Add a route for #{grp[1]} while enabled, then disable multicast routing")
+    route_add.call(grp[1])
+    frame_check.call(grp[1], true)
+    common["mc_routing_enable"] = false
+    $ts.dut.call("mesa_l3_common_set", common)
+    grp.each { |g| frame_check.call(g, false) }
 end
 
 #---------- Run the selected test ---------------------------------------------
