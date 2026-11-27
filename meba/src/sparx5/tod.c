@@ -80,8 +80,9 @@ static mesa_rc meba_tod_phy_ts_init_done(meba_inst_t inst, mepa_port_no_t port)
     default:     return MESA_RC_OK;
     }
 
-    // On the plugin modules, the 1PPS from PTP0 (GPIO 8) goes to LSC0, which is
-    // used to load and save the PHY time on the active edge of the 1PPS.
+    // On the plugin modules, the 1PPS from PTP0 (GPIO 8, slot 1) or PTP3 (GPIO
+    // 25, slot 2) goes to LSC0, which is used to load and save the PHY time on
+    // the active edge of the 1PPS.
     pin_conf.clk_select = LAN80XX_PTP_ASYNC_NO_CLOCK;
     pin_conf.pin_inv_pol = LAN80XX_PTP_LSC_ACTIVE_HIGH;
     pin_conf.pin_sync_mode = LAN80XX_PTP_ACTION_ONE_SHOT_ON_ACTIVE_EDGE;

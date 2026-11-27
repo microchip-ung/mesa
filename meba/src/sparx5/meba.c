@@ -80,17 +80,46 @@ static const uint32_t pin_conf_pcb134[VTSS_TS_IO_ARRAY_SIZE] = {
     (MEBA_PTP_IO_CAP_PIN_OUT), // used by MEBA_CAP_ONE_PPS_INT_ID
     (MEBA_PTP_IO_CAP_TIME_IF_IN | MEBA_PTP_IO_CAP_PIN_IN), (MEBA_PTP_IO_CAP_TIME_IF_OUT)};
 
-// PCB8415 (EDSx): PTP0 (GPIO 8) carries the 1PPS to the PHYs on the plugin
-// modules (LAN80xx), so it must output a 1PPS for the PHY time synchronization.
+// PCB8415 (EDSx): PTP0 (GPIO 8) and PTP3 (GPIO 25) carry the 1PPS to the PHYs
+// on the plugin modules (LAN80xx) in slot 1 and slot 2, so they must output a
+// 1PPS for the PHY time synchronization.
 static const uint32_t pin_conf_pcb8415[VTSS_TS_IO_ARRAY_SIZE] = {
-    (MEBA_PTP_IO_CAP_PHY_SYNC),
-    (MEBA_PTP_IO_CAP_PIN_OUT), // used by MEBA_CAP_ONE_PPS_INT_ID
-    (MEBA_PTP_IO_CAP_TIME_IF_IN | MEBA_PTP_IO_CAP_PIN_IN), (MEBA_PTP_IO_CAP_TIME_IF_OUT)};
+    (MEBA_PTP_IO_CAP_PHY_SYNC), // slot 1, used by MEBA_CAP_ONE_PPS_INT_ID
+    (MEBA_PTP_IO_CAP_PIN_OUT), (MEBA_PTP_IO_CAP_TIME_IF_IN | MEBA_PTP_IO_CAP_PIN_IN),
+    (MEBA_PTP_IO_CAP_PHY_SYNC)}; // slot 2
 
 static const uint32_t pin_conf_pcb135[VTSS_TS_IO_ARRAY_SIZE] = {
     (MEBA_PTP_IO_CAP_UNUSED),  // Need to validate PIN_IN
     (MEBA_PTP_IO_CAP_PIN_OUT), // used by MEBA_CAP_ONE_PPS_INT_ID
     (MEBA_PTP_IO_CAP_TIME_IF_IN | MEBA_PTP_IO_CAP_PIN_IN), (MEBA_PTP_IO_CAP_TIME_IF_OUT)};
+
+static const uint32_t *fa_pin_conf_get(const meba_board_state_t *board)
+{
+    if (board->type == BOARD_TYPE_SPARX5_PCB135) {
+        return pin_conf_pcb135;
+    } else if (board->type == BOARD_TYPE_SPARX5_PCB8415) {
+        return pin_conf_pcb8415;
+    }
+    return pin_conf_pcb134; // default
+}
+
+// The 1PPS interrupt (MEBA_CAP_ONE_PPS_INT_ID) paces e.g. the PHY time
+// synchronization, which compares the PHY time with the time of clock domain 0.
+// The external clock pin (PTP pin 1) does not always output that 1PPS, because
+// the external clock output can be disabled, set to another frequency, or set
+// to another clock domain. A pin carrying the 1PPS to the PHYs always outputs
+// the 1PPS of clock domain 0, so use that if the board has one.
+static meba_event_t fa_one_pps_int_id(const meba_board_state_t *board)
+{
+    const uint32_t *pin_conf = fa_pin_conf_get(board);
+
+    for (uint32_t pin = 0; pin < VTSS_TS_IO_ARRAY_SIZE; pin++) {
+        if (pin_conf[pin] & MEBA_PTP_IO_CAP_PHY_SYNC) {
+            return init_int_source_id[pin];
+        }
+    }
+    return MEBA_EVENT_PTP_PIN_1;
+}
 
 #define PCB134_GPIO_FUNC_INFO_SIZE 4
 static const mesa_gpio_func_info_t pcb134_gpio_func_info[PCB134_GPIO_FUNC_INFO_SIZE] = {
@@ -1236,7 +1265,7 @@ static uint32_t fa_capability(meba_inst_t inst, int cap)
     case MEBA_CAP_SYNCE_CLOCK_DPLL:           return -1;
     case MEBA_CAP_SYNCE_CLOCK_OUTPUT_CNT:     return 0;
     case MEBA_CAP_SYNCE_CLOCK_EEC_OPTION_CNT: return 0;
-    case MEBA_CAP_ONE_PPS_INT_ID:             return MEBA_EVENT_PTP_PIN_1;
+    case MEBA_CAP_ONE_PPS_INT_ID:             return fa_one_pps_int_id(board);
     case MEBA_CAP_SYNCE_DPLL_MODE_SINGLE:     return 0;
     case MEBA_CAP_SYNCE_DPLL_MODE_DUAL:
         if (board->type == BOARD_TYPE_SPARX5_PCB134 || board->type == BOARD_TYPE_SPARX5_PCB135 ||
@@ -1767,13 +1796,7 @@ static mesa_rc fa_ptp_external_io_conf_get(meba_inst_t              inst,
     if (io_pin >= VTSS_TS_IO_ARRAY_SIZE) {
         return MESA_RC_ERROR;
     }
-    if (board->type == BOARD_TYPE_SPARX5_PCB135) {
-        *board_assignment = pin_conf_pcb135[io_pin];
-    } else if (board->type == BOARD_TYPE_SPARX5_PCB8415) {
-        *board_assignment = pin_conf_pcb8415[io_pin];
-    } else {
-        *board_assignment = pin_conf_pcb134[io_pin]; // default
-    }
+    *board_assignment = fa_pin_conf_get(board)[io_pin];
     *source_id = init_int_source_id[io_pin];
     return MESA_RC_OK;
 }
