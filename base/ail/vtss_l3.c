@@ -1018,35 +1018,60 @@ static inline void route2mc_rt(const vtss_routing_mc_entry_t *route, vtss_l3_mc_
 }
 #endif
 
-static vtss_rc rt_res_check(vtss_state_t *vtss_state, u32 ipv4_cnt, u32 ipv6_cnt)
+// Check LPM resources for adding unicast and multicast routes
+static vtss_rc rt_res_check(vtss_state_t *vtss_state,
+                            u32           ipv4_uc_cnt,
+                            u32           ipv6_uc_cnt,
+                            u32           ipv4_mc_cnt,
+                            u32           ipv6_mc_cnt)
 {
     vtss_res_chg_t res;
 
     VTSS_MEMSET(&res, 0, sizeof(res));
 #if defined(VTSS_ARCH_JAGUAR_2)
-    res.add_key[VTSS_VCAP_KEY_SIZE_SIXTEENTH] = ipv4_cnt;
+    res.add_key[VTSS_VCAP_KEY_SIZE_SIXTEENTH] = ipv4_uc_cnt;
+    res.add_key[VTSS_VCAP_KEY_SIZE_EIGHTH] = ipv4_mc_cnt;
 #else
-    res.add_key[VTSS_VCAP_KEY_SIZE_TWELFTH] = ipv4_cnt;
+    res.add_key[VTSS_VCAP_KEY_SIZE_TWELFTH] = ipv4_uc_cnt;
+    res.add_key[VTSS_VCAP_KEY_SIZE_SIXTH] = ipv4_mc_cnt;
 #endif
-    res.add_key[VTSS_VCAP_KEY_SIZE_QUARTER] = ipv6_cnt;
+    res.add_key[VTSS_VCAP_KEY_SIZE_QUARTER] = ipv6_uc_cnt;
+    res.add_key[VTSS_VCAP_KEY_SIZE_HALF] = ipv6_mc_cnt;
     return vtss_cmn_vcap_res_check(&vtss_state->vcap.lpm.obj, &res);
+}
+
+// Check LPM resources for adding the unicast and/or multicast routes when routing is enabled
+static vtss_rc rt_enable_res_check(vtss_state_t *vtss_state, BOOL uc, BOOL mc)
+{
+    vtss_l3_net_t *net;
+    u32            ipv4_uc_cnt = 0U, ipv6_uc_cnt = 0U, ipv4_mc_cnt = 0U, ipv6_mc_cnt = 0U;
+
+    if (uc) {
+        for (net = vtss_state->l3.net.list; net != NULL; net = net->next) {
+            if (net->network.type == VTSS_IP_TYPE_IPV4) {
+                ipv4_uc_cnt++;
+            } else {
+                ipv6_uc_cnt++;
+            }
+        }
+    }
+    if (mc) {
+#if VTSS_LPM_MC_CNT
+        vtss_l3_mc_rt_t *rt;
+
+        for (rt = vtss_state->l3.mc_rt.list; rt != NULL; rt = rt->next) {
+            if (rt->network.type == VTSS_IP_TYPE_IPV4) {
+                ipv4_mc_cnt++;
+            } else {
+                ipv6_mc_cnt++;
+            }
+        }
+#endif
+    }
+    return rt_res_check(vtss_state, ipv4_uc_cnt, ipv6_uc_cnt, ipv4_mc_cnt, ipv6_mc_cnt);
 }
 
 #if VTSS_LPM_MC_CNT
-static vtss_rc mc_rt_res_check(vtss_state_t *vtss_state, u32 ipv4_cnt, u32 ipv6_cnt)
-{
-    vtss_res_chg_t res;
-
-    VTSS_MEMSET(&res, 0, sizeof(res));
-#if defined(VTSS_ARCH_JAGUAR_2)
-    res.add_key[VTSS_VCAP_KEY_SIZE_EIGHTH] = ipv4_cnt;
-#else
-    res.add_key[VTSS_VCAP_KEY_SIZE_SIXTH] = ipv4_cnt;
-#endif
-    res.add_key[VTSS_VCAP_KEY_SIZE_HALF] = ipv6_cnt;
-    return vtss_cmn_vcap_res_check(&vtss_state->vcap.lpm.obj, &res);
-}
-
 static BOOL mc_tbl_find(vtss_state_t *vtss_state, vtss_l3_mc_tbl_t *tbl, u32 *rlegs, u8 rpf, u16 *id)
 {
     u32 i, a;
@@ -1247,7 +1272,7 @@ static inline vtss_rc mc_rt_add(vtss_state_t                        *vtss_state,
             /* Routing is enabled and current LPM block is full, check resources
              */
             cnt = (net_new.network.type == VTSS_IP_TYPE_IPV4 ? 1 : 0);
-            VTSS_RC(mc_rt_res_check(vtss_state, cnt, 1 - cnt));
+            VTSS_RC(rt_res_check(vtss_state, 0U, 0U, cnt, 1U - cnt));
         }
         if ((cur = info->free_list) == NULL || info->free_cnt == 0U) {
             /* Allocation failed */
@@ -1346,7 +1371,7 @@ static inline vtss_rc rt_add(vtss_state_t *vtss_state, const vtss_routing_entry_
             /* Routing is enabled and current LPM block is full, check resources
              */
             cnt = (net_new.network.type == VTSS_IP_TYPE_IPV4 ? 1U : 0U);
-            VTSS_RC(rt_res_check(vtss_state, cnt, cnt == 0U ? 1U : 0U));
+            VTSS_RC(rt_res_check(vtss_state, cnt, cnt == 0U ? 1U : 0U, 0U, 0U));
         }
         if ((cur = info->free_list) == NULL) {
             /* Allocation failed */
@@ -1721,24 +1746,11 @@ static vtss_rc rt_setup(vtss_state_t *vtss_state, BOOL enable)
     vtss_l3_net_t   *net, *next;
     vtss_l3_nh_t    *nh;
     vtss_l3_nb_t    *nb = NULL;
-    u32              cnt = (VTSS_L3_NH_MAX + 1U), ipv4_cnt = 0U, ipv6_cnt = 0U;
+    u32              cnt = (VTSS_L3_NH_MAX + 1U);
     vtss_rc          rc = VTSS_RC_OK;
 
-    if (enable) {
-        /* Check resources */
-        for (net = vtss_state->l3.net.list; net != NULL; net = net->next) {
-            if (net->network.type == VTSS_IP_TYPE_IPV4) {
-                ipv4_cnt++;
-            } else {
-                ipv6_cnt++;
-            }
-        }
-        VTSS_RC(rt_res_check(vtss_state, ipv4_cnt, ipv6_cnt));
-    }
-
-    /* Enable routing temporarily to allow CIL calls */
+    /* Enable routing temporarily to allow CIL calls, resources are checked by the caller */
     l3->common.routing_enable = TRUE;
-    l3->common.mc_routing_enable = TRUE;
     net = vtss_state->l3.net.list;
     while (net != NULL) {
         if (enable) {
@@ -1769,25 +1781,67 @@ static vtss_rc rt_setup(vtss_state_t *vtss_state, BOOL enable)
     return rc;
 }
 
+#if VTSS_LPM_MC_CNT
+// Add or delete all multicast routes in hardware when multicast routing is enabled or disabled
+static vtss_rc mc_rt_setup(vtss_state_t *vtss_state, BOOL enable)
+{
+    vtss_l3_state_t *l3 = &vtss_state->l3;
+    vtss_l3_mc_rt_t *rt, *next;
+    vtss_rc          rc = VTSS_RC_OK;
+
+    // Enable multicast routing temporarily to allow CIL calls, resources are checked by the caller
+    l3->common.mc_routing_enable = TRUE;
+    rt = l3->mc_rt.list;
+    while (rt != NULL) {
+        // Insert last by clearing 'next' pointer temporarily
+        next = rt->next;
+        rt->next = NULL;
+        rc = mc_rt_update(vtss_state, rt, enable);
+        rt->next = next;
+        rt = next;
+        if (rc != VTSS_RC_OK) {
+            break;
+        }
+    }
+    l3->common.mc_routing_enable = (enable ? FALSE : TRUE);
+
+    return rc;
+}
+#endif
+
 vtss_rc vtss_l3_common_set(const vtss_inst_t inst, const vtss_l3_common_conf_t *const conf)
 {
-    vtss_state_t *vtss_state;
-    vtss_rc       rc;
-    BOOL          enable;
+    vtss_state_t          *vtss_state;
+    vtss_l3_common_conf_t *cur;
+    vtss_rc                rc;
+    BOOL                   uc, mc;
 
     VTSS_I("%s %d " MAC_FORMAT, __FUNCTION__, conf->rleg_mode, MAC_ARGS(conf->base_address));
 
     VTSS_L3_ENTER();
     if ((rc = vtss_inst_check(inst, &vtss_state)) == VTSS_RC_OK) {
-        if ((rc = vtss_cil_l3_common_set(vtss_state, conf)) == VTSS_RC_OK) {
-            enable = (conf->routing_enable ? TRUE : FALSE);
-            if (enable != (vtss_state->l3.common.routing_enable ? TRUE : FALSE)) {
-                VTSS_I("routing is %sabled at runtime", enable ? "en" : "dis");
-                rc = rt_setup(vtss_state, enable);
-            }
-            if (rc == VTSS_RC_OK) {
-                vtss_state->l3.common = *conf;
-            }
+        cur = &vtss_state->l3.common;
+        uc = (conf->routing_enable ? TRUE : FALSE);
+        mc = (conf->mc_routing_enable ? TRUE : FALSE);
+
+        // Check resources for the routes to add before changing anything
+        rc = rt_enable_res_check(vtss_state, uc && !cur->routing_enable,
+                                 mc && !cur->mc_routing_enable);
+        if (rc == VTSS_RC_OK) {
+            rc = vtss_cil_l3_common_set(vtss_state, conf);
+        }
+        if (rc == VTSS_RC_OK && uc != (cur->routing_enable ? TRUE : FALSE)) {
+            VTSS_I("routing is %sabled at runtime", uc ? "en" : "dis");
+            rc = rt_setup(vtss_state, uc);
+        }
+#if VTSS_LPM_MC_CNT
+        if (rc == VTSS_RC_OK && mc != (cur->mc_routing_enable ? TRUE : FALSE)) {
+            VTSS_I("multicast routing is %sabled at runtime", mc ? "en" : "dis");
+            rc = mc_rt_setup(vtss_state, mc);
+        }
+#endif
+        if (rc == VTSS_RC_OK) {
+            *cur = *conf;
         }
     }
     VTSS_L3_EXIT();
