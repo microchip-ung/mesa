@@ -25,9 +25,6 @@ $port1 = 2
 $cpu_queue = 7
 $vlan = 100
 
-# Window in ns of the frame timestamp minus the TX FIFO timestamp. Laguna is longer as it is an FPGA with longer forwarding time
-TS_DIFF_WIN = { default: (0..4000), family: { "LAN969X" => (0..7650) } }
-
 ################################################
 # Test Tables
 ################################################
@@ -85,7 +82,7 @@ def check_pch_cfg(pch, port_id_chk, tx_mode_chk, rx_mode_chk, err_mode_chk)
 end
 
 def check_ts_diff(diff, err_msg)
-    ts_window_check(diff, ts_window_lookup(TS_DIFF_WIN), err_msg)
+    ts_window_check(diff, ts_window_lookup(TS_INTERNAL_DIFF_WIN), err_msg)
 end
 
 # Forcing the port mode restarts the loop link: wait for it to drop and come back, PHY ports via the PHY, others via forwarding

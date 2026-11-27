@@ -42,11 +42,7 @@ test_table =
     {
         txt: "ONE-STEP SYNC through switch correction field check (ipv4)",
         cfg: -> () { {ip: "ipv4"} },
-        chk: {
-            max_corr: { default: 3160, family: { "LAN966X" => 3400 } },
-            max_corr_phy_offset: 740
-        },
-        fun: -> (t) { c = t[:cfg].call; ptp_switch_one_step_test(c[:ip], t[:chk]) }
+        fun: -> (t) { c = t[:cfg].call; ptp_switch_one_step_test(c[:ip]) }
     },
     {
         txt: "ORIGIN-TIMESTAMP SYNC and REQUEST check (ipv6)",
@@ -61,11 +57,7 @@ test_table =
     {
         txt: "ONE-STEP SYNC through switch correction field check (ipv6)",
         cfg: -> () { {ip: "ipv6"} },
-        chk: {
-            max_corr: { default: 3160, family: { "LAN966X" => 3400 } },
-            max_corr_phy_offset: 940
-        },
-        fun: -> (t) { c = t[:cfg].call; ptp_switch_one_step_test(c[:ip], t[:chk]) }
+        fun: -> (t) { c = t[:cfg].call; ptp_switch_one_step_test(c[:ip]) }
     },
 ]
 
@@ -177,9 +169,9 @@ def ptp_one_step_request_test(ip)
     end
 end
 
-def ptp_switch_one_step_test(ip, chk)
-    max_corr = ts_window_lookup(fld_get(chk, :max_corr, 3160))
-    max_corr += fld_get(chk, :max_corr_phy_offset, 0) if $phy_ports
+def ptp_switch_one_step_test(ip)
+    max_corr = ts_window_lookup(TS_ONE_STEP_UDP_CF_MAX)
+    max_corr += TS_ONE_STEP_UDP_CF_PHY_OFFSET[ip] if $phy_ports
     t_i("max_corr #{max_corr}")
 
     type = (ip == "ipv4") ? "MESA_ACE_TYPE_IPV4" : "MESA_ACE_TYPE_IPV6"

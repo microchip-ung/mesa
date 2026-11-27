@@ -21,9 +21,6 @@ $port0 = 0
 $npi_port = 1
 $cpu_queue = 7
 
-# Difference in ns between the compensated RX TC and the TX TC. 200 ns is the delay_comp below, 17 ns latency is seen on Fireant Jenkins.
-RX_TC_DIFF_WIN = { default: (-202..-182), family: { "LAN966X" => { pcb: { "8281-SVB" => (280..320), "8290" => (-200..-125) } } } }
-
 ################################################
 # Test Tables
 ################################################
@@ -156,7 +153,7 @@ def loop_calculated_rx_tc_check
     rx_tc = rx_ts[0] >> 16
     diff = rx_tc - $tx_tc
     t_i("tx_tc: #{$tx_tc}  hw_tstamp: #{$hw_tstamp}  rx_tc: #{rx_tc}  difference: #{diff}")
-    ts_window_check(diff, ts_window_lookup(RX_TC_DIFF_WIN), "Difference between TX TC and RX TC is unexpected.")
+    ts_window_check(diff, ts_window_lookup(TS_RX_TC_DIFF_WIN), "Difference between TX TC and RX TC is unexpected.")
 
     if (($hw_tstamp - (tx_props[:delay_comp][:delay_cnt]>>16) - (tx_props[:delay_comp][:asymmetry_cnt]>>16)) != rx_tc)  # Check that the calculated frame tc is correctly compensated
         t_e("Frame TC is not as expected. rx_tc: #{rx_tc}  hw_tstamp: #{$hw_tstamp}  expected rx_tc #{$hw_tstamp - (tx_props[:delay_comp][:delay_cnt]>>16) - (tx_props[:delay_comp][:asymmetry_cnt]>>16)}")

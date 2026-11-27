@@ -336,6 +336,44 @@ def ts_window_check(val, win, msg)
     return false
 end
 
+# Loop delay in ns with egress and ingress latency 0 over a 1 meter DAC loop; copper and optical ports widen it
+def ts_loop_delay_win(copper: false, optical: false)
+    return {
+        default: ((copper ? -11 : -2.1)..(optical ? 25 : 18)),
+        family: { "LAN966X" => { default: (-11..11), pcb: { "8281-SVB" => (-11..520), "8290" => (-11..90), "8309" => (-11..15) } } },
+    }
+end
+
+# Tolerance in ns of the loop delay change when an egress or ingress latency is configured
+TS_LATENCY_DIFF_TOL = { default: 9, pcb: { "8281-SVB" => 20, "8290" => 20 } }
+
+# RX TC minus TX TC in ns over the loop with a 200 ns delay_comp; the same loop delay as ts_loop_delay_win(), offset by -200 ns
+TS_RX_TC_DIFF_WIN = { default: (-202..-182), family: { "LAN966X" => { pcb: { "8281-SVB" => (280..320), "8290" => (-200..-125) } } } }
+
+# Frame timestamp minus TX FIFO timestamp in ns in internal mode. LAN969X is longer as its FPGA forwards slower.
+TS_INTERNAL_DIFF_WIN = { default: (0..4000), family: { "LAN969X" => (0..7650) } }
+
+# Lowest one-step SYNC correction field in ns through the switch, raw Ethernet. Board 135 has a copper PHY.
+TS_ONE_STEP_CF_WIN = {
+    default: (0...2000),
+    pcb: { 135 => (1830..3000), "8281-SVB" => (0..7010), "6849-Sunrise" => (0..7010) },
+    clock: { "MESA_CORE_CLOCK_250MHZ" => (0...3000), "MESA_CORE_CLOCK_328MHZ" => (0...4000), "MESA_CORE_CLOCK_144MHZ" => (5000...6000) },
+    family: { "JAGUAR2" => (0...3000), "LAN966X" => (0...3000) },
+}
+
+# Max lowest one-step SYNC correction field in ns through the switch over UDP, plus the extra delay per IP version on PHY ports
+TS_ONE_STEP_UDP_CF_MAX = { default: 3160, family: { "LAN966X" => 3400 } }
+TS_ONE_STEP_UDP_CF_PHY_OFFSET = { "ipv4" => 740, "ipv6" => 940 }
+
+# Tolerance [high, low] in ns of a TOD offset seen on the 1PPS input pin
+TS_1PPS_DIFF_TOL = {
+    default: [2, 2],
+    pcb: { "6849-Sunrise" => [8, 5], "8291-EndNode" => [2, 3], 134 => [2, 3], "8290" => [2, 3], 111 => [16, 25], "6813-Adaro" => [10, 10], "8398" => [2, 2] },
+}
+
+# Max TOD nanoseconds saved on the RS422 1PPS input
+TS_RS422_SAVED_NANO_MAX = { family: { "JAGUAR2" => 50, "SPARX5" => 85, "LAN969X" => 95 } }
+
 # External 1PPS loop pins {in:, out:} per board
 TS_EXT_IO_PINS = {
     "6813-Adaro"   => { in: 0, out: 1 },

@@ -17,13 +17,7 @@ cap_check_ts(cfg)
 
 pins = ts_ext_io_pins()
 $external_io_in, $external_io_out = pins[:in], pins[:out]
-
-# Tolerance [high, low] in ns of the TOD offset seen on the 1PPS input pin
-DIFF_TOL = {
-    default: [2, 2],
-    pcb: { "6849-Sunrise" => [8, 5], "8291-EndNode" => [2, 3], 134 => [2, 3], "8290" => [2, 3], 111 => [16, 25], "6813-Adaro" => [10, 10], "8398" => [2, 2] },
-}
-$diff_high, $diff_low = ts_window_lookup(DIFF_TOL)
+$diff_high, $diff_low = ts_window_lookup(TS_1PPS_DIFF_TOL)
 
 ################################################
 # Test Tables

@@ -17,14 +17,6 @@ $port0 = 0
 $port1 = 1
 $vlan = 100
 
-# Expected baseline correction field in ns without asymmetry delay. Board 135 has a copper PHY.
-EXP_CF_WIN = {
-    default: (0...2000),
-    pcb: { 135 => (1830..3000), "8281-SVB" => (0..7010), "6849-Sunrise" => (0..7010) },
-    clock: { "MESA_CORE_CLOCK_250MHZ" => (0...3000), "MESA_CORE_CLOCK_328MHZ" => (0...4000), "MESA_CORE_CLOCK_144MHZ" => (5000...6000) },
-    family: { "JAGUAR2" => (0...3000), "LAN966X" => (0...3000) },
-}
-
 ################################################
 # Test Tables
 ################################################
@@ -108,7 +100,7 @@ end
 
 def no_asym_delay_check_cf
     t_i("Test: No asymmetry delay check of correction field")
-    win = ts_window_lookup(EXP_CF_WIN)
+    win = ts_window_lookup(TS_ONE_STEP_CF_WIN)
     cf_check(!win.cover?($lowest_corr_none), "Unexpected CF including egress delay. lowest_corr_none = #{$lowest_corr_none}  expected #{win} ns")
 end
 

@@ -49,17 +49,6 @@ t_i("----------------------------------------------------")
 
 PTP_LATENCY_MAX = 200
 
-# Loop delay window in ns with egress and ingress latency 0. The loop cable is a 1 meter DAC, giving close to 4 ns.
-def loop_delay_win(port0, port1)
-    ts_window_lookup({
-        default: (($meba_cap[:out].include?("COPPER") ? -11 : -2.1)..(sfp_optical?(port0, port1) ? 25 : 18)),
-        family: { "LAN966X" => { default: (-11..11), pcb: { "8281-SVB" => (-11..520), "8290" => (-11..90), "8309" => (-11..15) } } },
-    })
-end
-
-# Tolerance in ns of the delay change when a latency is configured
-LATENCY_DIFF_TOL = { default: 9, pcb: { "8281-SVB" => 20, "8290" => 20 } }
-
 ################################################
 # Test Tables
 ################################################
@@ -385,11 +374,11 @@ def tod_latency_test(port0, port1, text)
 
     t_i "Measure nanosecond delay with egress latency 0 and ingress latency 0"
     nano_delay_0 = nano_delay_measure(port0, port1)
-    win = loop_delay_win(port0, port1)
+    win = ts_window_lookup(ts_loop_delay_win(copper: $meba_cap[:out].include?("COPPER"), optical: sfp_optical?(port0, port1)))
     if (!nano_delay_0.nil?)
         ts_window_check(nano_delay_0, win, "#{text}  port0 #{port0}  port1 #{port1}  Unexpected delay with egress latency 0 and ingress latency 0.")
     end
-    diff_tolerance = ts_window_lookup(LATENCY_DIFF_TOL)
+    diff_tolerance = ts_window_lookup(TS_LATENCY_DIFF_TOL)
 
     # Set Port egress latency to max
     latency = PTP_LATENCY_MAX << 16

@@ -17,10 +17,7 @@ cap_check_ts(cfg)
 $rs422 = ts_rs422_cfg()
 $rs422_in_pin = $rs422[:in_pin]
 $rs422_out_pin = $rs422[:out_pin]
-
-# Max saved 1PPS nanoseconds, found by experiment
-SAVED_NANO_MAX = { family: { "JAGUAR2" => 50, "SPARX5" => 85, "LAN969X" => 95 } }
-$saved_nano_max = ts_window_lookup(SAVED_NANO_MAX)
+$saved_nano_max = ts_window_lookup(TS_RS422_SAVED_NANO_MAX)
 
 ################################################
 # Test Tables
