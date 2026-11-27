@@ -488,8 +488,9 @@ end
 
 # Send CPU queue 'cpu_queue' to the NPI port 'npi_port' and return the confs to restore
 def ts_npi_setup(npi_port, cpu_queue, learn_disable: false)
+    # Read the conf again instead of a dup, which would share the nested queue confs with the restore copy
     restore = { rx_conf: $ts.dut.call("mesa_packet_rx_conf_get") }
-    conf = restore[:rx_conf].dup
+    conf = $ts.dut.call("mesa_packet_rx_conf_get")
     conf["queue"][cpu_queue]["npi"]["enable"] = true
     $ts.dut.call("mesa_packet_rx_conf_set", conf)
 
