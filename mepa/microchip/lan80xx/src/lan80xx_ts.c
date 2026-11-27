@@ -675,12 +675,53 @@ static mepa_rc lan80xx_ts_stats_get(mepa_device_t *dev, mepa_ts_stats_t *const s
 }
 
 
+/* The MEPA timestamp events (MEPA_TS_*) and the LAN80xx timestamp events
+   (LAN80XX_PHY_TS_*) use different bit positions */
+static const struct {
+    mepa_ts_event_t   mepa;
+    phy25g_ts_event_t lan80xx;
+} lan80xx_ts_event_map[] = {
+    {MEPA_TS_INGR_ENGINE_ERR,        LAN80XX_PHY_TS_INGR_ENGINE_ERR  },
+    {MEPA_TS_INGR_RW_PREAM_ERR,      LAN80XX_PHY_TS_INGR_RW_PREAM_ERR},
+    {MEPA_TS_INGR_RW_FCS_ERR,        LAN80XX_PHY_TS_INGR_RW_FCS_ERR  },
+    {MEPA_TS_EGR_ENGINE_ERR,         LAN80XX_PHY_TS_EGR_ENGINE_ERR   },
+    {MEPA_TS_EGR_RW_FCS_ERR,         LAN80XX_PHY_TS_EGR_RW_FCS_ERR   },
+    {MEPA_TS_EGR_TIMESTAMP_CAPTURED, LAN80XX_PHY_TS_EGR_TS_LOADED    },
+    {MEPA_TS_EGR_FIFO_OVERFLOW,      LAN80XX_PHY_TS_EGR_TS_OVERFLOW  },
+};
+
+static phy25g_ts_event_t lan80xx_ts_event_to_lan80xx(const mepa_ts_event_t ev_mask)
+{
+    phy25g_ts_event_t ev = 0;
+
+    for (uint32_t i = 0; i < sizeof(lan80xx_ts_event_map) / sizeof(lan80xx_ts_event_map[0]); i++) {
+        if (ev_mask & lan80xx_ts_event_map[i].mepa) {
+            ev |= lan80xx_ts_event_map[i].lan80xx;
+        }
+    }
+    return ev;
+}
+
+static mepa_ts_event_t lan80xx_ts_event_to_mepa(const phy25g_ts_event_t ev_mask)
+{
+    mepa_ts_event_t ev = 0;
+
+    for (uint32_t i = 0; i < sizeof(lan80xx_ts_event_map) / sizeof(lan80xx_ts_event_map[0]); i++) {
+        if (ev_mask & lan80xx_ts_event_map[i].lan80xx) {
+            ev |= lan80xx_ts_event_map[i].mepa;
+        }
+    }
+    return ev;
+}
+
 static mepa_rc lan80xx_ts_event_get(mepa_device_t *dev, mepa_ts_event_t *const ev_mask)
 {
     mepa_rc rc = MEPA_RC_ERROR;
+    mepa_ts_event_t ev = 0;
     MEPA_ENTER(dev);
     phy25g_phy_state_t *data = (phy25g_phy_state_t *)dev->data;
-    rc = lan80xx_phy_ts_event_enable_get(dev, data->port_no, ev_mask);
+    rc = lan80xx_phy_ts_event_enable_get(dev, data->port_no, &ev);
+    *ev_mask = lan80xx_ts_event_to_mepa(ev);
     MEPA_EXIT(dev);
     return rc;
 }
@@ -691,7 +732,7 @@ static mepa_rc lan80xx_ts_event_set(mepa_device_t *dev, const mepa_bool_t enable
     mepa_rc rc = MEPA_RC_ERROR;
     MEPA_ENTER(dev);
     phy25g_phy_state_t *data = (phy25g_phy_state_t *)dev->data;
-    rc = lan80xx_phy_ts_event_enable_set(dev, data->port_no, enable, ev_mask);
+    rc = lan80xx_phy_ts_event_enable_set(dev, data->port_no, enable, lan80xx_ts_event_to_lan80xx(ev_mask));
     MEPA_EXIT(dev);
     return rc;
 }
@@ -700,9 +741,11 @@ static mepa_rc lan80xx_ts_event_set(mepa_device_t *dev, const mepa_bool_t enable
 static mepa_rc lan80xx_ts_event_poll(mepa_device_t *dev, mepa_ts_event_t  *const status)
 {
     mepa_rc rc = MEPA_RC_ERROR;
+    mepa_ts_event_t ev = 0;
     MEPA_ENTER(dev);
     phy25g_phy_state_t *data = (phy25g_phy_state_t *)dev->data;
-    rc = lan80xx_phy_ts_event_poll(dev, data->port_no, status);
+    rc = lan80xx_phy_ts_event_poll(dev, data->port_no, &ev);
+    *status = lan80xx_ts_event_to_mepa(ev);
     MEPA_EXIT(dev);
     return rc;
 }
