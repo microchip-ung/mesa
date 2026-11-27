@@ -13,6 +13,14 @@
 #define FA_L3_CNT_IP_UC_BYTES   1U
 #define FA_L3_CNT_IP_MC_PACKETS 2U
 #define FA_L3_CNT_IP_MC_BYTES   3U
+#define FA_L3_CNT_CNT           4U
+
+/* IPv6 counters are at this offset from the IPv4 counters of the router leg */
+#if defined(VTSS_ARCH_SPARX5)
+#define FA_L3_CNT_IP6_OFFSET 512U
+#else
+#define FA_L3_CNT_IP6_OFFSET 128U
+#endif
 
 vtss_rc vtss_cil_l3_common_set(struct vtss_state_s               *vtss_state,
                                const vtss_l3_common_conf_t *const conf)
@@ -108,11 +116,7 @@ vtss_rc vtss_cil_l3_rleg_counters_get(struct vtss_state_s *vtss_state, vtss_l3_r
                                       &counter->ipv4mc_transmitted_octets));
 
     /* IPv6 counters */
-#if defined(VTSS_ARCH_SPARX5)
-    rleg += 512U;
-#else
-    rleg += 128U;
-#endif
+    rleg += FA_L3_CNT_IP6_OFFSET;
 
     VTSS_RC(fa_l3_rleg_counter_update(vtss_state, ena, rleg, FA_L3_CNT_IP_UC_PACKETS,
                                       &prev->ipv6uc_received_frames,
@@ -146,14 +150,17 @@ vtss_rc vtss_cil_l3_rleg_counters_get(struct vtss_state_s *vtss_state, vtss_l3_r
 
 vtss_rc vtss_cil_l3_rleg_counters_reset(struct vtss_state_s *vtss_state)
 {
-    u32 i, j;
+    u32 rleg, i, j;
 
-    for (i = 0U; i < (2U * VTSS_RLEG_STAT_CNT); i++) {
-        for (j = 0U; j < 2U; j++) {
-            REG_WR(VTSS_ANA_AC_STAT_CNT_CFG_IRLEG_STAT_MSB_CNT(i, j), 0);
-            REG_WR(VTSS_ANA_AC_STAT_CNT_CFG_IRLEG_STAT_LSB_CNT(i, j), 0);
-            REG_WR(VTSS_ANA_AC_STAT_CNT_CFG_ERLEG_STAT_MSB_CNT(i, j), 0);
-            REG_WR(VTSS_ANA_AC_STAT_CNT_CFG_ERLEG_STAT_LSB_CNT(i, j), 0);
+    for (rleg = 0U; rleg < VTSS_RLEG_STAT_CNT; rleg++) {
+        /* IPv4 and IPv6 counters */
+        for (i = rleg; i <= (rleg + FA_L3_CNT_IP6_OFFSET); i += FA_L3_CNT_IP6_OFFSET) {
+            for (j = 0U; j < FA_L3_CNT_CNT; j++) {
+                REG_WR(VTSS_ANA_AC_STAT_CNT_CFG_IRLEG_STAT_MSB_CNT(i, j), 0);
+                REG_WR(VTSS_ANA_AC_STAT_CNT_CFG_IRLEG_STAT_LSB_CNT(i, j), 0);
+                REG_WR(VTSS_ANA_AC_STAT_CNT_CFG_ERLEG_STAT_MSB_CNT(i, j), 0);
+                REG_WR(VTSS_ANA_AC_STAT_CNT_CFG_ERLEG_STAT_LSB_CNT(i, j), 0);
+            }
         }
     }
     return VTSS_RC_OK;
