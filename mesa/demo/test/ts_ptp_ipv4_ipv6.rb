@@ -16,17 +16,12 @@ cfg = { cap_array: ["PACKET_INJ_ENCAP", "PACKET_TX_IFH_SIZE"] }
 cap_check_ts(cfg)
 loop_pair_check()
 
-$pcb = $ts.dut.pcb
-
 $vlan = 100
 $port0 = 0
 $port1 = 1
 $npi_port = 2
 $cpu_queue = 7
 $acl_id = 1
-
-$port_map = $ts.dut.call("mesa_port_map_get", cap_get("PORT_CNT"))
-$cap_family = $ts.dut.call("mesa_capability", "MESA_CAP_MISC_CHIP_FAMILY")
 
 ################################################
 # Test Table
@@ -48,7 +43,7 @@ test_table =
         txt: "ONE-STEP SYNC through switch correction field check (ipv4)",
         cfg: -> () { {ip: "ipv4"} },
         chk: {
-            max_corr: {default: 3160, chip_family_to_id("MESA_CHIP_FAMILY_LAN966X") => 3400},
+            max_corr: { default: 3160, family: { "LAN966X" => 3400 } },
             max_corr_phy_offset: 740
         },
         fun: -> (t) { c = t[:cfg].call; ptp_switch_one_step_test(c[:ip], t[:chk]) }
@@ -67,7 +62,7 @@ test_table =
         txt: "ONE-STEP SYNC through switch correction field check (ipv6)",
         cfg: -> () { {ip: "ipv6"} },
         chk: {
-            max_corr: {default: 3160, chip_family_to_id("MESA_CHIP_FAMILY_LAN966X") => 3400},
+            max_corr: { default: 3160, family: { "LAN966X" => 3400 } },
             max_corr_phy_offset: 940
         },
         fun: -> (t) { c = t[:cfg].call; ptp_switch_one_step_test(c[:ip], t[:chk]) }
@@ -78,30 +73,14 @@ test_table =
 # General/Helper Functions
 ################################################
 
-def ptp_ip_offsets(ip)
-    size = 44+28+17
-    off = 14+28
-    if (ip == "ipv6")
-        size += 20
-        off += 20
-    end
-    { size: size, off: off }
-end
-
 def ptp_domain_tod_set(seconds, domain)
-    conf = $ts.dut.call("mesa_ts_operation_mode_get", $ts.dut.port_list[$port0])
-    conf["domain"] = domain
-    $ts.dut.call("mesa_ts_operation_mode_set", $ts.dut.port_list[$port0], conf)
-
-    tod_ts = $ts.dut.call("mesa_ts_domain_timeofday_get", domain)
-    tod_ts[0]["seconds"] = seconds
-    tod_ts[0]["nanoseconds"] = 0
-    $ts.dut.call("mesa_ts_domain_timeofday_set", domain, tod_ts[0])
+    ts_operation_mode_update($ts.dut.port_list[$port0], domain: domain)
+    ts_tod_set(domain, nil, seconds: seconds, nanoseconds: 0)
 end
 
 # Transmit a PTP frame through the NPI port and return the PTP fields captured on port0.
 def ptp_frame_tx_fields(ip, ptp_act, ptp_ts, pdu)
-    p = ptp_ip_offsets(ip)
+    p = ts_ptp_offsets(ip)
     time_a = Time.now()
 
     frameHdrTx = frame_create("00:02:03:04:05:06", "00:08:09:0a:0b:0c", "#{ip} udp")
@@ -111,24 +90,16 @@ def ptp_frame_tx_fields(ip, ptp_act, ptp_ts, pdu)
     frame_tx(frame_cfg)
     time_b = Time.now()
 
-    pkts = $ts.pc.get_pcap("#{$ts.links[$port0][:pc]}.pcap")
-    if (pkts[0] == nil)
-        t_e("get_pcap did not return any received frame")
-        return nil
-    end
-    data = pkts[0][:data].each_byte.map{|c| c.to_i}
+    data = ts_capture_bytes($port0)
+    return nil if data.nil?
     t_i("data #{data}")
 
-    off = p[:off]
-    nano_correction = ((data[off+8]<<40) + (data[off+9]<<32) + (data[off+10]<<24) + (data[off+11]<<16) + (data[off+12]<<8) + (data[off+13]))
-    origin_sec = ((data[off+34]<<40) + (data[off+35]<<32) + (data[off+36]<<24) + (data[off+37]<<16) + (data[off+38]<<8) + (data[off+39]))
-    origin_nsec = ((data[off+40]<<24) + (data[off+41]<<16) + (data[off+42]<<8) + (data[off+43]))
-
+    origin = ts_origin_ts(data, p[:off])
     {
-        corr: nano_correction,
-        origin_sec: origin_sec,
-        origin_nsec: origin_nsec,
-        origin_f: origin_sec.to_f + origin_nsec/1_000_000_000.0,
+        corr: ts_cf_ns(data, p[:off]),
+        origin_sec: origin[:sec],
+        origin_nsec: origin[:nsec],
+        origin_f: origin[:f],
         execution: time_b - time_a
     }
 end
@@ -150,39 +121,9 @@ end
 ################################################
 
 test "test_conf" do
-    # disable VLAN 1 to avoid looping
-    $ts.dut.call("mesa_vlan_port_members_set", 1, "")
-
-    # CPU queue configuration
-    $packet_rx_conf_restore = $ts.dut.call("mesa_packet_rx_conf_get")
-    conf = $packet_rx_conf_restore.dup
-    conf["queue"][$cpu_queue]["npi"]["enable"] = true
-    $ts.dut.call("mesa_packet_rx_conf_set", conf)
-
-    # NPI port configuration save
-    conf = $ts.dut.call("mesa_npi_conf_get")
-    conf["enable"] = true
-    conf["port_no"] = $ts.dut.port_list[$npi_port]
-    $ts.dut.call("mesa_npi_conf_set", conf)
-
-    # Set VLAN port configuration
-    conf = $ts.dut.call("mesa_vlan_port_conf_get", $ts.dut.port_list[$port0])
-    conf["port_type"] = "MESA_VLAN_PORT_TYPE_UNAWARE"
-    conf["pvid"] = $vlan
-    conf["untagged_vid"] = $vlan
-    conf["frame_type"] = "MESA_VLAN_FRAME_ALL"
-    $ts.dut.call("mesa_vlan_port_conf_set", $ts.dut.port_list[$port0], conf)
-
-    conf = $ts.dut.call("mesa_vlan_port_conf_get", $ts.dut.port_list[$port1])
-    conf["port_type"] = "MESA_VLAN_PORT_TYPE_UNAWARE"
-    conf["pvid"] = $vlan
-    conf["untagged_vid"] = $vlan
-    conf["frame_type"] = "MESA_VLAN_FRAME_ALL"
-    $ts.dut.call("mesa_vlan_port_conf_set", $ts.dut.port_list[$port1], conf)
-
-    # Set VLAN memberships
-    port_list = "#{$ts.dut.port_list[$port0]},#{$ts.dut.port_list[$port1]}"
-    $ts.dut.call("mesa_vlan_port_members_set", $vlan, port_list)
+    ts_conf_base()
+    ts_npi_setup($npi_port, $cpu_queue)
+    ts_vlan_unaware_setup([$ts.dut.port_list[$port0], $ts.dut.port_list[$port1]], $vlan)
 
     # Ports backed by a PHY add delay to the one-step correction
     $phy_ports = [$port0, $port1].any? { |i| $ts.dut.try_ignore("meba_phy_status_poll", $ts.dut.port_list[i]) != nil }
@@ -206,9 +147,7 @@ def ptp_origin_timestamp_test(ip)
     return if (r == nil)
 
     t_i("REQUEST nano_correction #{r[:corr]}")
-    if (r[:corr] > 1000) || (r[:corr] < 300)
-        t_e("REQUEST: correction not as expected")
-    end
+    ts_window_check(r[:corr], (300..1000), "REQUEST: correction not as expected")
     ptp_origin_check("REQUEST", r, seconds)
 end
 
@@ -232,57 +171,29 @@ def ptp_one_step_request_test(ip)
     t_i("nano_correction #{r[:corr]}")
     t_i("origin_f #{r[:origin_f]}")
     t_i("execution #{execution}  expected_ns #{expected_ns}  tolerance_ns #{tolerance_ns}")
-    if (r[:corr] > (expected_ns + tolerance_ns)) || (r[:corr] < floor_ns)
-        t_e("Correction not as expected")
-    end
+    ts_window_check(r[:corr], (floor_ns..(expected_ns + tolerance_ns)), "Correction not as expected")
     if (r[:origin_f] != 0)
         t_e("Origin not as expected.  origin_sec #{r[:origin_sec]}  origin_nsec #{r[:origin_nsec]}")
     end
 end
 
 def ptp_switch_one_step_test(ip, chk)
-    max_corr_map = fld_get(chk, :max_corr, {default: 3160})
-    max_corr = fld_get(max_corr_map, $cap_family, fld_get(max_corr_map, :default, 3160))
+    max_corr = ts_window_lookup(fld_get(chk, :max_corr, 3160))
     max_corr += fld_get(chk, :max_corr_phy_offset, 0) if $phy_ports
     t_i("max_corr #{max_corr}")
 
-    conf = $ts.dut.call("mesa_ace_init", (ip == "ipv4") ? "MESA_ACE_TYPE_IPV4" : "MESA_ACE_TYPE_IPV6")
-    conf["id"] = $acl_id
-    conf["port_list"] = "#{$ts.dut.port_list[$port0]}"
-    action = conf["action"]
-    action["ptp_action"] = "MESA_ACL_PTP_ACTION_ONE_STEP"
-    $ts.dut.call("mesa_ace_add", 0, conf)
+    type = (ip == "ipv4") ? "MESA_ACE_TYPE_IPV4" : "MESA_ACE_TYPE_IPV6"
+    ts_acl_ptp_action_set("MESA_ACL_PTP_ACTION_ONE_STEP", port: $ts.dut.port_list[$port0], type: type, id: $acl_id)
 
     lowest_corr_none,range = nano_corr_lowest_measure(ip: ip, port0: $port0, port1: $port1)
-
-    if ((lowest_corr_none < 0) || (lowest_corr_none > max_corr))
-        t_e("Unexpected correction field including egress delay. lowest_corr_none = #{lowest_corr_none} max_corr = #{max_corr}")
-    end
+    ts_window_check(lowest_corr_none, (0..max_corr), "Unexpected correction field including egress delay.")
 end
 
 ################################################
 # Test Runners
 ################################################
 
-def test_runner(t)
-    fun = fld_get(t, :fun, nil)
-
-    fun.call(t) if (fun != nil)
-end
-
-# Run all or selected test
-sel = table_lookup(test_table, :sel)
-test_table.each do |t|
-    next if (t[:sel] != sel)
-    txt = t[:txt]
-    txt = (txt.respond_to?(:call) ? txt.call(t) : txt)
-    rep = fld_get(t, :rep, 1)
-    rep.times do |i|
-        test (rep == 1 ? txt : "#{txt} (#{i + 1}/#{rep})") do
-            test_runner(t)
-        end
-    end
-end
+ts_test_table_run(test_table)
 
 ################################################
 # Test Dump & Summary

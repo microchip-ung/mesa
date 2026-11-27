@@ -16,20 +16,13 @@ cap_check_ts()
 $port0 = 0
 $port1 = 1
 $vlan = 100
-$pcb = $ts.dut.pcb
-$exp_cf = [0, 2000]
 
-COPPER_PHY = 135
-
-CLOCK_TO_CORR = {
-    "MESA_CORE_CLOCK_250MHZ" => [0, 3000],
-    "MESA_CORE_CLOCK_328MHZ" => [0, 4000],
-    "MESA_CORE_CLOCK_144MHZ" => [5000, 6000],
-}
-
-FAMILY_TO_CORR = {
-    chip_family_to_id("MESA_CHIP_FAMILY_JAGUAR2") => [0, 3000],
-    chip_family_to_id("MESA_CHIP_FAMILY_LAN966X") => [0, 3000],
+# Expected baseline correction field in ns without asymmetry delay. Board 135 has a copper PHY.
+EXP_CF_WIN = {
+    default: (0...2000),
+    pcb: { 135 => (1830..3000), "8281-SVB" => (0..7010), "6849-Sunrise" => (0..7010) },
+    clock: { "MESA_CORE_CLOCK_250MHZ" => (0...3000), "MESA_CORE_CLOCK_328MHZ" => (0...4000), "MESA_CORE_CLOCK_144MHZ" => (5000...6000) },
+    family: { "JAGUAR2" => (0...3000), "LAN966X" => (0...3000) },
 }
 
 ################################################
@@ -68,17 +61,8 @@ test_table =
 # General/Helper Functions
 ################################################
 
-def config_ptp_action(ptp_action, conf = nil)
-    t_i("Create IS2 to #{ptp_action} frame")
-    if conf.nil?
-        conf = $ts.dut.call("mesa_ace_init", "MESA_ACE_TYPE_ETYPE")
-        conf["id"] = 1 # ACL ID
-        conf["port_list"] = "#{$ts.dut.port_list[$port0]}"
-    end
-    conf["action"]["ptp_action"] = ptp_action
-    $ts.dut.call("mesa_ace_add", 0, conf)
-
-    return conf
+def config_ptp_action(ptp_action)
+    ts_acl_ptp_action_set(ptp_action, port: $ts.dut.port_list[$port0])
 end
 
 # Configure the IS2 rule for the ONE-STEP action (no delay) and measure the
@@ -114,44 +98,8 @@ end
 ################################################
 
 test "conf" do
-    # disable VLAN 1 to avoid looping
-    $ts.dut.call("mesa_vlan_port_members_set", 1, "")
-
-    # Flush MAC table
-    $ts.dut.call("mesa_mac_table_flush")
-
-    # Set VLAN port configuration
-    $vlan_port_conf_restore0 = $ts.dut.call("mesa_vlan_port_conf_get", $ts.dut.port_list[$port0])
-    conf = $vlan_port_conf_restore0.dup
-    conf["port_type"] = "MESA_VLAN_PORT_TYPE_UNAWARE"
-    conf["pvid"] = $vlan
-    conf["untagged_vid"] = $vlan
-    conf["frame_type"] = "MESA_VLAN_FRAME_ALL"
-    $ts.dut.call("mesa_vlan_port_conf_set", $ts.dut.port_list[$port0], conf)
-
-    $vlan_port_conf_restore1 = $ts.dut.call("mesa_vlan_port_conf_get", $ts.dut.port_list[$port1])
-    conf = $vlan_port_conf_restore1.dup
-    conf["port_type"] = "MESA_VLAN_PORT_TYPE_UNAWARE"
-    conf["pvid"] = $vlan
-    conf["untagged_vid"] = $vlan
-    conf["frame_type"] = "MESA_VLAN_FRAME_ALL"
-    $ts.dut.call("mesa_vlan_port_conf_set", $ts.dut.port_list[$port1], conf)
-
-    # Set VLAN memberships
-    port_list = "#{$ts.dut.port_list[$port0]},#{$ts.dut.port_list[$port1]}"
-    $ts.dut.call("mesa_vlan_port_members_set", $vlan, port_list)
-
-    $asymmetry_conf_restore0 = $ts.dut.call("mesa_ts_delay_asymmetry_get", $ts.dut.port_list[$port0])
-    $asymmetry_conf_restore1 = $ts.dut.call("mesa_ts_delay_asymmetry_get", $ts.dut.port_list[$port1])
-
-    $p2p_conf_restore = $ts.dut.call("mesa_ts_p2p_delay_get", $ts.dut.port_list[$port0])
-    misc = $ts.dut.call("mesa_misc_get")
-
-    if (cap_get("INIT_CORE_CLOCK") != 0)
-        $exp_cf = CLOCK_TO_CORR.fetch(misc["core_clock_freq"], $exp_cf)
-    else
-        $exp_cf = FAMILY_TO_CORR.fetch(cap_get("MISC_CHIP_FAMILY"), $exp_cf)
-    end
+    ts_conf_base(flush: true)
+    ts_vlan_unaware_setup([$ts.dut.port_list[$port0], $ts.dut.port_list[$port1]], $vlan)
 
     # Measure the baseline correction once and configure the asymmetry delay once, reused by all tests below
     $lowest_corr_none, $range_none = corr_none_measure()
@@ -160,15 +108,8 @@ end
 
 def no_asym_delay_check_cf
     t_i("Test: No asymmetry delay check of correction field")
-    if $pcb == COPPER_PHY
-        bad_cf = ($lowest_corr_none > 3000) || ($lowest_corr_none < 1830)
-    elsif ($pcb == "8281-SVB") || ($pcb == "6849-Sunrise")
-        bad_cf = ($lowest_corr_none > 7010) || ($lowest_corr_none < 0)
-    else
-        bad_cf = ($lowest_corr_none < $exp_cf[0]) || ($lowest_corr_none >= $exp_cf[1])
-    end
-
-    cf_check(bad_cf, "Unexpected CF including egress delay. lowest_corr_none = #{$lowest_corr_none}  expected [#{$exp_cf[0]}, #{$exp_cf[1]}) ns")
+    win = ts_window_lookup(EXP_CF_WIN)
+    cf_check(!win.cover?($lowest_corr_none), "Unexpected CF including egress delay. lowest_corr_none = #{$lowest_corr_none}  expected #{win} ns")
 end
 
 def sub_asym_delay_from_cf_egress
@@ -227,24 +168,7 @@ end
 # Test Runners
 ################################################
 
-def test_runner(t)
-    fun = fld_get(t, :fun, nil)
-
-    fun.call(t) if (fun != nil)
-end
-
-# Run all or selected test
-sel = table_lookup(test_table, :sel)
-test_table.each do |t|
-    next if (t[:sel] != sel)
-    rep = fld_get(t, :rep, 1)
-    rep.times do |i|
-        txt = (rep == 1) ? t[:txt] : "#{t[:txt]} (#{i + 1}/#{rep})"
-        test(txt) do
-            test_runner(t)
-        end
-    end
-end
+ts_test_table_run(test_table)
 
 ################################################
 # Test Dump & Summary

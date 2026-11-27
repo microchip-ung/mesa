@@ -30,20 +30,9 @@ $meba_cap = 0
 cfg = { cap_array: ["PACKET_TX_IFH_SIZE"], skip_on_fpga: true }
 cap_check_ts(cfg)
 
+$loop_ports = ts_loop_ports()
 check_capabilities do
-    $loop_ports = []
-    if (($ts.dut.looped_port_list != nil) && (($ts.dut.looped_port_list.length % 2) == 0))
-        assert(dut_port_state_up($ts.dut.looped_port_list), "Loop ports must be up")
-        $loop_ports += $ts.dut.looped_port_list
-    end
-    if (($ts.dut.looped_port_list_10g != nil) && (($ts.dut.looped_port_list_10g.length % 2) == 0))
-        assert(dut_port_state_up($ts.dut.looped_port_list_10g), "Loop ports must be up")
-        $loop_ports += $ts.dut.looped_port_list_10g
-    end
-    t_i("*********$loop_ports #{$loop_ports}  #{$loop_ports.length}*********")
-    assert((($loop_ports != nil) && (($loop_ports.length % 2) == 0)),
-           "Number of looped front ports must be multiples of two")
-    if (cap_get("MISC_CHIP_FAMILY") == chip_family_to_id("MESA_CHIP_FAMILY_JAGUAR2"))
+    if (ts_family?("JAGUAR2"))
         assert(($ts.dut.looped_port_list_10g != nil) && ($ts.dut.looped_port_list_10g.length > 1),
             "On Jaguar2 two 10G front ports must be looped")
         $loop_port0_10g = $ts.dut.looped_port_list_10g[0]
@@ -54,13 +43,22 @@ end
 $npi_port = 1
 $cpu_queue = 7
 
-$port_map = $ts.dut.call("mesa_port_map_get", cap_get("PORT_CNT"))
-$misc_conf = $ts.dut.call("mesa_misc_get")
-t_i("Core Clock Frequency #{$misc_conf["core_clock_freq"]}")
+t_i("Core Clock Frequency #{ts_core_clock}")
 t_i("----------------------------------------------------")
 
 
 PTP_LATENCY_MAX = 200
+
+# Loop delay window in ns with egress and ingress latency 0. The loop cable is a 1 meter DAC, giving close to 4 ns.
+def loop_delay_win(port0, port1)
+    ts_window_lookup({
+        default: (($meba_cap[:out].include?("COPPER") ? -11 : -2.1)..(sfp_optical?(port0, port1) ? 25 : 18)),
+        family: { "LAN966X" => { default: (-11..11), pcb: { "8281-SVB" => (-11..520), "8290" => (-11..90), "8309" => (-11..15) } } },
+    })
+end
+
+# Tolerance in ns of the delay change when a latency is configured
+LATENCY_DIFF_TOL = { default: 9, pcb: { "8281-SVB" => 20, "8290" => 20 } }
 
 ################################################
 # Test Tables
@@ -162,7 +160,7 @@ test_table =
     {
         txt: "10G_FDX - Jaguar2 10G loop ports",
         fun: -> (t) {
-            if (cap_get("MISC_CHIP_FAMILY") != chip_family_to_id("MESA_CHIP_FAMILY_JAGUAR2"))
+            if (!ts_family?("JAGUAR2"))
                 test_skip()
                 return
             end
@@ -312,40 +310,14 @@ def kr_aneg_r_fec(port0, port1, adv)
     kr_status_check(port0, port1)
 end
 
-# Inject a SYNC frame from the NPI port out of 'port_tx' and capture it on the NPI port after it is received on 'port_rx'.
-def sync_frame_loop(port_tx, port_rx, ptp_act, ptp_ts)
-    frameHdrTx = frame_create("00:02:03:04:05:06", "00:08:09:0a:0b:0c")
-    frametx = tx_ifh_create(port_tx, ptp_act, ptp_ts) + frameHdrTx.dup + sync_pdu_create()
-    framerx = rx_ifh_create(port_rx) + frameHdrTx.dup + sync_pdu_rx_create()
-    frame_cfg = { frame: frametx, port: $npi_port, framenpi: framerx, capture_size: 60, port0: nil, port1: nil, npi_port: $npi_port }
-    frame_tx(frame_cfg)
-    $ts.pc.get_pcap "#{$ts.links[$npi_port][:pc]}.pcap"
-end
-
 def nano_delay_measure(port0, port1)
-    $nano_delay
-
     t_i("running nano_delay_measure")
 
-    # Initialize TOD to zero
-    tod_ts  = $ts.dut.call("mesa_ts_timeofday_get")
-    tod_ts[0]["seconds"] = 0
-    tod_ts[0]["nanoseconds"] = 0
-
-    # age out any allocated timestamps id's
-    4.times {$ts.dut.call("mesa_timestamp_age")}
-
-    # Allocate a timestamp id
-    conf = {port_mask: 1<<port0, context: 0, cb: 0}
-    idx0 = $ts.dut.call("mesa_tx_timestamp_idx_alloc", conf)    # Just to make sure that the test is working with idx rather than 0
-    idx = $ts.dut.call("mesa_tx_timestamp_idx_alloc", conf)
-
     t_i("transmit SYNC frame on NPI against loop port and receive again on NPI port")
-    $ts.dut.run "mesa-cmd port statis clear"
-    pkts = sync_frame_loop(port0, port1, "MESA_PACKET_PTP_ACTION_TWO_STEP", idx["ts_id"]<<16)
+    $ts.dut.run("mesa-cmd port statis clear")
+    r = ts_two_step_loop(port0, port1, $npi_port)
 
-    if (pkts[1] == nil)
-        t_e("get_pcap did not return any received frame")
+    if (r == nil)
         # Dump TX and RX side state to show where the frame was lost
         [port0, port1].each do |port|
             $ts.dut.run("mesa-cmd port statis #{port+1}")
@@ -374,34 +346,19 @@ def nano_delay_measure(port0, port1)
         end
 
         # Send the other way to tell a one-direction fault from a dead link
-        rev = sync_frame_loop(port1, port0, "MESA_PACKET_PTP_ACTION_NONE", 0)
+        rev = ts_sync_frame_loop(port1, port0, $npi_port, "MESA_PACKET_PTP_ACTION_NONE", 0)
         t_i("Reverse direction port #{port1+1} -> #{port0+1}: frame #{(rev[1] == nil) ? "lost" : "received"}")
         return nil
     end
 
-    t_i("Calculate the IFH and decode it")
-    ifh = rx_ifh_extract(pkts[1])   # both transmitted and received frame is in 'pkts'
-    meta = { no_wait: false, chip_no: 0, xtr_qu: 0, etype: 0, fcs: 0, sw_tstamp: { hw_cnt: 0 }, length: 0}
-    frame_info = $ts.dut.call("mesa_packet_rx_hdr_decode", meta, ifh)
-
-    t_i("Update the TX FIFO in AIL. This will cause callback to json with the TX timestamp")
-    $ts.dut.call("mesa_tx_timestamp_update")
-
-    t_i("Get the TX timestamp. This is not a MESA API function, only a json implementation to get the TX timestamp delivered through callback")
-    ts_tx = $ts.dut.call("mesa_tx_timestamp_get")
-    if ((ts_tx["id"] != idx["ts_id"]) || (ts_tx["ts_valid"] != true))
-        t_e("Not the expected TX timestamp. ts_tx[id] = #{ts_tx["id"]}  idx[ts_id] = #{idx["ts_id"]}  ts_tx[ts_valid] = #{ts_tx["ts_valid"]}")
-    end
-    tod_nano_tx = ts_tx["ts"] / 65536.0
-
-    #Calculate the RX TOD nanoseconds based on IFH RX tc
-    tod_nano_rx = frame_info["hw_tstamp"] / 65536.0
+    tod_nano_tx = r[:ts_tx]["ts"] / 65536.0
+    tod_nano_rx = r[:frame_info]["hw_tstamp"] / 65536.0
 
     # Calculate the delay as the difference between RX and TX TOD nanoseconds
-    $nano_delay = tod_nano_rx - tod_nano_tx
-    t_i("nano_delay = #{$nano_delay}  tod_nano_tx = #{tod_nano_tx}  tod_nano_rx = #{tod_nano_rx}")
+    nano_delay = tod_nano_rx - tod_nano_tx
+    t_i("nano_delay = #{nano_delay}  tod_nano_tx = #{tod_nano_tx}  tod_nano_rx = #{tod_nano_rx}")
 
-    return $nano_delay
+    return nano_delay
 end
 
 ################################################
@@ -409,104 +366,30 @@ end
 ################################################
 
 test "conf" do
-    # disable VLAN 1 to avoid looping
-    $ts.dut.call("mesa_vlan_port_members_set", 1, "")
-
-    # Flush MAC table
-    $ts.dut.call("mesa_mac_table_flush")
-
-    # CPU queue configuration
-    $packet_rx_conf_restore = $ts.dut.call("mesa_packet_rx_conf_get")
-    conf = $packet_rx_conf_restore.dup
-    conf["queue"][$cpu_queue]["npi"]["enable"] = true
-    $ts.dut.call("mesa_packet_rx_conf_set", conf)
-
-    # NPI port configuration save
-    $npi_conf_restore = $ts.dut.call("mesa_npi_conf_get")
-    conf = $npi_conf_restore.dup
-    conf["enable"] = true
-    conf["port_no"] = $ts.dut.port_list[$npi_port]
-    $ts.dut.call("mesa_npi_conf_set", conf)
-
-    conf = $ts.dut.call("mesa_learn_port_mode_get", $ts.dut.port_list[$npi_port])
-    conf["automatic"] = false
-    $ts.dut.call("mesa_learn_port_mode_set", $ts.dut.port_list[$npi_port], conf)
-
-    # CreateMAC address entry to copy frame to CPU
-    entry = {
-        vid_mac: { vid: 1, mac: { addr: [0x00,0x02,0x03,0x04,0x05,0x06] } },
-        destination: "#{$loop_port1}",
-        copy_to_cpu: true,
-        copy_to_cpu_smac: false,
-        locked: true,
-        index_table: false,
-        aged: false,
-        cpu_queue: $cpu_queue,
-    }
-    $ts.dut.call("mesa_mac_table_add", entry)
+    ts_conf_base(flush: true)
+    ts_npi_setup($npi_port, $cpu_queue, learn_disable: true)
+    ts_mac_cpu_copy_add($loop_port1, $cpu_queue)
 end
 
 def tod_latency_test(port0, port1, text)
-    # Set Port PTP domain to 0 on loop ports
-    conf = $ts.dut.call("mesa_ts_operation_mode_get", port0)
-    conf["domain"] = 0
-    $ts.dut.call("mesa_ts_operation_mode_set", port0, conf)
-    conf = $ts.dut.call("mesa_ts_operation_mode_get", port1)
-    conf["domain"] = 0
-    $ts.dut.call("mesa_ts_operation_mode_set", port1, conf)
+    ts_operation_mode_update(port0, domain: 0)
+    ts_operation_mode_update(port1, domain: 0)
+    ts_ext_clock_mode_set(one_pps_mode: "MESA_TS_EXT_CLOCK_MODE_ONE_PPS_DISABLE", enable: false, freq: 0)
 
-    # Set external clock mode to disable
-    conf = $ts.dut.call("mesa_ts_external_clock_mode_get")
-    conf["one_pps_mode"] = "MESA_TS_EXT_CLOCK_MODE_ONE_PPS_DISABLE"
-    conf["enable"] = false
-    conf["freq"] = 0
-    $ts.dut.call("mesa_ts_external_clock_mode_set", conf)
+    # Zero egress latency on the loop TX port and ingress latency on the loop RX port
+    $ts.dut.call("mesa_ts_egress_latency_set", port0, 0)
+    $ts.dut.call("mesa_ts_ingress_latency_set", port1, 0)
 
-    # Set Port egress latency to zero on loop TX port
-    latency = $ts.dut.call("mesa_ts_egress_latency_get", port0)
-    latency = 0
-    $ts.dut.call("mesa_ts_egress_latency_set", port0, latency)
-
-    # Set Port ingress latency to zero on loop RX port
-    latency = $ts.dut.call("mesa_ts_ingress_latency_get", port1)
-    latency = 0
-    $ts.dut.call("mesa_ts_ingress_latency_set", port1, latency)
-
-    # Update default ingress and egress latency in the API. This is based on register values potentially different after link up
-    # Delay after call to mesa_ts_status_change should be smaller as the default delay (that is added) is calculated internally in the API
-    # This is only the case the first run of the test after boot as this default delay is remembered in the API
-    $ts.dut.call("mesa_ts_status_change", port0)
-    $ts.dut.call("mesa_ts_status_change", port1)
+    # The default delay is calculated in the API and remembered, so it only changes on the first run after boot
+    ts_status_change(port0, port1)
 
     t_i "Measure nanosecond delay with egress latency 0 and ingress latency 0"
     nano_delay_0 = nano_delay_measure(port0, port1)
-    # The loop cable is a 1 meter DAC that should give delay close to 4 nanoseconds.
-    min = -2.1
-    max = 18  #Value 17 is seen on Fireant Jenkins test
-    if $meba_cap[:out].include?("COPPER")
-        min = -11
+    win = loop_delay_win(port0, port1)
+    if (!nano_delay_0.nil?)
+        ts_window_check(nano_delay_0, win, "#{text}  port0 #{port0}  port1 #{port1}  Unexpected delay with egress latency 0 and ingress latency 0.")
     end
-    if sfp_optical?(port0, port1)
-        max = 25  #Optical SFP
-    end
-    if (cap_get("MISC_CHIP_FAMILY") == chip_family_to_id("MESA_CHIP_FAMILY_LAN966X"))
-        min = -11
-        max = 11
-        if ($ts.dut.pcb == "8281-SVB")
-            max = 520  #Copper SFP
-        end
-        if ($ts.dut.pcb == "8290")
-            max = 90   #External PHY
-        end
-        if ($ts.dut.pcb == "8309")
-            max = 15  #DAC cable
-        end
-    end
-
-    if (!nano_delay_0.nil? && ((nano_delay_0 < min) || (nano_delay_0 > max)))
-        t_e("#{text}  port0 #{port0}  port1 #{port1}")
-        t_e("Unexpected delay with egress latency 0 and ingress latency 0.  Delay = #{nano_delay_0}  min #{min}  max #{max}")
-    end
+    diff_tolerance = ts_window_lookup(LATENCY_DIFF_TOL)
 
     # Set Port egress latency to max
     latency = PTP_LATENCY_MAX << 16
@@ -516,10 +399,6 @@ def tod_latency_test(port0, port1, text)
     nano_delay_1 = nano_delay_measure(port0, port1)
     diff = (nano_delay_0.nil? || nano_delay_1.nil?) ? nil : (nano_delay_0 - nano_delay_1)
     t_i("delay difference #{diff}")
-    diff_tolerance = 9
-    if (($ts.dut.pcb == "8281-SVB") || ($ts.dut.pcb == "8290"))
-        diff_tolerance = 20
-    end
     if (!diff.nil? && ((diff > (PTP_LATENCY_MAX + diff_tolerance)) || (diff < (PTP_LATENCY_MAX - diff_tolerance))))
         t_e("#{text}  port0 #{port0}  port1 #{port1}")
         t_e("Unexpected delay with egress latency #{PTP_LATENCY_MAX} and ingress latency 0.  Delay = #{nano_delay_1}  tolerance #{diff_tolerance}")
@@ -546,24 +425,7 @@ end
 # Test Runners
 ################################################
 
-def test_runner(t)
-    fun = fld_get(t, :fun, nil)
-
-    fun.call(t) if (fun != nil)
-end
-
-# Run all or selected test
-sel = table_lookup(test_table, :sel)
-test_table.each do |t|
-    next if (t[:sel] != sel)
-    rep = fld_get(t, :rep, 1)
-    rep.times do |i|
-        txt = (rep == 1) ? t[:txt] : "#{t[:txt]} (#{i + 1}/#{rep})"
-        test(txt) do
-            test_runner(t)
-        end
-    end
-end
+ts_test_table_run(test_table)
 
 ################################################
 # Test Dump & Summary
