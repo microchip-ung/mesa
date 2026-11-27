@@ -27,6 +27,9 @@
 #define LAN80XX_PTP_LTC_CLK_PER_CFG_0_SYSREF   (0x7f9eae35)
 #define LAN80XX_PTP_LTC_CLK_PER_CFG_0_EXTERNAL (0x4d166482)
 
+/* GPIO_CTRL:INTR_SRC_EN: Channel x line interrupt 0 (CHx_L_INTR0_EN) */
+#define LAN80XX_TS_INTR_SRC_CH_L_INTR0(x)      (LAN80XX_BIT(8U + (2U * ((x) & 3U))))
+
 static lan80xx_phy_ts_pll_map_t phy25g_ts_pll_map[] = {
     [LAN80XX_PHY_TS_CLOCK_SRC_SYSREFCLK] = {
         .pll_r = 24,
@@ -5648,9 +5651,9 @@ static mepa_rc lan80xx_ts_csr_set_priv(mepa_device_t *dev,
 
         data->phy_ts_port_conf.ingr_reg_mask = mask;
 
-        MEPA_RC(LAN80XX_PHY_TS_READ_CSR(data->port_no, LAN80XX_PHY_TS_PROC_BLK_ID(0), LAN80XX_PTP_PROC_INGR_INT_MASK, &value));
-
-        value |= mask;
+        /* Only the sources handled by lan80xx_phy_ts_csr_event_poll_priv() may be enabled, as
+           any other source would hold the interrupt active */
+        value = mask;
 
         MEPA_RC(LAN80XX_PHY_TS_WRITE_CSR(data->port_no, LAN80XX_PHY_TS_PROC_BLK_ID(0), LAN80XX_PTP_PROC_INGR_INT_MASK, &value));
 
@@ -5682,11 +5685,22 @@ static mepa_rc lan80xx_ts_csr_set_priv(mepa_device_t *dev,
 
         data->phy_ts_port_conf.egr_reg_mask = mask;
 
-        MEPA_RC(LAN80XX_PHY_TS_READ_CSR(data->port_no, LAN80XX_PHY_TS_PROC_BLK_ID(0), LAN80XX_PTP_PROC_EGR_INT_MASK, &value));
-
-        value |= mask;
+        value = mask;
 
         MEPA_RC(LAN80XX_PHY_TS_WRITE_CSR(data->port_no, LAN80XX_PHY_TS_PROC_BLK_ID(0), LAN80XX_PTP_PROC_EGR_INT_MASK, &value));
+
+        /* The PTP processor interrupts propagate to the slice line interrupt 0, which is routed
+           to the aggregate interrupt A (INTR_A). The route is shared with the other line events
+           of the slice, so it is only removed when no line event is enabled. */
+        LAN80XX_CSR_WRM(data->port_no, LAN80XX_LINE_INTR_CTRL_LINE_INTR_EN(0U),
+                        LAN80XX_F_LINE_INTR_CTRL_LINE_INTR_EN_PTP_TSU_IGR_INTR_EN(data->phy_ts_port_conf.ingr_reg_mask != 0) |
+                        LAN80XX_F_LINE_INTR_CTRL_LINE_INTR_EN_PTP_TSU_EGR_INTR_EN(data->phy_ts_port_conf.egr_reg_mask != 0),
+                        LAN80XX_M_LINE_INTR_CTRL_LINE_INTR_EN_PTP_TSU_IGR_INTR_EN |
+                        LAN80XX_M_LINE_INTR_CTRL_LINE_INTR_EN_PTP_TSU_EGR_INTR_EN);
+        LAN80XX_CSR_RD(dev, data->port_no, LAN80XX_LINE_INTR_CTRL_LINE_INTR_EN(0U), &value);
+        LAN80XX_CSR_WRM(base_data->port_no, LAN80XX_GPIO_CTRL_INTR_SRC_EN(0U),
+                        value ? LAN80XX_TS_INTR_SRC_CH_L_INTR0(data->channel_id) : 0U,
+                        LAN80XX_TS_INTR_SRC_CH_L_INTR0(data->channel_id));
 
         mask = 0;
 
