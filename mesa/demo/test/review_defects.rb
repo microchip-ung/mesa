@@ -107,6 +107,13 @@ test_table = [
         cap:  ["L3"],
         txt:  "Router leg counters for routed IPv4 and IPv6 multicast are 0 after a counter reset",
     },
+    {
+        id:   "l3-rleg-2",
+        fn:   :l3_rleg_2,
+        fam:  ["SPARX5", "LAN969X", "JAGUAR2", "SERVALT"],
+        cap:  ["L3"],
+        txt:  "A new router leg starts with zero counters, also when it reuses the ID of a deleted one",
+    },
 ]
 
 #---------- Tests, one self-contained function per defect ---------------------
@@ -554,6 +561,58 @@ def l3_rleg_1
     $ts.dut.call("mesa_l3_counters_reset")
     c = $ts.dut.call("mesa_l3_counters_rleg_get", vids[0])
     flds.each { |f| check_counter("VID 2 #{f} after reset", c[f], 0) }
+end
+
+def l3_rleg_2
+    p = $ts.dut.port_list
+    pc = $ts.pc.p
+    vids = [2, 3]
+
+    t_i("Port index 0 in VID 2, port index 1 in VID 3, multicast routing enabled")
+    vids.each_with_index do |vid, i|
+        conf = $ts.dut.call("mesa_vlan_port_conf_get", p[i])
+        conf["pvid"] = vid
+        conf["untagged_vid"] = vid
+        $ts.dut.call("mesa_vlan_port_conf_set", p[i], conf)
+        $ts.dut.call("mesa_vlan_port_members_set", vid, "#{p[i]}")
+    end
+    $ts.dut.call("mesa_vlan_port_members_set", 1, "")
+    conf = $ts.dut.call("mesa_l3_common_get")
+    conf["rleg_mode"] = "MESA_ROUTING_RLEG_MAC_MODE_SINGLE"
+    conf["base_address"] = { addr: [0, 1, 2, 3, 4, 5] }
+    conf["mc_routing_enable"] = true
+    $ts.dut.call("mesa_l3_common_set", conf)
+
+    t_i("Router legs in VID 2 (first free ID) and 3, IPv4 multicast route from VID 2 to VID 3")
+    rleg = { rleg_enable: false, rleg_id: 0, vlan: 0,
+             ipv4_unicast_enable: false, ipv6_unicast_enable: false,
+             ipv4_multicast_enable: true, ipv6_multicast_enable: false,
+             ipv4_icmp_redirect_enable: false, ipv6_icmp_redirect_enable: false,
+             vrid0_enable: false, vrid0: 0, vrid1_enable: false, vrid1: 0,
+             mc_ttl_limit_enable: false, mc_ttl_limit: 0 }
+    vids.each do |vid|
+        rleg[:vlan] = vid
+        $ts.dut.call("mesa_l3_rleg_add", rleg)
+    end
+    rt = { type: false, source_rleg: 0,
+           route: { ipv4_mc: { source: IPAddr.new("10.1.1.1").to_i, group: IPAddr.new("230.1.1.1").to_i } } }
+    $ts.dut.call("mesa_l3_mc_route_add", rt)
+    $ts.dut.call("mesa_l3_mc_route_rleg_add", rt, vids[1])
+
+    cnt = 10
+    t_i("Send #{cnt} IPv4 multicast frames into VID 2")
+    $ts.pc.run("sudo ef tx #{pc[0]} rep #{cnt} eth dmac 01:00:5e:01:01:01 smac 02:00:00:00:00:02 " +
+               "ipv4 sip 10.1.1.1 dip 230.1.1.1 ttl 64 data pattern cnt 46")
+    c = $ts.dut.call("mesa_l3_counters_rleg_get", vids[0])
+    check_counter("VID 2 ipv4mc_received_frames", c["ipv4mc_received_frames"], cnt)
+
+    vid = 4
+    t_i("Delete the router leg in VID 2 and add one in VID #{vid}, which gets the freed ID")
+    $ts.dut.call("mesa_l3_rleg_del", vids[0])
+    rleg[:vlan] = vid
+    $ts.dut.call("mesa_l3_rleg_add", rleg)
+    c = $ts.dut.call("mesa_l3_counters_rleg_get", vid)
+    c.each { |f, v| check_counter("VID #{vid} #{f}", v, 0) }
 end
 
 #---------- Run the selected test ---------------------------------------------
