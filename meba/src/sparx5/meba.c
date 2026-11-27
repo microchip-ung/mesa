@@ -1,9 +1,15 @@
 // Copyright (c) 2004-2020 Microchip Technology Inc. and its subsidiaries.
 // SPDX-License-Identifier: MIT
 
+#include <fcntl.h>
+#include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 #include <unistd.h>
+#include <linux/i2c-dev.h>
+#include <linux/i2c.h>
+#include <sys/ioctl.h>
 
 #include <microchip/ethernet/board/api.h>
 
@@ -401,11 +407,7 @@ static void update_entry(meba_inst_t           inst,
     entry->cap &= ~MEBA_PORT_CAP_SD_HIGH;     // The polarity is inversed
 }
 
-static void fa_init_port_table(meba_inst_t       inst,
-                               int               start_port,
-                               int               port_cnt,
-                               const port_map_t *map,
-                               mesa_bool_t       lan80xx)
+static void fa_init_port_table(meba_inst_t inst, int start_port, int port_cnt, const port_map_t *map)
 {
     meba_board_state_t *board = INST2BOARD(inst);
     mesa_port_no_t      port_no;
@@ -427,17 +429,6 @@ static void fa_init_port_table(meba_inst_t       inst,
             board->port[port_no + start_port].sgpio_port = start_port + port_no + 24;
         }
         board->port[port_no + start_port].activity = true;
-
-        // Work-arround for LAN80XX EVB Board
-        // MCP9902 I2C Slave device in EVB board is always generating "ALERT" signal due to fault
-        // condition detected by thremal diode of Malibu25G As "ALERT" signal is high, it is holding
-        // the SFP_IRQ line To demostrate LAN80XX Agregate interrupt, the ALERT signal from MCP9902
-        // device is masked by writing address 0x3 with value 0x80 I2C slave address of MCP9902 is
-        // 0x4C
-        if (lan80xx) {
-            uint8_t data = 0x80;
-            fa_sfp_i2c_xfer(inst, port_no + start_port, TRUE, 0x4C, 0x3, &data, 1, FALSE);
-        }
     }
 }
 
@@ -571,21 +562,21 @@ typedef struct {
     const plugin_module_t plugin_module;
     const port_map_t     *port_table[2]; /* [0] = slot 1, [1] = slot 2 */
     uint32_t              port_count;    /* number of ports contributed per slot */
-    mesa_bool_t           lan80xx;       /* Work-arround for LAN80XX EVB Board */
+    mesa_bool_t           mcp9902;       /* MCP9902 with ALERT on SFP_IRQ */
 } edsx_module_t;
 
 static const edsx_module_t edsx_modules[] = {
     {.port_table = {port_table_ev57u67a_slot_1, port_table_ev57u67a_slot_2},
      .port_count = 4,
-     .lan80xx = true,
+     .mcp9902 = true,
      .plugin_module = {.name = "EV57U68A", .sfp_status_read = edsx_phy_sfp_status_read}},
     {.port_table = {port_table_ev96d50a_slot_1, port_table_ev96d50a_slot_2},
      .port_count = 4,
-     .lan80xx = false,
+     .mcp9902 = false,
      .plugin_module = {.name = "EV96D50A", .sfp_status_read = edsx_phy_sfp_status_read}},
     {.port_table = {port_table_ais21010_slot_1, port_table_ais21010_slot_2},
      .port_count = 1,
-     .lan80xx = false,
+     .mcp9902 = false,
      .plugin_module = {.name = "AIS21010", .sfp_status_read = NULL}                    },
 };
 
@@ -606,6 +597,174 @@ static const edsx_module_t *edsx_module_find_in(const char *buf)
     return NULL;
 }
 
+// On the EDSx, the SFP_IRQ line (GPIO 7) is a wired-OR of the plugin module
+// interrupts (LAN8044 INTA_N/INTB_N and the MCP9902 ALERT on EV57U68A), the
+// EMC1812 ALERT and the VSC8221 MDINT. The MCP9902 detects a remote diode fault
+// at power-up and latches its ALERT, which holds SFP_IRQ low. Masking does not
+// release an ALERT that is already latched, so mask the temperature sensor
+// alerts and then release them with SMBus Alert Response Address reads.
+#define TEMP_SENSOR_REG_STATUS    0x02
+#define TEMP_SENSOR_REG_CONFIG    0x03
+#define TEMP_SENSOR_REG_CONFIG_WR 0x09
+#define TEMP_SENSOR_REG_PRODUCT   0xfd
+#define TEMP_SENSOR_REG_MANUF     0xfe
+#define TEMP_SENSOR_CONFIG_MASK   0x80
+#define SMBUS_ARA_I2C_ADDR        0x0c
+#define EDSX_TWI2_OF_NODE         "i2c@600103000"
+
+typedef struct {
+    const char *name;
+    uint8_t     manuf_id;
+    uint8_t     product_id;
+} temp_sensor_t;
+
+static const temp_sensor_t temp_sensor_mcp9902 = {"MCP9902", 0x5d, 0x20};
+static const temp_sensor_t temp_sensor_emc1812 = {"EMC1812", 0x54, 0x81};
+
+// Raw I2C access on /dev/i2c-<bus>. wr_len bytes are written, then rd_len bytes
+// are read (either may be zero).
+static mesa_rc fa_i2c_dev_xfer(int      bus,
+                               uint8_t  i2c_addr,
+                               uint8_t *wr,
+                               uint16_t wr_len,
+                               uint8_t *rd,
+                               uint16_t rd_len)
+{
+    char                       name[32];
+    struct i2c_msg             msg[2];
+    struct i2c_rdwr_ioctl_data pkt = {.msgs = msg, .nmsgs = 0};
+    int                        fd, rc;
+
+    snprintf(name, sizeof(name), "/dev/i2c-%d", bus);
+    if ((fd = open(name, O_RDWR)) < 0) {
+        return MESA_RC_ERROR;
+    }
+    if (wr_len) {
+        msg[pkt.nmsgs].addr = i2c_addr;
+        msg[pkt.nmsgs].flags = 0;
+        msg[pkt.nmsgs].len = wr_len;
+        msg[pkt.nmsgs].buf = wr;
+        pkt.nmsgs++;
+    }
+    if (rd_len) {
+        msg[pkt.nmsgs].addr = i2c_addr;
+        msg[pkt.nmsgs].flags = I2C_M_RD;
+        msg[pkt.nmsgs].len = rd_len;
+        msg[pkt.nmsgs].buf = rd;
+        pkt.nmsgs++;
+    }
+    rc = ioctl(fd, I2C_RDWR, &pkt);
+    close(fd);
+    return rc < 0 ? MESA_RC_ERROR : MESA_RC_OK;
+}
+
+static mesa_rc fa_i2c_dev_reg_read(int bus, uint8_t i2c_addr, uint8_t reg, uint8_t *value)
+{
+    return fa_i2c_dev_xfer(bus, i2c_addr, &reg, 1, value, 1);
+}
+
+static mesa_rc fa_i2c_dev_reg_write(int bus, uint8_t i2c_addr, uint8_t reg, uint8_t value)
+{
+    uint8_t buf[2] = {reg, value};
+
+    return fa_i2c_dev_xfer(bus, i2c_addr, buf, 2, NULL, 0);
+}
+
+// Mask the ALERT output of a temperature sensor, if it is present
+static mesa_bool_t fa_temp_sensor_alert_mask(meba_inst_t          inst,
+                                             int                  bus,
+                                             uint8_t              i2c_addr,
+                                             const temp_sensor_t *sensor)
+{
+    uint8_t manuf, product, config, status;
+
+    if (fa_i2c_dev_reg_read(bus, i2c_addr, TEMP_SENSOR_REG_MANUF, &manuf) != MESA_RC_OK ||
+        fa_i2c_dev_reg_read(bus, i2c_addr, TEMP_SENSOR_REG_PRODUCT, &product) != MESA_RC_OK ||
+        manuf != sensor->manuf_id || product != sensor->product_id) {
+        return FALSE;
+    }
+
+    if (fa_i2c_dev_reg_read(bus, i2c_addr, TEMP_SENSOR_REG_CONFIG, &config) != MESA_RC_OK ||
+        fa_i2c_dev_reg_write(bus, i2c_addr, TEMP_SENSOR_REG_CONFIG_WR,
+                             config | TEMP_SENSOR_CONFIG_MASK) != MESA_RC_OK ||
+        fa_i2c_dev_reg_read(bus, i2c_addr, TEMP_SENSOR_REG_CONFIG, &config) != MESA_RC_OK ||
+        !(config & TEMP_SENSOR_CONFIG_MASK)) {
+        T_E(inst, "i2c-%d 0x%02x: Failed to mask the %s ALERT", bus, i2c_addr, sensor->name);
+        return FALSE;
+    }
+
+    (void)fa_i2c_dev_reg_read(bus, i2c_addr, TEMP_SENSOR_REG_STATUS, &status);
+    T_I(inst, "i2c-%d 0x%02x: %s ALERT masked (status 0x%02x)", bus, i2c_addr, sensor->name,
+        status);
+    return TRUE;
+}
+
+// Release latched ALERTs on a bus with SMBus Alert Response Address reads. Each
+// read releases one device, so read until no device responds.
+static void fa_smbus_alert_release(meba_inst_t inst, int bus)
+{
+    uint8_t addr;
+
+    for (int i = 0; i < 8; i++) {
+        if (fa_i2c_dev_xfer(bus, SMBUS_ARA_I2C_ADDR, NULL, 0, &addr, 1) != MESA_RC_OK) {
+            return;
+        }
+        T_I(inst, "i2c-%d: ALERT released (ARA response 0x%02x)", bus, addr);
+    }
+}
+
+// Find the I2C bus of the TWI2 controller. It is only present if the device
+// tree enables it.
+static int fa_i2c_bus_find(const char *of_node)
+{
+    char    path[64], link[PATH_MAX];
+    ssize_t len;
+    size_t  node_len = strlen(of_node);
+
+    for (int bus = 0; bus < 16; bus++) {
+        snprintf(path, sizeof(path), "/sys/bus/i2c/devices/i2c-%d/of_node", bus);
+        if ((len = readlink(path, link, sizeof(link) - 1)) < 0) {
+            continue;
+        }
+        link[len] = 0;
+        if (len > node_len && link[len - node_len - 1] == '/' &&
+            strcmp(&link[len - node_len], of_node) == 0) {
+            return bus;
+        }
+    }
+    return -1;
+}
+
+static void fa_pcb8415_alert_init(meba_inst_t          inst,
+                                  const edsx_module_t *slot1_module,
+                                  const edsx_module_t *slot2_module)
+{
+    const edsx_module_t *slots[] = {slot1_module, slot2_module};
+    int                  bus;
+
+    // The plugin modules are on i2c-1 (slot 1) and i2c-2 (slot 2), see
+    // read_sfp_plugin_module()
+    for (int i = 0; i < ARRAY_SIZE(slots); i++) {
+        if (slots[i] && slots[i]->mcp9902) {
+            bus = i + 1;
+            if (fa_temp_sensor_alert_mask(inst, bus, 0x4c, &temp_sensor_mcp9902)) {
+                fa_smbus_alert_release(inst, bus);
+            }
+        }
+    }
+
+    // The EMC1812 is on TWI2. Its address depends on the THERM/ADDR strap, which
+    // has been seen as both 0x3c and 0x1c.
+    if ((bus = fa_i2c_bus_find(EDSX_TWI2_OF_NODE)) < 0) {
+        T_I(inst, "No TWI2 bus, cannot mask the EMC1812 ALERT");
+        return;
+    }
+    if (fa_temp_sensor_alert_mask(inst, bus, 0x3c, &temp_sensor_emc1812) ||
+        fa_temp_sensor_alert_mask(inst, bus, 0x1c, &temp_sensor_emc1812)) {
+        fa_smbus_alert_release(inst, bus);
+    }
+}
+
 static void fa_pcb8415_init_port(meba_inst_t          inst,
                                  const edsx_module_t *slot1_module,
                                  const edsx_module_t *slot2_module)
@@ -619,14 +778,14 @@ static void fa_pcb8415_init_port(meba_inst_t          inst,
             continue;
         }
 
-        fa_init_port_table(inst, port_cnt, slots[i]->port_count, slots[i]->port_table[i],
-                           slots[i]->lan80xx);
+        fa_init_port_table(inst, port_cnt, slots[i]->port_count, slots[i]->port_table[i]);
         for (uint32_t p = 0; p < slots[i]->port_count; p++) {
             board->port[port_cnt + p].plugin_module = &slots[i]->plugin_module;
         }
         port_cnt += slots[i]->port_count;
     }
-    fa_init_port_table(inst, port_cnt, 1, port_table_npi_port, false);
+    fa_init_port_table(inst, port_cnt, 1, port_table_npi_port);
+    fa_pcb8415_alert_init(inst, slot1_module, slot2_module);
     // NPI port must reference itself as phy_base_port. The default (0) would
     // incorrectly link it to a plugin-module PHY (e.g. AQR-based AIS21010)
     // whose private data is not phy_data_t, causing a type-punning crash in
