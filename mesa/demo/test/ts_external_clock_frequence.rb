@@ -7,31 +7,43 @@ require_relative 'libeasy/et'
 require_relative 'ts_lib'
 require 'time'
 
+################################################
+# Capability & Configuration
+################################################
+
 $ts = get_test_setup("mesa_pc_b2b_2x")
 cap_check_ts()
 
-def tod_external_clock_frequence_test
-    test "tod_external_clock_frequence_test" do
+################################################
+# Test Tables
+################################################
 
-    # External clock mode configuration
-    conf = $ts.dut.call("mesa_ts_external_clock_mode_get")
-    conf["one_pps_mode"] = "MESA_TS_EXT_CLOCK_MODE_ONE_PPS_DISABLE"
-    conf["enable"] = true
-    conf["freq"] = 24000000
-    $ts.dut.call("mesa_ts_external_clock_mode_set", conf)
+test_table =
+[
+    {
+        txt: "tod_external_clock_frequence_test",
+        fun: -> (t) { tod_external_clock_frequence_test() }
+    },
+]
+
+################################################
+# Test Section
+################################################
+
+test "conf" do
+    ts_conf_base()
+    $external_clock_mode_restore = $ts.dut.call("mesa_ts_external_clock_mode_get")
+end
+
+def tod_external_clock_frequence_test
+    ts_ext_clock_mode_set(nil, one_pps_mode: "MESA_TS_EXT_CLOCK_MODE_ONE_PPS_DISABLE", enable: true, freq: 24000000)
 
     for domain in 0..2
-        # Set TOD
-        tod = $ts.dut.call("mesa_ts_domain_timeofday_get", domain)
-        tod_ts = tod[0]
-        tod_ts["seconds"] = 10
-        tod_ts["nanoseconds"] = 0
-        $ts.dut.call("mesa_ts_domain_timeofday_set", domain, tod_ts)
+        ts_tod_set(domain, nil, seconds: 10, nanoseconds: 0)
         a = Time.now()
 
         # Get TOD after to check configuration
-        tod = $ts.dut.call("mesa_ts_domain_timeofday_get", domain)
-        tod_ts = tod[0]
+        tod_ts = ts_tod_get(domain)[0]
         if (tod_ts["seconds"] != 10)
             t_e("TOD in domain #{domain} was not configured as expected.  tod_ts[seconds] = #{tod_ts["seconds"]}  expected_seconds = 10")
         end
@@ -39,11 +51,8 @@ def tod_external_clock_frequence_test
         sleep(1)
 
         # Get TOD to check TOD incremented
-        tod = $ts.dut.call("mesa_ts_domain_timeofday_get", domain)
-        b = Time.now()
-        execution = b-a
-
-        tod_f = tod[0]["seconds"].to_f + (tod[0]["nanoseconds"].to_f / 1000000000.0)
+        tod_f = ts_tod_f(ts_tod_get(domain)[0])
+        execution = Time.now() - a
         diff_f = tod_f - 10.0 - execution
         t_i "tod_f #{tod_f}  diff_f #{diff_f}  diff_f.to_i #{diff_f.to_i}  execution #{execution}"
 
@@ -53,34 +62,26 @@ def tod_external_clock_frequence_test
     end
 
     # Check if TOD set is ongoing
-    ongoinig = $ts.dut.call("mesa_ts_ongoing_adjustment")
-
-    if (ongoinig)
+    if ($ts.dut.call("mesa_ts_ongoing_adjustment"))
         t_e("TOD set ongoing must not be true")
     end
-
-    end
 end
 
-test "test_conf" do
-    # disable VLAN 1 to avoid looping
-    $ts.dut.call("mesa_vlan_port_members_set", 1, "")
+################################################
+# Test Runners
+################################################
 
-    # External clock mode save
-    $external_clock_mode_restore = $ts.dut.call("mesa_ts_external_clock_mode_get")
-end
+ts_test_table_run(test_table)
 
-test "test_run" do
-    # Test TOD with external clock frequence generator
-    tod_external_clock_frequence_test
-end
-
-test "test_clean_up" do
-    # External clock mode restore
+test "clean_up" do
     $ts.dut.call("mesa_ts_external_clock_mode_set", $external_clock_mode_restore)
 end
 
-test_summary
+################################################
+# Test Dump & Summary
+################################################
+
+test_summary()
 
 test "dump" do
     #$ts.dut.run("mesa-cmd deb api ci ts")

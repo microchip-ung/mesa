@@ -6,132 +6,115 @@
 require_relative 'libeasy/et'
 require_relative 'ts_lib'
 
+################################################
+# Capability & Configuration
+################################################
+
 $ts = get_test_setup("mesa_pc_b2b_2x")
 
 cfg = {ext_clk_loop: true}
 cap_check_ts(cfg)
 
-$pcb = $ts.dut.pcb
+$external_io_in = ts_ext_io_pins()[:in]
 
-$external_io_in = 2
-if ($pcb == "6813-Adaro")
-    $external_io_in = 0
-end
-if ($pcb == "8291-EndNode")
-    $external_io_in = 4
-end
-if ($pcb == "8290")
-    $external_io_in = 0
-end
-if ($pcb == "8398")
-    $external_io_in = 5
-end
-t_i "external_io_in #{$external_io_in}"
+################################################
+# Test Tables
+################################################
 
-def tod_external_clock_1pps_test
-    test "tod_external_clock_1pps_test" do
+test_table =
+[
+    {
+        txt: "tod_external_clock_1pps_test  domain = 0",
+        fun: -> (t) { tod_external_clock_1pps_test(0) }
+    },
+    {
+        txt: "tod_external_clock_1pps_test  domain = 1",
+        fun: -> (t) { tod_external_clock_1pps_test(1) }
+    },
+    {
+        txt: "tod_external_clock_1pps_test  domain = 2",
+        fun: -> (t) { tod_external_clock_1pps_test(2) }
+    },
+]
 
-    # Init Set TOD
-    tod = $ts.dut.call("mesa_ts_domain_timeofday_get", 0)
-    $tod_ts1 = tod[0]
+################################################
+# Test Section
+################################################
 
-    # Init Configure TOD input pin
-    pin_conf = $ts.dut.call("mesa_ts_external_io_mode_get", $external_io_in)
-    pin_conf["pin"] = "MESA_TS_EXT_IO_MODE_ONE_PPS_SAVE"
-    pin_conf["freq"] = 0
+test "conf" do
+    ts_conf_base(polling_off: true)
 
-    # Init Configure external 1PPS output to NONE
-    ext_conf = $ts.dut.call("mesa_ts_external_clock_mode_get")
-    ext_conf["one_pps_mode"] = "MESA_TS_EXT_CLOCK_MODE_ONE_PPS_DISABLE"
-    ext_conf["enable"] = false
-    ext_conf["freq"] = 0
-    $ts.dut.call("mesa_ts_external_clock_mode_set", ext_conf)
-
-    for domain in 0..2
-        test "domain = #{domain}" do
-
-        # Set TOD 
-        $tod_ts1["seconds"] = 0
-        $tod_ts1["nanoseconds"] = 0
-        $ts.dut.call("mesa_ts_domain_timeofday_set", domain, $tod_ts1)
-
-        # Configure 1PPS input pin to this domain
-        pin_conf["domain"] = domain
-        $ts.dut.call("mesa_ts_external_io_mode_set", $external_io_in, pin_conf)
-
-        # Get TOD on 1PPS input pin
-        pin = $ts.dut.call("mesa_ts_saved_timeofday_get", $external_io_in)
-        pin_ts1 = pin[0]
-
-        sleep(1.6)
-
-        # Get TOD on 1PPS input pin again to check not incremented
-        pin = $ts.dut.call("mesa_ts_saved_timeofday_get", $external_io_in)
-        pin_ts2 = pin[0]
-        if (pin_ts1["seconds"] != pin_ts2["seconds"])
-            t_e("Case 1PPS is not enabled. TOD in domain #{domain} was not as expected.  pin_ts1[seconds] = #{pin_ts1["seconds"]}  pin_ts2[seconds] = #{pin_ts2["seconds"]}")
-        end
-
-        t_i "Configure external 1PPS output that is looped back to 1PPS input pin"
-        ext_conf["one_pps_mode"] = "MESA_TS_EXT_CLOCK_MODE_ONE_PPS_OUTPUT"
-        $ts.dut.call("mesa_ts_external_clock_mode_set", ext_conf)
-        sleep(0.9)
-        t_i "Get TOD on 1PPS input pin"
-        5.times {
-            pin = $ts.dut.call("mesa_ts_saved_timeofday_get", $external_io_in)
-            if (pin[0]["seconds"] > pin_ts1["seconds"])
-                break
-            end
-            sleep(0.8)
-        }
-        pin_ts1 = pin[0]
-
-        sleep(1.6)
-
-        # Get TOD on 1PPS input pin to check incremented
-        pin = $ts.dut.call("mesa_ts_saved_timeofday_get", $external_io_in)
-        pin_ts2 = pin[0]
-        if ((pin_ts2["seconds"] > (pin_ts1["seconds"] + 2 + 1)) || (pin_ts2["seconds"] <= pin_ts1["seconds"]))
-            t_e("Case 1PPS is enabled. TOD in domain #{domain} was not as expected.  pin_ts1[seconds] = #{pin_ts1["seconds"]}  pin_ts2[seconds] = #{pin_ts2["seconds"]}")
-        end
-
-        t_i "Configure external to no 1PPS output"
-        ext_conf["one_pps_mode"] = "MESA_TS_EXT_CLOCK_MODE_ONE_PPS_DISABLE"
-        $ts.dut.call("mesa_ts_external_clock_mode_set", ext_conf)
-        end
-    end
-    end
-end
-
-test "test_conf" do
-    # disable VLAN 1 to avoid looping
-    $ts.dut.call("mesa_vlan_port_members_set", 1, "")
-
-    # External clock mode save
     $external_clock_mode_restore = $ts.dut.call("mesa_ts_external_clock_mode_get")
-
-    # External io mode save
     $extern_io_mode_restore_in = $ts.dut.call("mesa_ts_external_io_mode_get", $external_io_in)
 
-    $ts.dut.run "mesa-cmd Debug Port Polling disable"
+    # TOD template, 1PPS input pin conf and external clock conf shared across the per-domain tests below
+    $tod_ts1 = ts_tod_get(0)[0]
+    $pin_conf = $ts.dut.call("mesa_ts_external_io_mode_get", $external_io_in)
+    $pin_conf["pin"] = "MESA_TS_EXT_IO_MODE_ONE_PPS_SAVE"
+    $pin_conf["freq"] = 0
+    $ext_conf = ts_ext_clock_mode_set(nil, one_pps_mode: "MESA_TS_EXT_CLOCK_MODE_ONE_PPS_DISABLE", enable: false, freq: 0)
 end
 
-test "test_run" do
-    # Test external clock 1PPS
-    tod_external_clock_1pps_test
+def tod_external_clock_1pps_test(domain)
+    ts_tod_set(domain, $tod_ts1, seconds: 0, nanoseconds: 0)
+
+    # Configure 1PPS input pin to this domain
+    ts_ext_io_mode_set($external_io_in, $pin_conf, domain: domain)
+
+    # Get TOD on 1PPS input pin
+    pin_ts1 = ts_saved_tod_get($external_io_in)
+
+    sleep(1.6)
+
+    # Get TOD on 1PPS input pin again to check not incremented
+    pin_ts2 = ts_saved_tod_get($external_io_in)
+    if (pin_ts1["seconds"] != pin_ts2["seconds"])
+        t_e("Case 1PPS is not enabled. TOD in domain #{domain} was not as expected.  pin_ts1[seconds] = #{pin_ts1["seconds"]}  pin_ts2[seconds] = #{pin_ts2["seconds"]}")
+    end
+
+    t_i "Configure external 1PPS output that is looped back to 1PPS input pin"
+    ts_ext_clock_mode_set($ext_conf, one_pps_mode: "MESA_TS_EXT_CLOCK_MODE_ONE_PPS_OUTPUT")
+    sleep(0.9)
+    t_i "Get TOD on 1PPS input pin"
+    pin = nil
+    5.times {
+        pin = ts_saved_tod_get($external_io_in)
+        if (pin["seconds"] > pin_ts1["seconds"])
+            break
+        end
+        sleep(0.8)
+    }
+    pin_ts1 = pin
+
+    sleep(1.6)
+
+    # Get TOD on 1PPS input pin to check incremented
+    pin_ts2 = ts_saved_tod_get($external_io_in)
+    if ((pin_ts2["seconds"] > (pin_ts1["seconds"] + 2 + 1)) || (pin_ts2["seconds"] <= pin_ts1["seconds"]))
+        t_e("Case 1PPS is enabled. TOD in domain #{domain} was not as expected.  pin_ts1[seconds] = #{pin_ts1["seconds"]}  pin_ts2[seconds] = #{pin_ts2["seconds"]}")
+    end
+
+    t_i "Configure external to no 1PPS output"
+    ts_ext_clock_mode_set($ext_conf, one_pps_mode: "MESA_TS_EXT_CLOCK_MODE_ONE_PPS_DISABLE")
 end
 
-test "test_clean_up" do
-    # External clock mode restore
+################################################
+# Test Runners
+################################################
+
+ts_test_table_run(test_table)
+
+test "clean_up" do
     $ts.dut.call("mesa_ts_external_clock_mode_set", $external_clock_mode_restore)
-
-    # External io mode restore
     $ts.dut.call("mesa_ts_external_io_mode_set", $external_io_in, $extern_io_mode_restore_in)
-
-    $ts.dut.run "mesa-cmd Debug Port Polling enable"
+    ts_polling_enable()
 end
 
-test_summary
+################################################
+# Test Dump & Summary
+################################################
+
+test_summary()
 
 test "dump" do
     #$ts.dut.run("mesa-cmd deb api ci ts")
