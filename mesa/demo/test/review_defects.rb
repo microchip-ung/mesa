@@ -100,6 +100,13 @@ test_table = [
         cap:  ["VOP", "L2_XFLOW"],
         txt:  "Setting the egress flow before or after its TCE gives the same OAM handling",
     },
+    {
+        id:   "l3-rleg-1",
+        fn:   :l3_rleg_1,
+        fam:  ["SPARX5", "LAN969X"],
+        cap:  ["L3"],
+        txt:  "Router leg counters for routed IPv4 and IPv6 multicast are 0 after a counter reset",
+    },
 ]
 
 #---------- Tests, one self-contained function per defect ---------------------
@@ -487,6 +494,66 @@ def l2_tcl_2
             end
         end
     end
+end
+
+def l3_rleg_1
+    p = $ts.dut.port_list
+    pc = $ts.pc.p
+    vids = [2, 3]
+
+    t_i("Port index 0 in VID 2, port index 1 in VID 3, multicast routing enabled")
+    vids.each_with_index do |vid, i|
+        conf = $ts.dut.call("mesa_vlan_port_conf_get", p[i])
+        conf["pvid"] = vid
+        conf["untagged_vid"] = vid
+        $ts.dut.call("mesa_vlan_port_conf_set", p[i], conf)
+        $ts.dut.call("mesa_vlan_port_members_set", vid, "#{p[i]}")
+    end
+    $ts.dut.call("mesa_vlan_port_members_set", 1, "")
+    conf = $ts.dut.call("mesa_l3_common_get")
+    conf["rleg_mode"] = "MESA_ROUTING_RLEG_MAC_MODE_SINGLE"
+    conf["base_address"] = { addr: [0, 1, 2, 3, 4, 5] }
+    conf["mc_routing_enable"] = true
+    $ts.dut.call("mesa_l3_common_set", conf)
+
+    t_i("Router legs in VID 2 and 3, IPv4 and IPv6 multicast routes from VID 2 to VID 3")
+    vids.each do |vid|
+        rleg = { rleg_enable: false, rleg_id: 0, vlan: vid,
+                 ipv4_unicast_enable: false, ipv6_unicast_enable: false,
+                 ipv4_multicast_enable: true, ipv6_multicast_enable: true,
+                 ipv4_icmp_redirect_enable: false, ipv6_icmp_redirect_enable: false,
+                 vrid0_enable: false, vrid0: 0, vrid1_enable: false, vrid1: 0,
+                 mc_ttl_limit_enable: false, mc_ttl_limit: 0 }
+        $ts.dut.call("mesa_l3_rleg_add", rleg)
+    end
+    routes = [
+        { type: false, source_rleg: 0,
+          route: { ipv4_mc: { source: IPAddr.new("10.1.1.1").to_i, group: IPAddr.new("230.1.1.1").to_i } } },
+        { type: true, source_rleg: 0,
+          route: { ipv6_mc: { source: { addr: ipv6_str2arr("2001::1") },
+                              group: { addr: ipv6_str2arr("ff0e::1") } } } },
+    ]
+    routes.each do |rt|
+        $ts.dut.call("mesa_l3_mc_route_add", rt)
+        $ts.dut.call("mesa_l3_mc_route_rleg_add", rt, vids[1])
+    end
+
+    cnt = 10
+    t_i("Send #{cnt} IPv4 and #{cnt} IPv6 multicast frames into VID 2, IPv6 with UDP (no hop-by-hop header)")
+    smac = "smac 02:00:00:00:00:02"
+    $ts.pc.run("sudo ef tx #{pc[0]} rep #{cnt} eth dmac 01:00:5e:01:01:01 #{smac} " +
+               "ipv4 sip 10.1.1.1 dip 230.1.1.1 ttl 64 data pattern cnt 46")
+    $ts.pc.run("sudo ef tx #{pc[0]} rep #{cnt} eth dmac 33:33:00:00:00:01 #{smac} " +
+               "ipv6 sip 2001::1 dip ff0e::1 hlim 64 udp data pattern cnt 46")
+
+    flds = ["ipv4mc_received_frames", "ipv6mc_received_frames"]
+    c = $ts.dut.call("mesa_l3_counters_rleg_get", vids[0])
+    flds.each { |f| check_counter("VID 2 #{f} before reset", c[f], cnt) }
+
+    t_i("Reset the counters, the multicast counters must read 0")
+    $ts.dut.call("mesa_l3_counters_reset")
+    c = $ts.dut.call("mesa_l3_counters_rleg_get", vids[0])
+    flds.each { |f| check_counter("VID 2 #{f} after reset", c[f], 0) }
 end
 
 #---------- Run the selected test ---------------------------------------------
