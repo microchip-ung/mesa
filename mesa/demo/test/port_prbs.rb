@@ -49,6 +49,11 @@ loop_ports_up_check(loop_port_list)
 #   errors.
 # - Inject errors on one port and verify that the other port counts them.
 # - Disable the test and verify that it is no longer active.
+# - Verify the SerDes loopbacks (mesa_port_test_conf_set) using PRBS:
+#   - Near-end/equipment: the port generates and checks PRBS itself, the pattern
+#     is looped from TX to RX inside the SerDes.
+#   - Far-end/facility: the port loops the received data back to TX. The other port of
+#     the pair generates and checks PRBS, so it must see its own pattern.
 
 test_table = [
     {
@@ -84,6 +89,61 @@ test_table = [
         cli: true
     },
 ]
+
+# Loopback tests. 'lb' is the loopback mode set on the first port of the pair, 'prbs' selects
+# the port running PRBS (0: the port in loopback, 1: the other port of the pair)
+lb_table = [
+    {
+        txt: "lb-near-end",
+        lb: "NEAR_END",
+        prbs: 0
+    },
+    {
+        txt: "lb-equipment",
+        lb: "EQUIPMENT",
+        prbs: 0
+    },
+    {
+        txt: "lb-far-end",
+        lb: "FAR_END",
+        prbs: 1
+    },
+    {
+        txt: "lb-facility",
+        lb: "FACILITY",
+        prbs: 1
+    },
+    {
+        txt: "lb-near-end-cli",
+        lb: "NEAR_END",
+        prbs: 0,
+        cli: true
+    },
+    {
+        txt: "lb-facility-cli",
+        lb: "FACILITY",
+        prbs: 1,
+        cli: true
+    },
+]
+
+# Set the SerDes loopback on a port, using the CLI or the JSON API. Returns false if the
+# loopback mode is not supported.
+def lb_set(port, lb, cli)
+    if (cli)
+        # Syntax: [near-end|far-end|facility|equipment] [switch|phy] [enable|disable]
+        mode = (lb == "DISABLED" ? "" : lb.downcase.tr("_", "-") + " ")
+        str = mode + "switch " + (lb == "DISABLED" ? "disable" : "enable")
+        out = $ts.dut.run("mesa-cmd port loopback #{port + 1} #{str}")[:out]
+        return !out.include?("failed")
+    end
+    c = $ts.dut.call("mesa_port_test_conf_get", port)
+    c["loopback"] = "MESA_PORT_LB_" + lb
+    # The call has no return value, so a rejected mode is found by reading it back
+    $ts.dut.try_ignore("mesa_port_test_conf_set", port, c)
+    c = $ts.dut.call("mesa_port_test_conf_get", port)
+    return (c["loopback"] == "MESA_PORT_LB_" + lb)
+end
 
 # Configure PRBS on ports, using the CLI or the JSON API
 def prbs_conf_set(port_list, pattern, enable, cli)
@@ -195,10 +255,63 @@ def do_test(t, port_list)
     end
 end
 
+def do_lb_test(t, port_list)
+    cli = t[:cli]
+    pattern = "MESA_PORT_SERDES_PATTERN_PRBS31"
+    lb_port = port_list[0]
+    prbs_port = port_list[t[:prbs]]
+
+    # Set the loopback, an unsupported mode skips the test
+    if (!lb_set(lb_port, t[:lb], cli))
+        t_i("port #{lb_port}: loopback #{t[:lb]} not supported")
+        lb_set(lb_port, "DISABLED", cli)
+        test_skip
+        return
+    end
+
+    begin
+        # The loopback may disturb the link, so PRBS is only enabled on the checking port
+        prbs_conf_set([prbs_port], "PRBS31", true, cli)
+        test_sleep(2)
+
+        s = prbs_status_get(prbs_port, cli)
+        name = "status[#{prbs_port}]."
+        check_val_str(name + "is_active", s["is_active"], true)
+        check_val_str(name + "prbs_test_pattern", s["prbs_test_pattern"], pattern)
+        check_val_str(name + "is_sync", s["is_sync"], true)
+        check_counter(name + "prbs_err_cnt", s["prbs_err_cnt"], 0)
+
+        # The loopback must be reported by the API
+        c = $ts.dut.call("mesa_port_test_conf_get", lb_port)
+        check_val_str("test_conf[#{lb_port}].loopback", c["loopback"], "MESA_PORT_LB_" + t[:lb])
+    ensure
+        # Always restore the ports, also when the checks above fail
+        prbs_conf_set([prbs_port], "PRBS31", false, cli)
+        lb_set(lb_port, "DISABLED", cli)
+    end
+
+    s = prbs_status_get(prbs_port, cli)
+    check_val_str("status[#{prbs_port}].is_active", s["is_active"], false)
+    c = $ts.dut.call("mesa_port_test_conf_get", lb_port)
+    check_val_str("test_conf[#{lb_port}].loopback", c["loopback"], "MESA_PORT_LB_DISABLED")
+
+    # Wait for the loop ports to come up again
+    if (!dut_port_state_up(port_list))
+        t_e("loop ports are not up after the loopback test")
+    end
+end
+
 # Run all enabled or selected tests on each loop port pair
 sel = table_lookup(test_table, :sel)
+lb_sel = table_lookup(lb_table, :sel)
 loop_port_list.each_slice(2) do |pair|
     txt = "Loop-port-#{pair[0]}-#{pair[1]}-"
+    lb_table.each do |t|
+        next if (t[:sel] != lb_sel)
+        test (txt + t[:txt]) do
+            do_lb_test(t, pair)
+        end
+    end
     test_table.each do |t|
         next if (t[:sel] != sel)
         test (txt + t[:txt]) do
