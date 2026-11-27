@@ -15,13 +15,11 @@ $ts = get_test_setup("mesa_pc_b2b_2x", {}, "", "loop")
 cfg = { cap_array: ["PACKET_TX_IFH_SIZE"] }
 cap_check_ts(cfg)
 
-check_capabilities do
+check_capabilities() do
     loop_pair_check()
     $loop_port0 = $ts.dut.looped_port_list[0]
     $loop_port1 = $ts.dut.looped_port_list[1]
 end
-
-loop_pair_check()
 
 $port0 = 0
 $npi_port = 1
