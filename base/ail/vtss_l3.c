@@ -332,6 +332,12 @@ static vtss_rc rleg_add(vtss_state_t                    *vtss_state,
     rc = rleg_id_get_new(vtss_state, vtss_state->l3.rleg_conf, conf, &rleg_id);
     VTSS_D("Adding rleg: rleg_id = %d, vlan = %d", rleg_id, conf->vlan);
     if (rc == VTSS_RC_OK) {
+        // Start with zero counters, the ID may have been used by a deleted router leg
+        rc = vtss_cil_l3_rleg_counters_get(vtss_state, rleg_id);
+        VTSS_MEMSET(&vtss_state->l3.statistics.interface_counter[rleg_id], 0,
+                    sizeof(vtss_l3_counters_t));
+    }
+    if (rc == VTSS_RC_OK) {
         rc = vtss_cil_l3_rleg_set(vtss_state, rleg_id, conf);
         if (rc != VTSS_RC_OK) {
             VTSS_E("failed, rleg_id = %u, vlan = %u", rleg_id, conf->vlan);
