@@ -2314,6 +2314,24 @@ static void lan80xx_phy_conf(meba_inst_t inst, mepa_port_no_t port_no, mesa_port
     if ((rc = mepa_gpio_mode_set(inst->phy_devices[port_no], &gpio_conf)) != MESA_RC_OK) {
         return;
     }
+
+    /* The aggregate interrupts INTR_A (GPIO 34) and INTR_B (GPIO 35) are chip
+     * level, so configure them once per chip. They are active high, but drive the
+     * SFP_IRQ line (GPIO 7), which is an active low wired-OR, so they must be
+     * inverted and open drain. Selecting the alternate function also disables the
+     * chip level interrupt sources (e.g. the MCU mailbox). */
+    if (map->channel_id == MEPA_CHANNELID_0) {
+        gpio_conf.pp_enable = 0;
+        gpio_conf.alt_inv = 1;
+        gpio_conf.mode = MEPA_GPIO_MODE_ALT;
+        for (gpio_conf.gpio_no = 34; gpio_conf.gpio_no <= 35; gpio_conf.gpio_no++) {
+            if ((rc = mepa_gpio_mode_set(inst->phy_devices[port_no], &gpio_conf)) != MESA_RC_OK) {
+                T_E(inst, "port %u: Failed to configure GPIO %u as interrupt output", port_no,
+                    gpio_conf.gpio_no);
+                return;
+            }
+        }
+    }
     return;
 }
 
