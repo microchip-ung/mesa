@@ -301,11 +301,11 @@ end
 
 # True if the DUT chip family is one of the given short names, e.g. ts_family?("LAN966X", "SPARX5")
 def ts_family?(*names)
-    names.any? { |name| cap_get("MISC_CHIP_FAMILY") == chip_family_to_id("MESA_CHIP_FAMILY_#{name}") }
+    return names.any? { |name| cap_get("MISC_CHIP_FAMILY") == chip_family_to_id("MESA_CHIP_FAMILY_#{name}") }
 end
 
 def ts_core_clock
-    $ts_core_clock ||= $ts.dut.call("mesa_misc_get")["core_clock_freq"]
+    return $ts_core_clock ||= $ts.dut.call("mesa_misc_get")["core_clock_freq"]
 end
 
 # Value of the first family in 'families' that the DUT belongs to, or nil
@@ -333,7 +333,7 @@ end
 def ts_window_check(val, win, msg)
     return true if win.cover?(val)
     t_e("#{msg}  value #{val}  expected #{win}")
-    false
+    return false
 end
 
 # External 1PPS loop pins {in:, out:} per board
@@ -348,7 +348,7 @@ TS_EXT_IO_PINS = {
 def ts_ext_io_pins
     pins = TS_EXT_IO_PINS.fetch($ts.dut.pcb, { in: 2, out: 1 })
     t_i("external_io_in #{pins[:in]}  external_io_out #{pins[:out]}")
-    pins
+    return pins
 end
 
 # RS422 1PPS loop pins and the GPIOs driving the RS422 buffer output enables
@@ -356,7 +356,7 @@ def ts_rs422_cfg
     cfg = ($ts.dut.pcb == "8398") ? { in_pin: 5, out_pin: 4 } : { in_pin: 2, out_pin: 3 }
     cfg.merge!(mstoen_gpio: 55, slvoen_gpio: 54) if ts_family?("JAGUAR2")
     cfg.merge!(mstoen_gpio: 49, slvoen_gpio: 48) if ts_family?("SPARX5")
-    cfg
+    return cfg
 end
 
 # Enable the RS422 buffer outputs
@@ -398,17 +398,17 @@ def ts_adjtimer_limits
             lim.merge!(diff_no_adj: 12, adj_max: 1300000, diff_high: 130100, diff_low: 129900)
     end
     t_i("diff_high #{lim[:diff_high]}  diff_low #{lim[:diff_low]}  adj_max #{lim[:adj_max]}")
-    lim
+    return lim
 end
 
 # Source port number the auto delay response inserts for 'port'
 def ts_autoresp_src_port_number(port)
-    (ts_family?("JAGUAR2") ? 0xFFC0 : 0xFF80) + port + 1
+    return (ts_family?("JAGUAR2") ? 0xFFC0 : 0xFF80) + port + 1
 end
 
 # Two sequence counter indexes to test, within the number of counters the chip has
 def ts_seq_cntrs
-    ts_family?("LAN966X") ? [3, 6] : [0x55, 0x77]
+    return ts_family?("LAN966X") ? [3, 6] : [0x55, 0x77]
 end
 
 # Read the PCH configuration {port_id:, tx_mode:, rx_mode:, err_mode:} of 'port' from the device registers
@@ -430,7 +430,7 @@ def ts_pch_read(port)
         ret[:err_mode] = 3 if ts_family?("SPARX5")
     end
 
-    ret
+    return ret
 end
 
 ################################################
@@ -466,7 +466,7 @@ def ts_npi_setup(npi_port, cpu_queue, learn_disable: false)
         conf["automatic"] = false
         $ts.dut.call("mesa_learn_port_mode_set", $ts.dut.port_list[npi_port], conf)
     end
-    restore
+    return restore
 end
 
 def ts_npi_restore(restore)
@@ -520,7 +520,7 @@ def ts_ext_io_mode_set(io, conf = nil, **fields)
     conf ||= $ts.dut.call("mesa_ts_external_io_mode_get", io)
     fields.each { |k, v| conf[k.to_s] = v }
     $ts.dut.call("mesa_ts_external_io_mode_set", io, conf)
-    conf
+    return conf
 end
 
 # Update the given fields of the external clock conf ('conf' is fetched when nil) and apply it, returns the conf
@@ -528,7 +528,7 @@ def ts_ext_clock_mode_set(conf = nil, **fields)
     conf ||= $ts.dut.call("mesa_ts_external_clock_mode_get")
     fields.each { |k, v| conf[k.to_s] = v }
     $ts.dut.call("mesa_ts_external_clock_mode_set", conf)
-    conf
+    return conf
 end
 
 # Add IS2 rule 'id' with 'ptp_action' on API port 'port', or re-add 'conf' with the new action, returns the conf
@@ -541,7 +541,7 @@ def ts_acl_ptp_action_set(ptp_action, port: nil, conf: nil, type: "MESA_ACE_TYPE
     end
     conf["action"]["ptp_action"] = ptp_action
     $ts.dut.call("mesa_ace_add", 0, conf)
-    conf
+    return conf
 end
 
 # Make the API pick up the default ingress/egress latency, which can differ after link up
@@ -560,7 +560,7 @@ def ts_loop_ports
         end
         t_i("*********loop_ports #{ports}  #{ports.length}*********")
     end
-    ports
+    return ports
 end
 
 # First loop pair in 'loop_ports' that is SFP only, or [nil, nil]
@@ -571,7 +571,7 @@ def ts_sfp_loop_pair(loop_ports)
         t_i("Prefer SFP port  port0 #{port0} port1 #{port1}")
         return [port0, port1]
     end
-    [nil, nil]
+    return [nil, nil]
 end
 
 # Run the :sel entry of 'test_table', or all entries, :rep times each
@@ -595,7 +595,7 @@ end
 ################################################
 
 def ts_tod_get(domain = nil)
-    domain.nil? ? $ts.dut.call("mesa_ts_timeofday_get") : $ts.dut.call("mesa_ts_domain_timeofday_get", domain)
+    return domain.nil? ? $ts.dut.call("mesa_ts_timeofday_get") : $ts.dut.call("mesa_ts_domain_timeofday_get", domain)
 end
 
 # Update the given fields of timestamp 'ts' ('ts' is fetched when nil) and set it as TOD, returns 'ts'
@@ -603,7 +603,7 @@ def ts_tod_set(domain, ts = nil, **fields)
     ts ||= ts_tod_get(domain)[0]
     fields.each { |k, v| ts[k.to_s] = v }
     domain.nil? ? $ts.dut.call("mesa_ts_timeofday_set", ts) : $ts.dut.call("mesa_ts_domain_timeofday_set", domain, ts)
-    ts
+    return ts
 end
 
 def ts_tod_set_delta(domain, ts, negative)
@@ -616,15 +616,15 @@ def ts_tod_offset_set(domain, offset)
 end
 
 def ts_tod_prev_pps(domain = nil)
-    domain.nil? ? $ts.dut.call("mesa_ts_timeofday_prev_pps_get") : $ts.dut.call("mesa_ts_domain_timeofday_prev_pps_get", domain)
+    return domain.nil? ? $ts.dut.call("mesa_ts_timeofday_prev_pps_get") : $ts.dut.call("mesa_ts_domain_timeofday_prev_pps_get", domain)
 end
 
 def ts_tod_next_pps(domain = nil)
-    domain.nil? ? $ts.dut.call("mesa_ts_timeofday_next_pps_get") : $ts.dut.call("mesa_ts_domain_timeofday_next_pps_get", domain)
+    return domain.nil? ? $ts.dut.call("mesa_ts_timeofday_next_pps_get") : $ts.dut.call("mesa_ts_domain_timeofday_next_pps_get", domain)
 end
 
 def ts_adjtimer_get(domain = nil)
-    domain.nil? ? $ts.dut.call("mesa_ts_adjtimer_get") : $ts.dut.call("mesa_ts_domain_adjtimer_get", domain)
+    return domain.nil? ? $ts.dut.call("mesa_ts_adjtimer_get") : $ts.dut.call("mesa_ts_domain_adjtimer_get", domain)
 end
 
 def ts_adjtimer_set(domain, adj)
@@ -633,12 +633,12 @@ end
 
 # TOD saved on 1PPS input pin 'io'
 def ts_saved_tod_get(io)
-    $ts.dut.call("mesa_ts_saved_timeofday_get", io)[0]
+    return $ts.dut.call("mesa_ts_saved_timeofday_get", io)[0]
 end
 
 # Timestamp 'ts' in seconds as a float
 def ts_tod_f(ts)
-    ts["seconds"].to_f + (ts["nanoseconds"].to_f / 1_000_000_000.0)
+    return ts["seconds"].to_f + (ts["nanoseconds"].to_f / 1_000_000_000.0)
 end
 
 ################################################
@@ -654,7 +654,7 @@ def ts_ptp_offsets(ip = "")
         size += 20
         off += 20
     end
-    { size: size, off: off }
+    return { size: size, off: off }
 end
 
 # Bytes of frame 'idx' captured on the PC side of 'port', or nil
@@ -664,24 +664,24 @@ def ts_capture_bytes(port, idx = 0)
         t_e("get_pcap did not return any received frame on #{$ts.links[port][:pc]}")
         return nil
     end
-    pkts[idx][:data].each_byte.map { |c| c.to_i }
+    return pkts[idx][:data].each_byte.map { |c| c.to_i }
 end
 
 # Unsigned big-endian field of 'len' bytes at 'off'
 def ts_ptp_field(data, off, len)
-    data[off, len].inject(0) { |val, byte| (val << 8) | byte }
+    return data[off, len].inject(0) { |val, byte| (val << 8) | byte }
 end
 
 # Signed correction field in nanoseconds of the PTP header at 'off'
 def ts_cf_ns(data, off)
-    data[off+8, 8].pack("C*").unpack1("q>") >> 16
+    return data[off+8, 8].pack("C*").unpack1("q>") >> 16
 end
 
 # Origin timestamp {sec:, nsec:, f:} of the PTP message at 'off'
 def ts_origin_ts(data, off)
     sec = ts_ptp_field(data, off+34, 6)
     nsec = ts_ptp_field(data, off+40, 4)
-    { sec: sec, nsec: nsec, f: sec.to_f + nsec/1_000_000_000.0 }
+    return { sec: sec, nsec: nsec, f: sec.to_f + nsec/1_000_000_000.0 }
 end
 
 def ts_timestamp_age_out
@@ -692,7 +692,7 @@ end
 def ts_tx_idx_alloc(port, skip_first: true)
     conf = { port_mask: 1<<port, context: 0, cb: 0 }
     $ts.dut.call("mesa_tx_timestamp_idx_alloc", conf) if skip_first
-    $ts.dut.call("mesa_tx_timestamp_idx_alloc", conf)
+    return $ts.dut.call("mesa_tx_timestamp_idx_alloc", conf)
 end
 
 # Read the TX FIFO and return the TX timestamp, which must belong to 'idx'
@@ -705,18 +705,18 @@ def ts_tx_timestamp_get(idx)
     if ((ts_tx["id"] != idx["ts_id"]) || (ts_tx["ts_valid"] != true))
         t_e("Not the expected TX timestamp. ts_tx[id] = #{ts_tx["id"]}  idx[ts_id] = #{idx["ts_id"]}  ts_tx[ts_valid] = #{ts_tx["ts_valid"]}")
     end
-    ts_tx
+    return ts_tx
 end
 
 # TX timestamp as TOD nanoseconds << 16; 'tod' is the TOD read just before TX
 def ts_tx_tod_nano(ts_tx, tod)
-    ts_family?("JAGUAR2") ? tc_to_tod_nano(ts_tx["ts"], tod) : ts_tx["ts"]
+    return ts_family?("JAGUAR2") ? tc_to_tod_nano(ts_tx["ts"], tod) : ts_tx["ts"]
 end
 
 # Decode the RX IFH of a frame received on the NPI port
 def ts_rx_hdr_decode(pkt)
     meta = { no_wait: false, chip_no: 0, xtr_qu: 0, etype: 0, fcs: 0, sw_tstamp: { hw_cnt: 0 }, length: 0 }
-    $ts.dut.call("mesa_packet_rx_hdr_decode", meta, rx_ifh_extract(pkt))
+    return $ts.dut.call("mesa_packet_rx_hdr_decode", meta, rx_ifh_extract(pkt))
 end
 
 # Inject a SYNC from the NPI port out of 'port_tx' and capture it on the NPI port after it is received on 'port_rx'.
@@ -728,7 +728,7 @@ def ts_sync_frame_loop(port_tx, port_rx, npi_port, ptp_act, ptp_ts, domain: 0, p
     yield if block_given?
     frame_cfg = { frame: frametx, port: npi_port, framenpi: framerx, capture_size: 60, port0: port0, port1: nil, npi_port: npi_port }
     frame_tx(frame_cfg)
-    $ts.pc.get_pcap("#{$ts.links[npi_port][:pc]}.pcap")
+    return $ts.pc.get_pcap("#{$ts.links[npi_port][:pc]}.pcap")
 end
 
 # Two-step SYNC through the 'port_tx' -> 'port_rx' loop. Returns {frame_info:, ts_tx:}, or nil if the frame is lost.
@@ -746,5 +746,5 @@ def ts_two_step_loop(port_tx, port_rx, npi_port, domain: 0, port0: nil, &blk)
 
     t_i("Calculate the IFH and decode it")
     frame_info = ts_rx_hdr_decode(pkts[1])  # both transmitted and received frame is in 'pkts'
-    { frame_info: frame_info, ts_tx: ts_tx_timestamp_get(idx) }
+    return { frame_info: frame_info, ts_tx: ts_tx_timestamp_get(idx) }
 end
