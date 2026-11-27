@@ -91,7 +91,7 @@ def tod_sequence_id_test(sec_cntr)
 
         conf = $ts.dut.call("mesa_ts_seq_cnt_get", sec_cntr)    # Get the sequence number indicated by the lowest byte of the timestamp
         if (conf != (sequence + 3))
-            t_e("Sequence number is not as expected.  sequence number = #{conf}  expected = #{sequence+2}")
+            t_e("Sequence number is not as expected.  sequence number = #{conf}  expected = #{sequence+3}")
         end
     end
 end
