@@ -81,7 +81,7 @@ def tod_external_io_1pps_test(domain)
 
     sleep(1.6)
 
-    if (!cap_get("MISC_FPGA")) # On the Laguna FPGA it seems that the GPIO output is unstable when 1PPS is disabled
+    if (cap_get("MISC_FPGA") == 0) # On the Laguna FPGA it seems that the GPIO output is unstable when 1PPS is disabled
         t_i("Get TOD on 1PPS input pin again to check not incremented")
         pin_ts2 = ts_saved_tod_get($external_io_in)
         if (pin_ts1["seconds"] != pin_ts2["seconds"])
