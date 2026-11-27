@@ -6810,9 +6810,12 @@ mepa_rc lan80xx_ts_tx_classifier_conf_set_priv(struct mepa_device *dev,
             memcpy(&eng_conf->flow_conf, &flow_conf, sizeof(phy25g_ts_engine_flow_conf_t));
         }
 
-        /* TS FIFO Signature configuration */
+        /* TS FIFO Signature configuration. The FIFO entries report the source port identity
+           (has_crc_src = FALSE), so it must be part of the signature for the application to
+           match the entries with the transmitted frames (like the vtss driver does) */
         mepa_ts_fifo_sig_mask_t sig_mask;
-        sig_mask = data->phy_ts_port_conf.sig_mask | (MEPA_TS_PTP_FIFO_SIG_MSG_TYPE | MEPA_TS_PTP_FIFO_SIG_SEQ_ID);
+        sig_mask = data->phy_ts_port_conf.sig_mask | (MEPA_TS_PTP_FIFO_SIG_MSG_TYPE | MEPA_TS_PTP_FIFO_SIG_DOMAIN_NUM |
+                                                      MEPA_TS_PTP_FIFO_SIG_SOURCE_PORT_ID | MEPA_TS_PTP_FIFO_SIG_SEQ_ID);
 
         if ((rc = lan80xx_phy_ts_fifo_sig_set_priv(dev, data->port_no, sig_mask)) != MEPA_RC_OK) {
             T_E(MEPA_TRACE_GRP_TS, "\n Failed to configure TS FIFO Signature Mask on port : %d \n", data->port_no);
