@@ -910,6 +910,7 @@ vtss_rc vtss_fa_serdes_init(vtss_state_t *vtss_state)
 
 /* TX_DATA_SELECTA / TXCMOSREF_SEL codes used by the loopbacks */
 #define HB_SD_TXDATA_CORE     0U /* TX data from the core interface */
+#define HB_SD_TXDATA_PRBS     1U /* TX data from the PRBS generator */
 #define HB_SD_TXDATA_LPBKFIFO 5U /* TX data from the RX->TX loopback FIFO */
 #define HB_SD_TXREF_CORE      2U /* TXREFCLK_SEL: CML reference input (see hb_sd_lane_cfg) */
 #define HB_SD_TXREF_RXCLK     0U /* TXREFCLK_SEL with TXCMOSREF_SEL = RXCLK_TO_COREA */
@@ -1110,7 +1111,6 @@ vtss_rc hb_port_loopback_set(vtss_state_t *vtss_state, const vtss_port_no_t port
  *  - Error injection: INSERT_PRBS_ERROR is dual-edge, every toggle sends one
  *    error.
  *  */
-#define HB_SD_TXDATA_PRBS  1U
 #define HB_SD_SERMODE_WIDE 4U /* SERMODE/DESMODE >= 4: 32 and 40 bit lanes */
 
 static vtss_rc hb_prbs_code(vtss_port_serdes_prbs_pattern_t pattern, BOOL wide, u32 *code)
@@ -2037,12 +2037,20 @@ vtss_rc fa_serdes_ctle_adjust(vtss_state_t *vtss_state,
                               u32          *eqr,
                               u32          *eqc)
 {
-    u32 sd_indx, sd_type;
+    u32 sd_indx, sd_type, datapath = 0U;
 
     /* XFI is SFI at 5G or 10G (see hb_sd_mode_get) */
     if (ro || vtss_state->port.conf[port_no].if_type != VTSS_PORT_INTERFACE_SFI ||
         vtss_fa_port2sd(vtss_state, port_no, &sd_indx, &sd_type) != VTSS_RC_OK) {
         return VTSS_RC_OK;
+    }
+
+    /* Not while a loopback is on or the TX sends a PRBS,
+     * the calibration would disturb the test data. */
+    REG_RD(VTSS_SICR_SERDES_LANEA_DATAPATH_0(hb_sd_tgt(sd_indx)), &datapath);
+    if (vtss_state->port.test_conf[port_no].loopback != VTSS_PORT_LB_DISABLED ||
+        VTSS_X_SICR_SERDES_LANEA_DATAPATH_0_TX_DATA_SELECTA(datapath) == HB_SD_TXDATA_PRBS) {
+        return VTSS_RC_INCOMPLETE;
     }
     return hb_sd_rx_cal(vtss_state, sd_indx);
 }
