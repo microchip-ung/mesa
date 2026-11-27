@@ -566,6 +566,7 @@ typedef struct {
     mepa_gpio_mode_t mode;
     mepa_bool_t pp_enable;   /* Push Pull enable */
     mepa_gpio_intrpt_t gpio_intrpt; /* GPIO AGGR interrupt source */
+    mepa_bool_t alt_inv;     /* Invert the alternate function output (MEPA_GPIO_MODE_ALT) */
 } mepa_gpio_conf_t;
 
 /** \brief SOF Preemption mode */

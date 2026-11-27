@@ -4620,8 +4620,10 @@ mepa_rc lan80xx_gpio_mode_set_priv(mepa_device_t                 *dev,
         /* Out Enable Conf */
         LAN80XX_CSR_WRM(base_data->port_no, LAN80XX_GPIO_CTRL_GPIO_CFGX_SLOT(is_zero_slt), LAN80XX_BIT(t_gpio_no), LAN80XX_BIT(t_gpio_no));
 
-        /* Alternate Function Not Inverted */
-        LAN80XX_CSR_WRM(base_data->port_no, LAN80XX_GPIO_CTRL_GPIO_OUT_INV_CFGX_SLOT(is_zero_slt), 0, LAN80XX_BIT(t_gpio_no));
+        /* Alternate Function inverted or not. E.g. the aggregate interrupts are active high, so
+           they must be inverted for an active low (open drain) interrupt line */
+        LAN80XX_CSR_WRM(base_data->port_no, LAN80XX_GPIO_CTRL_GPIO_OUT_INV_CFGX_SLOT(is_zero_slt),
+                        gpio_conf->alt_inv ? LAN80XX_BIT(t_gpio_no) : 0, LAN80XX_BIT(t_gpio_no));
 
         /* Enables the Alternate function */
         LAN80XX_CSR_WRM(base_data->port_no, LAN80XX_GPIO_CTRL_GPIO_FUN_SELX_SLOT(is_zero_slt), 0U, LAN80XX_BIT(t_gpio_no));
