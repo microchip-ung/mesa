@@ -711,7 +711,8 @@ static mepa_rc lan8x8x_phy_init(mepa_device_t *const dev)
 static mepa_rc lan8x8x_check_media(const mepa_device_t *const dev,
                                    mepa_media_interface_t media_if,
                                    mesa_port_speed_t speed,
-                                   mepa_bool_t speed_100m_fdx)
+                                   mepa_bool_t speed_100m_fdx,
+                                   mepa_bool_t speed_1g_fdx)
 {
     const lan8x8x_data_t *const data = (const lan8x8x_data_t *const)dev->data;
     mepa_rc rc = MEPA_RC_ERR_PARM;
@@ -721,19 +722,26 @@ static mepa_rc lan8x8x_check_media(const mepa_device_t *const dev,
          ((IS_LAN888X(dev->drv->id) == ONE) || (IS_LAN888X_I(dev->drv->id) == ONE)))) {
 
         rc = MEPA_RC_OK;
-        // speed selection based on media type
+        // Speed selection based on media type
         if (!IS_SPEED_VALID(speed)) {
-            // received unsupported speed
+            // Received unsupported speed
             T_E(MEPA_TRACE_GRP_GEN,   "PHY port=%u invalid speed=%d, rc=%d\n",
                 data->port_no, speed, rc);
             rc = MEPA_RC_ERR_PARM;
         } else if (media_if == MESA_PHY_MEDIA_IF_T1_100FX) {
-            if ((speed == MESA_SPEED_AUTO) &&
-                (speed_100m_fdx != PHY_TRUE)) {
+            if ((speed == MESA_SPEED_AUTO) && (IS_LAN878X_I(dev->drv->id) != ONE)) {
+                // LAN878X_I only supports 100M aneg
+                T_E(MEPA_TRACE_GRP_GEN, "PHY port=%u cannot enable 100m_fdx!\n",
+                    data->port_no);
+                rc = MEPA_RC_ERR_PARM;
+            } else if ((speed == MESA_SPEED_AUTO) &&
+                       (speed_100m_fdx != PHY_TRUE)) {
                 T_E(MEPA_TRACE_GRP_GEN, "PHY port=%u media_100 & 100m_fdx not set!\n",
                     data->port_no);
                 rc = MEPA_RC_ERR_PARM;
             }
+        } else if ((speed == MESA_SPEED_AUTO) && (speed_1g_fdx == PHY_FALSE)) {
+            rc = MEPA_RC_ERR_PARM;
         }
     }
 
@@ -1593,9 +1601,11 @@ static mepa_rc lan8x8x_config_set(mepa_device_t *dev, const mepa_conf_t *config)
 
     //check media/speed/aneg capabilities
     if ((data->conf.speed != config->speed) ||
-        (data->conf.aneg.speed_100m_fdx != config->aneg.speed_100m_fdx)) {
+        (data->conf.aneg.speed_100m_fdx != config->aneg.speed_100m_fdx) ||
+        (data->conf.aneg.speed_1g_fdx != config->aneg.speed_1g_fdx)) {
         rc = lan8x8x_check_media(dev, data->media_intf, config->speed,
-                                 config->aneg.speed_100m_fdx);
+                                 config->aneg.speed_100m_fdx,
+                                 config->aneg.speed_1g_fdx);
         if (rc != MEPA_RC_OK) {
             if (config->admin.enable == PHY_FALSE) {
                 // configuration is don't-care while admin disabled
@@ -2108,7 +2118,8 @@ static mepa_rc lan8x8x_reset(mepa_device_t *dev, const mepa_reset_param_t *rst_c
                 rc = lan8x8x_phy_reset(dev);
             } else {
                 rc = lan8x8x_check_media(dev, rst_conf->media_intf, data->conf.speed,
-                                         data->conf.aneg.speed_100m_fdx);
+                                         data->conf.aneg.speed_100m_fdx,
+                                         data->conf.aneg.speed_1g_fdx);
                 if (rc == MEPA_RC_OK) {
                     //re-configure media interface
                     data->media_intf = rst_conf->media_intf;
@@ -2282,7 +2293,8 @@ static mepa_rc lan8x8x_media_set(mepa_device_t *dev,
             if (data->media_intf != media_if) {
                 //check media/speed/aneg capabilities
                 rc = lan8x8x_check_media(dev, media_if, data->conf.speed,
-                                         data->conf.aneg.speed_100m_fdx);
+                                         data->conf.aneg.speed_100m_fdx,
+                                         data->conf.aneg.speed_1g_fdx);
                 if (rc == MEPA_RC_OK) {
                     data->media_intf = media_if;
 
