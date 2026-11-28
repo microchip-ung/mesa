@@ -1881,14 +1881,13 @@ static mepa_rc lan8x8x_fill_probe_data(mepa_driver_t *drv,
             //misra_c_2025_rule_15_7_violation
         }
     } else {
-        if ((IS_LAN878X(dev->drv->id) == ONE) || !data->t1_cap.cap.dis_100) {
-            data->conf.aneg.speed_100m_fdx = PHY_TRUE;
-            data->media_intf = MESA_PHY_MEDIA_IF_T1_100FX;
-        } else if ((IS_LAN888X(dev->drv->id) == ONE) && !data->t1_cap.cap.dis_1000) {
+        if ((IS_LAN888X(dev->drv->id) == ONE) && !data->t1_cap.cap.dis_1000) {
             data->media_intf = MESA_PHY_MEDIA_IF_T1_1000FX;
             data->conf.aneg.speed_1g_fdx = PHY_TRUE;
         } else {
-            //misra_c_2025_rule_15_7_violation
+            //100M aneg is not supported due to chip issue
+            data->media_intf = MESA_PHY_MEDIA_IF_T1_100FX;
+            data->conf.speed = MESA_SPEED_100M;
         }
     }
 
