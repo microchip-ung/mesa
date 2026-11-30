@@ -1059,7 +1059,16 @@ class Mesa_Pc_b2b
         #Default topology
         pc_conf = conf["pc"]
         pc_conf ||= {} unless pc_links
-        dut_url = conf["dut"]["terminal"]
+        if conf["external_controller"]
+            # The external controller owns the DUT console, so MUP1 is spoken
+            # on its terminal and not on the one wired to the DUT itself.
+            dut_url = conf["dut"]["terminal_external"]
+            assert(!dut_url.nil?, "external_controller is set, but " \
+                                  "dut/terminal_external is missing in the " \
+                                  "topology file")
+        else
+            dut_url = conf["dut"]["terminal"]
+        end
         dut_args = conf["dut"]["mesa_demo_args"]
         dut_ports = conf["dut"]["ports"]
         dut_ports ||= [] unless pc_links
