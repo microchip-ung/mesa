@@ -1967,15 +1967,22 @@ static mepa_rc lan8x8x_sqi_read(mepa_device_t *dev, uint32_t *const value)
         const lan8x8x_data_t *const data = (const lan8x8x_data_t *const)dev->data;
         *value = 0;
 
-        if (data->conf.speed == MESA_SPEED_100M) {
+        if (IS_LAN878X_I(dev->drv->id) == ONE) {
+            sqi_reg = T1_APB_1G_E100T1_PMA_SQI;
+        } else if (IS_LAN878X(dev->drv->id) == ONE) {
             sqi_reg = LAN8X8X_SQI_100_REG;
-            if (IS_LAN932X(dev->drv->id) == ONE) {
+        } else if ((data->conf.speed == MESA_SPEED_100M) ||
+                   ((data->conf.speed == MESA_SPEED_AUTO) &&
+                    (data->aneg_speed == MESA_SPEED_100M))) {
+            sqi_reg = LAN8X8X_SQI_100_REG;
+            if (IS_LAN888X_I(dev->drv->id) == ONE) {
                 sqi_reg = T1_APB_1G_E100T1_PMA_SQI;
             }
-        }  else if (IS_LAN932X(dev->drv->id) == ONE) {
-            sqi_reg = T1_APB_1G_E1000T1_PMA_SQI;
         } else {
             sqi_reg = LAN8X8X_SQI_1000_REG;
+            if (IS_LAN888X_I(dev->drv->id) == ONE) {
+                sqi_reg = T1_APB_1G_E1000T1_PMA_SQI;
+            }
         }
 
         rc = lan8x8x_reg_rd32(dev, data->apb_idx, sqi_reg,
