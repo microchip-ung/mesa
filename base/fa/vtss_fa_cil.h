@@ -232,17 +232,6 @@
 #define SE_PERIOD         4U
 #define SE_INVALID_OFFSET 3U
 #endif
-// HSCH scheduler elements
-#define FA_HSCH_L0_SE(port, queue)                                                                 \
-    (FA_TGT != 0) ? ((64U * (port)) + (8U * (queue))) : LA_HSCH_L0_SE((port), (queue))
-#define FA_HSCH_TAS_SE(port, ot)                                                                   \
-    (FA_TGT != 0) ? (5040U + 64U + (port)) : LA_HSCH_TAS_SE((port), (ot))
-#define FA_HSCH_L0_OT_SE(port) (RT_HSCH_L0_SES - 35U + (port))
-
-#define LA_HSCH_TAS_SE(port, ot)                                                                   \
-    (((ot) != 0) ? (FA_HSCH_L0_OT_SE((port))) : (RT_HSCH_L0_SES + (port)))
-#define LA_HSCH_L0_SE(port, queue) ((32U * (port)) + (4U * (queue)))
-
 #if defined(VTSS_FEATURE_HQOS) || defined(VTSS_FEATURE_QOS_OT) || defined(VTSS_FEATURE_ATS)
 #define FA_QGRP_SUPPORT
 #define FA_QGRP_CNT (1U << RT_ANA_L2_QGRP_IDX_VAL)

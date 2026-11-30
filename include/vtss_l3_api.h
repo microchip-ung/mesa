@@ -146,24 +146,26 @@
 
 // SparX-5 has 10 super VCAP blocks, each with 256 rows of 12 entries (52 bits
 // each). This means that a single block will give us 256*12 = 3072 entries.
+#if defined(VTSS_OPT_FPGA) || defined(VTSS_ARCH_LAN932X)
+#if defined(VTSS_OPT_FPGA)
+#define VTSS_RLEG_CNT 14U // Length of RLEG table (one RLEG used for discard route)
+#define VTSS_LPM_CNT  16U // Length of LPM table (one VCAP block supports 4 x 4 X1 entries)
+#else
+#define VTSS_RLEG_CNT 30U  // Length of RLEG table (one RLEG used for discard route)
+#define VTSS_LPM_CNT  512U // Length of LPM table (one VCAP block supports 128 x 4 X1 entries)
+#endif
+#define VTSS_ARP_CNT 0U // Length of ARP table (no ECMP support)
 #if VTSS_OPT_LIGHT
-#define VTSS_RLEG_CNT   32U  /**< Length of RLEG table */
-#define VTSS_LPM_CNT    128U /**< Length of LPM table */
-#define VTSS_ARP_CNT    0U   /**< Length of ARP table */
-#define VTSS_LPM_MC_CNT 0U   /**< Length of LPM table for multicast entries */
-#define VTSS_MC_TBL_CNT 0U   /**< Length of MC RLEG bit-mask table */
+// IP multicast routing is not supported
+#define VTSS_LPM_MC_CNT 0U // Length of LPM table for multicast entries
+#define VTSS_MC_TBL_CNT 0U // Length of MC RLEG bit-mask table
 #elif defined(VTSS_OPT_FPGA)
-#define VTSS_RLEG_CNT   14U // Length of RLEG table (one RLEG used for discard route)
-#define VTSS_LPM_CNT    16U // Length of LPM table (one VCAP block supports 4 x 4 X1 entries)
-#define VTSS_ARP_CNT    0U  // Length of ARP table (no ECMP support)
 #define VTSS_LPM_MC_CNT 16U // Length of LPM table for multicast entries (4 x 4 X1 entries)
 #define VTSS_MC_TBL_CNT 64U // Length of MC RLEG bit-mask table
-#elif defined(VTSS_ARCH_LAN932X)
-#define VTSS_RLEG_CNT   30U  // Length of RLEG table (one RLEG used for discard route)
-#define VTSS_LPM_CNT    512U // Length of LPM table (one VCAP block supports 128 x 4 X1 entries)
-#define VTSS_ARP_CNT    0U   // Length of ARP table (no ECMP support)
+#else
 #define VTSS_LPM_MC_CNT 512U // Length of LPM table for multicast entries (128 x 4 X1 entries)
 #define VTSS_MC_TBL_CNT 64U  // Length of MC RLEG bit-mask table
+#endif
 #else
 #if defined(VTSS_ARCH_SPARX5)
 #define VTSS_RLEG_CNT 128U /**< Length of RLEG table */
@@ -185,10 +187,7 @@
 #define VTSS_LPM_MC_CNT 1536U /**< Length of LPM table for multicast entries */
 #define VTSS_MC_TBL_CNT 1024U /**< Length of MC RLEG bit-mask table */
 #endif
-#define VTSS_LPM_CNT    3072U /**< Length of LPM table */
-#define VTSS_LPM_MC_CNT 1536U /**< Length of LPM table for multicast entries */
-#endif
-
+#endif // VTSS_OPT_FPGA || VTSS_ARCH_LAN932X
 // A IPv4 unicast address occupies 1 entry in the LPM VCAP while
 // IPv6 unicast address occupies 2 entries.
 // I.e. the max number of IP UC entries:

@@ -276,7 +276,12 @@ static void vtss_scale_light(const vtss_inst_scale_t *conf, vtss_inst_scale_t *s
 #if defined(VTSS_FEATURE_VCAP_SUPER)
     vtss_scale_light_def(conf->ace_cnt, VTSS_ACE_CNT, &status->ace_cnt);
 #endif
+#if defined(VTSS_FEATURE_MAC_SEC)
+    // Port-based MACsec uses two ES2 rules per port in addition to the E-ACL rules
+    vtss_scale_light_def(conf->eace_cnt, def + (VTSS_MAC_SEC_LPORT_CNT * 2U), &status->eace_cnt);
+#else
     vtss_scale_light_def(conf->eace_cnt, def, &status->eace_cnt);
+#endif
     vtss_scale_light_def(conf->iflow_cnt, def, &status->iflow_cnt);
     vtss_scale_light_def(conf->eflow_cnt, def, &status->eflow_cnt);
     vtss_scale_light_def(conf->icnt_cnt, def, &status->icnt_cnt);

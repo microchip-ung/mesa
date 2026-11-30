@@ -59,9 +59,9 @@ extern "C" {
 #if defined(VTSS_ARCH_JAGUAR_2)
 #define VTSS_MAC_ADDRS_MAX 32768U /**< Maximum number of MAC addresses */
 #elif defined(VTSS_ARCH_LAN969X)
-#define VTSS_MAC_ADDRS 16384U /**< Number of MAC addresses */
+#define VTSS_MAC_ADDRS_MAX 16384U /**< Maximum number of MAC addresses */
 #elif defined(VTSS_OPT_FPGA)
-#define VTSS_MAC_ADDRS 2048U /**< Number of MAC addresses */
+#define VTSS_MAC_ADDRS_MAX 2048U /**< Maximum number of MAC addresses */
 #else
 #define VTSS_MAC_ADDRS_MAX 8192U /**< Maximum number of MAC addresses */
 #endif
