@@ -35,8 +35,8 @@ check_capabilities do
         end
     end
     assert(loop_port_list.length > 0, "PRBS must be supported on a loop port pair")
-    assert(dut_port_state_up(loop_port_list), "Loop ports must be up")
 end
+loop_ports_up_check(loop_port_list)
 
 #---------- Description -------------------------------------------------------
 # Purpose:

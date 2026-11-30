@@ -158,15 +158,18 @@ def loop_pair_check(loop_10g = false)
         assert(port_list != nil && port_list.length > 1, "Two front ports must be looped")
     end
 
-    # A loop pair that is cabled but has no link is a failure, not a missing capability
-    pair = port_list.take(2)
-    if (!dut_port_state_up(pair))
+    loop_ports_up_check(port_list.take(2))
+    return port_list
+end
+
+# A loop pair that is cabled but has no link is a failure, not a missing capability
+def loop_ports_up_check(ports)
+    if (!dut_port_state_up(ports))
         test("loop-pair-up", false) do
-            t_e("Loop ports #{pair} must be up")
+            t_e("Loop ports #{ports} must be up")
             exit
         end
     end
-    return port_list
 end
 
 # Return all looped front ports, the 1G loop pairs followed by the 10G loop pairs

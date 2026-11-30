@@ -594,11 +594,11 @@ def ts_loop_ports
     check_capabilities do
         [$ts.dut.looped_port_list, $ts.dut.looped_port_list_10g].each do |list|
             next if (list.nil? || list.length.odd?)
-            assert(dut_port_state_up(list), "Loop ports must be up")
             ports += list
         end
         t_i("*********loop_ports #{ports}  #{ports.length}*********")
     end
+    loop_ports_up_check(ports)
     return ports
 end
 
