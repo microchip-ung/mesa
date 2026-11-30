@@ -1274,6 +1274,11 @@ static inline vtss_rc mc_rt_add(vtss_state_t                        *vtss_state,
             cnt = (net_new.network.type == VTSS_IP_TYPE_IPV4 ? 1 : 0);
             VTSS_RC(rt_res_check(vtss_state, 0U, 0U, cnt, 1U - cnt));
         }
+        // Find an empty L3 MC entry before changing the state
+        if (!mc_tbl_find(vtss_state, tbl_ptr, NULL, 0, &new_tbl_id)) {
+            VTSS_E("MC L3 Table is full");
+            return VTSS_RC_ERROR;
+        }
         if ((cur = info->free_list) == NULL || info->free_cnt == 0U) {
             /* Allocation failed */
             VTSS_E("no free mc entries");
@@ -1298,11 +1303,6 @@ static inline vtss_rc mc_rt_add(vtss_state_t                        *vtss_state,
             prev->next = cur;
         }
 
-        // Find an empty L3 MC entry
-        if (!mc_tbl_find(vtss_state, tbl_ptr, NULL, 0, &new_tbl_id)) {
-            VTSS_E("MC L3 Table is full");
-            return VTSS_RC_ERROR;
-        }
         cur->tbl = new_tbl_id;
         tbl_ptr[new_tbl_id].cnt++;
         return mc_rt_update(vtss_state, cur, TRUE);
