@@ -696,11 +696,60 @@ static mesa_rc lan932x_ptp_rs422_conf_get(meba_inst_t inst, meba_ptp_rs422_conf_
     return VTSS_RC_OK;
 }
 
+#define LAN932X_PTP_PIN_CNT 8
+#define LAN932X_GPIO_NONE   40
+
+static const mesa_gpio_func_info_t lan932x_svb_gpio_func_info[LAN932X_PTP_PIN_CNT] = {
+    {.gpio_no = 10,                .alt = MESA_GPIO_FUNC_ALT_2},
+    {.gpio_no = 11,                .alt = MESA_GPIO_FUNC_ALT_2},
+    /* PTP2/GPIO12 is skipped because it's set as output from FPGA */
+    {.gpio_no = LAN932X_GPIO_NONE, .alt = MESA_GPIO_FUNC_ALT_0},
+    {.gpio_no = 13,                .alt = MESA_GPIO_FUNC_ALT_2},
+    {.gpio_no = LAN932X_GPIO_NONE, .alt = MESA_GPIO_FUNC_ALT_0},
+    {.gpio_no = LAN932X_GPIO_NONE, .alt = MESA_GPIO_FUNC_ALT_0},
+    {.gpio_no = LAN932X_GPIO_NONE, .alt = MESA_GPIO_FUNC_ALT_0},
+    {.gpio_no = LAN932X_GPIO_NONE, .alt = MESA_GPIO_FUNC_ALT_0},
+};
+
+static const meba_ptp_io_cap_t lan932x_svb_ptp_io_cap[LAN932X_PTP_PIN_CNT] = {
+    (meba_ptp_io_cap_t)(MEBA_PTP_IO_CAP_TIME_IF_IN | MEBA_PTP_IO_CAP_PIN_IN),
+    (meba_ptp_io_cap_t)(MEBA_PTP_IO_CAP_TIME_IF_OUT | MEBA_PTP_IO_CAP_PIN_OUT),
+    MEBA_PTP_IO_CAP_UNUSED,
+    (meba_ptp_io_cap_t)(MEBA_PTP_IO_CAP_TIME_IF_OUT | MEBA_PTP_IO_CAP_PIN_OUT),
+    MEBA_PTP_IO_CAP_UNUSED,
+    MEBA_PTP_IO_CAP_UNUSED,
+    MEBA_PTP_IO_CAP_UNUSED,
+    MEBA_PTP_IO_CAP_UNUSED,
+};
+
+static const meba_event_t lan932x_ptp_pin_event[LAN932X_PTP_PIN_CNT] = {
+    MEBA_EVENT_PTP_PIN_0, MEBA_EVENT_PTP_PIN_1, MEBA_EVENT_PTP_PIN_2, MEBA_EVENT_PTP_PIN_3,
+    MEBA_EVENT_PTP_PIN_4, MEBA_EVENT_PTP_PIN_5, MEBA_EVENT_PTP_PIN_5, MEBA_EVENT_PTP_PIN_5,
+};
+
+static mesa_bool_t lan932x_svb_ptp_pins(meba_inst_t inst)
+{
+    switch (INST2BOARD(inst)->type) {
+    case BOARD_TYPE_LAN932X_SVB_SETUP1:
+    case BOARD_TYPE_LAN932X_SVB_SETUP3:
+    case BOARD_TYPE_LAN932X_SVB_SETUP4:
+    case BOARD_TYPE_LAN932X_SVB_SETUP6:
+    case BOARD_TYPE_LAN932X_SVB_SETUP7: return true;
+    default:                            return false;
+    }
+}
+
 static mesa_rc lan932x_ptp_external_io_conf_get(meba_inst_t              inst,
                                                 uint32_t                 io_pin,
                                                 meba_ptp_io_cap_t *const board_assignment,
                                                 meba_event_t *const      source_id)
 {
+    if (io_pin >= LAN932X_PTP_PIN_CNT) {
+        return MESA_RC_ERROR;
+    }
+    *board_assignment =
+        (lan932x_svb_ptp_pins(inst) ? lan932x_svb_ptp_io_cap[io_pin] : MEBA_PTP_IO_CAP_UNUSED);
+    *source_id = lan932x_ptp_pin_event[io_pin];
     return MESA_RC_OK;
 }
 
@@ -708,6 +757,12 @@ static mesa_rc lan932x_gpio_func_info_get(meba_inst_t            inst,
                                           mesa_gpio_func_t       gpio_func,
                                           mesa_gpio_func_info_t *info)
 {
+    if (gpio_func >= LAN932X_PTP_PIN_CNT) {
+        T_E(inst, "Invalid gpio_func %u", gpio_func);
+        return MESA_RC_ERROR;
+    }
+    *info = lan932x_svb_gpio_func_info[lan932x_svb_ptp_pins(inst) ? gpio_func
+                                                                  : (LAN932X_PTP_PIN_CNT - 1)];
     return MESA_RC_OK;
 }
 
