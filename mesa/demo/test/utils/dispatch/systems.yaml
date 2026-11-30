@@ -27,7 +27,7 @@ systems:
     image: arm64/mesa/demo/arm64_vsc7558TSN.itb
   - system: dk-t34-3
     dut: fireant
-    branch: master.hallberg-8
+    branch: master.hallberg-9
     image: arm64-hb/mesa/demo/arm64_vsc7558TSN.itb
   - system: dk-t34-4
     dut: fireant
@@ -79,10 +79,10 @@ systems:
     image: arm64/mesa/demo/arm64_lan9698RED.itb
   - system: dk-t37-5
     dut: lan932x
-    branch: master.hallberg-8
+    branch: master.hallberg-9
     image: arm/mesa/demo/armv7_lan932x_overlay.tar.gz
   # Disabled: dk-t38-0 is out of the nightly run; uncomment to re-enable (and the bin-hallberg stash in Jenkinsfile_UNGE)
   # - system: dk-t38-0
   #   dut: lan932x
-  #   branch: master.hallberg-8
+  #   branch: master.hallberg-9
   #   image: arm/mesa/demo/armv7_lan932x_fpga.itb
