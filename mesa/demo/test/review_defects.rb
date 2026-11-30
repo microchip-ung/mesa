@@ -121,6 +121,13 @@ test_table = [
         cap:  ["L3"],
         txt:  "Enabling and disabling multicast routing adds and removes the existing multicast routes",
     },
+    {
+        id:   "l3-uc-2",
+        fn:   :l3_uc_2,
+        fam:  ["SPARX5", "LAN969X"],
+        cap:  ["L3", "L3_ARP_CNT"],
+        txt:  "Routed frames to an unresolved next-hop are redirected to the configured L3 CPU queues",
+    },
 ]
 
 #---------- Tests, one self-contained function per defect ---------------------
@@ -686,6 +693,76 @@ def l3_rleg_3
     common["mc_routing_enable"] = false
     $ts.dut.call("mesa_l3_common_set", common)
     grp.each { |g| frame_check.call(g, false) }
+end
+
+def l3_uc_2
+    p = $ts.dut.port_list
+    pc = $ts.pc.p
+    vids = [2, 3]
+    rmac = "00:01:02:03:04:05"
+    idx_npi = 3
+    uc_queue = 5
+    other_queue = 6
+
+    t_i("Port index 0 in VID 2, port index 1 in VID 3, NPI port index #{idx_npi}")
+    vids.each_with_index do |vid, i|
+        conf = $ts.dut.call("mesa_vlan_port_conf_get", p[i])
+        conf["pvid"] = vid
+        conf["untagged_vid"] = vid
+        $ts.dut.call("mesa_vlan_port_conf_set", p[i], conf)
+        $ts.dut.call("mesa_vlan_port_members_set", vid, "#{p[i]}")
+    end
+    $ts.dut.call("mesa_vlan_port_members_set", 1, "")
+    npi = $ts.dut.call("mesa_npi_conf_get")
+    npi["enable"] = true
+    npi["port_no"] = p[idx_npi]
+    $ts.dut.call("mesa_npi_conf_set", npi)
+
+    t_i("L3 unicast CPU queue #{uc_queue}, other L3 CPU queue #{other_queue}")
+    rx_conf = $ts.dut.call("mesa_packet_rx_conf_get")
+    rx_conf["map"]["l3_uc_queue"] = uc_queue
+    rx_conf["map"]["l3_other_queue"] = other_queue
+    $ts.dut.call("mesa_packet_rx_conf_set", rx_conf)
+
+    t_i("Routing enabled, router legs in VID 2 and 3")
+    common = $ts.dut.call("mesa_l3_common_get")
+    common["rleg_mode"] = "MESA_ROUTING_RLEG_MAC_MODE_SINGLE"
+    common["base_address"] = { addr: rmac.split(":").map { |b| b.to_i(16) } }
+    common["routing_enable"] = true
+    $ts.dut.call("mesa_l3_common_set", common)
+    vids.each do |vid|
+        rleg = { rleg_enable: false, rleg_id: 0, vlan: vid,
+                 ipv4_unicast_enable: true, ipv6_unicast_enable: false,
+                 ipv4_multicast_enable: false, ipv6_multicast_enable: false,
+                 ipv4_icmp_redirect_enable: false, ipv6_icmp_redirect_enable: false,
+                 vrid0_enable: false, vrid0: 0, vrid1_enable: false, vrid1: 0,
+                 mc_ttl_limit_enable: false, mc_ttl_limit: 0 }
+        $ts.dut.call("mesa_l3_rleg_add", rleg)
+    end
+
+    t_i("Direct route 3.3.3.0/24, route 4.4.4.0/24 via 3.3.3.1, ECMP route 5.5.5.0/24 via 3.3.3.1 and 3.3.3.2, no neighbours")
+    [["3.3.3.0", "0.0.0.0"], ["4.4.4.0", "3.3.3.1"], ["5.5.5.0", "3.3.3.1"], ["5.5.5.0", "3.3.3.2"]].each do |net, nh|
+        rt = { type: "MESA_ROUTING_ENTRY_TYPE_IPV4_UC", vlan: vids[1],
+               route: { ipv4_uc: { network: { address: IPAddr.new(net).to_i, prefix_size: 24 },
+                                   destination: IPAddr.new(nh).to_i } } }
+        $ts.dut.call("mesa_l3_route_add", rt)
+    end
+
+    # Frames to the CPU are seen on the NPI port only if their queue is redirected to it
+    [[uc_queue, ["3.3.3.9"], ["4.4.4.9", "5.5.5.9"]],
+     [other_queue, ["4.4.4.9", "5.5.5.9"], ["3.3.3.9"]]].each do |queue, seen, not_seen|
+        t_i("Only CPU queue #{queue} to the NPI port: #{seen.join(", ")} seen, #{not_seen.join(", ")} not")
+        rx_conf = $ts.dut.call("mesa_packet_rx_conf_get")
+        rx_conf["queue"].each_with_index { |q, i| q["npi"]["enable"] = (i == queue) }
+        $ts.dut.call("mesa_packet_rx_conf_set", rx_conf)
+        (seen + not_seen).each do |dip|
+            f1 = "eth dmac #{rmac} smac 02:00:00:00:00:02 ipv4 sip 2.2.2.2 dip #{dip} ttl 64 udp data pattern cnt 46"
+            f2 = cmd_rx_ifh_push({ port_idx: 0 }) + " #{f1}"
+            cmd = "sudo ef name f1 #{f1} name f2 #{f2} tx #{pc[0]} name f1 rx #{pc[1]}"
+            cmd += " rx #{pc[idx_npi]}#{seen.include?(dip) ? " name f2" : ""}"
+            $ts.pc.try(cmd)
+        end
+    end
 end
 
 #---------- Run the selected test ---------------------------------------------
