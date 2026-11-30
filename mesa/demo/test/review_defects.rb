@@ -128,6 +128,13 @@ test_table = [
         cap:  ["L3", "L3_ARP_CNT"],
         txt:  "Routed frames to an unresolved next-hop are redirected to the configured L3 CPU queues",
     },
+    {
+        id:   "l3-mc-1",
+        fn:   :l3_mc_1,
+        fam:  ["LAN969X", "JAGUAR2", "SERVALT"],
+        cap:  ["L3", "L3_ARP_CNT"],
+        txt:  "A multicast route add failing for a full L3MC table doesn't affect other routes",
+    },
 ]
 
 #---------- Tests, one self-contained function per defect ---------------------
@@ -763,6 +770,79 @@ def l3_uc_2
             $ts.pc.try(cmd)
         end
     end
+end
+
+def l3_mc_1
+    p = $ts.dut.port_list
+    pc = $ts.pc.p
+    vids = [2, 3]
+    rmac = "00:01:02:03:04:05"
+
+    t_i("Port index 0 in VID 2, port index 1 in VID 3, multicast routing enabled")
+    vids.each_with_index do |vid, i|
+        conf = $ts.dut.call("mesa_vlan_port_conf_get", p[i])
+        conf["pvid"] = vid
+        conf["untagged_vid"] = vid
+        $ts.dut.call("mesa_vlan_port_conf_set", p[i], conf)
+        $ts.dut.call("mesa_vlan_port_members_set", vid, "#{p[i]}")
+    end
+    $ts.dut.call("mesa_vlan_port_members_set", 1, "")
+    common = $ts.dut.call("mesa_l3_common_get")
+    common["rleg_mode"] = "MESA_ROUTING_RLEG_MAC_MODE_SINGLE"
+    common["base_address"] = { addr: rmac.split(":").map { |b| b.to_i(16) } }
+    common["mc_routing_enable"] = true
+    $ts.dut.call("mesa_l3_common_set", common)
+    vids.each do |vid|
+        rleg = { rleg_enable: false, rleg_id: 0, vlan: vid,
+                 ipv4_unicast_enable: false, ipv6_unicast_enable: false,
+                 ipv4_multicast_enable: true, ipv6_multicast_enable: false,
+                 ipv4_icmp_redirect_enable: false, ipv6_icmp_redirect_enable: false,
+                 vrid0_enable: false, vrid0: 0, vrid1_enable: false, vrid1: 0,
+                 mc_ttl_limit_enable: false, mc_ttl_limit: 0 }
+        $ts.dut.call("mesa_l3_rleg_add", rleg)
+    end
+
+    # IPv4 multicast route for any source, a route without router legs uses its own L3MC table
+    route = lambda do |grp|
+        { type: false, source_rleg: 0, route: { ipv4_mc: { source: 0, group: grp } } }
+    end
+    grp = IPAddr.new("230.1.1.1").to_i
+    rt = route.call(grp)
+    t_i("Route for 230.1.1.1 from VID 2 to VID 3")
+    $ts.dut.call("mesa_l3_mc_route_add", rt)
+    $ts.dut.call("mesa_l3_mc_route_rleg_add", rt, vids[1])
+
+    ip = "ipv4 sip 10.1.1.1 dip 230.1.1.1"
+    dmac = "01:00:5e:01:01:01"
+    cmd = "sudo ef name f0 eth dmac #{dmac} smac 02:00:00:00:00:02 #{ip} ttl 64 data pattern cnt 46"
+    cmd += " name f1 eth dmac #{dmac} smac #{rmac} #{ip} ttl 63 data pattern cnt 46"
+    cmd += " tx #{pc[0]} name f0 rx #{pc[1]} name f1"
+    t_i("Frames to 230.1.1.1 are routed")
+    $ts.pc.try(cmd)
+
+    t_i("Add routes without router legs until the L3MC table is full")
+    base = IPAddr.new("230.2.0.0").to_i
+    cnt = 0
+    max = 4096
+    while (cnt < max)
+        # The call has no output, so check the exit code
+        res = $ts.dut.execute("mesa-cmd -i call mesa_l3_mc_route_add", "try_ignore",
+                              [route.call(base + cnt)].to_json)
+        break if (res[:res] != 0)
+        cnt += 1
+    end
+    if (cnt == max)
+        t_e("No route add failed after #{max} routes")
+        return
+    end
+    t_i("#{cnt} routes added, adding route #{cnt + 1} failed")
+
+    t_i("Delete the route that failed and add a new one, both must fail")
+    $ts.dut.try_err("mesa_l3_mc_route_del", route.call(base + cnt))
+    $ts.dut.try_err("mesa_l3_mc_route_add", route.call(base + max))
+
+    t_i("Frames to 230.1.1.1 are still routed")
+    $ts.pc.try(cmd)
 end
 
 #---------- Run the selected test ---------------------------------------------
