@@ -220,6 +220,29 @@ vtss_rc vtss_cil_l3_vlan_set(struct vtss_state_s    *vtss_state,
     return vtss_fa_vlan_update(vtss_state, vid);
 }
 
+// CPU queue for frames redirected because the DMAC of the ARP entry is zero
+static u32 fa_l3_cpu_queue(vtss_state_t *vtss_state, const vtss_ip_addr_t *dip)
+{
+    vtss_packet_rx_queue_map_t *map = &vtss_state->packet.rx_conf.map;
+    BOOL                        dip_zero = TRUE;
+    u32                         i;
+
+    if (dip->type == VTSS_IP_TYPE_IPV6) {
+        for (i = 0U; i < 16U; i++) {
+            if (dip->addr.ipv6.addr[i] != 0U) {
+                dip_zero = FALSE;
+                break;
+            }
+        }
+    } else if (dip->addr.ipv4 != 0U) {
+        dip_zero = FALSE;
+    } else {
+        // Empty on purpose
+    }
+    // Use L3 UC queue for a direct route
+    return (dip_zero ? map->l3_uc_queue : map->l3_other_queue);
+}
+
 vtss_rc vtss_cil_l3_mc_rt_rleg_add(struct vtss_state_s *vtss_state, vtss_l3_mc_rt_t *grp)
 {
     vtss_l3_mc_tbl_t *tbl = &vtss_state->l3.mc_tbl[grp->tbl];
@@ -342,6 +365,7 @@ vtss_rc vtss_cil_l3_rt_add(struct vtss_state_s *vtss_state,
         action->type = LPM_X1_TYPE_ARP_ENTRY;
         action->data.arp_entry.mac = nb->dmac;
         action->data.arp_entry.vmid = (u16)nb->rleg;
+        action->data.arp_entry.cpu_queue = (u8)fa_l3_cpu_queue(vtss_state, &net->nh.dip);
         action->data.arp_entry.arp_ena = TRUE;
     } else {
         action->type = LPM_X1_TYPE_ARP_PTR;
@@ -369,9 +393,11 @@ vtss_rc vtss_cil_l3_arp_set(struct vtss_state_s *vtss_state, u32 idx, vtss_l3_nb
     const u8 *addr = nb->dmac.addr;
     u32       msb = vtss_u16_get(&addr[0]);
     u32       lsb = vtss_u32_get(&addr[2]);
+    u32       queue = vtss_state->packet.rx_conf.map.l3_other_queue;
 
     REG_WR(VTSS_ANA_L3_ARP_CFG_0(idx), VTSS_F_ANA_L3_ARP_CFG_0_MAC_MSB(msb) |
                                            VTSS_F_ANA_L3_ARP_CFG_0_ARP_VMID(nb->rleg) |
+                                           VTSS_F_ANA_L3_ARP_CFG_0_ZERO_DMAC_CPU_QU(queue) |
                                            VTSS_F_ANA_L3_ARP_CFG_0_ARP_ENA(1));
     REG_WR(VTSS_ANA_L3_ARP_CFG_1(idx), lsb);
 
