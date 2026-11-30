@@ -177,7 +177,7 @@
 #define RT_IP6PFX_CNT                0U   // VCAP_IP6PFX length
 #define RT_DSM_CAL_MAX_DEVS_PER_TAXI 9U   // Maximum devices per taxi
 #define RT_DSM_CAL_TAXIS             2U   // TAXI_CAL_CFG length minus 1
-#define RT_EXT_CLK_PIN               4U   // PIN configuration for external clock
+#define RT_EXT_CLK_PIN               1U   // PIN configuration for external clock
 #define RT_ALT_LDST_PIN              5U
 #define RT_ALT_PPS_PIN               4U
 #define RT_TOD_ACC_PIN               7U // The last PTP pin is used for TOD access
