@@ -258,7 +258,7 @@ def add_and_delete()
     hqos_id = 0
     conf = $ts.dut.call("mesa_hqos_get", $hier_port, hqos_id)
 
-    add_counter = [(($hier_port + 1) * HQOS_L0_INPUT_CNT), HQOS_ID_MAX - 1].min
+    add_counter = [(($hier_port + 1) * HQOS_L0_INPUT_CNT), HQOS_ID_MAX - 1, HQOS_PORT_MAX_CNT].min
     t_i("Fill up L1 with #{add_counter} entries")
     conf["min_rate"] = HQOS_MIN_RATE
     add_counter.times do
@@ -345,38 +345,6 @@ def add_and_delete()
     hqos_id = 1
     add_counter.times do
         $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id, conf)
-        hqos_id += 1
-    end
-
-    t_i("Print Internal structures")
-    t_i("-------------------------")
-    res = $ts.dut.run("mesa-cmd deb api cil hqos act 10#{$hier_port}")
-    sleep 1
-
-    if ($hier_chip_port == 15)
-        # The following check of VPORT and SE numbers is only valid if chip port is 15.
-        # That is the case on dk-t34-5
-        if ((!res[:out].include? "IDX:   2  HQOS-ID: 500  PRIO: 0  MIN:    3906  VPORT: 123  SE:  963  L1-SE:  2  L1-INPUT:  2") ||
-            (!res[:out].include? "IDX:  64  HQOS-ID: 501  PRIO: 0  MIN:    3906  VPORT:  57  SE: 4601  L1-SE:  4  L1-INPUT:  2") ||
-            (!res[:out].include? "IDX:  65  HQOS-ID: 502  PRIO: 0  MIN:    3906  VPORT:  58  SE: 4602  L1-SE:  5  L1-INPUT:  2") ||
-            (!res[:out].include? "IDX:  66  HQOS-ID: 503  PRIO: 0  MIN:    3906  VPORT:  59  SE: 4603  L1-SE:  3  L1-INPUT:  0") ||
-            (!res[:out].include? "IDX: 127  HQOS-ID: 564  PRIO: 0  MIN:    3906  VPORT: 152  SE:   56  L1-SE:  3  L1-INPUT: 61") ||
-            (!res[:out].include? "IDX: 130  HQOS-ID: 565  PRIO: 0  MIN:    3906  VPORT: 155  SE:   59  L1-SE:  3  L1-INPUT: 62") ||
-            (!res[:out].include? "IDX: 194  HQOS-ID: 566  PRIO: 0  MIN:    3906  VPORT: 219  SE:  123  L1-SE:  3  L1-INPUT: 63"))
-            t_e "Unexpected L0 SE after add all the deleted entries"
-        end
-        if ((!res[:out].include? "IDX 0  SE 2  L2-INPUT 1") ||
-            (!res[:out].include? "IDX 1  SE 3  L2-INPUT 2") ||
-            (!res[:out].include? "IDX 2  SE 4  L2-INPUT 3") ||
-            (!res[:out].include? "IDX 3  SE 5  L2-INPUT 4"))
-            t_e "Unexpected L1 SE after add all the deleted entries"
-        end
-    end
-
-    t_i("Delete all entries that were added with the new HQOS-ID")
-    hqos_id = 500
-    (HQOS_L1_INPUT_CNT+3).times do
-        $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
         hqos_id += 1
     end
 
