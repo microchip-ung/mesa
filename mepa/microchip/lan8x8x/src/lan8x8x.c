@@ -1626,6 +1626,11 @@ static mepa_rc lan8x8x_config_set(mepa_device_t *dev, const mepa_conf_t *config)
         re_config = PHY_TRUE;
     }
 
+    // Setup the MAC interface on in-band aneg change
+    if (data->conf.mac_if_aneg_ena != config->mac_if_aneg_ena) {
+        re_config = PHY_TRUE;
+    }
+
     data->conf.fdx = PHY_TRUE;
     if (data->conf.flow_control != config->flow_control) {
         re_config = PHY_TRUE;
