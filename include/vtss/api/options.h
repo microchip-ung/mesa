@@ -273,7 +273,7 @@
 #define VTSS_AFI_V2              /**< AFI API version 2 */
 
 #if !VTSS_OPT_LIGHT
-#if !defined(VTSS_OPT_FPGA) && !defined(VTSS_ARCH_LAIKA)
+#if !defined(VTSS_OPT_FPGA) && !defined(VTSS_ARCH_LAIKA) && !defined(VTSS_ARCH_LAN932X)
 #define VTSS_FEATURE_PORT_KR_IRQ    /**< 10G/25GBase KR, 802.3ap clause 72                         \
                                        (training) and clause 73 (aneg). IRQ                        \
                                        controlled */
