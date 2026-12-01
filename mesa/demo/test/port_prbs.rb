@@ -139,10 +139,10 @@ def lb_set(port, lb, cli)
     end
     c = $ts.dut.call("mesa_port_test_conf_get", port)
     c["loopback"] = "MESA_PORT_LB_" + lb
-    # The call has no return value, so a rejected mode is found by reading it back
-    $ts.dut.try_ignore("mesa_port_test_conf_set", port, c)
-    c = $ts.dut.call("mesa_port_test_conf_get", port)
-    return (c["loopback"] == "MESA_PORT_LB_" + lb)
+    # The call has no return value, so the result is the exit status of the call: a mode that
+    # the chip does not support fails the call, but the API still reports the mode afterwards
+    res = $ts.dut.run_ignore("mesa-cmd -i call mesa_port_test_conf_set", [port, c].to_json)
+    return (res[:res] == 0)
 end
 
 # Configure PRBS on ports, using the CLI or the JSON API

@@ -768,7 +768,7 @@ static void cli_cmd_port_loopback(cli_req_t *req)
             if (do_switch || (do_phy && !is_cu)) {
                 conf.loopback = lb_val;
                 if (mesa_port_test_conf_set(NULL, iport, &conf) != MESA_RC_OK) {
-                    printf("Switch loopback set failed for port %u\n", uport);
+                    cli_printf("Switch loopback set failed for port %u\n", uport);
                 }
             }
             if (do_phy && is_cu) {
@@ -776,7 +776,7 @@ static void cli_cmd_port_loopback(cli_req_t *req)
                 lb.near_end_ena = !req->disable && mreq->near_end;
                 lb.far_end_ena = !req->disable && mreq->far_end;
                 if (meba_phy_loopback_set(meba_global_inst, iport, &lb) != MESA_RC_OK) {
-                    printf("PHY loopback set failed for port %u\n", uport);
+                    cli_printf("PHY loopback set failed for port %u\n", uport);
                 }
             }
         } else {
