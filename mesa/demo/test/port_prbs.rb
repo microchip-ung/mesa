@@ -7,7 +7,7 @@ require_relative 'libeasy/et'
 
 # Only the looped port pairs are used, so no DUT-to-PC links are needed: this runs on setups
 # with and without ports cabled to the PC
-$ts = get_test_setup("mesa_loop_only", {}, "", "loop")
+$ts = get_test_setup("mesa_loop_only", {}, "", "loop", loops: "10g")
 
 #---------- Capabilities -----------------------------------------------------
 cap_check_exit("SERDES_PRBS_TEST")
