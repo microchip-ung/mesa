@@ -171,20 +171,28 @@ def set_to_normal()
     end
 end
 
+def hqos_call_range(func, port, first, cnt, conf = nil)
+    conf_arg = (conf ? ",#{conf.to_json}" : "")
+    script = <<~SH
+        conf_arg='#{conf_arg}'
+        i=#{first}
+        while [ $i -lt #{first + cnt} ]; do
+            echo "[#{port},$i$conf_arg]" | mesa-cmd -i call #{func} > /dev/null || { echo "#{func} $i failed"; exit 1; }
+            i=$((i + 1))
+        done
+    SH
+    $ts.dut.run("sh", script)
+    return first + cnt
+end
+
 def delete_all()
     t_i("Delete all entries")
     t_i("------------------------")
     hqos_id = 0
-    HQOS_PORT_MAX_CNT.times do
-        $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
-        hqos_id += 1
-    end
+    hqos_id = hqos_call_range("mesa_hqos_del", $hier_port, hqos_id, HQOS_PORT_MAX_CNT)
 
     hqos_id = 500
-    (HQOS_L1_INPUT_CNT+3).times do
-        $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
-        hqos_id += 1
-    end
+    hqos_id = hqos_call_range("mesa_hqos_del", $hier_port, hqos_id, (HQOS_L1_INPUT_CNT+3))
 end
 
 # Setup the chk parameters logic
@@ -261,10 +269,7 @@ def add_and_delete()
     add_counter = [(($hier_port + 1) * HQOS_L0_INPUT_CNT), HQOS_ID_MAX - 1, HQOS_PORT_MAX_CNT].min
     t_i("Fill up L1 with #{add_counter} entries")
     conf["min_rate"] = HQOS_MIN_RATE
-    add_counter.times do
-        $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
-        hqos_id += 1
-    end
+    hqos_id = hqos_call_range("mesa_hqos_add", $hier_port, hqos_id, add_counter, conf)
 
     t_i("Print Internal structures")
     t_i("-------------------------")
@@ -319,10 +324,7 @@ def add_and_delete()
     t_i("Delete all entries")
     t_i("------------------")
     hqos_id = 0
-    add_counter.times do
-        $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
-        hqos_id += 1
-    end
+    hqos_id = hqos_call_range("mesa_hqos_del", $hier_port, hqos_id, add_counter)
 
     t_i("Print Internal structures")
     t_i("-------------------------")
@@ -331,10 +333,7 @@ def add_and_delete()
 
     t_i("Add all the deleted entries but with a new HQOS-ID")
     hqos_id = 1
-    add_counter.times do
-        $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
-        hqos_id += 1
-    end
+    hqos_id = hqos_call_range("mesa_hqos_add", $hier_port, hqos_id, add_counter, conf)
 
     t_i("Print Internal structures")
     t_i("-------------------------")
@@ -343,10 +342,7 @@ def add_and_delete()
 
     t_i("Delete all entries that were added with the new HQOS-ID")
     hqos_id = 1
-    add_counter.times do
-        $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id, conf)
-        hqos_id += 1
-    end
+    hqos_id = hqos_call_range("mesa_hqos_del", $hier_port, hqos_id, add_counter)
 
     t_i("Print Internal structures")
     t_i("-------------------------")
@@ -365,17 +361,11 @@ def priority_add_and_delete()
     t_i("Fill up L1 number 2") #note that L1 number 1 is used as Priority L1 SE on port hier_unknown_port
     min_rate = HQOS_MIN_RATE
     conf["min_rate"] = min_rate
-    per_phase.times do
-        $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
-        hqos_id += 1
-    end
+    hqos_id = hqos_call_range("mesa_hqos_add", $hier_port, hqos_id, per_phase, conf)
 
     t_i("Fill up Priority L1 number 0")
     conf["priority_service"] = true
-    per_phase.times do
-        $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
-        hqos_id += 1
-    end
+    hqos_id = hqos_call_range("mesa_hqos_add", $hier_port, hqos_id, per_phase, conf)
 
     t_i("Print DWRR configuration")
     t_i("------------------------")
@@ -384,10 +374,7 @@ def priority_add_and_delete()
 
     t_i("Fill up L1 number 3") #note that L1 number 1 is used as Priority L1 SE on port hier_unknown_port
     conf["priority_service"] = false
-    per_phase.times do
-        $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
-        hqos_id += 1
-    end
+    hqos_id = hqos_call_range("mesa_hqos_add", $hier_port, hqos_id, per_phase, conf)
 
     t_i("Print Internal structures")
     t_i("-------------------------")
@@ -420,10 +407,7 @@ def priority_add_and_delete()
     t_i("Delete to empty Priority L1 number 0")
     t_i("------------------------")
     hqos_id = per_phase
-    per_phase.times do
-        $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
-        hqos_id += 1
-    end
+    hqos_id = hqos_call_range("mesa_hqos_del", $hier_port, hqos_id, per_phase)
 
     t_i("Print Internal structures")
     t_i("-------------------------")
@@ -448,10 +432,7 @@ def priority_add_and_delete()
     t_i("Delete to empty L1 number 2") #note that L1 number 1 is used as Priority L1 SE on port hier_unknown_port
     t_i("------------------------")
     hqos_id = 0
-    per_phase.times do
-        $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
-        hqos_id += 1
-    end
+    hqos_id = hqos_call_range("mesa_hqos_del", $hier_port, hqos_id, per_phase)
 
     t_i("Print Internal structures")
     t_i("-------------------------")
@@ -476,10 +457,7 @@ def priority_add_and_delete()
     t_i("Delete to empty L1 number 3") #note that L1 number 1 is used as Priority L1 SE on port hier_unknown_port
     t_i("------------------------")
     hqos_id = per_phase*2
-    per_phase.times do
-        $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
-        hqos_id += 1
-    end
+    hqos_id = hqos_call_range("mesa_hqos_del", $hier_port, hqos_id, per_phase)
 
     t_i("Print Internal structures")
     t_i("-------------------------")
@@ -496,10 +474,7 @@ def priority_add_and_delete()
 
     t_i("Fill up L1 number 2 again")
     hqos_id = 0
-    per_phase.times do
-        $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
-        hqos_id += 1
-    end
+    hqos_id = hqos_call_range("mesa_hqos_add", $hier_port, hqos_id, per_phase, conf)
 
     t_i("Print Internal structures")
     t_i("-------------------------")
@@ -529,10 +504,7 @@ def priority_add_and_delete()
     t_i("Delete to clean up")
     t_i("------------------------")
     hqos_id = 0
-    per_phase.times do
-        $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
-        hqos_id += 1
-    end
+    hqos_id = hqos_call_range("mesa_hqos_del", $hier_port, hqos_id, per_phase)
 end
 
 def priority_vs_normal()
@@ -689,22 +661,13 @@ def multiple_l2_input_test()
     t_i("Fill up L1 number 0")
     min_rate = 1000000
     conf["min_rate"] = min_rate
-    per_phase.times do
-        $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
-        hqos_id += 1
-    end
+    hqos_id = hqos_call_range("mesa_hqos_add", $hier_port, hqos_id, per_phase, conf)
 
     t_i("Fill up L1 number 1")
-    per_phase.times do
-        $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
-        hqos_id += 1
-    end
+    hqos_id = hqos_call_range("mesa_hqos_add", $hier_port, hqos_id, per_phase, conf)
 
     t_i("Fill up L1 number 2")
-    per_phase.times do
-        $ts.dut.call("mesa_hqos_add", $hier_port, hqos_id, conf)
-        hqos_id += 1
-    end
+    hqos_id = hqos_call_range("mesa_hqos_add", $hier_port, hqos_id, per_phase, conf)
 
     t_i("Configure ports to generate HQOS-ID...")
     $port_list.each_with_index do |port, idx|
@@ -751,10 +714,7 @@ def multiple_l2_input_test()
     })
 
     hqos_id = 0
-    (per_phase * 3).times do
-        $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
-        hqos_id += 1
-    end
+    hqos_id = hqos_call_range("mesa_hqos_del", $hier_port, hqos_id, (per_phase * 3))
 end
 
 def iflow_classification()
@@ -946,10 +906,7 @@ def actual_min_rate()
     })
 
     hqos_id = 0
-    3.times do
-        $ts.dut.call("mesa_hqos_del", $hier_port, hqos_id)
-        hqos_id += 1
-    end
+    hqos_id = hqos_call_range("mesa_hqos_del", $hier_port, hqos_id, 3)
 end
 
 ################################################
