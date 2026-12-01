@@ -1048,6 +1048,59 @@ $easyframes_sha = "14c98e827fda79e0fe825976a549783bbe596141"
 
 UBOOT_PROMPTS = ["m => ", "ocelot # ", "luton # ", "jr2 # ", "servalt # ", "=> "]
 
+def topo_resolve(conf, topo_name)
+    t = {
+        :dut_ports        => conf["dut"]["ports"],
+        :looped_ports     => conf["dut"]["looped_ports"],
+        :looped_ports_10g => conf["dut"]["looped_ports_10g"],
+        :pc_ports         => (conf["pc"] == nil ? nil : conf["pc"]["ports"]),
+        :cap              => conf["dut"]["cap"],
+    }
+
+    #Check for any multi topology overwriting
+    if (conf["Multi_topo"] != nil)
+        conf["Multi_topo"].each do |topo|
+            next if (topo["#{topo_name}"] == nil)
+            name = topo["#{topo_name}"]
+            if (name["dut"] != nil)
+                if (name["dut"]["ports"] != nil)
+                    t[:dut_ports] = name["dut"]["ports"]
+                end
+                if (name["dut"]["looped_ports"] != nil)
+                    t[:looped_ports] = name["dut"]["looped_ports"]
+                end
+            end
+            if (name["pc"] != nil)
+                if (name["pc"]["ports"] != nil)
+                    t[:pc_ports] = name["pc"]["ports"]
+                end
+            end
+        end
+    end
+    return t
+end
+
+def topo_check(setup, conf, topo_name, loops)
+    t = topo_resolve(conf, topo_name)
+    loops = "any" if (loops == nil && setup == "mesa_loop_only")
+    check_capabilities do
+        case setup
+        when "mesa_pc_b2b_2x", "mesa_pc_b2b_4x"
+            n = (setup == "mesa_pc_b2b_4x" ? 4 : 2)
+            cnt = [(t[:dut_ports] || []).length, (t[:pc_ports] || []).length].min
+            assert(cnt >= n, "Setup '#{setup}' requires #{n} DUT-to-PC links, topology has #{cnt}")
+        end
+        if (loops != nil)
+            list = {"1g" => "looped_ports", "10g" => "looped_ports_10g", "any" => "looped_ports or looped_ports_10g"}[loops]
+            assert(list != nil, "Loop requirement '#{loops}' must be 1g, 10g or any")
+            cnt = 0
+            cnt += (t[:looped_ports] || []).length if (loops != "10g")
+            cnt += (t[:looped_ports_10g] || []).length if (loops != "1g")
+            assert(cnt >= 2, "Setup '#{setup}' requires a looped port pair in #{list} of the topology")
+        end
+    end
+end
+
 class Mesa_Pc_b2b
     attr_accessor :dut, :pc, :links, :ts_rs422, :ts_external_clock_looped, :port_admin, :port_map, :labels, :pc_links
 
@@ -1070,36 +1123,16 @@ class Mesa_Pc_b2b
             dut_url = conf["dut"]["terminal"]
         end
         dut_args = conf["dut"]["mesa_demo_args"]
-        dut_ports = conf["dut"]["ports"]
+        topo = topo_resolve(conf, topo_name)
+        dut_ports = topo[:dut_ports]
         dut_ports ||= [] unless pc_links
-        dut_looped_ports = conf["dut"]["looped_ports"]
-        dut_looped_ports_10g = conf["dut"]["looped_ports_10g"]
+        dut_looped_ports = topo[:looped_ports]
+        dut_looped_ports_10g = topo[:looped_ports_10g]
         port_admin = conf["dut"]["port_admin"]
         pcb = conf["dut"]["pcb"]
-        cap = conf["dut"]["cap"]
-        pc_ports = pc_conf["ports"]
+        cap = topo[:cap]
+        pc_ports = topo[:pc_ports]
         pc_ports ||= [] unless pc_links
-
-        #Check for any multi topology overwriting
-        if (conf["Multi_topo"] != nil)
-            conf["Multi_topo"].each do |topo|
-                next if (topo["#{topo_name}"] == nil)
-                name = topo["#{topo_name}"]
-                if (name["dut"] != nil)
-                    if (name["dut"]["ports"] != nil)
-                        dut_ports = name["dut"]["ports"]
-                    end
-                    if (name["dut"]["looped_ports"] != nil)
-                        dut_looped_ports = name["dut"]["looped_ports"]
-                    end
-                end
-                if (name["pc"] != nil)
-                    if (name["pc"]["ports"] != nil)
-                        pc_ports = name["pc"]["ports"]
-                    end
-                end
-            end
-        end
 
         check_capabilities do
             cnt = dut_ports.length
@@ -1491,7 +1524,7 @@ $FPGAs = {
     "9698@6849-Sunrise" => { :v => "H21228AAA", :t => "lan969x-fpga", :n => "lan969-sr", :f => "sunrise_top_"}
 }
 
-def get_test_setup(setup, labels= {}, mesa_args = "", topo_name = "default")
+def get_test_setup(setup, labels= {}, mesa_args = "", topo_name = "default", loops: nil)
     # URI:
     #    telnet://  -> if using a terminal server
     #    termhub:// -> if using termhub
@@ -1509,21 +1542,6 @@ def get_test_setup(setup, labels= {}, mesa_args = "", topo_name = "default")
         labels["platform"]  = conf["platform_name"]
     else
         labels["platform"]  = "Name_missing_in_topology_file"
-    end
-
-    fpga_key = "#{conf["dut"]["vsc"].to_i.to_s(16)}@#{conf["dut"]["pcb"]}"
-    if $FPGAs[fpga_key]
-        ver = ""
-        if ENV["FPGA"]
-            ver = ENV["FPGA"]
-        else
-            ver = $FPGAs[fpga_key][:v]
-        end
-
-        type = "#{$FPGAs[fpga_key][:t]}/#{ver}"
-        name = "#{$FPGAs[fpga_key][:n]}-#{ver}"
-        run "mscc-install-pkg -t #{type} #{name}", ["no_nest"]
-        run "/easytest/easytest/test-setup-server/et fpga-upload /opt/mscc/#{$FPGAs[fpga_key][:n]}-#{ver}/#{$FPGAs[fpga_key][:f]}#{ver}.bit", ["no_nest"]
     end
 
     # Git/Jenkins version info
@@ -1572,6 +1590,23 @@ def get_test_setup(setup, labels= {}, mesa_args = "", topo_name = "default")
     end
 
     xml_tag_end "labels"
+
+    topo_check(setup, conf, topo_name, loops)
+
+    fpga_key = "#{conf["dut"]["vsc"].to_i.to_s(16)}@#{conf["dut"]["pcb"]}"
+    if $FPGAs[fpga_key]
+        ver = ""
+        if ENV["FPGA"]
+            ver = ENV["FPGA"]
+        else
+            ver = $FPGAs[fpga_key][:v]
+        end
+
+        type = "#{$FPGAs[fpga_key][:t]}/#{ver}"
+        name = "#{$FPGAs[fpga_key][:n]}-#{ver}"
+        run "mscc-install-pkg -t #{type} #{name}", ["no_nest"]
+        run "/easytest/easytest/test-setup-server/et fpga-upload /opt/mscc/#{$FPGAs[fpga_key][:n]}-#{ver}/#{$FPGAs[fpga_key][:f]}#{ver}.bit", ["no_nest"]
+    end
 
     dut_init_block setup do
         ts = get_test_setup_inner(setup, conf, mesa_args, topo_name, labels)
