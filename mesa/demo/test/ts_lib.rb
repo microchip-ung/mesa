@@ -382,6 +382,7 @@ TS_EXT_IO_PINS = {
     "8291-EndNode" => { in: 4, out: 1 },
     "8290"         => { in: 0, out: 3 },
     "8398"         => { in: 5, out: 4 },
+    "HB-SVB1-25047" => { in: 0, out: 1 },
 }
 
 def ts_ext_io_pins
