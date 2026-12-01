@@ -261,6 +261,14 @@ def do_lb_test(t, port_list)
     lb_port = port_list[0]
     prbs_port = port_list[t[:prbs]]
 
+    # MESA-1225: The SerDes equipment loopback on the 10G ports of Serval-T does not carry data
+    if (t[:lb] == "EQUIPMENT" &&
+        cap_get("MISC_CHIP_FAMILY") == chip_family_to_id("MESA_CHIP_FAMILY_SERVALT"))
+        t_i("port #{lb_port}: loopback #{t[:lb]} is not working on Serval-T")
+        test_skip
+        return
+    end
+
     # Set the loopback, an unsupported mode skips the test
     if (!lb_set(lb_port, t[:lb], cli))
         t_i("port #{lb_port}: loopback #{t[:lb]} not supported")
