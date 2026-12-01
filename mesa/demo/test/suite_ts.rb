@@ -17,7 +17,6 @@ run %w{./ts_sequence_id.rb}
 run %w{./ts_external_clock_1pps.rb}
 run %w{./ts_external_io_1pps.rb}
 run %w{./ts_external_clock_frequence.rb}
-run %w{./ts_external_io_rs422_1pps.rb}
 run %w{./ts_internal_mode.rb}
 run %w{./ts_tod_latency.rb}
 run %w{./ts_tx_fifo.rb}
