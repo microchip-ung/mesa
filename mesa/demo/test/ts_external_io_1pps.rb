@@ -118,12 +118,19 @@ def tod_external_io_1pps_test(domain)
     ts_ext_io_mode_set($external_io_out, $pin_conf, pin: "MESA_TS_EXT_IO_MODE_ONE_PPS_DISABLE")
 end
 
-# Read the 1PPS input pin TOD twice and return the second, settled one
+# Wait for the 1PPS input pin TOD to be saved twice more and return the second, settled one
 def saved_tod_settled_get
-    sleep(0.5)
-    ts_saved_tod_get($external_io_in)
-    sleep(0.7)
-    ts_saved_tod_get($external_io_in)
+    tod = ts_saved_tod_get($external_io_in)
+    2.times do
+        prev = tod
+        15.times do
+            sleep(0.2)
+            tod = ts_saved_tod_get($external_io_in)
+            break if (tod["seconds"] != prev["seconds"])
+        end
+        t_e("1PPS input pin TOD not saved again") if (tod["seconds"] == prev["seconds"])
+    end
+    return tod
 end
 
 def tod_external_io_1pps_tod_offset_test
