@@ -17,6 +17,10 @@
 # sequential on that DUT; different DUTs still run in parallel.
 
 systems:
+  - system: dk-t33-10
+    dut: lan932x
+    branch: master
+    image: arm/mesa/demo/armv7_lan932x_overlay.tar.gz
   - system: dk-t34-0
     dut: jr2
     branch: master
