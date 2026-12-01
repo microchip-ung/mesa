@@ -82,6 +82,7 @@ presets:
         - "./mesa/demo/armv7_lan966{2,x}.{itb,ext4.gz}"
         - "./mepa/**/lib*.{a,so}"
         - "./mesa/demo/armv7_lan932x_fpga.{itb,ext4.gz}"
+        - "./mesa/demo/armv7_lan932x_overlay.tar.gz"
 
     arm-debug:
         :arch:             "arm"

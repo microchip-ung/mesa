@@ -7,7 +7,6 @@
 
 // Jenkins-specific scheduling config
 def TEST_NIGHTLY_BRANCH_NAME    = 'master.nightly'
-def TEST_HALLBERG_BRANCH_NAME   = 'master.hallberg-9'
 def TEST_NIGHTLY_TIME_HOUR      = 20
 def TEST_NIGHTLY_TIME_MIN       = 0
 def PIPELINE_TIMEOUT_HOURS      = 10
@@ -34,9 +33,7 @@ def ET_AGENT_LABEL              = 'dk-et-mesa'
 //                  the branch the controller has checked out at this point
 //                  (master, after the "Prepare for tests (nightly)" stage).
 //   suites.yaml  — per-branch test recipe (suite list, timeout). Read from
-//                  the same commit as the system's image: this build's
-//                  checkout, or origin/<branch> for the TEST_HALLBERG_BRANCH_NAME
-//                  systems, whose images are built from that branch.
+//                  this build's checkout, the commit the images are built from.
 // The nightly takes DUTs someone left reserved (forceRelease) and waits up to 1h for a busy one.
 // A manual run does neither: it skips a busy DUT straight away, without making the build unstable,
 // and likewise skips a branch with no suites of this type.
@@ -50,11 +47,10 @@ def runTestsOnAllSystems = { suiteType, sessionDir, deadline, forceRelease ->
     parallel systems.groupBy { it.system }.collectEntries { system, entries ->
         ["${system} (${entries.first().dut})", {
           entries.each { s ->
-            // Hallberg images and tests come from origin/<hallberg branch>, all others from this checkout.
+            // Images and tests come from this checkout.
             // The nightly resets its checkout to master, so it keeps the systems.yaml branch name.
-            def fromHallberg = (s.branch == TEST_HALLBERG_BRANCH_NAME)
-            def testRev      = fromHallberg ? "origin/${s.branch}" : "HEAD"
-            def testBranch   = (fromHallberg || env.BRANCH_NAME == TEST_NIGHTLY_BRANCH_NAME) ? s.branch : env.BRANCH_NAME
+            def testRev      = "HEAD"
+            def testBranch   = (env.BRANCH_NAME == TEST_NIGHTLY_BRANCH_NAME) ? s.branch : env.BRANCH_NAME
             // Per-entry catchError — neither a sibling DUT nor the other branch on this DUT must abort
             catchError(buildResult: 'FAILURE', stageResult: 'FAILURE', message: "Tests failed for ${s.system} (${s.dut}) on ${testBranch}") {
                 container('pod-mesa-base') {
@@ -160,21 +156,14 @@ def runTestsOnAllSystems = { suiteType, sessionDir, deadline, forceRelease ->
 }
 
 // Generate combined Allure report from all system results and publish.
-// Suite list is the UNION of per-branch suites_${suiteType} across every
-// system, so the report covers everything that may have run.
+// Suite list is suites_${suiteType} from this checkout, which every system runs.
 def generateReport = { suiteType, sessionDir ->
-    def systems   = readYaml(file: 'mesa/demo/test/utils/dispatch/systems.yaml').systems
-    def allSuites = [] as Set
-    systems.each { s ->
-        // Same commit as runTestsOnAllSystems reads the suites from
-        def testRev = (s.branch == TEST_HALLBERG_BRANCH_NAME) ? "origin/${s.branch}" : "HEAD"
-        def text = sh(
-            returnStdout: true,
-            script: "git show '${testRev}:mesa/demo/test/utils/dispatch/suites.yaml'"
-        )
-        def cfg = readYaml text: text
-        allSuites.addAll((cfg["suites_${suiteType}"] ?: []).collect { (it instanceof Map) ? it.suite : it })
-    }
+    def text = sh(
+        returnStdout: true,
+        script: "git show 'HEAD:mesa/demo/test/utils/dispatch/suites.yaml'"
+    )
+    def cfg = readYaml text: text
+    def allSuites = (cfg["suites_${suiteType}"] ?: []).collect { (it instanceof Map) ? it.suite : it }
     def suiteArgs = allSuites.collect { "--suite \"${it}\"" }.join(" ")
     withCredentials([sshUserPrivateKey(credentialsId: 'lon-vm-ung-mdi', keyFileVariable: 'keyfile')]) {
         sh """./mesa/demo/test/utils/dispatch/generate-report.rb -o "${sessionDir}" ${suiteArgs} --publish --report-only --keyfile \$keyfile"""
@@ -327,64 +316,6 @@ pipeline {
                         }
                     }
                 }
-                stage("hallberg-arm (nightly)") {
-                    when {
-                        anyOf {
-                            triggeredBy 'TimerTrigger'
-                            expression { params.TEST_BASIC }
-                        }
-                    }
-                    agent { kubernetes { yamlFile '.cmake/pod-build.yaml' } }
-                    steps {
-                        container('pod-mesa-build') {
-                            checkout([
-                                $class: 'GitSCM',
-                                branches: [[name: "origin/${TEST_HALLBERG_BRANCH_NAME}"]],
-                                extensions: [[$class: 'CloneOption', noTags: false, shallow: false]],
-                                userRemoteConfigs: scm.userRemoteConfigs
-                            ])
-                            sh """
-                                git config --global --add safe.directory '*'
-                                git clean -qffdx
-                                .cmake/source-prepare.rb ws
-                            """
-                            sh "tar -xf ws.tar && rm ws.tar"
-                            sh "./.cmake/create_cmake_project.rb --internal -vfnb arm arm"
-                            // dk-t38-0 disabled: swap the two stash lines to also stash its FPGA image again
-                            // stash name: "bin-hallberg", includes: "arm/mesa/demo/armv7_lan932x_fpga.itb,arm/mesa/demo/armv7_lan932x_overlay.tar.gz"
-                            stash name: "bin-hallberg", includes: "arm/mesa/demo/armv7_lan932x_overlay.tar.gz"
-                        }
-                    }
-                }
-                // Fireant image from the hallberg branch, for the second dk-t34-3 run. Output
-                // folder must not be arm64 — that is where master's arm64.tar is unpacked.
-                stage("hallberg-arm64 (nightly)") {
-                    when {
-                        anyOf {
-                            triggeredBy 'TimerTrigger'
-                            expression { params.TEST_BASIC }
-                        }
-                    }
-                    agent { kubernetes { yamlFile '.cmake/pod-build.yaml' } }
-                    steps {
-                        container('pod-mesa-build') {
-                            checkout([
-                                $class: 'GitSCM',
-                                branches: [[name: "origin/${TEST_HALLBERG_BRANCH_NAME}"]],
-                                extensions: [[$class: 'CloneOption', noTags: false, shallow: false]],
-                                userRemoteConfigs: scm.userRemoteConfigs
-                            ])
-                            sh """
-                                git config --global --add safe.directory '*'
-                                git clean -qffdx
-                                .cmake/source-prepare.rb ws
-                            """
-                            sh "tar -xf ws.tar && rm ws.tar"
-                            sh "./.cmake/create_cmake_project.rb --internal -vfnb arm64 arm64-hb"
-                            stash name: "bin-hallberg-arm64", includes: "arm64-hb/mesa/demo/arm64_vsc7558TSN.itb"
-                        }
-                    }
-                }
                 stage("lmstax-check") {
                     agent { kubernetes { yamlFile '.cmake/pod-misra-lmstax.yaml' } }
                     steps {
@@ -459,8 +390,6 @@ pipeline {
                 container('pod-mesa-base') {
                     unstash name: "bin-arm64"
                     unstash name: "bin-arm"
-                    unstash name: "bin-hallberg"
-                    unstash name: "bin-hallberg-arm64"
                     unstash name: "bin-mipsel"
                     sh "tar -xf arm64.tar && rm arm64.tar"
                     sh "tar -xf arm.tar && rm arm.tar"
