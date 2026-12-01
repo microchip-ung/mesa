@@ -266,7 +266,9 @@ class EtXML < ::Ox::Sax
 
         when :test_run
             @indent_level -= 1
-            if junit_tc_is_ok
+            if junit_tc_is_ok && junit_tc_skipped
+                pr "Skipped: #{a[:file]}", "TC".brown.bold
+            elsif junit_tc_is_ok
                 pr "OK: #{a[:file]}", "TC".green.bold
             else
                 pr "Not-OK: #{a[:file]}", "TC".bg_red
@@ -419,6 +421,10 @@ class EtXML < ::Ox::Sax
             pr_brief "ERR".bg_red, "#{@junit[:name]}"
             filename_log = "#{@tc_log_folder}/err-#{@junit[:name]}.log"
             filename_html = "#{@tc_html_folder}/err-#{@junit[:name]}.html"
+        elsif junit_tc_skipped
+            pr_brief "SKP".brown.bold, "#{@junit[:name]}"
+            filename_log = "#{@tc_log_folder}/ok-#{@junit[:name]}.log"
+            filename_html = "#{@tc_html_folder}/ok-#{@junit[:name]}.html"
         else
             pr_brief "OK ".green.bold, "#{@junit[:name]}"
             filename_log = "#{@tc_log_folder}/ok-#{@junit[:name]}.log"
