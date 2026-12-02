@@ -62,6 +62,55 @@ def scale_neighbour
     }
 end
 
+def scale_mport
+    {port_no: scale_port, port_id: 1}
+end
+
+def scale_sci
+    {mac_addr: {addr: [0x00, 0x00, 0x00, 0x00, 0x20, 0x01]}, port_id: 1}
+end
+
+def scale_secy_conf
+    {
+        mac_addr: {addr: [0x00, 0x00, 0x00, 0x00, 0x20, 0x02]},
+        validate_frames: "MESA_MAC_SEC_VF_STRICT",
+        replay_protect: false,
+        replay_window: 0,
+        protect_frames: true,
+        use_sci: true,
+        use_es: false,
+        use_scb: false,
+        cipher_suite: "MESA_MAC_SEC_CS_GCM_AES_128",
+        confidentiality_offset: 0,
+        vid: 0,
+        eapol_tagged: false,
+        ptp_ctrl: false
+    }
+end
+
+def scale_sa_conf(tx)
+    c = {
+        next_pn: 1,
+        sak: {key: Array.new(32, 0x11), hash: Array.new(16, 0x22), salt: Array.new(12, 0x33)},
+        ssci: {buf: [0, 0, 0, 1]}
+    }
+    c[:confidentiality] = true if (tx)
+    c
+end
+
+# SecY, optionally with Rx SC (:rx) or Tx SC (:tx)
+def scale_secy(add, sc = nil)
+    return if ($scale_status["mac_sec_secy_cnt"] == 0)
+    if (add)
+        $ts.dut.call("mesa_mac_sec_secy_conf_add", scale_mport, scale_secy_conf)
+        $ts.dut.call("mesa_mac_sec_rx_sc_add", scale_mport, scale_sci) if (sc == :rx)
+        $ts.dut.call("mesa_mac_sec_tx_sc_add", scale_mport) if (sc == :tx)
+    else
+        # Deleting the SecY deletes its SCs and SAs
+        $ts.dut.call("mesa_mac_sec_secy_conf_del", scale_mport)
+    end
+end
+
 def scale_mac
     {
         vid_mac: {vid: 1, mac: {addr: [0x00, 0x00, 0x00, 0x00, 0x10, 0x01]}},
@@ -229,6 +278,44 @@ $scale_table = [
         add: ->(m) { $ts.dut.send(m, "mesa_l3_neighbour_add", scale_neighbour) },
         del: ->(id) { $ts.dut.call("mesa_l3_neighbour_del", scale_neighbour) },
         post: -> { scale_rleg(false) },
+    },
+    {
+        txt: "MACsec SecYs",
+        field: "mac_sec_secy_cnt",
+        cap: "MAC_SEC",
+        cap_cnt: "MAC_SEC_SECY_CNT",
+        add: ->(m) { $ts.dut.send(m, "mesa_mac_sec_secy_conf_add", scale_mport, scale_secy_conf) },
+        del: ->(id) { $ts.dut.call("mesa_mac_sec_secy_conf_del", scale_mport) },
+    },
+    {
+        txt: "MACsec Rx SCs",
+        field: "mac_sec_rx_sc_cnt",
+        cap: "MAC_SEC",
+        cap_cnt: "MAC_SEC_RX_SC_CNT",
+        pre: -> { scale_secy(true) },
+        add: ->(m) { $ts.dut.send(m, "mesa_mac_sec_rx_sc_add", scale_mport, scale_sci) },
+        del: ->(id) { $ts.dut.call("mesa_mac_sec_rx_sc_del", scale_mport, scale_sci) },
+        post: -> { scale_secy(false) },
+    },
+    {
+        txt: "MACsec Rx SAs",
+        field: "mac_sec_rx_sa_cnt",
+        cap: "MAC_SEC",
+        cap_cnt: "MAC_SEC_RX_SA_CNT",
+        pre: -> { scale_secy(true, ($scale_status["mac_sec_rx_sc_cnt"] == 0 ? nil : :rx)) },
+        add: ->(m) { $ts.dut.send(m, "mesa_mac_sec_rx_sa_add", scale_mport, scale_sci, 0, scale_sa_conf(false)) },
+        del: ->(id) { $ts.dut.call("mesa_mac_sec_rx_sa_del", scale_mport, scale_sci, 0) },
+        post: -> { scale_secy(false) },
+    },
+    {
+        txt: "MACsec Tx SAs",
+        field: "mac_sec_tx_sa_cnt",
+        cap: "MAC_SEC",
+        cap_cnt: "MAC_SEC_TX_SA_CNT",
+        pre: -> { scale_secy(true, :tx) },
+        add: ->(m) { $ts.dut.send(m, "mesa_mac_sec_tx_sa_add", scale_mport, 0, scale_sa_conf(true)) },
+        del: ->(id) { $ts.dut.call("mesa_mac_sec_tx_sa_del", scale_mport, 0) },
+        post: -> { scale_secy(false) },
     },
 ]
 
