@@ -1106,8 +1106,9 @@ vtss_rc hb_port_loopback_set(vtss_state_t *vtss_state, const vtss_port_no_t port
  *  - Checker: RXPRBSMODE is set to the same pattern, as the appnote requires
  *    for a loopback. It counts on the path RXDATA_SELECT picks (CDR, DFE or
  *    eye monitor), which is left as configured.
- *  - Counters: READ_ERROR clears the error and sample counters (0 -> 1 -> 0)
- *    and a following 0 -> 1 latches them for reading. The count is linear.
+ *  - Counters: the error and sample counters count while READ_ERROR is 0 and
+ *    can be read live. READ_ERROR 1 -> 0 clears them and 0 -> 1 freezes them (errors
+ *    meanwhile are lost), so a read does not use it. The count is linear.
  *  - Error injection: INSERT_PRBS_ERROR is dual-edge, every toggle sends one
  *    error.
  *  */
@@ -1193,7 +1194,7 @@ vtss_rc vtss_cil_port_serdes_prbs_status_get(struct vtss_state_s                
                                              const vtss_port_no_t                  port_no,
                                              vtss_port_serdes_prbs_status_t *const status)
 {
-    u32  sd, sd_type, tgt, datapath = 0U, test3 = 0U, cnt = 0U, lock = 0U;
+    u32  sd, sd_type, tgt, datapath = 0U, test3 = 0U, cnt = 0U, lock = 0U, smp = 0U;
     BOOL restart = vtss_state->port.prbs_chk_restart[port_no];
 
     VTSS_RC(vtss_fa_port2sd(vtss_state, port_no, &sd, &sd_type));
@@ -1208,25 +1209,35 @@ vtss_rc vtss_cil_port_serdes_prbs_status_get(struct vtss_state_s                
         VTSS_MSLEEP(1);
     }
 
-    /* Latch the counters (0 -> 1) and read them. READ_ERROR goes back to 0
-     * afterwards, which clears the counters (as the validation code does with
-     * 0 -> 1 -> 0), so the next read covers the time since this one. Writing
-     * 0 first would clear the counters just before they are latched. */
-    REG_WRM(VTSS_SICR_SERDES_LANEA_TEST3_0(tgt), VTSS_F_SICR_SERDES_LANEA_TEST3_0_READ_ERRORA(1),
-            VTSS_M_SICR_SERDES_LANEA_TEST3_0_READ_ERRORA);
+    /* Read the counters live. READ_ERROR stays 0, as a 1 -> 0 clears them and they
+     * do not count while it is 1. They count from enable, as on the other platforms. */
     REG_RD(VTSS_SICR_SERDES_LANEA_TEST4_0(tgt), &cnt);
+    REG_RD(VTSS_SICR_SERDES_LANEA_TEST5_0(tgt), &smp);
     REG_RD(VTSS_SICR_SERDES_LANEA_TEST3_0(tgt), &test3);
     REG_RD(VTSS_SICR_SERDES_LANEA_DATAPATH_0(tgt), &datapath);
     REG_RD(VTSS_SICR_SERDES_RXA_FREQUENCY_DET_0(tgt), &lock);
-    REG_WRM(VTSS_SICR_SERDES_LANEA_TEST3_0(tgt), VTSS_F_SICR_SERDES_LANEA_TEST3_0_READ_ERRORA(0),
-            VTSS_M_SICR_SERDES_LANEA_TEST3_0_READ_ERRORA);
 
     status->is_active =
         (VTSS_X_SICR_SERDES_LANEA_DATAPATH_0_TX_DATA_SELECTA(datapath) == HB_SD_TXDATA_PRBS);
-    status->is_sync =
-        (status->is_active && VTSS_X_SICR_SERDES_RXA_FREQUENCY_DET_0_RXPLL_LOCKA(lock) != 0U);
-    status->prbs_err_cnt = VTSS_X_SICR_SERDES_LANEA_TEST4_0_PRBSERR_COUNTA(cnt);
-    status->is_error = (status->prbs_err_cnt != 0U);
+    status->is_sync = FALSE;
+    status->is_error = FALSE;
+    if (status->is_active) {
+        /* The checker has no sync or error flag. Error = an error is counted during a
+         * short interval. Sync = the CDR is locked, the checker samples and there is no
+         * error. A counter at its maximum is an error. */
+        u32 cnt2 = 0U, smp2 = 0U;
+
+        VTSS_MSLEEP(1);
+        REG_RD(VTSS_SICR_SERDES_LANEA_TEST4_0(tgt), &cnt2);
+        REG_RD(VTSS_SICR_SERDES_LANEA_TEST5_0(tgt), &smp2);
+        status->is_error = (cnt2 != cnt || cnt2 == VTSS_M_SICR_SERDES_LANEA_TEST4_0_PRBSERR_COUNTA);
+        status->is_sync = (!status->is_error && smp2 != smp &&
+                           VTSS_X_SICR_SERDES_RXA_FREQUENCY_DET_0_RXPLL_LOCKA(lock) != 0U);
+        cnt = cnt2;
+    }
+    /* The checker counts whatever is received while the PRBS is off, so report nothing */
+    status->prbs_err_cnt =
+        (status->is_active ? VTSS_X_SICR_SERDES_LANEA_TEST4_0_PRBSERR_COUNTA(cnt) : 0U);
     status->prbs_test_pattern =
         hb_prbs_pattern(VTSS_X_SICR_SERDES_LANEA_TEST3_0_RXPRBSMODEA(test3));
     return VTSS_RC_OK;
