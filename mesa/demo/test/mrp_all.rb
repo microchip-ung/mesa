@@ -1138,6 +1138,11 @@ def loc_test_do()
 
         test "Tx MRP_InTest PDU and test LoC inactive" do
             $port_types.each{|port_type|
+                # Send MRP_Test PDU on the ring ports to keep MRP_Test LoC inactive
+                if port_type != :ic_port
+                    frame_tx(mrp_test_frm_own, port_type_to_pc_port(port_type), " ", " ", " ", " ")
+                end
+
                 # Send MRP_InTest PDU, without expecting reception on any ports,
                 # because that's already tested by the forwarding test.
                 # The " " means: skip arrival check.
