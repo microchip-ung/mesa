@@ -354,10 +354,10 @@ TS_RX_TC_DIFF_WIN = { default: (-202..-182), family: { "LAN966X" => { pcb: { "82
 # The 144 MHz core clock limit is based on 50 runs of the ingress and egress node tests.
 TS_INTERNAL_DIFF_WIN = { default: (0..4000), clock: { "MESA_CORE_CLOCK_144MHZ" => (0..7000) }, family: { "LAN969X" => (0..7650) } }
 
-# Lowest one-step SYNC correction field in ns through the switch, raw Ethernet. Board 135 has a copper PHY.
+# Lowest one-step SYNC correction field in ns through the switch, raw Ethernet. Board 135 has a copper PHY, board 8290 external PHYs.
 TS_ONE_STEP_CF_WIN = {
     default: (0...2000),
-    pcb: { 135 => (1830..3000), "8281-SVB" => (0..7010), "6849-Sunrise" => (0..7010) },
+    pcb: { 135 => (1830..3000), "8281-SVB" => (0..7010), "6849-Sunrise" => (0..7010), "8290" => (0..3300) },
     clock: { "MESA_CORE_CLOCK_250MHZ" => (0...3000), "MESA_CORE_CLOCK_328MHZ" => (0...4000), "MESA_CORE_CLOCK_144MHZ" => (0...6000) },
     family: { "JAGUAR2" => (0...3000), "LAN966X" => (0...3000) },
 }
