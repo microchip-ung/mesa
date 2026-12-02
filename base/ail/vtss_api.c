@@ -299,11 +299,11 @@ static void vtss_scale_light(const vtss_inst_scale_t *conf, vtss_inst_scale_t *s
 }
 #endif
 
-// Resolve one scale value, the default is the maximum, a maximum of zero means not supported
-static vtss_rc vtss_scale_resolve(const char *name, u32 val, u32 max, u32 *cnt)
+// Resolve one scale value with a default, a maximum of zero means not supported
+static vtss_rc vtss_scale_resolve_def(const char *name, u32 val, u32 def, u32 max, u32 *cnt)
 {
     if (val == 0U) {
-        *cnt = max;
+        *cnt = (def < max ? def : max);
     } else if (val == VTSS_SCALE_NONE) {
         *cnt = 0U;
     } else if (val <= max) {
@@ -313,6 +313,38 @@ static vtss_rc vtss_scale_resolve(const char *name, u32 val, u32 max, u32 *cnt)
         return VTSS_RC_ERROR;
     }
     return VTSS_RC_OK;
+}
+
+// Resolve one scale value, the default is the maximum
+static vtss_rc vtss_scale_resolve(const char *name, u32 val, u32 max, u32 *cnt)
+{
+    return vtss_scale_resolve_def(name, val, max, max, cnt);
+}
+
+// Resolve MACsec scale, there are no Rx SCs or SAs without SecYs
+static vtss_rc vtss_scale_mac_sec(const vtss_inst_scale_t *conf, vtss_inst_scale_t *s)
+{
+#if defined(VTSS_FEATURE_MAC_SEC)
+    u32 sy_max = VTSS_MAC_SEC_SECY_CNT, sc_max = VTSS_MAC_SEC_RX_SC_CNT;
+    u32 rx_max = VTSS_MAC_SEC_RX_SA_CNT, tx_max = VTSS_MAC_SEC_TX_SA_CNT;
+#else
+    u32 sy_max = 0U, sc_max = 0U, rx_max = 0U, tx_max = 0U;
+#endif
+    u32 sy, sc;
+
+    VTSS_RC(vtss_scale_resolve("mac_sec_secy_cnt", conf->mac_sec_secy_cnt, sy_max,
+                               &s->mac_sec_secy_cnt));
+    sy = s->mac_sec_secy_cnt;
+    VTSS_RC(vtss_scale_resolve("mac_sec_rx_sc_cnt", conf->mac_sec_rx_sc_cnt,
+                               (sy == 0U ? 0U : sc_max), &s->mac_sec_rx_sc_cnt));
+    sc = s->mac_sec_rx_sc_cnt;
+
+    // Each SecY uses one internal Rx SA, which is included in the resolved count
+    VTSS_RC(vtss_scale_resolve_def("mac_sec_rx_sa_cnt", conf->mac_sec_rx_sa_cnt, (4U * sc),
+                                   (sc == 0U ? 0U : (rx_max - sy)), &s->mac_sec_rx_sa_cnt));
+    s->mac_sec_rx_sa_cnt += sy;
+    return vtss_scale_resolve_def("mac_sec_tx_sa_cnt", conf->mac_sec_tx_sa_cnt, (4U * sy),
+                                  (sy == 0U ? 0U : tx_max), &s->mac_sec_tx_sa_cnt);
 }
 
 static vtss_rc vtss_scale_check(const vtss_inst_scale_t *conf, vtss_inst_scale_t *status)
@@ -436,6 +468,9 @@ static vtss_rc vtss_scale_check(const vtss_inst_scale_t *conf, vtss_inst_scale_t
     max = VTSS_L3_NB_CNT;
 #endif
     VTSS_RC(vtss_scale_resolve("neighbour_cnt", conf->neighbour_cnt, max, &status->neighbour_cnt));
+
+    // MACsec
+    VTSS_RC(vtss_scale_mac_sec(conf, status));
 #if VTSS_OPT_LIGHT
     vtss_scale_light(conf, status);
 #endif
@@ -459,6 +494,9 @@ static void vtss_scale_init(vtss_state_t *vtss_state, vtss_scale_mem_t *mem)
 #endif
 #if defined(VTSS_FEATURE_LAYER3)
     vtss_l3_scale_init(vtss_state, mem);
+#endif
+#if defined(VTSS_FEATURE_MAC_SEC)
+    vtss_mac_sec_scale_init(vtss_state, mem);
 #endif
 }
 
@@ -493,6 +531,9 @@ vtss_rc vtss_inst_scale_status_get(const vtss_inst_t inst, vtss_inst_scale_t *co
     VTSS_D("enter");
     if ((rc = vtss_inst_check(inst, &vtss_state)) == VTSS_RC_OK) {
         *status = vtss_state->scale.status;
+
+        // Rx SAs for the application, excluding the internal Rx SA per SecY
+        status->mac_sec_rx_sa_cnt -= status->mac_sec_secy_cnt;
     }
     VTSS_D("exit");
     return rc;

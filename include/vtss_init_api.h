@@ -163,6 +163,12 @@ typedef struct {
     u32 rleg_cnt;      // Router legs
     u32 route_cnt;     // IP routes
     u32 neighbour_cnt; // IP neighbours
+
+    // MACsec
+    u32 mac_sec_secy_cnt;  // SecYs, each with one Tx SC
+    u32 mac_sec_rx_sc_cnt; // Rx SCs
+    u32 mac_sec_rx_sa_cnt; // Rx SAs, default is four per Rx SC
+    u32 mac_sec_tx_sa_cnt; // Tx SAs, default is four per SecY
 } vtss_inst_scale_t;
 
 // Get resolved scale, the default scale is returned before vtss_init_conf_set().

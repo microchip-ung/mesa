@@ -78,17 +78,19 @@ typedef struct {
     u8 ptp_cnt;  // Number of SecYs with PTP control enabled
 } vtss_mac_sec_lport_t;
 
+// Scaled tables, the table index is the hardware index
 typedef struct {
-    BOOL                 enable[VTSS_PORTS];
-    vtss_mac_sec_lport_t lport_table[VTSS_MAC_SEC_LPORT_CNT];
-    vtss_mac_sec_secy_t  secy_table[VTSS_MAC_SEC_SECY_CNT];
-    vtss_mac_sec_rx_sc_t rx_sc_table[VTSS_MAC_SEC_RX_SC_CNT];
-    vtss_mac_sec_rx_sa_t rx_sa_table[VTSS_MAC_SEC_RX_SA_CNT];
-    vtss_mac_sec_tx_sc_t tx_sc_table[VTSS_MAC_SEC_TX_SC_CNT];
-    vtss_mac_sec_tx_sa_t tx_sa_table[VTSS_MAC_SEC_TX_SA_CNT];
+    BOOL                  enable[VTSS_PORTS];
+    vtss_mac_sec_lport_t  lport_table[VTSS_MAC_SEC_LPORT_CNT];
+    vtss_mac_sec_secy_t  *secy_table;
+    vtss_mac_sec_rx_sc_t *rx_sc_table;
+    vtss_mac_sec_rx_sa_t *rx_sa_table; // Including one internal Rx SA per SecY
+    vtss_mac_sec_tx_sc_t *tx_sc_table;
+    vtss_mac_sec_tx_sa_t *tx_sa_table;
 } vtss_mac_sec_state_t;
 
 vtss_rc vtss_mac_sec_inst_create(struct vtss_state_s *vtss_state);
+void    vtss_mac_sec_scale_init(struct vtss_state_s *vtss_state, vtss_scale_mem_t *mem);
 
 vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac_sec_secy_t *e);
 vtss_rc vtss_cil_mac_sec_secy_port_counters_get(struct vtss_state_s               *vtss_state,

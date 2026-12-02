@@ -2162,33 +2162,24 @@ uint32_t mesa_capability(mesa_inst_t inst, mesa_cap_t cap)
         break;
 
     case MESA_CAP_MAC_SEC_SECY_CNT:
-#if defined(VTSS_MAC_SEC_SECY_CNT)
-        c = VTSS_MAC_SEC_SECY_CNT;
-#endif
+        c = VTSS_SCALE_CHK(mac_sec_secy_cnt); // Resolved scale
         break;
 
     case MESA_CAP_MAC_SEC_RX_SC_CNT:
-#if defined(VTSS_MAC_SEC_RX_SC_CNT)
-        c = VTSS_MAC_SEC_RX_SC_CNT;
-#endif
+        c = VTSS_SCALE_CHK(mac_sec_rx_sc_cnt); // Resolved scale
         break;
 
     case MESA_CAP_MAC_SEC_RX_SA_CNT:
-#if defined(VTSS_MAC_SEC_RX_SA_CNT)
-        c = VTSS_MAC_SEC_RX_SA_CNT;
-#endif
+        // Resolved scale, excluding the internal Rx SA per SecY
+        c = (VTSS_SCALE_CHK(mac_sec_rx_sa_cnt) - VTSS_SCALE_CHK(mac_sec_secy_cnt));
         break;
 
     case MESA_CAP_MAC_SEC_TX_SC_CNT:
-#if defined(VTSS_MAC_SEC_TX_SC_CNT)
-        c = VTSS_MAC_SEC_TX_SC_CNT;
-#endif
+        c = VTSS_SCALE_CHK(mac_sec_secy_cnt); // Resolved scale, one Tx SC per SecY
         break;
 
     case MESA_CAP_MAC_SEC_TX_SA_CNT:
-#if defined(VTSS_MAC_SEC_TX_SA_CNT)
-        c = VTSS_MAC_SEC_TX_SA_CNT;
-#endif
+        c = VTSS_SCALE_CHK(mac_sec_tx_sa_cnt); // Resolved scale
         break;
 
     case MESA_CAP_ATS:

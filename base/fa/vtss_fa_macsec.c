@@ -230,7 +230,7 @@ vtss_rc vtss_cil_mac_sec_secy_conf_set(struct vtss_state_s *vtss_state, vtss_mac
 
     // Update replay window and sequence number update of existing Rx SAs
     upd_seq = (c->validate_frames == VTSS_MAC_SEC_VF_DISABLED ? 0U : 1U);
-    for (i = 0; i < VTSS_MAC_SEC_RX_SA_CNT; i++) {
+    for (i = 0; i < VTSS_SCALE(mac_sec_rx_sa_cnt); i++) {
         vtss_mac_sec_rx_sa_t *rx_sa = &vtss_state->mac_sec.rx_sa_table[i];
         if (rx_sa->enable && rx_sa->sy == e->sy) {
             REG_WRM(VTSS_MS_ICPHR_XFORM_REC0_W0(rx_sa->sa),
@@ -398,7 +398,7 @@ vtss_rc vtss_cil_mac_sec_secy_port_counters_get(struct vtss_state_s             
     }
 
     // Clear/update counters per Rx SA
-    for (i = 0; i < VTSS_MAC_SEC_RX_SA_CNT; i++) {
+    for (i = 0; i < VTSS_SCALE(mac_sec_rx_sa_cnt); i++) {
         vtss_mac_sec_rx_sa_t *rx_sa = &vtss_state->mac_sec.rx_sa_table[i];
         if (rx_sa->enable && rx_sa->sy == e->sy) {
             FA_MACSEC_CNT(ICPHR, SA_0_INPKTSNOTUSINGSA_LO(i), &s->in_pkts_no_sa_error);
@@ -410,7 +410,7 @@ vtss_rc vtss_cil_mac_sec_secy_port_counters_get(struct vtss_state_s             
     }
 
     // Clear/update counters per Rx SA
-    for (i = 0; i < VTSS_MAC_SEC_TX_SA_CNT; i++) {
+    for (i = 0; i < VTSS_SCALE(mac_sec_tx_sa_cnt); i++) {
         vtss_mac_sec_tx_sa_t *tx_sa = &vtss_state->mac_sec.tx_sa_table[i];
         if (tx_sa->enable && tx_sa->sy == e->sy) {
             FA_MACSEC_CNT(ECPHR, SA_0_OUTPKTSTOOLONG_LO(i), &s->out_pkts_too_long);
@@ -430,7 +430,7 @@ vtss_rc vtss_cil_mac_sec_secy_port_counters_get(struct vtss_state_s             
     }
 
     // Clear Tx SC counters accumulated from deleted Tx SAs
-    for (i = 0; i < VTSS_MAC_SEC_TX_SC_CNT; i++) {
+    for (i = 0; i < VTSS_SCALE(mac_sec_secy_cnt); i++) {
         vtss_mac_sec_tx_sc_t *tx_sc = &vtss_state->mac_sec.tx_sc_table[i];
         if (tx_sc->enable && tx_sc->sy == e->sy && c == NULL) {
             VTSS_MEMSET(&tx_sc->cnt, 0, sizeof(tx_sc->cnt));
@@ -446,7 +446,7 @@ vtss_rc vtss_cil_mac_sec_secy_port_counters_get(struct vtss_state_s             
         p->in_errors += r->pkts_not_valid;
         p->out_errors = s->out_pkts_too_long;
     }
-    for (i = 0; i < VTSS_MAC_SEC_RX_SC_CNT; i++) {
+    for (i = 0; i < VTSS_SCALE(mac_sec_rx_sc_cnt); i++) {
         vtss_mac_sec_rx_sc_t *rx_sc = &vtss_state->mac_sec.rx_sc_table[i];
         if (rx_sc->enable && rx_sc->sy == e->sy) {
             r = &rx_sc->cnt;
@@ -571,7 +571,9 @@ static vtss_rc fa_macsec_tx_sc_state_get(vtss_state_t *vtss_state, u8 sy, u8 *an
     REG_RD(VTSS_MS_ECPHR_SAM_SC_SA_MAP1_0(sy), &val);
     if (VTSS_X_MS_ECPHR_SAM_SC_SA_MAP1_0_SA_IN_USE(val) > 0U) {
         val = VTSS_X_MS_ECPHR_SAM_SC_SA_MAP1_0_SA_INDEX(val);
-        *an = vtss_state->mac_sec.tx_sa_table[val].an;
+        if (val < VTSS_SCALE(mac_sec_tx_sa_cnt)) {
+            *an = vtss_state->mac_sec.tx_sa_table[val].an;
+        }
     }
     return VTSS_RC_OK;
 }
@@ -638,7 +640,7 @@ vtss_rc vtss_cil_mac_sec_rx_sc_counters_get(struct vtss_state_s           *vtss_
     } else {
         *c = e->cnt;
     }
-    for (i = 0; i < VTSS_MAC_SEC_RX_SA_CNT; i++) {
+    for (i = 0; i < VTSS_SCALE(mac_sec_rx_sa_cnt); i++) {
         r = &vtss_state->mac_sec.rx_sa_table[i];
         if (r->enable && r->sc == e->sc) {
             VTSS_RC(fa_macsec_rx_sc_cnt_get(vtss_state, i, c));
@@ -707,7 +709,7 @@ vtss_rc vtss_cil_mac_sec_tx_sc_counters_get(struct vtss_state_s           *vtss_
     } else {
         *c = e->cnt;
     }
-    for (i = 0; i < VTSS_MAC_SEC_TX_SA_CNT; i++) {
+    for (i = 0; i < VTSS_SCALE(mac_sec_tx_sa_cnt); i++) {
         t = &vtss_state->mac_sec.tx_sa_table[i];
         if (t->enable && t->sc == e->sc) {
             VTSS_RC(fa_macsec_tx_sa_cnt_get(vtss_state, i, c, t->conf.confidentiality));
@@ -945,7 +947,7 @@ vtss_rc vtss_fa_mac_sec_port_update(vtss_state_t *vtss_state, vtss_port_no_t por
     u16                   i;
     vtss_mac_sec_tx_sa_t *e;
 
-    for (i = 0; i < VTSS_MAC_SEC_TX_SA_CNT; i++) {
+    for (i = 0; i < VTSS_SCALE(mac_sec_tx_sa_cnt); i++) {
         e = &vtss_state->mac_sec.tx_sa_table[i];
         if (e->enable && vtss_state->mac_sec.secy_table[e->sy].port.port_no == port_no) {
             VTSS_RC(fa_macsec_port_mtu_update(vtss_state, i, port_no));
@@ -1114,7 +1116,7 @@ vtss_rc vtss_cil_mac_sec_tx_sa_ctrl_set(struct vtss_state_s             *vtss_st
                     VTSS_M_MS_ECPHR_SAM_FLOW_CTRL1_0_CONF_PROTECT);
         }
         // Tx SA timestamps
-        for (i = 0; i < VTSS_MAC_SEC_TX_SA_CNT; i++) {
+        for (i = 0; i < VTSS_SCALE(mac_sec_tx_sa_cnt); i++) {
             s = &vtss_state->mac_sec.tx_sa_table[i];
             if (s->enable && s->sc == e->sc) {
                 t = &s->ts;

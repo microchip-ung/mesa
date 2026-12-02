@@ -140,6 +140,12 @@ typedef struct {
     uint32_t rleg_cnt;      // Router legs
     uint32_t route_cnt;     // IP routes
     uint32_t neighbour_cnt; // IP neighbours
+
+    // MACsec
+    uint32_t mac_sec_secy_cnt;  // SecYs, each with one Tx SC
+    uint32_t mac_sec_rx_sc_cnt; // Rx SCs
+    uint32_t mac_sec_rx_sa_cnt; // Rx SAs, default is four per Rx SC
+    uint32_t mac_sec_tx_sa_cnt; // Tx SAs, default is four per SecY
 } mesa_inst_scale_t;
 
 // Get resolved scale, the default scale is returned before mesa_init_conf_set().
