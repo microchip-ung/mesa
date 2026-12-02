@@ -141,11 +141,9 @@ def macsec_test(t)
     end
 
     # Add SecY entries
-    secy_cnt = 0
     secy_tab = fld_get(t, :secy, [])
     secy_tab.each do |e|
         cnt = macsec_cnt(e)
-        secy_cnt += cnt
         cnt.times do |i|
             port = $ts.dut.p[fld_get(e, :idx)]
             port_id = (fld_get(e, :port_id, port_id_def) + i)
@@ -193,10 +191,6 @@ def macsec_test(t)
     rxsa_tab = fld_get(t, :rxsa, [])
     rxsa_tab.each do |e|
         cnt = macsec_cnt(e)
-        if (cnt > secy_cnt)
-            # Each SecY consumes one Rx SA
-            cnt -= secy_cnt
-        end
         cnt.times do |i|
             port = $ts.dut.p[fld_get(e, :idx)]
             port_id = fld_get(e, :port_id, port_id_def)
