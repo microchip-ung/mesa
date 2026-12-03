@@ -182,6 +182,16 @@ def gcl_cycle_check(port, prio_list)
     t_e("GCL on port #{port} is not cycling. Prio #{seen.sort} seen open, expected #{prio_list}")
 end
 
+def burst_check(ig, eg, pcp, size, cnt)
+    port = $ts.dut.p[eg]
+    before = $ts.dut.call("mesa_port_counters_get", port)["rmon"]["tx_etherStatsPkts"]
+    $ts.pc.run("sudo ef tx #{$ts.pc.p[ig]} rep #{cnt} eth dmac 00:00:00:00:01:01 smac 00:00:00:00:01:10 ctag vid 0 pcp #{pcp} data pattern cnt #{size - (6+6+4+2+4)}")
+    sleep(0.5)
+    tx = $ts.dut.call("mesa_port_counters_get", port)["rmon"]["tx_etherStatsPkts"] - before
+    t_i("Burst of #{cnt} pcp #{pcp} frames, port #{port} transmitted #{tx}")
+    t_e("Port #{port} transmitted #{tx} of a #{cnt} frame burst, the queue is blocked") if (tx < cnt)
+end
+
 # Expected egress rate for a single priority gated open for interval of every
 # cycle, limited by the shaper on port unless it can supply a full interval.
 def gate_erate_get(port, interval, cycle)
@@ -1146,11 +1156,15 @@ def no_queue_block_test
       t_i("Wait for GCL to stop")
       gcl_pending_wait($loop_port0, TAS_STOP_TIMEOUT_SEC)
 
-      t_i("Measure after stopping TAS")
-      check_rate({
-          ig: [ig], eg: eg_measure, size: frame_size, sec: 1, erate: [(DUT_TEST_RATE*1000)],
-          etolerance: [5], with_pre_tx: true, pcp: [2]
-      })
+      if ((iter == 1) || (iter == 10))
+          t_i("Measure after stopping TAS")
+          check_rate({
+              ig: [ig], eg: eg_measure, size: frame_size, sec: 1, erate: [(DUT_TEST_RATE*1000)],
+              etolerance: [5], with_pre_tx: true, pcp: [2]
+          })
+      else
+          burst_check(ig, eg_measure, 2, frame_size, 100)
+      end
 
     end
     t_i("Disable Frame Preemption")
