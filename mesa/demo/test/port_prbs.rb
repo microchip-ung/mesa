@@ -49,6 +49,9 @@ loop_ports_up_check(loop_port_list)
 #   errors.
 # - Inject errors on one port and verify that the other port counts them.
 # - Disable the test and verify that it is no longer active.
+# - Power down one port of the pair (mesa_port_conf_set with power_down) and verify that the link goes
+#   down on both ports, as the link partner loses the signal. Power the port up again after a short
+#   time, and verify that the link comes up on both ports.
 # - Verify the SerDes loopbacks (mesa_port_test_conf_set) using PRBS:
 #   - Near-end/equipment: the port generates and checks PRBS itself, the pattern
 #     is looped from TX to RX inside the SerDes.
@@ -88,11 +91,8 @@ test_table = [
         inject: true,
         cli: true
     },
-]
-
-# Loopback tests. 'lb' is the loopback mode set on the first port of the pair, 'prbs' selects
-# the port running PRBS (0: the port in loopback, 1: the other port of the pair)
-lb_table = [
+    # Loopback tests. 'lb' is the loopback mode set on the first port of the pair, 'prbs' selects
+    # the port running PRBS (0: the port in loopback, 1: the other port of the pair)
     {
         txt: "lb-near-end",
         lb: "NEAR_END",
@@ -124,6 +124,15 @@ lb_table = [
         lb: "FACILITY",
         prbs: 1,
         cli: true
+    },
+    # Power down tests. 'dwell' is the time in seconds that the port is powered down
+    {
+        txt: "powerdown-quick",
+        dwell: 0
+    },
+    {
+        txt: "powerdown-1s",
+        dwell: 1
     },
 ]
 
@@ -309,21 +318,71 @@ def do_lb_test(t, port_list)
     end
 end
 
-# Run all enabled or selected tests on each loop port pair
-sel = table_lookup(test_table, :sel)
-lb_sel = table_lookup(lb_table, :sel)
-loop_port_list.each_slice(2) do |pair|
-    txt = "Loop-port-#{pair[0]}-#{pair[1]}-"
-    lb_table.each do |t|
-        next if (t[:sel] != lb_sel)
-        test (txt + t[:txt]) do
-            do_lb_test(t, pair)
+# Wait until the link of all ports is up or down. Returns the wait time, or nil on timeout.
+def link_wait(port_list, up, secs)
+    t0 = Time.now
+    while (Time.now - t0 < secs)
+        if (port_list.all? { |p| $ts.dut.call("mesa_port_status_get", p)["link"] == up })
+            return (Time.now - t0)
+        end
+        sleep 0.1
+    end
+    return nil
+end
+
+def port_power_down_set(port, power_down)
+    c = $ts.dut.call("mesa_port_conf_get", port)
+    c["power_down"] = power_down
+    $ts.dut.call("mesa_port_conf_set", port, c)
+end
+
+def do_pd_test(t, port_list)
+    pd_port = port_list[0]
+
+    # The link must be up before the test
+    if (link_wait(port_list, true, 10) == nil)
+        t_e("loop ports #{port_list} are not up before the power down")
+        return
+    end
+
+    begin
+        port_power_down_set(pd_port, true)
+        # The link partner loses the signal, so both ports must go down
+        port_list.each do |p|
+            if (link_wait([p], false, 5) == nil)
+                t_e("port #{p}: link is still up #{t[:dwell]} s after port #{pd_port} was powered down")
+            end
+        end
+        test_sleep(t[:dwell])
+    ensure
+        # Always power the port up again, also when the checks above fail
+        port_power_down_set(pd_port, false)
+    end
+
+    port_list.each do |p|
+        tm = link_wait([p], true, 10)
+        if (tm == nil)
+            t_e("port #{p}: no link after port #{pd_port} was powered up again")
+        else
+            t_i("port #{p}: link up #{'%.2f' % tm} s after power up")
         end
     end
+end
+
+# Run all enabled or selected tests on each loop port pair
+sel = table_lookup(test_table, :sel)
+loop_port_list.each_slice(2) do |pair|
+    txt = "Loop-port-#{pair[0]}-#{pair[1]}-"
     test_table.each do |t|
         next if (t[:sel] != sel)
         test (txt + t[:txt]) do
-            do_test(t, pair)
+            if (t[:lb])
+                do_lb_test(t, pair)
+            elsif (t[:dwell])
+                do_pd_test(t, pair)
+            else
+                do_test(t, pair)
+            end
         end
     end
 end
