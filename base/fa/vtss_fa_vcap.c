@@ -5567,7 +5567,13 @@ vtss_rc vtss_cil_vcap_hace_del(struct vtss_state_s   *vtss_state,
                                const vtss_hacl_type_t type,
                                const vtss_ace_id_t    ace_id)
 {
-    return fa_hace_cmd(vtss_state, type, ace_id, NULL, FALSE);
+    VTSS_RC(fa_hace_cmd(vtss_state, type, ace_id, NULL, FALSE));
+
+    /* Delete SIP/SMAC entry */
+    if (type == VTSS_HACL_TYPE_IPACL) {
+        VTSS_RC(vtss_vcap_del(vtss_state, &vtss_state->vcap.lpm.obj, VTSS_LPM_USER_ACL, ace_id));
+    }
+    return VTSS_RC_OK;
 }
 
 vtss_rc vtss_cil_vcap_hace_counter_get(struct vtss_state_s      *vtss_state,
@@ -5855,10 +5861,7 @@ vtss_rc vtss_cil_vcap_ace_del(struct vtss_state_s *vtss_state, const vtss_ace_id
     vtss_state->vcap.lookup = fa_ace_lookup_get(vtss_state, ace_id);
     rc = vtss_cil_vcap_hace_del(vtss_state, VTSS_HACL_TYPE_IPACL, ace_id);
     vtss_state->vcap.lookup = 0U;
-    VTSS_RC(rc);
-
-    /* Delete SMAC/SIP entry */
-    return vtss_vcap_del(vtss_state, &vtss_state->vcap.lpm.obj, VTSS_LPM_USER_ACL, ace_id);
+    return rc;
 }
 
 vtss_rc vtss_cil_vcap_ace_counter_get(struct vtss_state_s      *vtss_state,
