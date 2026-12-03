@@ -154,6 +154,12 @@ test_table = [
         cap:  ["ACL_KEY_LOOKUP"],
         txt:  "ACE redirect in IS2 lookup 2 follows the port's link state",
     },
+    {
+        id:   "acl-ace-11",
+        fn:   :acl_ace_11,
+        fam:  ["CARACAL"],
+        txt:  "Removing the SIP/SMAC binding from an ACE removes the binding",
+    },
 ]
 
 #---------- Tests, one self-contained function per defect ---------------------
@@ -944,6 +950,32 @@ def acl_ace_6
     $ts.dut.run("mesa-cmd port state #{p[2] + 1} enable")
     check_val_str("port index 2 up", dut_port_state_up([p[2]]), true)
     run_ef_tx_rx_cmd($ts, 0, [2], "eth")
+end
+
+def acl_ace_11
+    p = $ts.dut.port_list
+    m1 = [0, 0, 0, 0, 0, 0xa1]
+    m2 = [0, 0, 0, 0, 0, 0xa2]
+    add = ->(id, rx, conf) {
+        ace = $ts.dut.call("mesa_ace_init", "MESA_ACE_TYPE_IPV4")
+        ace["id"] = id
+        ace["port_list"] = "#{p[0]}"
+        ace["action"]["port_action"] = "MESA_ACL_PORT_ACTION_FILTER"
+        ace["action"]["port_list"] = "#{p[rx]}"
+        ace["frame"]["ipv4"].merge!(conf)
+        $ts.dut.call("mesa_ace_add", 0, ace)
+    }
+
+    t_i("ACE 1 binds SIP 10.0.0.1 to MAC #{m1}, then it is updated to SIP 10.0.0.99 only")
+    add.call(1, 1, { "sip_smac" => { enable: true, sip: 0x0a000001, smac: { addr: m1 } } })
+    add.call(1, 1, { "sip" => { value: 0x0a000063, mask: 0xffffffff } })
+
+    t_i("ACE 2 binds SIP 10.0.0.1 to MAC #{m2}, forward only to port index 2")
+    add.call(2, 2, { "sip_smac" => { enable: true, sip: 0x0a000001, smac: { addr: m2 } } })
+
+    t_i("The new binding matches, the old one must not")
+    run_ef_tx_rx_cmd($ts, 0, [2], "eth smac 00:00:00:00:00:a2 ipv4 sip 10.0.0.1")
+    run_ef_tx_rx_cmd($ts, 0, [1, 2, 3], "eth smac 00:00:00:00:00:a1 ipv4 sip 10.0.0.1")
 end
 
 #---------- Run the selected test ---------------------------------------------
