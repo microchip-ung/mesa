@@ -166,6 +166,13 @@ test_table = [
         fam:  ["LAN966X"],
         txt:  "IPv4 PTP ACE matching the PTP domain only matches that domain",
     },
+    {
+        id:   "acl-hace-1",
+        fn:   :acl_hace_1,
+        fam:  ["SPARX5", "LAN969X", "LAN932X"],
+        cap:  ["ACL_HACL"],
+        txt:  "Deleting an I-PACL HACE with SIP/SMAC binding removes the binding",
+    },
 ]
 
 #---------- Tests, one self-contained function per defect ---------------------
@@ -1004,6 +1011,30 @@ def acl_ace_12
         hdr = "0002002c%02x" % dom + "00" * 29
         run_ef_tx_rx_cmd($ts, 0, rx, "eth ipv4 udp sport 319 dport 319 data hex #{hdr}")
     end
+end
+
+def acl_hace_1
+    p = $ts.dut.port_list
+    add = ->(id, rx, mac) {
+        hace = $ts.dut.call("mesa_hace_init", "MESA_ACE_TYPE_IPV4")
+        hace["id"] = id
+        hace["key"]["port_list"] = "#{p[0]}"
+        hace["key"]["ipv4"]["sip_smac"] = { enable: true, sip: 0x0a000001, smac: { addr: mac } }
+        hace["action"]["port_action"] = "MESA_ACL_PORT_ACTION_FILTER"
+        hace["action"]["port_list"] = "#{p[rx]}"
+        $ts.dut.call("mesa_hace_add", "MESA_HACL_TYPE_IPACL", 0, hace)
+    }
+
+    t_i("HACE 1 binds SIP 10.0.0.1 to MAC 00:00:00:00:00:a1 and is deleted")
+    add.call(1, 1, [0, 0, 0, 0, 0, 0xa1])
+    $ts.dut.call("mesa_hace_del", "MESA_HACL_TYPE_IPACL", 1)
+
+    t_i("HACE 2 binds SIP 10.0.0.1 to MAC 00:00:00:00:00:a2, forward only to port index 2")
+    add.call(2, 2, [0, 0, 0, 0, 0, 0xa2])
+
+    t_i("The new binding matches, the deleted one must not")
+    run_ef_tx_rx_cmd($ts, 0, [2], "eth smac 00:00:00:00:00:a2 ipv4 sip 10.0.0.1")
+    run_ef_tx_rx_cmd($ts, 0, [1, 2, 3], "eth smac 00:00:00:00:00:a1 ipv4 sip 10.0.0.1")
 end
 
 #---------- Run the selected test ---------------------------------------------
