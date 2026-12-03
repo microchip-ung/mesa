@@ -186,6 +186,12 @@ test_table = [
         fam:  ["JAGUAR2", "SERVALT", "SPARX5", "LAN969X", "LAN932X"],
         txt:  "ACL policer with rate 0 discards a burst",
     },
+    {
+        id:   "acl-ace-14",
+        fn:   :acl_ace_14,
+        fam:  ["LAN932X"],
+        txt:  "Extended IPv4 PTP ACE matching the PTP domain only matches that domain",
+    },
 ]
 
 #---------- Tests, one self-contained function per defect ---------------------
@@ -1115,6 +1121,34 @@ def acl_port_2
     sleep(1)
     cnt = $ts.dut.call("mesa_port_counters_get", p[1])["rmon"]["tx_etherStatsPkts"]
     check_val_str("at most one frame sent on port index 1 (#{cnt})", cnt <= 1, true)
+end
+
+def acl_ace_14
+    p = $ts.dut.port_list
+
+    t_i("Extended IPv4 key on port index 0")
+    conf = $ts.dut.call("mesa_acl_port_conf_get", p[0])
+    conf["key"]["ipv4"] = "MESA_ACL_KEY_EXT"
+    $ts.dut.call("mesa_acl_port_conf_set", p[0], conf)
+
+    t_i("Extended IPv4 PTP ACE for domain 1 from port index 0, forward only to port index 1")
+    ace = $ts.dut.call("mesa_ace_init", "MESA_ACE_TYPE_IPV4")
+    ace["id"] = 1
+    ace["type_ext"] = true
+    ace["port_list"] = "#{p[0]}"
+    ace["action"]["port_action"] = "MESA_ACL_PORT_ACTION_FILTER"
+    ace["action"]["port_list"] = "#{p[1]}"
+    ipv4 = ace["frame"]["ipv4"]
+    ipv4["proto"] = { value: 17, mask: 0xff }
+    ipv4["dport"] = { low: 319, high: 319, in_range: true }
+    ipv4["ptp"] = { enable: true, header: { value: [0, 0, 1, 0], mask: [0, 0, 0xff, 0] } }
+    $ts.dut.call("mesa_ace_add", 0, ace)
+
+    t_i("PTP Sync for domain 1 must only go to port index 1, domain 2 must be flooded")
+    [[1, [1]], [2, [1, 2, 3]]].each do |dom, rx|
+        hdr = "0002002c%02x" % dom + "00" * 29
+        run_ef_tx_rx_cmd($ts, 0, rx, "eth ipv4 udp sport 319 dport 319 data hex #{hdr}")
+    end
 end
 
 #---------- Run the selected test ---------------------------------------------
