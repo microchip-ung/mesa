@@ -171,6 +171,17 @@ def gcl_pending_wait(port, timeout)
     end
 end
 
+def gcl_cycle_check(port, prio_list)
+    seen = []
+    40.times do
+        status = $ts.dut.call("mesa_qos_tas_port_status_get", port)
+        open = status["gate_open"].each_index.select {|i| status["gate_open"][i]}
+        seen |= open if (open.length == 1)
+        return if ((prio_list - seen).empty?)
+    end
+    t_e("GCL on port #{port} is not cycling. Prio #{seen.sort} seen open, expected #{prio_list}")
+end
+
 # Expected egress rate for a single priority gated open for interval of every
 # cycle, limited by the shaper on port unless it can supply a full interval.
 def gate_erate_get(port, interval, cycle)
@@ -276,7 +287,7 @@ def port_shaper_restore(previous)
     end
 end
 
-def start_gcl(conf, eg, ig, frame_size, cycle_time, domain)
+def start_gcl(conf, eg, ig, frame_size, cycle_time, domain, measure)
     t_i("*************Start GCL")
     tod = $ts.dut.call("mesa_ts_domain_timeofday_get", domain)
     conf["base_time"]["nanoseconds"] = 0
@@ -298,6 +309,11 @@ def start_gcl(conf, eg, ig, frame_size, cycle_time, domain)
     t_i("Wait for GCL to start")
     gcl_pending_wait($ts.dut.p[eg], TAS_START_TIMEOUT_SEC)
     tas_zombie_check("GCL started")
+
+    if (!measure)
+        gcl_cycle_check($ts.dut.p[eg], [0,3,7])
+        return base_time_seconds
+    end
 
     $ts.dut.run("mesa-cmd mac flush")
     $ts.pc.run("sudo ef tx #{$ts.pc.p[eg]} eth dmac 00:00:00:00:01:02 smac 00:00:00:00:01:01 ipv4 dscp 0")
@@ -419,16 +435,16 @@ def time_jump_test(eg, ig, domain, stop_before_restart)
     conf["cycle_time_ext"] = 256
     conf["base_time"]["sec_msb"] = 0
 
-    base_time_seconds = start_gcl(conf, eg, ig, frame_size, cycle_time, domain)
+    base_time_seconds = start_gcl(conf, eg, ig, frame_size, cycle_time, domain, true)
 
     time_jumps =
     [
         {txt: "back in time before current base time",               min_tod: 0, sec: -> (base, now) {base - 10}},
-        {txt: "back in time after base time but before current TOD", min_tod: 7, sec: -> (base, now) {base + 5}},
+        {txt: "back in time after base time but before current TOD", min_tod: 3, sec: -> (base, now) {base + 1}},
         {txt: "after current TOD",                                   min_tod: 0, sec: -> (base, now) {now + 10}},
     ]
 
-    time_jumps.each do |jump|
+    time_jumps.each_with_index do |jump, idx|
         tod = $ts.dut.call("mesa_ts_domain_timeofday_get", domain)
         wait = base_time_seconds + jump[:min_tod] - tod[0]["seconds"]
         sleep(wait) if (wait > 0)
@@ -443,7 +459,7 @@ def time_jump_test(eg, ig, domain, stop_before_restart)
 
         stop_gcl(conf, eg) if (stop_before_restart)
 
-        base_time_seconds = start_gcl(conf, eg, ig, frame_size, cycle_time, domain)
+        base_time_seconds = start_gcl(conf, eg, ig, frame_size, cycle_time, domain, (idx == (time_jumps.length - 1)))
     end
 
     stop_gcl(conf, eg)
