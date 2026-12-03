@@ -1363,9 +1363,10 @@ vtss_rc vtss_l26_acl_evc_policer_move(vtss_state_t       *vtss_state,
     vtss_vcap_obj_t    *obj = &vtss_state->vcap.is2.obj;
     vtss_vcap_entry_t  *cur;
     vtss_is2_data_t    *is2;
-    u32                 i;
+    u32                 i, type;
 
     VTSS_I("user: %u, old: %u, new: %u", user, policer_old, policer_new);
+    type = (user == VTSS_POLICER_USER_ACL ? VTSS_L26_POLICER_ACL : VTSS_L26_POLICER_EVC);
 
     /* Update default port actions for all ports */
     for (port_no = VTSS_PORT_NO_START; port_no < vtss_state->port_count; port_no++) {
@@ -1375,7 +1376,7 @@ vtss_rc vtss_l26_acl_evc_policer_move(vtss_state_t       *vtss_state,
     /* Update IS2 entries using old policer */
     for (cur = obj->used_list, i = 0; cur != NULL; cur = cur->next, i++) {
         is2 = &cur->data.u.is2;
-        if (cur->user == VTSS_IS2_USER_ACL && is2->policer_type != VTSS_L26_POLICER_NONE &&
+        if (cur->user == VTSS_IS2_USER_ACL && is2->policer_type == type &&
             is2->policer == policer_id) {
             VTSS_I("move IS2 index %u", i);
             VTSS_RC(l26_vcap_index_command(vtss_state, tcam, i, VTSS_TCAM_CMD_READ,
