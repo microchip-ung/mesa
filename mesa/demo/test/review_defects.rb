@@ -135,6 +135,12 @@ test_table = [
         cap:  ["L3", "L3_ARP_CNT"],
         txt:  "A multicast route add failing for a full L3MC table doesn't affect other routes",
     },
+    {
+        id:   "acl-ace-1",
+        fn:   :acl_ace_1,
+        fam:  ["CARACAL"],
+        txt:  "IPv4/IPv6 ACEs with any protocol also match TCP/UDP frames",
+    },
 ]
 
 #---------- Tests, one self-contained function per defect ---------------------
@@ -843,6 +849,33 @@ def l3_mc_1
 
     t_i("Frames to 230.1.1.1 are still routed")
     $ts.pc.try(cmd)
+end
+
+def acl_ace_1
+    p = $ts.dut.port_list
+
+    t_i("IPv4 and IPv6 ACEs with any protocol from port index 0, forward only to port index 1")
+    ace = $ts.dut.call("mesa_ace_init", "MESA_ACE_TYPE_IPV4")
+    ace["id"] = 1
+    ace["port_list"] = "#{p[0]}"
+    ace["action"]["port_action"] = "MESA_ACL_PORT_ACTION_FILTER"
+    ace["action"]["port_list"] = "#{p[1]}"
+    ace["frame"]["ipv4"]["sip"] = { value: 0x0a000001, mask: 0xffffffff }
+    $ts.dut.call("mesa_ace_add", 0, ace)
+    ace = $ts.dut.call("mesa_ace_init", "MESA_ACE_TYPE_IPV6")
+    ace["id"] = 2
+    ace["port_list"] = "#{p[0]}"
+    ace["action"]["port_action"] = "MESA_ACL_PORT_ACTION_FILTER"
+    ace["action"]["port_list"] = "#{p[1]}"
+    sip = [0x20, 0x01, 0x0d, 0xb8] + Array.new(11, 0) + [1]
+    ace["frame"]["ipv6"]["sip"] = { value: sip, mask: Array.new(16, 0xff) }
+    $ts.dut.call("mesa_ace_add", 0, ace)
+
+    t_i("Frames without and with UDP (non-zero ports) must only go to port index 1")
+    ["ipv4 sip 10.0.0.1", "ipv4 sip 10.0.0.1 udp sport 1000 dport 2000",
+     "ipv6 sip 2001:db8::1 udp sport 1000 dport 2000"].each do |f|
+        run_ef_tx_rx_cmd($ts, 0, [1], "eth #{f}")
+    end
 end
 
 #---------- Run the selected test ---------------------------------------------
