@@ -3791,7 +3791,7 @@ static vtss_rc fa_is2_entry_add(vtss_state_t     *vtss_state,
                     fa_ace_key_bit_set(data, IS2_KO_IP_7TUPLE_L4_URG,
                                        ipv4 != NULL ? ipv4->tcp_urg : ipv6->tcp_urg);
                 } else if (key->ptp.enable) {
-                    fa_is2_ptp_key_set(data, IS2_KO_IP_7TUPLE_L4_PAYLOAD_0, &key->ptp.header);
+                    fa_is2_ptp_key_set(data, offs - 64U, &key->ptp.header);
                 } else {
                     // Empty on purpose
                 }
