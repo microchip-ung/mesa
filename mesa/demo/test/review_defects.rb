@@ -160,6 +160,12 @@ test_table = [
         fam:  ["CARACAL"],
         txt:  "Removing the SIP/SMAC binding from an ACE removes the binding",
     },
+    {
+        id:   "acl-ace-12",
+        fn:   :acl_ace_12,
+        fam:  ["LAN966X"],
+        txt:  "IPv4 PTP ACE matching the PTP domain only matches that domain",
+    },
 ]
 
 #---------- Tests, one self-contained function per defect ---------------------
@@ -976,6 +982,28 @@ def acl_ace_11
     t_i("The new binding matches, the old one must not")
     run_ef_tx_rx_cmd($ts, 0, [2], "eth smac 00:00:00:00:00:a2 ipv4 sip 10.0.0.1")
     run_ef_tx_rx_cmd($ts, 0, [1, 2, 3], "eth smac 00:00:00:00:00:a1 ipv4 sip 10.0.0.1")
+end
+
+def acl_ace_12
+    p = $ts.dut.port_list
+
+    t_i("IPv4 PTP ACE for domain 1 from port index 0, forward only to port index 1")
+    ace = $ts.dut.call("mesa_ace_init", "MESA_ACE_TYPE_IPV4")
+    ace["id"] = 1
+    ace["port_list"] = "#{p[0]}"
+    ace["action"]["port_action"] = "MESA_ACL_PORT_ACTION_FILTER"
+    ace["action"]["port_list"] = "#{p[1]}"
+    ipv4 = ace["frame"]["ipv4"]
+    ipv4["proto"] = { value: 17, mask: 0xff }
+    ipv4["dport"] = { low: 319, high: 319, in_range: true }
+    ipv4["ptp"] = { enable: true, header: { value: [0, 0, 1, 0], mask: [0, 0, 0xff, 0] } }
+    $ts.dut.call("mesa_ace_add", 0, ace)
+
+    t_i("PTP Sync for domain 1 must only go to port index 1, domain 2 must be flooded")
+    [[1, [1]], [2, [1, 2, 3]]].each do |dom, rx|
+        hdr = "0002002c%02x" % dom + "00" * 29
+        run_ef_tx_rx_cmd($ts, 0, rx, "eth ipv4 udp sport 319 dport 319 data hex #{hdr}")
+    end
 end
 
 #---------- Run the selected test ---------------------------------------------
