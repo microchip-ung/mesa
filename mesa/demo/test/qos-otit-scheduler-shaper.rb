@@ -368,35 +368,28 @@ def ot_shaper_test
     disable_ot_shaper()
 end
 
+def queue_shaper_check(queue_type, ig, cos, mode, level, etolerance)
+    t_i("Queue #{cos} shaper #{mode} rate 100000 kbps, burst size #{level}")
+    conf = $ts.dut.call("mesa_qos_port_conf_get", $ts.dut.p[$eg])
+    conf[queue_type][cos]["shaper"]["level"] = level
+    conf[queue_type][cos]["shaper"]["rate"] = 100_000
+    conf[queue_type][cos]["shaper"]["mode"] = "MESA_SHAPER_MODE_#{mode.upcase}"
+    conf = $ts.dut.call("mesa_qos_port_conf_set", $ts.dut.p[$eg], conf)
+
+    check_rate({
+        ig: [ig], eg: $eg, size: 1000, sec: 1, data_rate: (mode == :data), erate: [100_000_000],
+        etolerance: [etolerance], pcp: [cos]
+    })
+end
+
 def it_queue_shaper_tests
     config_port_shaper_queues_never_emptied()
 
     t_i("IT queue shaper tests")
     cos_list = [0,3,7]
-    cos_list.each do |cos|
-        t_i("Queue #{cos} shaper line rate 100000 kbps")
-        conf = $ts.dut.call("mesa_qos_port_conf_get", $ts.dut.p[$eg])
-        conf["queue"][cos]["shaper"]["level"] = 1
-        conf["queue"][cos]["shaper"]["rate"] = 100_000
-        conf["queue"][cos]["shaper"]["mode"] = "MESA_SHAPER_MODE_LINE"
-        conf = $ts.dut.call("mesa_qos_port_conf_set", $ts.dut.p[$eg], conf)
-
-        check_rate({
-            ig: [$ig_it], eg: $eg, size: 1000, sec: 1, erate: [100_000_000], etolerance: [0.5], pcp: [cos]
-        })
-
-        t_i("Queue #{cos} shaper data rate 100000 kbps")
-        conf = $ts.dut.call("mesa_qos_port_conf_get", $ts.dut.p[$eg])
-        conf["queue"][cos]["shaper"]["level"] = 1
-        conf["queue"][cos]["shaper"]["rate"] = 100_000
-        conf["queue"][cos]["shaper"]["mode"] = "MESA_SHAPER_MODE_DATA"
-        conf = $ts.dut.call("mesa_qos_port_conf_set", $ts.dut.p[$eg], conf)
-
-        check_rate({
-            ig: [$ig_it], eg: $eg, size: 1000, sec: 1, data_rate: true, erate: [100_000_000],
-            etolerance: [0.5], pcp: [cos]
-        })
-    end
+    queue_shaper_check(QueueType::IT_QUEUE, $ig_it, 0, :line, 1, 0.5)
+    queue_shaper_check(QueueType::IT_QUEUE, $ig_it, 3, :data, 1, 0.5)
+    queue_shaper_check(QueueType::IT_QUEUE, $ig_it, 7, :line, 1, 0.5)
 
     disable_queue_shaping(queue_type: QueueType::IT_QUEUE, cos_list: cos_list)
 end
@@ -406,42 +399,10 @@ def ot_queue_shaper_tests
 
     t_i("OT queue shaper tests")
     cos_list = [0,3,7]
-    cos_list.each do |cos|
-        t_i("Queue #{cos} shaper line rate 100000 kbps")
-        conf = $ts.dut.call("mesa_qos_port_conf_get", $ts.dut.p[$eg])
-        conf["ot_queue"][cos]["shaper"]["level"] = 1
-        conf["ot_queue"][cos]["shaper"]["rate"] = 100_000
-        conf["ot_queue"][cos]["shaper"]["mode"] = "MESA_SHAPER_MODE_LINE"
-        conf = $ts.dut.call("mesa_qos_port_conf_set", $ts.dut.p[$eg], conf)
-
-        check_rate({
-            ig: [$ig_ot], eg: $eg, size: 1000, sec: 1, erate: [100_000_000], etolerance: [0.7], pcp: [cos]
-        })
-
-        t_i("Queue #{cos} shaper data rate 100000 kbps")
-        conf = $ts.dut.call("mesa_qos_port_conf_get", $ts.dut.p[$eg])
-        conf["ot_queue"][cos]["shaper"]["level"] = 1
-        conf["ot_queue"][cos]["shaper"]["rate"] = 100_000
-        conf["ot_queue"][cos]["shaper"]["mode"] = "MESA_SHAPER_MODE_DATA"
-        conf = $ts.dut.call("mesa_qos_port_conf_set", $ts.dut.p[$eg], conf)
-
-        check_rate({
-            ig: [$ig_ot], eg: $eg, size: 1000, sec: 1, data_rate: true, erate: [100_000_000],
-            etolerance: [0.7], pcp: [cos]
-        })
-
-        # A burst size of 0 is rounded up to the smallest one, so it still shapes
-        t_i("Queue #{cos} shaper line rate 100000 kbps, burst size 0")
-        conf = $ts.dut.call("mesa_qos_port_conf_get", $ts.dut.p[$eg])
-        conf["ot_queue"][cos]["shaper"]["level"] = 0
-        conf["ot_queue"][cos]["shaper"]["rate"] = 100_000
-        conf["ot_queue"][cos]["shaper"]["mode"] = "MESA_SHAPER_MODE_LINE"
-        conf = $ts.dut.call("mesa_qos_port_conf_set", $ts.dut.p[$eg], conf)
-
-        check_rate({
-            ig: [$ig_ot], eg: $eg, size: 1000, sec: 1, erate: [100_000_000], etolerance: [0.7], pcp: [cos]
-        })
-    end
+    queue_shaper_check(QueueType::OT_QUEUE, $ig_ot, 0, :line, 1, 0.7)
+    queue_shaper_check(QueueType::OT_QUEUE, $ig_ot, 3, :data, 1, 0.7)
+    # A burst size of 0 is rounded up to the smallest one, so it still shapes
+    queue_shaper_check(QueueType::OT_QUEUE, $ig_ot, 7, :line, 0, 0.7)
 
     disable_queue_shaping(queue_type: QueueType::OT_QUEUE, cos_list: cos_list)
 end
