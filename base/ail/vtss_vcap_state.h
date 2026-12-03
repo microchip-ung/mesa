@@ -1226,6 +1226,9 @@ typedef struct {
 #elif defined(VTSS_ARCH_LAN932X)
 #define VTSS_ACL_CNT_SIZE 512U /* IS2_A/IS2_B */
 #define VTSS_ES2_CNT_SIZE 512U /* ES2 */
+#elif defined(VTSS_ARCH_LAN969X) || defined(VTSS_ARCH_LAIKA)
+#define VTSS_ACL_CNT_SIZE 1024U /* IS2_A/IS2_B */
+#define VTSS_ES2_CNT_SIZE 512U  /* ES2 */
 #else
 #define VTSS_ACL_CNT_SIZE 4096 /* IS2_A/IS2_B */
 #define VTSS_ES2_CNT_SIZE 2048 /* ES2 */
