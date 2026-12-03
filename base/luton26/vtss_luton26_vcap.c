@@ -1681,6 +1681,9 @@ vtss_rc vtss_cil_vcap_ace_add(vtss_state_t           *vtss_state,
         }
         is1_entry.action.host_match = 1;
         VTSS_RC(vtss_vcap_add(vtss_state, is1_obj, is1_user, ace->id, VTSS_ACE_ID_LAST, &data, 0));
+    } else {
+        /* Delete any old IS1 entry */
+        VTSS_RC(vtss_vcap_del(vtss_state, is1_obj, is1_user, ace->id));
     }
 
     return VTSS_RC_OK;
