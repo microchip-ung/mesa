@@ -1243,10 +1243,10 @@ static vtss_rc lan966x_is2_entry_add(vtss_state_t     *vtss_state,
         tcp_psh = lan966x_ptp_bit_get(ptp, 3, 1);
         tcp_ack = lan966x_ptp_bit_get(ptp, 3, 2);
         tcp_urg = lan966x_ptp_bit_get(ptp, 3, 7);
-        f.u.ip6_tcp_udp.l4_1588_dom.value = ptp->header.value[2];
-        f.u.ip6_tcp_udp.l4_1588_dom.mask = ptp->header.mask[2];
-        f.u.ip6_tcp_udp.l4_1588_ver.value = ptp->header.value[1];
-        f.u.ip6_tcp_udp.l4_1588_ver.mask = ptp->header.mask[1];
+        def.l4_1588_dom.value = ptp->header.value[2];
+        def.l4_1588_dom.mask = ptp->header.mask[2];
+        def.l4_1588_ver.value = (ptp->header.value[1] & 0xf);
+        def.l4_1588_ver.mask = (ptp->header.mask[1] & 0xf);
     }
     vtss_lan966x_vcap_bit_set(&def.sequence_eq0, seq_zero);
     vtss_lan966x_vcap_bit_set(&def.l4_fin, tcp_fin);
