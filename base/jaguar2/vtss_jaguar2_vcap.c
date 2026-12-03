@@ -3181,7 +3181,7 @@ vtss_rc vtss_cil_vcap_is2_entry_update(vtss_state_t    *vtss_state,
     u32             addr, port, member;
 
     data->vcap_type = VTSS_VCAP_TYPE_IS2;
-    data->tg = JR2_VCAP_TG_X1;
+    data->tg = JR2_VCAP_TG_X4;
     addr = jr2_vcap_entry_addr(vtss_state, data->vcap_type, idx);
     VTSS_I("%s, row: %u, col: %u, addr: %u", vcap->name, idx->row, idx->col, addr);
 
