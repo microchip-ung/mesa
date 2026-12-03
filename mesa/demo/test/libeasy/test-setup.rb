@@ -503,7 +503,7 @@ class MesaDut
     def poll_cmd_output pid
         res = []
 
-        poll_input
+        poll_input if (!@buf.any? {|l| l[:pid] == pid or l[:type] == :other})
 
         i = @buf.reject! do |l|
             if l[:pid] == pid or l[:type] == :other
@@ -748,7 +748,7 @@ class TestPCRemote
     def poll_cmd_output pid
         res = []
 
-        poll_input
+        poll_input if (!@buf.any? {|l| l[:pid] == pid or l[:type] == :other})
 
         i = @buf.reject! do |l|
             if l[:pid] == pid or l[:type] == :other
