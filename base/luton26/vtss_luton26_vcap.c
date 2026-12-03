@@ -1248,12 +1248,10 @@ static vtss_rc l26_action_check(const vtss_acl_action_t *action)
 {
 #if defined(VTSS_FEATURE_EVC_POLICERS)
     if (action->police && action->evc_police) {
-#else
-    if (action->police) {
-#endif
         VTSS_E("ACL policer and EVC policer can not both be enabled");
         return VTSS_RC_ERROR;
     }
+#endif
     return VTSS_RC_OK;
 }
 
@@ -1644,6 +1642,14 @@ vtss_rc vtss_cil_vcap_ace_add(vtss_state_t           *vtss_state,
         entry.udp_tcp_any = 1;
         proto->mask = 0xff;
         proto->value = 6;
+
+        // Any UDP/TCP port, the ports are value/mask (low/high) in the key
+        sport = (ace->type == VTSS_ACE_TYPE_IPV4 ? &ipv4->sport : &ipv6->sport);
+        dport = (ace->type == VTSS_ACE_TYPE_IPV4 ? &ipv4->dport : &ipv6->dport);
+        sport->low = 0;
+        sport->high = 0;
+        dport->low = 0;
+        dport->high = 0;
         VTSS_RC(vtss_vcap_add(vtss_state, is2_obj, is2_user, id, ace->id, &data, 0));
     } else if (old_ip) {
         /* Delete old IP entry */
