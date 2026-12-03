@@ -1492,6 +1492,7 @@ vtss_rc vtss_cil_vcap_ace_add(vtss_state_t           *vtss_state,
     vtss_vcap_range_chk_table_t range_new = vtss_state->vcap.range;
     u8                          policer_type;
     vtss_port_no_t              port_no;
+    vtss_policer_user_t         user;
 
     /*** Step 1: Check the simple things */
     VTSS_RC(l26_action_check(&ace->action));
@@ -1525,6 +1526,12 @@ vtss_rc vtss_cil_vcap_ace_add(vtss_state_t           *vtss_state,
         (ace->type == VTSS_ACE_TYPE_IPV4 && ipv4->ptp.enable) ||
         (ace->type == VTSS_ACE_TYPE_IPV6 && ipv6->ptp.enable))
         new_ptp = 1;
+
+    /* Policers are not supported for PTP ACEs */
+    if (new_ptp && l26_acl_alloc_get(vtss_state, &ace->action, &user) != NULL) {
+        VTSS_E("PTP ACE can not use a policer");
+        return VTSS_RC_ERROR;
+    }
 
     /* Check if extra IP entry must be added */
     if ((ace->type == VTSS_ACE_TYPE_IPV4 && ipv4->proto.mask != 0xff) ||
