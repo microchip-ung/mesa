@@ -3697,10 +3697,8 @@ static vtss_rc fa_is2_entry_add(vtss_state_t     *vtss_state,
             info.ip_snap = VTSS_VCAP_BIT_0;
             info.ip4 = VTSS_VCAP_BIT_0;
             FA_BIT_SET(IS2, IP_7TUPLE_OAM_Y1731, oam);
-            if (oam != VTSS_VCAP_BIT_1) {
-                info.dport.value = fa_u8_to_u16(et.value);
-                info.dport.mask = fa_u8_to_u16(et.mask);
-            }
+            info.dport.value = fa_u8_to_u16(et.value);
+            info.dport.mask = fa_u8_to_u16(et.mask);
             if (key->ptp.enable) {
                 fa_is2_ptp_key_set(data, offs - 64U, &key->ptp.header);
             } else {
@@ -4478,6 +4476,7 @@ static vtss_rc fa_es2_entry_add(vtss_state_t     *vtss_state,
     vtss_hace_frame_arp_t   *arp = &key->arp;
     vtss_hace_frame_ipv4_t  *ipv4 = NULL;
     vtss_hace_frame_ipv6_t  *ipv6 = &key->ipv6;
+    vtss_ace_u16_t           et = etype->etype;
     vtss_vcap_u8_t          *proto = NULL;
     vtss_vcap_udp_tcp_t     *sport, *dport;
     u32                      addr, offs, i, n = 1U, l4_rng = 0U;
@@ -4514,15 +4513,19 @@ static vtss_rc fa_es2_entry_add(vtss_state_t     *vtss_state,
     case VTSS_ACE_TYPE_ETYPE:
         smac_dmac = TRUE;
         FA_BIT_SET(ES2, MAC_ETYPE_ETYPE_LEN, VTSS_VCAP_BIT_1);
-        oam = (etype->etype.mask[0] == 0xffU && etype->etype.mask[1] == 0xffU
-                   ? (etype->etype.value[0] == 0x89U && etype->etype.value[1] == 0x02U
-                          ? VTSS_VCAP_BIT_1
-                          : VTSS_VCAP_BIT_0)
+        oam = (et.mask[0] == 0xffU && et.mask[1] == 0xffU
+                   ? (et.value[0] == 0x89U && et.value[1] == 0x02U ? VTSS_VCAP_BIT_1
+                                                                   : VTSS_VCAP_BIT_0)
                    : VTSS_VCAP_BIT_ANY);
         FA_BIT_SET(ES2, MAC_ETYPE_OAM_Y1731, oam);
-        if (oam != VTSS_VCAP_BIT_1) {
-            fa_vcap_key_u16_set(data, ES2_KO_MAC_ETYPE_ETYPE, &etype->etype);
+        if (oam == VTSS_VCAP_BIT_1) {
+            // ETYPE holds the MEL flags for OAM frames
+            et.value[0] = 0x00;
+            et.value[1] = etype->mel.value;
+            et.mask[0] = 0x00;
+            et.mask[1] = etype->mel.mask;
         }
+        fa_vcap_key_u16_set(data, ES2_KO_MAC_ETYPE_ETYPE, &et);
         fa_vcap_key_u16_set(data, ES2_KO_MAC_ETYPE_L2_PAYLOAD_ETYPE_0 + 48, &etype->data);
         break;
     case VTSS_ACE_TYPE_LLC:
