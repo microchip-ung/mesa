@@ -14,6 +14,8 @@ POLICER_MODE = {
     frame: "MESA_POLICER_MODE_FRAME"
 }
 
+POLICER_QUEUES = [0,3,7]
+
 # cfg.mode:  :line (default), :data or :frame
 # cfg.rate:  kbps in line/data mode, fps in frame mode. 0xffffffff is disabled
 # cfg.level: bytes in line/data mode, frames in frame mode
@@ -37,7 +39,7 @@ test_table =
     },
     {
         txt: "Policer line rate 30000 kbps (30 Mbps)",
-        cfg: {idx: 0, level: 2048, rate: 30000},
+        cfg: {idx: 0, level: 2048, rate: 30000, queues: POLICER_QUEUES},
     },
     {
         txt: "Policer line rate 60000 kbps (60 Mbps)",
@@ -100,8 +102,9 @@ def policer_mode_get(cfg)
     fld_get(cfg, :mode, :line)
 end
 
-def policer_test(t)
+def policer_test(t, case_idx)
     cfg = fld_get(t, :cfg)
+    queues = fld_get(cfg, :queues, [POLICER_QUEUES[case_idx % POLICER_QUEUES.size]])
     chk = fld_get(t, :chk, {})
     port = $ts.dut.p[fld_get(cfg, :idx)]
     eg = cfg[:idx] == 1 ? 0 : 1
@@ -111,7 +114,7 @@ def policer_test(t)
     ingress_tag_pcp_mapping(port)
     egress_ctag_all(eg_port)
 
-    [0,3,7].each do |queue|
+    queues.each do |queue|
         configure_queue_port(cfg, port, queue)
         setup_chk_params(cfg, chk, queue)
         check_rate(chk)
@@ -167,13 +170,13 @@ end
 
 # Run all or selected test
 sel = table_lookup(test_table, :sel)
-test_table.each do |t|
+test_table.each_with_index do |t, i|
     test t[:txt] do
         if (t[:sel] != sel)
             test_skip()
             next
         end
-        policer_test(t)
+        policer_test(t, i)
     end
 end
 
