@@ -1065,6 +1065,10 @@ static vtss_rc fa_port_flush(vtss_state_t *vtss_state, const vtss_port_no_t port
 
     /* 10: Wait until flushing is complete */
     do {
+#if defined(VTSS_FEATURE_QOS_TAS)
+        /* Frames behind a closed TAS gate are not dequeued and thus not flushed */
+        VTSS_RC(vtss_lan966x_qos_tas_port_flush_gates(vtss_state, port_no, TRUE));
+#endif
         REG_RD(QSYS_SW_STATUS(port), &value);
         VTSS_MSLEEP(1);
         delay++;
@@ -1085,6 +1089,11 @@ static vtss_rc fa_port_flush(vtss_state_t *vtss_state, const vtss_port_no_t port
     /* 12: Clear flushing */
     REG_WRM(QSYS_SW_PORT_MODE(port), QSYS_SW_PORT_MODE_AGING_MODE(0),
             QSYS_SW_PORT_MODE_AGING_MODE_M);
+
+#if defined(VTSS_FEATURE_QOS_TAS)
+    /* 13: Give the gates back to the TAS list */
+    VTSS_RC(vtss_lan966x_qos_tas_port_flush_gates(vtss_state, port_no, FALSE));
+#endif
 
     return rc;
 

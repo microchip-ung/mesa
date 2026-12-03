@@ -1511,6 +1511,59 @@ vtss_rc vtss_lan966x_qos_tas_port_conf_update(struct vtss_state_s *vtss_state,
     return VTSS_RC_OK;
 }
 
+/* A port flush discards the frames as they are dequeued, so a frame in a queue with a closed gate
+ * stays in the queue and the flush never completes. Open all gates of the port during the flush and
+ * give them back to the list afterwards. The list writes the gate state at every entry boundary, so
+ * the flush must open them again while it waits */
+vtss_rc vtss_lan966x_qos_tas_port_flush_gates(struct vtss_state_s *vtss_state,
+                                              const vtss_port_no_t port_no,
+                                              BOOL                 open)
+{
+    vtss_tas_gcl_state_t *gcl_state = &vtss_state->qos.tas.tas_gcl_state[port_no];
+    u32                   list_idx[3], i, state = 0, store, value;
+    BOOL                  gate_open[VTSS_QUEUE_ARRAY_SIZE];
+
+    tas_gcl_state_update(vtss_state, port_no);
+    list_idx[0] = gcl_state->curr_list_idx;
+    list_idx[1] = gcl_state->trunk_list_idx;
+    list_idx[2] = gcl_state->next_list_idx;
+    if ((list_idx[0] == TAS_LIST_IDX_NONE) && (list_idx[1] == TAS_LIST_IDX_NONE) &&
+        (list_idx[2] == TAS_LIST_IDX_NONE)) {
+        return VTSS_RC_OK; /* No list on the port */
+    }
+
+    if (open) {
+        for (i = 0; i < VTSS_QUEUE_ARRAY_SIZE; i++) {
+            gate_open[i] = TRUE;
+        }
+        return tas_gate_state_write(vtss_state, port_no, gate_open);
+    }
+
+    /* Use the gate state of the entry that the operating list is at */
+    for (i = 0; i < 3; i++) {
+        if ((list_idx[i] == TAS_LIST_IDX_NONE) ||
+            (tas_list_state_read(vtss_state, list_idx[i], &state) != VTSS_RC_OK) ||
+            (state != TAS_LIST_STATE_OPERATING)) {
+            continue;
+        }
+        REG_RD(QSYS_TAS_CFG_CTRL, &store);
+        REG_WRM(QSYS_TAS_CFG_CTRL, QSYS_TAS_CFG_CTRL_LIST_NUM(list_idx[i]),
+                QSYS_TAS_CFG_CTRL_LIST_NUM_M);
+        REG_RD(QSYS_TAS_LIST_PTR_STATE, &value);
+        REG_WRM(QSYS_TAS_CFG_CTRL,
+                QSYS_TAS_CFG_CTRL_GCL_ENTRY_NUM(QSYS_TAS_LIST_PTR_STATE_CUR_PTR_X(value)),
+                QSYS_TAS_CFG_CTRL_GCL_ENTRY_NUM_M);
+        REG_RD(QSYS_TAS_GCL_CT_CFG, &value);
+        REG_WR(QSYS_TAS_CFG_CTRL, store);
+        vtss_u8_to_bool8(QSYS_TAS_GCL_CT_CFG_GATE_STATE_X(value), gate_open);
+        return tas_gate_state_write(vtss_state, port_no, gate_open);
+    }
+
+    /* No list is operating yet: the gates are in the admin state */
+    return tas_gate_state_write(vtss_state, port_no,
+                                vtss_state->qos.tas.port_conf[port_no].gate_open);
+}
+
 static vtss_rc lan966x_qos_tas_frag_size_update(struct vtss_state_s *vtss_state,
                                                 const vtss_port_no_t port_no)
 {
