@@ -7,6 +7,8 @@ require_relative 'libeasy/et'
 
 $ts = get_test_setup("mesa_pc_b2b_2x")
 
+SHAPER_QUEUES = [0,3,7]
+
 test_table = 
 [
     {
@@ -42,7 +44,7 @@ test_table =
     },
     {
         txt: "Shaper line rate 100 Mbps",
-        cfg: {idx: 1, level: 1, rate: 100_000},
+        cfg: {idx: 1, level: 1, rate: 100_000, queues: SHAPER_QUEUES},
         chk: {etolerance: [3]}
     },
     {
@@ -68,8 +70,9 @@ test_table =
     }
 ]
 
-def test_runner(t)
+def test_runner(t, case_idx)
     cfg = fld_get(t, :cfg)
+    queues = fld_get(cfg, :queues, [SHAPER_QUEUES[case_idx % SHAPER_QUEUES.size]])
     chk = fld_get(t, :chk, {})
     port = $ts.dut.p[fld_get(cfg, :idx)]
     eg = cfg[:idx] == 1 ? 0 : 1
@@ -84,7 +87,7 @@ def test_runner(t)
     setup_ingress_port(port)
     egress_ctag_all(eg_port)
 
-    [0,3,7].each do |queue|
+    queues.each do |queue|
         if (configure_queue_port(cfg, eg_port, queue) == false)
             t_e("Shaper configuration was not applied on queue #{queue}")
             next
@@ -177,18 +180,18 @@ end
 
 # Run all or selected test
 sel = table_lookup(test_table, :sel)
-test_table.each do |t|
+test_table.each_with_index do |t, case_idx|
     next if (t[:sel] != sel)
     rep = fld_get(t, :rep, 1)
     rep.times do |i|
         txt = (rep == 1) ? t[:txt] : "#{t[:txt]} (#{i + 1}/#{rep})"
         test(txt) do
-            test_runner(t)
+            test_runner(t, case_idx)
         end
     end
 end
 
-test_summary
+test_summary()
 
 test "dump" do
     #$ts.dut.run("mesa-cmd deb api ai qos")
