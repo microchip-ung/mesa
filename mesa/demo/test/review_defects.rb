@@ -147,6 +147,13 @@ test_table = [
         fam:  ["JAGUAR2"],
         txt:  "ACE redirect to a port on chip port 41 or above follows the port's link state",
     },
+    {
+        id:   "acl-ace-6",
+        fn:   :acl_ace_6,
+        fam:  ["SPARX5", "LAN969X", "LAN932X"],
+        cap:  ["ACL_KEY_LOOKUP"],
+        txt:  "ACE redirect in IS2 lookup 2 follows the port's link state",
+    },
 ]
 
 #---------- Tests, one self-contained function per defect ---------------------
@@ -916,6 +923,27 @@ def acl_ace_2
     $ts.dut.run("mesa-cmd port state #{a + 1} enable")
     loop_ports_up_check(pair)
     run_ef_tx_rx_cmd($ts, 0, [1], "eth")
+end
+
+def acl_ace_6
+    p = $ts.dut.port_list
+
+    t_i("Disable port index 2, then add an ACE in lookup 2 redirecting port index 0 to it")
+    $ts.dut.run("mesa-cmd port state #{p[2] + 1} disable")
+    t0 = Time.now
+    sleep(1) while $ts.dut.call("mesa_port_state_get", p[2]) && (Time.now - t0) < 20
+    ace = $ts.dut.call("mesa_ace_init", "MESA_ACE_TYPE_ANY")
+    ace["id"] = 1
+    ace["lookup"] = 2
+    ace["port_list"] = "#{p[0]}"
+    ace["action"]["port_action"] = "MESA_ACL_PORT_ACTION_REDIR"
+    ace["action"]["port_list"] = "#{p[2]}"
+    $ts.dut.call("mesa_ace_add", 0, ace)
+
+    t_i("Enable port index 2, frames from port index 0 must be redirected to it")
+    $ts.dut.run("mesa-cmd port state #{p[2] + 1} enable")
+    check_val_str("port index 2 up", dut_port_state_up([p[2]]), true)
+    run_ef_tx_rx_cmd($ts, 0, [2], "eth")
 end
 
 #---------- Run the selected test ---------------------------------------------
