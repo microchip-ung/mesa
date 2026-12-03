@@ -303,7 +303,7 @@ def start_gcl(conf, eg, ig, frame_size, cycle_time, domain)
     $ts.pc.run("sudo ef tx #{$ts.pc.p[eg]} eth dmac 00:00:00:00:01:02 smac 00:00:00:00:01:01 ipv4 dscp 0")
     erate = (DUT_TEST_RATE*1000)/3
     counters = check_rate({
-        ig: ig, eg: eg, size: frame_size, sec: 2, erate: [erate,erate,erate], etolerance: [5,5,5],
+        ig: ig, eg: eg, size: frame_size, sec: 1, erate: [erate,erate,erate], etolerance: [5,5,5],
         with_pre_tx: true, pcp: [0,3,7], cycle_time: [cycle_time,cycle_time,cycle_time]
     })
     check_equal_prio_tx(counters, eg, [0,3,7])
@@ -505,7 +505,7 @@ def frames_per_cycle_accuracy_test
     $ts.pc.run("sudo ef tx #{$ts.pc.p[eg]} eth dmac 00:00:00:00:01:02 smac 00:00:00:00:01:01 ctag vid 0 ipv4 dscp 0")
 
     check_rate({
-        ig: ig, eg: eg, size: frame_size, sec: 2, frame_rate: true, erate: [frame_rate], etolerance: [5],
+        ig: ig, eg: eg, size: frame_size, sec: 1, frame_rate: true, erate: [frame_rate], etolerance: [5],
         with_pre_tx: true, pcp: [4]
     })
 
@@ -679,7 +679,7 @@ def max_sdu_bigger_than_frame_size
     t_i "Measure that no frames are transmitted due to frame size too big"
     erate = 0
     check_rate({
-        ig: ig, eg: eg, size: frame_size, sec: 2, erate: [erate], etolerance: [5], with_pre_tx: true,
+        ig: ig, eg: eg, size: frame_size, sec: 1, erate: [erate], etolerance: [5], with_pre_tx: true,
         pcp: [3], cycle_time: [cycle_time]
     })
 
@@ -713,7 +713,7 @@ def max_sdu_bigger_than_frame_size
     # pcp 3 only owns one of the three intervals, so the shaper is idle two thirds of the cycle
     erate = gate_erate_get($ts.dut.p[eg], time_interval, cycle_time)
     check_rate({
-        ig: ig, eg: eg, size: frame_size, sec: 2, erate: [erate], etolerance: [5], with_pre_tx: true,
+        ig: ig, eg: eg, size: frame_size, sec: 1, erate: [erate], etolerance: [5], with_pre_tx: true,
         pcp: [3], cycle_time: [cycle_time]
     })
 
@@ -829,7 +829,7 @@ def frame_preemption_on_guard_band
     t_i("Measure initially")
     $ts.dut.run("mesa-cmd mac flush")
     check_rate({
-        ig: [ig], eg: eg_measure, size: frame_size, sec: 2, erate: [(DUT_TEST_RATE*1000)],
+        ig: [ig], eg: eg_measure, size: frame_size, sec: 1, erate: [(DUT_TEST_RATE*1000)],
         etolerance: [5], with_pre_tx: true, pcp: [2]
     })
 
@@ -846,7 +846,7 @@ def frame_preemption_on_guard_band
 
     t_i("Measure before creating TAS")
     check_rate({
-        ig: [ig], eg: eg_measure, size: frame_size, sec: 2, erate: [(DUT_TEST_RATE*1000)],
+        ig: [ig], eg: eg_measure, size: frame_size, sec: 1, erate: [(DUT_TEST_RATE*1000)],
         etolerance: [5], with_pre_tx: true, pcp: [2]
     })
 
@@ -894,7 +894,7 @@ def frame_preemption_on_guard_band
 
     t_i("Measure preemptable traffic after TAS created  pcb #{$ts.dut.pcb}")
     check_rate({
-        ig: [ig], eg: eg_measure, size: frame_size, sec: 2, erate: [preempt_erate],
+        ig: [ig], eg: eg_measure, size: frame_size, sec: 1, erate: [preempt_erate],
         etolerance: [5], with_pre_tx: true, pcp: [2]
     })
 
@@ -902,12 +902,12 @@ def frame_preemption_on_guard_band
     if ($ts.dut.pcb == 135)
         # Why is is a tolerance of 15% needed? Is the queue system able to hold 47000 frames?
         check_rate({
-            ig: [ig], eg: eg_measure, size: frame_size, sec: 2, erate: [(DUT_TEST_RATE*1000)],
+            ig: [ig], eg: eg_measure, size: frame_size, sec: 1, erate: [(DUT_TEST_RATE*1000)],
             etolerance: [15.0], with_pre_tx: true, pcp: [4]
         })
     else
         check_rate({
-            ig: [ig], eg: eg_measure, size: frame_size, sec: 2, erate: [(DUT_TEST_RATE*1000)],
+            ig: [ig], eg: eg_measure, size: frame_size, sec: 1, erate: [(DUT_TEST_RATE*1000)],
             etolerance: [5], with_pre_tx: true, pcp: [4]
         })
     end
@@ -920,7 +920,7 @@ def frame_preemption_on_guard_band
     t_i("Measure preemptable traffic after Frame Preemption disabled")
     # Guard band is based on the "large" max SDU configuration and eats into interval1
     check_rate({
-        ig: [ig], eg: eg_measure, size: frame_size, sec: 2, erate: [preempt_guard_band_erate],
+        ig: [ig], eg: eg_measure, size: frame_size, sec: 1, erate: [preempt_guard_band_erate],
         etolerance: [8], with_pre_tx: true, pcp: [2], cycle_time: [cycle_time]
     })
 
@@ -929,12 +929,12 @@ def frame_preemption_on_guard_band
     if ($ts.dut.pcb == 135)
         # Why is is a tolerance of 15% needed? Is the queue system able to hold 47000 frames?
         check_rate({
-            ig: [ig], eg: eg_measure, size: frame_size, sec: 2, erate: [(DUT_TEST_RATE*1000)],
+            ig: [ig], eg: eg_measure, size: frame_size, sec: 1, erate: [(DUT_TEST_RATE*1000)],
             etolerance: [15.0], with_pre_tx: true, pcp: [4]
         })
     else
         check_rate({
-            ig: [ig], eg: eg_measure, size: frame_size, sec: 2, erate: [(DUT_TEST_RATE*1000)],
+            ig: [ig], eg: eg_measure, size: frame_size, sec: 1, erate: [(DUT_TEST_RATE*1000)],
             etolerance: [5], with_pre_tx: true, pcp: [4]
         })
     end
@@ -946,7 +946,7 @@ def frame_preemption_on_guard_band
 
     t_i("Measure preemptable traffic after FP enabled")
     check_rate({
-        ig: [ig], eg: eg_measure, size: frame_size, sec: 2, erate: [preempt_erate],
+        ig: [ig], eg: eg_measure, size: frame_size, sec: 1, erate: [preempt_erate],
         etolerance: [5], with_pre_tx: true, pcp: [2]
     })
 
@@ -954,12 +954,12 @@ def frame_preemption_on_guard_band
     if ($ts.dut.pcb == 135)
         # Why is is a tolerance of 15% needed? Is the queue system able to hold 47000 frames?
         check_rate({
-            ig: [ig], eg: eg_measure, size: frame_size, sec: 2, erate: [(DUT_TEST_RATE*1000)],
+            ig: [ig], eg: eg_measure, size: frame_size, sec: 1, erate: [(DUT_TEST_RATE*1000)],
             etolerance: [15.0], with_pre_tx: true, pcp: [4]
         })
     else
         check_rate({
-            ig: [ig], eg: eg_measure, size: frame_size, sec: 2, erate: [(DUT_TEST_RATE*1000)],
+            ig: [ig], eg: eg_measure, size: frame_size, sec: 1, erate: [(DUT_TEST_RATE*1000)],
             etolerance: [5], with_pre_tx: true, pcp: [4]
         })
     end
@@ -987,7 +987,7 @@ def frame_preemption_on_guard_band
 
      t_i("Measure after stopping TAS")
      check_rate({
-         ig: [ig], eg: eg_measure, size: frame_size, sec: 2, erate: [(DUT_TEST_RATE*1000)],
+         ig: [ig], eg: eg_measure, size: frame_size, sec: 1, erate: [(DUT_TEST_RATE*1000)],
          etolerance: [5], with_pre_tx: true, pcp: [2]
      })
 
@@ -997,7 +997,7 @@ def frame_preemption_on_guard_band
 
     t_i("Measure after disable FP")
     check_rate({
-        ig: [ig], eg: eg_measure, size: frame_size, sec: 2, erate: [(DUT_TEST_RATE*1000)],
+        ig: [ig], eg: eg_measure, size: frame_size, sec: 1, erate: [(DUT_TEST_RATE*1000)],
         etolerance: [5], with_pre_tx: true, pcp: [2]
     })
 ensure
@@ -1044,7 +1044,7 @@ def no_queue_block_test
     t_i("Measure initially")
     $ts.dut.run("mesa-cmd mac flush")
     check_rate({
-        ig: [ig], eg: eg_measure, size: frame_size, sec: 2, erate: [(DUT_TEST_RATE*1000)],
+        ig: [ig], eg: eg_measure, size: frame_size, sec: 1, erate: [(DUT_TEST_RATE*1000)],
         etolerance: [5], with_pre_tx: true, pcp: [2]
     })
 
@@ -1116,7 +1116,7 @@ def no_queue_block_test
       if (iter == 1)
           t_i("Measure preemptable traffic after TAS created  pcb #{$ts.dut.pcb}")
           check_rate({
-              ig: [ig], eg: eg_measure, size: frame_size, sec: 2, erate: [(DUT_TEST_RATE*1000)/2],
+              ig: [ig], eg: eg_measure, size: frame_size, sec: 1, erate: [(DUT_TEST_RATE*1000)/2],
               etolerance: [5], with_pre_tx: true, pcp: [2]
           })
       end
@@ -1132,7 +1132,7 @@ def no_queue_block_test
 
       t_i("Measure after stopping TAS")
       check_rate({
-          ig: [ig], eg: eg_measure, size: frame_size, sec: 2, erate: [(DUT_TEST_RATE*1000)],
+          ig: [ig], eg: eg_measure, size: frame_size, sec: 1, erate: [(DUT_TEST_RATE*1000)],
           etolerance: [5], with_pre_tx: true, pcp: [2]
       })
 
@@ -1223,7 +1223,7 @@ def equal_interval_1_prio_3_port_test
         $ts.dut.run("mesa-cmd mac flush")
         $ts.pc.run("sudo ef tx #{$ts.pc.p[eg_idx]} eth dmac 00:00:00:00:01:02 smac 00:00:00:00:01:01 ipv4 dscp 0")
         check_rate({
-            ig: [ig], eg: eg_idx, size: frame_size, sec: 2, erate: [gated_erate],
+            ig: [ig], eg: eg_idx, size: frame_size, sec: 1, erate: [gated_erate],
             etolerance: [5], with_pre_tx: true, pcp: [eg_idx], cycle_time: [cycle_time]
         })
     end
@@ -1308,7 +1308,7 @@ def equal_interval_gcl_reconfig_test
     $ts.pc.run("sudo ef tx #{$ts.pc.p[eg]} eth dmac 00:00:00:00:01:02 smac 00:00:00:00:01:01 ipv4 dscp 0")
     erate = (DUT_TEST_RATE*1000)/3
     counters = check_rate({
-        ig: ig, eg: eg, size: frame_size, sec: 2, erate: [erate,erate,erate], etolerance: [5,5,5],
+        ig: ig, eg: eg, size: frame_size, sec: 1, erate: [erate,erate,erate], etolerance: [5,5,5],
         with_pre_tx: true, pcp: [0,3,7], cycle_time: [cycle_time,cycle_time,cycle_time]
     })
     check_equal_prio_tx(counters, eg, [0,3,7])
@@ -1359,7 +1359,7 @@ def equal_interval_gcl_reconfig_test
     $ts.pc.run("sudo ef tx #{$ts.pc.p[eg]} eth dmac 00:00:00:00:01:02 smac 00:00:00:00:01:01 ipv4 dscp 0")
     erate = (DUT_TEST_RATE*1000)/3
     counters = check_rate({
-        ig: ig, eg: eg, size: frame_size, sec: 2, erate: [erate,erate,erate], etolerance: [5,5,5],
+        ig: ig, eg: eg, size: frame_size, sec: 1, erate: [erate,erate,erate], etolerance: [5,5,5],
         with_pre_tx: true, pcp: [0,3,7], cycle_time: [cycle_time_1,cycle_time_1,cycle_time_1]
     })
     check_equal_prio_tx(counters, eg, [0,3,7])
@@ -1410,7 +1410,7 @@ def equal_interval_gcl_reconfig_test
     $ts.pc.run("sudo ef tx #{$ts.pc.p[eg]} eth dmac 00:00:00:00:01:02 smac 00:00:00:00:01:01 ipv4 dscp 0")
     erate = (DUT_TEST_RATE*1000)/3
     counters = check_rate({
-        ig: ig, eg: eg, size: frame_size, sec: 2, erate: [erate,erate,erate], etolerance: [5,5,5],
+        ig: ig, eg: eg, size: frame_size, sec: 1, erate: [erate,erate,erate], etolerance: [5,5,5],
         with_pre_tx: true, pcp: [0,3,7], cycle_time: [cycle_time_2,cycle_time_2,cycle_time_2]
     })
     check_equal_prio_tx(counters, eg, [0,3,7])
