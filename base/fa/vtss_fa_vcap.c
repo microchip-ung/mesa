@@ -5321,14 +5321,6 @@ vtss_rc vtss_cil_vcap_hace_add(struct vtss_state_s     *vtss_state,
         }
     }
 
-    /* Check if counter can be allocated */
-    if (cnt_id == 0U) {
-        if ((cnt_id = fa_ace_cnt_id_alloc(vtss_state, obj->type)) == 0U) {
-            VTSS_E("no ACE counter free");
-            return VTSS_RC_ERROR;
-        }
-    }
-
     /* Calculate number of new rules port masks */
     VTSS_MEMSET(prl_range, 0, sizeof(prl_range));
     if (racl) {
@@ -5389,7 +5381,6 @@ vtss_rc vtss_cil_vcap_hace_add(struct vtss_state_s     *vtss_state,
     VTSS_RC(vtss_cmn_res_check(vtss_state, &res));
 
     vtss_vcap_is2_init(&data, &entry);
-    is2->cnt_id = cnt_id;
     e->first = first;
     e->type = type;
     e->ace = *hace;
@@ -5437,6 +5428,15 @@ vtss_rc vtss_cil_vcap_hace_add(struct vtss_state_s     *vtss_state,
     if (dport != NULL) {
         VTSS_RC(vtss_vcap_udp_tcp_range_alloc(&range_new, &is2->drange, dport, FALSE));
     }
+
+    /* Allocate counter for a new entry */
+    if (cnt_id == 0U) {
+        if ((cnt_id = fa_ace_cnt_id_alloc(vtss_state, obj->type)) == 0U) {
+            VTSS_E("no ACE counter free");
+            return VTSS_RC_ERROR;
+        }
+    }
+    is2->cnt_id = cnt_id;
     VTSS_RC(fa_vcap_range_commit(vtss_state, obj->type, &range_new));
 
     /* Add/delete rules */

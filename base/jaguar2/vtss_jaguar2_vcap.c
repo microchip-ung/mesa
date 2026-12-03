@@ -4210,14 +4210,10 @@ vtss_rc vtss_cil_vcap_ace_add(vtss_state_t           *vtss_state,
             sip_smac_old = 1;
             res.lpm.del_key[data.key_size] = 1;
         }
-    } else if ((cnt_id = jr2_ace_cnt_id_alloc(vtss_state)) == 0) {
-        VTSS_E("no ACE counter free");
-        return VTSS_RC_ERROR;
     }
 
     // Initialize entry and copy ACE
     vtss_vcap_is2_init(&data, &entry);
-    is2->cnt_id = cnt_id;
     entry.ace = *ace;
 
     if (ace->type == VTSS_ACE_TYPE_IPV4) {
@@ -4271,6 +4267,15 @@ vtss_rc vtss_cil_vcap_ace_add(vtss_state_t           *vtss_state,
         VTSS_RC(vtss_vcap_udp_tcp_range_alloc(&range_new, &is2->srange, sport, 1));
         VTSS_RC(vtss_vcap_udp_tcp_range_alloc(&range_new, &is2->drange, dport, 0));
     }
+
+    /* Allocate counter for a new entry */
+    if (cnt_id == 0) {
+        if ((cnt_id = jr2_ace_cnt_id_alloc(vtss_state)) == 0) {
+            VTSS_E("no ACE counter free");
+            return VTSS_RC_ERROR;
+        }
+    }
+    is2->cnt_id = cnt_id;
     VTSS_RC(vtss_vcap_range_commit(vtss_state, &range_new));
 
     /* Add main entry */
