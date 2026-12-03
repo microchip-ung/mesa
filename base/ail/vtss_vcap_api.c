@@ -826,10 +826,11 @@ vtss_rc vtss_vcap_add(struct vtss_state_s *vtss_state,
             chg.add++;
         }
 
-        /* Calculate deleted resources */
+        /* Calculate deleted resources, a full rule always uses its own row */
         if (old != NULL) {
             key_size = old->data.key_size;
-            if ((obj->key_count[key_size] % vtss_vcap_key_rule_count(key_size)) == 1U) {
+            if (key_size == VTSS_VCAP_KEY_SIZE_FULL ||
+                (obj->key_count[key_size] % vtss_vcap_key_rule_count(key_size)) == 1U) {
                 chg.del++;
             }
         }
