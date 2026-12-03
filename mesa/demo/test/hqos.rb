@@ -632,7 +632,8 @@ def normal_dwrr()
         t_i("Strict priority iteration #{i+1}")
         check_rate({
             ig: [0, 1, 2], eg: $hier_idx, size: 1000, erate: [0, 0, 1_000_000_000],
-            etolerance: [180, 600, 3], with_pre_tx: true, pcp: [2, 4, 7]
+            etolerance: [180, 600, 3], with_pre_tx: true, pcp: [2, 4, 7],
+            strict_priority: true, sp_slack: 300
         })
     end
 
