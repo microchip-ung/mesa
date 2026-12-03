@@ -180,6 +180,12 @@ test_table = [
         cap:  ["ACL_HACL"],
         txt:  "E-PACL and extended EType ACE for OAM match the MEG level",
     },
+    {
+        id:   "acl-port-2",
+        fn:   :acl_port_2,
+        fam:  ["JAGUAR2", "SERVALT", "SPARX5", "LAN969X", "LAN932X"],
+        txt:  "ACL policer with rate 0 discards a burst",
+    },
 ]
 
 #---------- Tests, one self-contained function per defect ---------------------
@@ -1080,6 +1086,35 @@ def acl_hace_2
     $ts.dut.call("mesa_ace_add", 0, ace)
     run_ef_tx_rx_cmd($ts, 0, [2], oam.call(3))
     run_ef_tx_rx_cmd($ts, 0, [1, 2, 3], oam.call(5))
+end
+
+def acl_port_2
+    p = $ts.dut.port_list
+
+    t_i("ACL policer 0 with frame rate 1000, then 0")
+    conf = $ts.dut.call("mesa_acl_policer_conf_get", 0)
+    conf["bit_rate_enable"] = false
+    [1000, 0].each do |rate|
+        conf["rate"] = rate
+        $ts.dut.call("mesa_acl_policer_conf_set", 0, conf)
+    end
+
+    t_i("ACE from port index 0 using ACL policer 0, forward only to port index 1")
+    ace = $ts.dut.call("mesa_ace_init", "MESA_ACE_TYPE_ANY")
+    ace["id"] = 1
+    ace["port_list"] = "#{p[0]}"
+    ace["action"]["police"] = true
+    ace["action"]["policer_no"] = 0
+    ace["action"]["port_action"] = "MESA_ACL_PORT_ACTION_FILTER"
+    ace["action"]["port_list"] = "#{p[1]}"
+    $ts.dut.call("mesa_ace_add", 0, ace)
+
+    t_i("At most one frame of a burst of 100 may pass, the first one fills the empty bucket")
+    $ts.dut.call("mesa_port_counters_clear", p[1])
+    $ts.pc.run("sudo ef name f1 eth tx #{$ts.pc.p[0]} rep 100 name f1")
+    sleep(1)
+    cnt = $ts.dut.call("mesa_port_counters_get", p[1])["rmon"]["tx_etherStatsPkts"]
+    check_val_str("at most one frame sent on port index 1 (#{cnt})", cnt <= 1, true)
 end
 
 #---------- Run the selected test ---------------------------------------------
