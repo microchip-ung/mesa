@@ -171,16 +171,20 @@ end
 # Run all or selected test
 sel = table_lookup(test_table, :sel)
 test_table.each_with_index do |t, i|
-    test t[:txt] do
-        if (t[:sel] != sel)
-            test_skip()
-            next
+    rep = fld_get(t, :rep, 1)
+    rep.times do |r|
+        txt = (rep == 1) ? t[:txt] : "#{t[:txt]} (#{r + 1}/#{rep})"
+        test(txt) do
+            if (t[:sel] != sel)
+                test_skip()
+                next
+            end
+            policer_test(t, i)
         end
-        policer_test(t, i)
     end
 end
 
-test_summary
+test_summary()
 
 test "dump" do
     #$ts.dut.run("mesa-cmd deb api ai qos")
