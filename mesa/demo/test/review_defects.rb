@@ -141,6 +141,12 @@ test_table = [
         fam:  ["CARACAL"],
         txt:  "IPv4/IPv6 ACEs with any protocol also match TCP/UDP frames",
     },
+    {
+        id:   "acl-ace-2",
+        fn:   :acl_ace_2,
+        fam:  ["JAGUAR2"],
+        txt:  "ACE redirect to a port on chip port 41 or above follows the port's link state",
+    },
 ]
 
 #---------- Tests, one self-contained function per defect ---------------------
@@ -876,6 +882,40 @@ def acl_ace_1
      "ipv6 sip 2001:db8::1 udp sport 1000 dport 2000"].each do |f|
         run_ef_tx_rx_cmd($ts, 0, [1], "eth #{f}")
     end
+end
+
+def acl_ace_2
+    p = $ts.dut.port_list
+    map = $ts.dut.call("mesa_port_map_get", cap_get("PORT_CNT"))
+    high = ->(port) { map[port]["chip_port"] >= 41 }
+    pair = dut_loop_ports.each_slice(2).find { |l| l.size == 2 && l.any?(&high) }
+    if pair.nil?
+        t_i("No loop pair with a port on chip port 41 or above")
+        test_skip
+        return
+    end
+    a = pair.find(&high)
+    b = (pair - [a])[0]
+    t_i("Loop pair: port #{a} (chip port #{map[a]["chip_port"]}), port #{b} (chip port #{map[b]["chip_port"]})")
+    loop_ports_up_check(pair)
+
+    t_i("Disable port #{a}, then redirect port index 0 to port #{a} and port #{b} to port index 1")
+    $ts.dut.run("mesa-cmd port state #{a + 1} disable")
+    t0 = Time.now
+    sleep(1) while $ts.dut.call("mesa_port_state_get", a) && (Time.now - t0) < 20
+    [[1, p[0], a], [2, b, p[1]]].each do |id, rx, tx|
+        ace = $ts.dut.call("mesa_ace_init", "MESA_ACE_TYPE_ANY")
+        ace["id"] = id
+        ace["port_list"] = "#{rx}"
+        ace["action"]["port_action"] = "MESA_ACL_PORT_ACTION_REDIR"
+        ace["action"]["port_list"] = "#{tx}"
+        $ts.dut.call("mesa_ace_add", 0, ace)
+    end
+
+    t_i("Enable port #{a}, frames from port index 0 must loop through port #{a} to port index 1")
+    $ts.dut.run("mesa-cmd port state #{a + 1} enable")
+    loop_ports_up_check(pair)
+    run_ef_tx_rx_cmd($ts, 0, [1], "eth")
 end
 
 #---------- Run the selected test ---------------------------------------------
