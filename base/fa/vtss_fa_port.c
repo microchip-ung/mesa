@@ -5123,6 +5123,10 @@ vtss_rc vtss_cil_port_status_get(struct vtss_state_s      *vtss_state,
             analog_sd =
                 (VTSS_X_SD10G_LANE_TARGET_LANE_DF_PMA2PCS_RXEI_FILTERED(val2) == 0U); // 0 = link
         }
+#elif defined(VTSS_ARCH_LAN932X)
+        /* The PCS keeps its block lock for a while after the link partner stopped sending,
+         * so use the SerDes loss of signal as on the other targets */
+        VTSS_RC(hb_sd_signal_get(vtss_state, sd_indx, &analog_sd));
 #endif
 
         /* MAC10G Tx Monitor Sticky bit Register */
@@ -5173,8 +5177,10 @@ vtss_rc vtss_cil_port_status_get(struct vtss_state_s      *vtss_state,
                         ~VTSS_BIT64(vtss_fa_sd_lane_indx(vtss_state, port_no));
                 }
                 vtss_state->port.link[port_no] = status->link;
-                if ((vtss_state->port.ctle_done &
-                     VTSS_BIT64(vtss_fa_sd_lane_indx(vtss_state, port_no))) == 0ULL) {
+                /* No RxCal without a signal: the CDR keeps its lock when the link partner
+                 * stops sending and the equalization would be trained on nothing */
+                if (analog_sd && (vtss_state->port.ctle_done &
+                                  VTSS_BIT64(vtss_fa_sd_lane_indx(vtss_state, port_no))) == 0ULL) {
 #else
                 if (rx_link != VTSS_M_DEV10G_MAC_TX_MONITOR_STICKY_IDLE_STATE_STICKY) {
                     vtss_state->port.ctle_done &=

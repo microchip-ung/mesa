@@ -752,6 +752,7 @@ vtss_rc fla_port_loopback_set(vtss_state_t *vtss_state, const vtss_port_no_t por
 #if defined(VTSS_ARCH_LAN932X)
 vtss_rc hb_port_loopback_set(vtss_state_t *vtss_state, const vtss_port_no_t port_no);
 vtss_rc hb_sd_tx_power_down(vtss_state_t *vtss_state, u32 sd, BOOL power_down);
+vtss_rc hb_sd_signal_get(vtss_state_t *vtss_state, u32 sd, BOOL *signal);
 #endif
 vtss_rc fa_debug_serdes_set(vtss_state_t                         *vtss_state,
                             const vtss_port_no_t                  port_no,

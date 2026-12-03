@@ -1011,6 +1011,18 @@ vtss_rc hb_sd_tx_power_down(vtss_state_t *vtss_state, u32 sd, BOOL power_down)
     return VTSS_RC_OK;
 }
 
+/* Signal detect of a SerDes lane: TRUE when the receiver sees a signal on the line
+ * (RXA_SIGNAL_DETECT_0.LOSA is 0). The CDR (RXPLL_LOCKA) and the PCS block lock can stay
+ * up after the link partner stopped sending, so the link must also follow this bit. */
+vtss_rc hb_sd_signal_get(vtss_state_t *vtss_state, u32 sd, BOOL *signal)
+{
+    u32 value = 0U;
+
+    REG_RD(VTSS_SICR_SERDES_RXA_SIGNAL_DETECT_0(hb_sd_tgt(sd)), &value);
+    *signal = (VTSS_X_SICR_SERDES_RXA_SIGNAL_DETECT_0_LOSA(value) == 0U);
+    return VTSS_RC_OK;
+}
+
 /* SerDes loopback (vtss_cil_port_test_conf_set).
  *  - NEAR_END / EQUIPMENT: serial loopback inside the PMA.
  *  - FAR_END  / FACILITY:  parallel loopback. The TX PLL is clocked from the
@@ -1905,6 +1917,12 @@ vtss_rc vtss_fa_serdes_init(vtss_state_t *vtss_state) { return VTSS_RC_OK; }
 
 vtss_rc hb_sd_tx_power_down(vtss_state_t *vtss_state, u32 sd, BOOL power_down)
 {
+    return VTSS_RC_OK;
+}
+
+vtss_rc hb_sd_signal_get(vtss_state_t *vtss_state, u32 sd, BOOL *signal)
+{
+    *signal = TRUE;
     return VTSS_RC_OK;
 }
 
