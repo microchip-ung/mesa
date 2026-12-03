@@ -861,17 +861,17 @@ typedef struct {
     vtss_ace_vlan_t         vlan;         /**< Classified VLAN tag values (unused for RACLs) */
     BOOL                    iflow_enable; // Match ingress flow (E-VACL/E-PACL only)
     vtss_iflow_id_t         iflow_id;     // Ingress flow, VTSS_IFLOW_ID_NONE matches no flow
-    vtss_ace_ptp_t          ptp; /**< PTP header filtering for EType/IPv4/IPv6 (unused for RACLs) */
-    vtss_ace_bit_t          dmac_mc; /**< Multicast DMAC (unused for RACLs) */
-    vtss_ace_bit_t          dmac_bc; /**< Broadcast DMAC (unused for RACLs) */
-    vtss_ace_u48_t          dmac;    /**< DMAC (unused for RACLs) */
-    vtss_ace_u48_t          smac;    /**< SMAC (unused for RACLs) */
-    vtss_hace_frame_etype_t etype;   /**< VTSS_ACE_TYPE_ETYPE (unused for RACLs) */
-    vtss_hace_frame_llc_t   llc;     /**< VTSS_ACE_TYPE_LLC (unused for RACLs) */
-    vtss_hace_frame_snap_t  snap;    /**< VTSS_ACE_TYPE_SNAP (unused for RACLs) */
-    vtss_hace_frame_arp_t   arp;     /**< VTSS_ACE_TYPE_ARP (unused for VACLs/RACLs) */
-    vtss_hace_frame_ipv4_t  ipv4;    /**< VTSS_ACE_TYPE_IPV4 (unused for VACLs) */
-    vtss_hace_frame_ipv6_t  ipv6;    /**< VTSS_ACE_TYPE_IPV6 (unused for VACLs) */
+    vtss_ace_ptp_t          ptp;          /**< PTP header filtering (I-PACL/I-VACL only) */
+    vtss_ace_bit_t          dmac_mc;      /**< Multicast DMAC (unused for RACLs) */
+    vtss_ace_bit_t          dmac_bc;      /**< Broadcast DMAC (unused for RACLs) */
+    vtss_ace_u48_t          dmac;         /**< DMAC (unused for RACLs) */
+    vtss_ace_u48_t          smac;         /**< SMAC (unused for RACLs) */
+    vtss_hace_frame_etype_t etype;        /**< VTSS_ACE_TYPE_ETYPE (unused for RACLs) */
+    vtss_hace_frame_llc_t   llc;          /**< VTSS_ACE_TYPE_LLC (unused for RACLs) */
+    vtss_hace_frame_snap_t  snap;         /**< VTSS_ACE_TYPE_SNAP (unused for RACLs) */
+    vtss_hace_frame_arp_t   arp;          /**< VTSS_ACE_TYPE_ARP (unused for VACLs/RACLs) */
+    vtss_hace_frame_ipv4_t  ipv4;         /**< VTSS_ACE_TYPE_IPV4 (unused for VACLs) */
+    vtss_hace_frame_ipv6_t  ipv6;         /**< VTSS_ACE_TYPE_IPV6 (unused for VACLs) */
 } vtss_hace_key_t;
 
 /** \brief Hierarchical ACL action */

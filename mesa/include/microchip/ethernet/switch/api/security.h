@@ -595,17 +595,17 @@ typedef struct {
     mesa_ace_vlan_t         vlan;         // Classified VLAN tag values (unused for RACLs)
     mesa_bool_t             iflow_enable; // Match ingress flow (E-VACL/E-PACL only)
     mesa_iflow_id_t         iflow_id;     // Ingress flow, MESA_IFLOW_ID_NONE matches no flow
-    mesa_ace_ptp_t          ptp;     // PTP header filtering for EType/IPv4/IPv6 (unused for RACLs)
-    mesa_ace_bit_t          dmac_mc; // Multicast DMAC (unused for RACLs)
-    mesa_ace_bit_t          dmac_bc; // Broadcast DMAC (unused for RACLs)
-    mesa_ace_u48_t          dmac;    // DMAC (unused for RACLs)
-    mesa_ace_u48_t          smac;    // SMAC (unused for RACLs)
-    mesa_hace_frame_etype_t etype;   // MESA_ACE_TYPE_ETYPE (unused for RACLs)
-    mesa_hace_frame_llc_t   llc;     // MESA_ACE_TYPE_LLC (unused for RACLs)
-    mesa_hace_frame_snap_t  snap;    // MESA_ACE_TYPE_SNAP (unused for RACLs)
-    mesa_hace_frame_arp_t   arp;     // MESA_ACE_TYPE_ARP (unused for VACLS/RACLs)
-    mesa_hace_frame_ipv4_t  ipv4;    // MESA_ACE_TYPE_IPV4 (unused for VACLs)
-    mesa_hace_frame_ipv6_t  ipv6;    // MESA_ACE_TYPE_IPV6 (unused for VACLs)
+    mesa_ace_ptp_t          ptp;          // PTP header filtering (I-PACL/I-VACL only)
+    mesa_ace_bit_t          dmac_mc;      // Multicast DMAC (unused for RACLs)
+    mesa_ace_bit_t          dmac_bc;      // Broadcast DMAC (unused for RACLs)
+    mesa_ace_u48_t          dmac;         // DMAC (unused for RACLs)
+    mesa_ace_u48_t          smac;         // SMAC (unused for RACLs)
+    mesa_hace_frame_etype_t etype;        // MESA_ACE_TYPE_ETYPE (unused for RACLs)
+    mesa_hace_frame_llc_t   llc;          // MESA_ACE_TYPE_LLC (unused for RACLs)
+    mesa_hace_frame_snap_t  snap;         // MESA_ACE_TYPE_SNAP (unused for RACLs)
+    mesa_hace_frame_arp_t   arp;          // MESA_ACE_TYPE_ARP (unused for VACLS/RACLs)
+    mesa_hace_frame_ipv4_t  ipv4;         // MESA_ACE_TYPE_IPV4 (unused for VACLs)
+    mesa_hace_frame_ipv6_t  ipv6;         // MESA_ACE_TYPE_IPV6 (unused for VACLs)
 } mesa_hace_key_t CAP(ACL_HACL);
 
 // Hierarchical ACL action
