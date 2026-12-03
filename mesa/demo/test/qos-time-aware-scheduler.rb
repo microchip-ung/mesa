@@ -38,6 +38,9 @@ SHAPER_BURST_UNIT = 4096
 SHAPER_BURST_UNIT_CNT_MAX = 63
 # Max allowed spread between the number of frames transmitted from each equally gated prio
 TAS_EQUAL_PRIO_TX_PERCENT = 2
+TAS_START_LEAD_SEC = 2
+TAS_START_TIMEOUT_SEC = TAS_START_LEAD_SEC + 3
+TAS_STOP_TIMEOUT_SEC = 3
 $eg = 0
 $ig = [1, 2, 3]
 
@@ -151,6 +154,19 @@ def tas_port_list
     return port_list
 end
 
+def gcl_pending_wait(port, timeout)
+    deadline = Time.now + timeout
+    loop do
+        status = $ts.dut.call("mesa_qos_tas_port_status_get", port)
+        return status if (status["config_pending"] == false)
+        if (Time.now > deadline)
+            t_e("GCL on port #{port} still config_pending after #{timeout} sec")
+            return status
+        end
+        sleep(0.2)
+    end
+end
+
 # Expected egress rate for a single priority gated open for interval of every
 # cycle, limited by the shaper on port unless it can supply a full interval.
 def gate_erate_get(port, interval, cycle)
@@ -216,13 +232,7 @@ def tas_reset
         stopped << port
     end
 
-    if (stopped.length > 0)
-        sleep 2
-        stopped.each do |port|
-            status = $ts.dut.call("mesa_qos_tas_port_status_get", port)
-            t_e("TAS reset: gate not stopped on port #{port}") if (status["config_pending"] == true)
-        end
-    end
+    stopped.each {|port| gcl_pending_wait(port, TAS_STOP_TIMEOUT_SEC)}
 
     if (cap_get("QOS_FRAME_PREEMPTION") > 0)
         tas_port_list().each do |port|
@@ -266,7 +276,7 @@ def start_gcl(conf, eg, ig, frame_size, cycle_time, domain)
     t_i("*************Start GCL")
     tod = $ts.dut.call("mesa_ts_domain_timeofday_get", domain)
     conf["base_time"]["nanoseconds"] = 0
-    conf["base_time"]["seconds"] = tod[0]["seconds"] + 4
+    conf["base_time"]["seconds"] = tod[0]["seconds"] + TAS_START_LEAD_SEC
     conf["gate_enabled"] = true
     conf["config_change"] = true
     begin
@@ -282,11 +292,7 @@ def start_gcl(conf, eg, ig, frame_size, cycle_time, domain)
     t_e("GCL unexpected config_pending = #{status["config_pending"]}") if (status["config_pending"] != true)
 
     t_i("Wait for GCL to start")
-    sleep 5
-
-    t_i("Check GCL is started")
-    status = $ts.dut.call("mesa_qos_tas_port_status_get", $ts.dut.p[eg])
-    t_e("GCL unexpected config_pending = #{status["config_pending"]}") if (status["config_pending"] == true)
+    gcl_pending_wait($ts.dut.p[eg], TAS_START_TIMEOUT_SEC)
     tas_zombie_check("GCL started")
 
     $ts.dut.run("mesa-cmd mac flush")
@@ -308,11 +314,7 @@ def stop_gcl(conf, eg)
     $ts.dut.call("mesa_qos_tas_port_conf_set", $ts.dut.p[eg], conf)
 
     t_i("Wait for GCL to stop")
-    sleep 2
-
-    t_i("Check GCL is stopped")
-    status = $ts.dut.call("mesa_qos_tas_port_status_get", $ts.dut.p[eg])
-    t_e("GCL unexpected config_pending = #{status["config_pending"]}") if (status["config_pending"] == true)
+    gcl_pending_wait($ts.dut.p[eg], TAS_STOP_TIMEOUT_SEC)
     tas_zombie_check("GCL stopped")
 end
 
@@ -419,13 +421,15 @@ def time_jump_test(eg, ig, domain, stop_before_restart)
 
     time_jumps =
     [
-        {txt: "back in time before current base time",               pre_sleep: 0,  sec: -> (base, now) {base - 10}},
-        {txt: "back in time after base time but before current TOD", pre_sleep: 10, sec: -> (base, now) {base + 5}},
-        {txt: "after current TOD",                                   pre_sleep: 1,  sec: -> (base, now) {now + 10}},
+        {txt: "back in time before current base time",               min_tod: 0, sec: -> (base, now) {base - 10}},
+        {txt: "back in time after base time but before current TOD", min_tod: 7, sec: -> (base, now) {base + 5}},
+        {txt: "after current TOD",                                   min_tod: 0, sec: -> (base, now) {now + 10}},
     ]
 
     time_jumps.each do |jump|
-        sleep jump[:pre_sleep]
+        tod = $ts.dut.call("mesa_ts_domain_timeofday_get", domain)
+        wait = base_time_seconds + jump[:min_tod] - tod[0]["seconds"]
+        sleep(wait) if (wait > 0)
 
         t_i("*************Set TOD #{jump[:txt]}")
         tod = $ts.dut.call("mesa_ts_domain_timeofday_get", domain)
@@ -480,7 +484,7 @@ def frames_per_cycle_accuracy_test
     conf["cycle_time"] = cycle_time
     conf["cycle_time_ext"] = 256
     conf["base_time"]["nanoseconds"] = 0
-    conf["base_time"]["seconds"] = 4
+    conf["base_time"]["seconds"] = TAS_START_LEAD_SEC
     conf["base_time"]["sec_msb"] = 0
     conf["gate_enabled"] = true
     conf["config_change"] = true
@@ -493,13 +497,7 @@ def frames_per_cycle_accuracy_test
     end
 
     t_i("Wait for GCL to start")
-    sleep 5
-
-    t_i("Check GCL is started")
-    conf = $ts.dut.call("mesa_qos_tas_port_status_get", $ts.dut.p[eg])
-    if (conf["config_pending"] == true)
-        t_e("GCL unexpected config_pending = #{conf["config_pending"]}")
-    end
+    gcl_pending_wait($ts.dut.p[eg], TAS_START_TIMEOUT_SEC)
 
     $ts.dut.run("mesa-cmd mac flush")
     $ts.pc.run("sudo ef tx #{$ts.pc.p[eg]} eth dmac 00:00:00:00:01:02 smac 00:00:00:00:01:01 ctag vid 0 ipv4 dscp 0")
@@ -516,13 +514,7 @@ def frames_per_cycle_accuracy_test
     conf = $ts.dut.call("mesa_qos_tas_port_conf_set", $ts.dut.p[eg], conf)
 
     t_i("Wait for GCL to stop")
-    sleep 2
-
-    t_i("Check GCL is stopped")
-    conf = $ts.dut.call("mesa_qos_tas_port_status_get", $ts.dut.p[eg])
-    if (conf["config_pending"] == true)
-        t_e("GCL unexpected config_pending = #{conf["config_pending"]}")
-    end
+    gcl_pending_wait($ts.dut.p[eg], TAS_STOP_TIMEOUT_SEC)
 end
 
 def disable_pending_instance
@@ -539,7 +531,7 @@ def disable_pending_instance
     $ts.dut.call("mesa_qos_tas_port_conf_set", $ts.dut.p[eg], conf)
 
     t_i("Wait for GCL to stop")
-    sleep 2
+    gcl_pending_wait($ts.dut.p[eg], TAS_STOP_TIMEOUT_SEC)
 
     t_i("Create GCL gce_cnt #{$gce_cnt}")
     gcl = [{"gate_operation":"MESA_QOS_TAS_GCO_SET_GATE_STATES",
@@ -672,13 +664,13 @@ def max_sdu_bigger_than_frame_size
     conf["cycle_time"] = cycle_time
     conf["cycle_time_ext"] = 256
     conf["base_time"]["nanoseconds"] = 0
-    conf["base_time"]["seconds"] = 4
+    conf["base_time"]["seconds"] = TAS_START_LEAD_SEC
     conf["base_time"]["sec_msb"] = 0
     conf["config_change"] = true
     $ts.dut.call("mesa_qos_tas_port_conf_set", $ts.dut.p[eg], conf)
 
     t_i("Wait for GCL to start")
-    sleep 5
+    gcl_pending_wait($ts.dut.p[eg], TAS_START_TIMEOUT_SEC)
 
     $ts.dut.run("mesa-cmd mac flush")
     $ts.pc.run("sudo ef tx #{$ts.pc.p[eg]} eth dmac 00:00:00:00:01:02 smac 00:00:00:00:01:01 ipv4 dscp 0")
@@ -696,7 +688,7 @@ def max_sdu_bigger_than_frame_size
     conf = $ts.dut.call("mesa_qos_tas_port_conf_set", $ts.dut.p[eg], conf)
 
     t_i("Wait for GCL to stop")
-    sleep 2
+    gcl_pending_wait($ts.dut.p[eg], TAS_STOP_TIMEOUT_SEC)
 
     t_i("Get TOD of domain 0")
     tod = $ts.dut.call("mesa_ts_timeofday_get")
@@ -707,12 +699,12 @@ def max_sdu_bigger_than_frame_size
     conf["max_sdu"][3] = frame_size + (frame_size/2)
     conf["max_sdu"][7] = frame_size + (frame_size/2)
     conf["gate_enabled"] = true
-    conf["base_time"]["seconds"] = tod[0]["seconds"] + 4
+    conf["base_time"]["seconds"] = tod[0]["seconds"] + TAS_START_LEAD_SEC
     conf["config_change"] = true
     $ts.dut.call("mesa_qos_tas_port_conf_set", $ts.dut.p[eg], conf)
 
     t_i("Wait for GCL to start")
-    sleep 5
+    gcl_pending_wait($ts.dut.p[eg], TAS_START_TIMEOUT_SEC)
 
     $ts.dut.run("mesa-cmd mac flush")
     $ts.pc.run("sudo ef tx #{$ts.pc.p[eg]} eth dmac 00:00:00:00:01:02 smac 00:00:00:00:01:01 ipv4 dscp 0")
@@ -761,7 +753,7 @@ def change_config_after_minimum_cycle_time
     conf["cycle_time"] = 256
     conf["cycle_time_ext"] = 256
     conf["base_time"]["nanoseconds"] = 303697500
-    conf["base_time"]["seconds"] = 4
+    conf["base_time"]["seconds"] = TAS_START_LEAD_SEC
     conf["base_time"]["sec_msb"] = 0
     conf["gate_enabled"] = true
     conf["config_change"] = true
@@ -774,16 +766,11 @@ def change_config_after_minimum_cycle_time
     end
 
     t_i("Wait for GCL to start")
-    sleep 5
-
-    t_i("Check GCL is started")
-    status = $ts.dut.call("mesa_qos_tas_port_status_get", $ts.dut.p[eg])
-    if (status["config_pending"] == true)
-        t_e("GCL unexpected config_pending = #{status["config_pending"]}")
-    end
+    gcl_pending_wait($ts.dut.p[eg], TAS_START_TIMEOUT_SEC)
 
     t_i("Start GCL again")
-    conf["base_time"]["seconds"] = 8
+    tod = $ts.dut.call("mesa_ts_timeofday_get")
+    conf["base_time"]["seconds"] = tod[0]["seconds"] + TAS_START_LEAD_SEC
     conf["base_time"]["nanoseconds"] += 128    #Move the start time out less than cycle_time_ext
     $ts.dut.call("mesa_qos_tas_port_conf_set", $ts.dut.p[eg], conf)
 
@@ -794,13 +781,7 @@ def change_config_after_minimum_cycle_time
     end
 
     t_i("Wait for GCL to start")
-    sleep 5
-
-    t_i("Check GCL is started")
-    status = $ts.dut.call("mesa_qos_tas_port_status_get", $ts.dut.p[eg])
-    if (status["config_pending"] == true)
-        t_e("GCL unexpected config_pending = #{status["config_pending"]}")
-    end
+    gcl_pending_wait($ts.dut.p[eg], TAS_START_TIMEOUT_SEC)
 
     t_i("Stop GCL")
     conf["gate_enabled"] = false
@@ -808,13 +789,7 @@ def change_config_after_minimum_cycle_time
     conf = $ts.dut.call("mesa_qos_tas_port_conf_set", $ts.dut.p[eg], conf)
 
     t_i("Wait for GCL to stop")
-    sleep 2
-
-    t_i("Check GCL is stopped")
-    status = $ts.dut.call("mesa_qos_tas_port_status_get", $ts.dut.p[eg])
-    if (status["config_pending"] == true)
-        t_e("GCL unexpected config_pending = #{status["config_pending"]}")
-    end
+    gcl_pending_wait($ts.dut.p[eg], TAS_STOP_TIMEOUT_SEC)
 end
 
 def frame_preemption_on_guard_band
@@ -900,7 +875,7 @@ def frame_preemption_on_guard_band
     conf["cycle_time"] = cycle_time
     conf["cycle_time_ext"] = 256
     conf["base_time"]["nanoseconds"] = 303697500
-    conf["base_time"]["seconds"] = 4
+    conf["base_time"]["seconds"] = TAS_START_LEAD_SEC
     conf["base_time"]["sec_msb"] = 0
     conf["gate_enabled"] = true
     conf["config_change"] = true
@@ -913,13 +888,7 @@ def frame_preemption_on_guard_band
     end
 
     t_i("Wait for GCL to start")
-    sleep 5
-
-    t_i("Check GCL is started")
-    status = $ts.dut.call("mesa_qos_tas_port_status_get", $loop_port0)
-    if (status["config_pending"] == true)
-        t_e("GCL unexpected config_pending = #{status["config_pending"]}")
-    end
+    gcl_pending_wait($loop_port0, TAS_START_TIMEOUT_SEC)
 
     t_i("Measure preemptable traffic after TAS created  pcb #{$ts.dut.pcb}")
     check_rate({
@@ -999,16 +968,11 @@ def frame_preemption_on_guard_band
     conf = $ts.dut.call("mesa_qos_tas_port_conf_set", $loop_port0, conf)
 
     t_i("Wait for GCL to stop")
-    sleep 2
+    status = gcl_pending_wait($loop_port0, TAS_STOP_TIMEOUT_SEC)
 
     #$ts.dut.run("mesa-cmd deb api cil qos act 7")
     #$ts.dut.run("symreg read SYS:PSTATE:FPORT_STATE[0-7].MAC_HOLD")
 
-    t_i("Check GCL is stopped")
-    status = $ts.dut.call("mesa_qos_tas_port_status_get", $loop_port0)
-    if (status["config_pending"] == true)
-        t_e("GCL unexpected config_pending = #{status["config_pending"]}")
-    end
     open = 0
     status["gate_open"].each do |value|
         if (value == true)
@@ -1132,7 +1096,7 @@ def no_queue_block_test
       conf["cycle_time"] = cycle_time
       conf["cycle_time_ext"] = 256
       conf["base_time"]["nanoseconds"] = 303697500
-      conf["base_time"]["seconds"] = tod[0]["seconds"] + 4
+      conf["base_time"]["seconds"] = tod[0]["seconds"] + TAS_START_LEAD_SEC
       conf["base_time"]["sec_msb"] = 0
       conf["gate_enabled"] = true
       conf["config_change"] = true
@@ -1145,13 +1109,7 @@ def no_queue_block_test
       end
 
       t_i("Wait for GCL to start")
-      sleep 5
-
-      t_i("Check GCL is started")
-      status = $ts.dut.call("mesa_qos_tas_port_status_get", $loop_port0)
-      if (status["config_pending"] == true)
-          t_e("GCL unexpected config_pending = #{status["config_pending"]}")
-      end
+      gcl_pending_wait($loop_port0, TAS_START_TIMEOUT_SEC)
 
       t_i("Measure preemptable traffic after TAS created  pcb #{$ts.dut.pcb}")
       check_rate({
@@ -1166,13 +1124,7 @@ def no_queue_block_test
       conf = $ts.dut.call("mesa_qos_tas_port_conf_set", $loop_port0, conf)
 
       t_i("Wait for GCL to stop")
-      sleep 2
-
-      t_i("Check GCL is stopped")
-      status = $ts.dut.call("mesa_qos_tas_port_status_get", $loop_port0)
-      if (status["config_pending"] == true)
-          t_e("GCL unexpected config_pending = #{status["config_pending"]}")
-      end
+      gcl_pending_wait($loop_port0, TAS_STOP_TIMEOUT_SEC)
 
       t_i("Measure after stopping TAS")
       check_rate({
@@ -1252,7 +1204,7 @@ def equal_interval_1_prio_3_port_test
         conf["cycle_time"] = cycle_time
         conf["cycle_time_ext"] = 256
         conf["base_time"]["nanoseconds"] = 0
-        conf["base_time"]["seconds"] = 4
+        conf["base_time"]["seconds"] = TAS_START_LEAD_SEC
         conf["base_time"]["sec_msb"] = 0
         conf["gate_enabled"] = true
         conf["config_change"] = true
@@ -1260,7 +1212,7 @@ def equal_interval_1_prio_3_port_test
     end
 
     t_i("Wait for GCL to start")
-    sleep 5
+    eg.each {|eg_idx| gcl_pending_wait($ts.dut.p[eg_idx], TAS_START_TIMEOUT_SEC)}
 
     t_i("Test TAS on all egress ports")
     eg.each do |eg_idx|
@@ -1282,7 +1234,7 @@ def equal_interval_1_prio_3_port_test
     end
 
     t_i("Wait for GCL to stop")
-    sleep 2
+    eg.each {|eg_idx| gcl_pending_wait($ts.dut.p[eg_idx], TAS_STOP_TIMEOUT_SEC)}
 
     t_i("Test without TAS on all egress ports")
     eg.each do |eg_idx|
@@ -1330,7 +1282,7 @@ def equal_interval_gcl_reconfig_test
 
     t_i("Start GCL")
     base_time = tod[0].dup
-    base_time["seconds"] = 4
+    base_time["seconds"] = TAS_START_LEAD_SEC
     conf = $ts.dut.call("mesa_qos_tas_port_conf_get", $ts.dut.p[eg])
     conf["max_sdu"][0] = frame_size + (frame_size/2)
     conf["max_sdu"][3] = frame_size + (frame_size/2)
@@ -1345,13 +1297,7 @@ def equal_interval_gcl_reconfig_test
     $ts.dut.call("mesa_qos_tas_port_conf_set", $ts.dut.p[eg], conf)
 
     t_i("Wait for GCL to start")
-    sleep 5
-
-    t_i("Check GCL is started")
-    status = $ts.dut.call("mesa_qos_tas_port_status_get", $ts.dut.p[eg])
-    if (status["config_pending"] == true)
-        t_e("GCL unexpected config_pending = #{status["config_pending"]}")
-    end
+    gcl_pending_wait($ts.dut.p[eg], TAS_START_TIMEOUT_SEC)
 
     t_i("Measure the frame rate and cycle time")
     $ts.dut.run("mesa-cmd mac flush")
@@ -1402,13 +1348,7 @@ def equal_interval_gcl_reconfig_test
     $ts.dut.call("mesa_qos_tas_port_conf_set", $ts.dut.p[eg], conf)
 
     t_i("Wait for GCL to start")
-    sleep 4
-
-    t_i("Check GCL is started")
-    status = $ts.dut.call("mesa_qos_tas_port_status_get", $ts.dut.p[eg])
-    if (status["config_pending"] == true)
-        t_e("GCL unexpected config_pending = #{status["config_pending"]}")
-    end
+    gcl_pending_wait($ts.dut.p[eg], TAS_START_TIMEOUT_SEC + 1)
 
     t_i("Measure the frame rate and cycle time")
     $ts.dut.run("mesa-cmd mac flush")
@@ -1459,13 +1399,7 @@ def equal_interval_gcl_reconfig_test
     $ts.dut.call("mesa_qos_tas_port_conf_set", $ts.dut.p[eg], conf)
 
     t_i("Wait for GCL to start")
-    sleep 4
-
-    t_i("Check GCL is started")
-    status = $ts.dut.call("mesa_qos_tas_port_status_get", $ts.dut.p[eg])
-    if (status["config_pending"] == true)
-        t_e("GCL unexpected config_pending = #{status["config_pending"]}")
-    end
+    gcl_pending_wait($ts.dut.p[eg], TAS_START_TIMEOUT_SEC + 1)
 
     t_i("Measure the frame rate and cycle time")
     $ts.dut.run("mesa-cmd mac flush")
@@ -1483,13 +1417,7 @@ def equal_interval_gcl_reconfig_test
     conf = $ts.dut.call("mesa_qos_tas_port_conf_set", $ts.dut.p[eg], conf)
 
     t_i("Wait for GCL to stop")
-    sleep 2
-
-    t_i("Check GCL is stopped")
-    status = $ts.dut.call("mesa_qos_tas_port_status_get", $ts.dut.p[eg])
-    if (status["config_pending"] == true)
-        t_e("GCL unexpected config_pending = #{status["config_pending"]}")
-    end
+    gcl_pending_wait($ts.dut.p[eg], TAS_STOP_TIMEOUT_SEC)
 
     pcp0 = 770
     pcp3 = 850
@@ -1560,7 +1488,7 @@ def tas_in_domain_1_test(eg, ig)
     conf["cycle_time"] = cycle_time
     conf["cycle_time_ext"] = 256
     conf["base_time"]["nanoseconds"] = 0
-    conf["base_time"]["seconds"] = 5004
+    conf["base_time"]["seconds"] = 5000 + TAS_START_LEAD_SEC
     conf["base_time"]["sec_msb"] = 0
     conf["gate_enabled"] = true
     conf["config_change"] = true
@@ -1573,15 +1501,9 @@ def tas_in_domain_1_test(eg, ig)
     end
 
     t_i("Wait for GCL to start")
-    sleep 5
-
-    t_i("Check GCL is started")
-    conf = $ts.dut.call("mesa_qos_tas_port_status_get", $ts.dut.p[eg])
-    if (conf["config_pending"] == true)
-        t_e("GCL unexpected config_pending = #{conf["config_pending"]}")
-    end
+    conf = gcl_pending_wait($ts.dut.p[eg], TAS_START_TIMEOUT_SEC)
     time = conf["config_change_time"]
-    if ((time["nanoseconds"] != 0) || (time["seconds"] != 5004) || (time["sec_msb"] != 0))
+    if ((time["nanoseconds"] != 0) || (time["seconds"] != (5000 + TAS_START_LEAD_SEC)) || (time["sec_msb"] != 0))
         t_e("GCL unexpected config_change_time = nanoseconds #{time["nanoseconds"]} seconds #{time["seconds"]} sec_msb #{time["sec_msb"]}")
     end
     open = 0
