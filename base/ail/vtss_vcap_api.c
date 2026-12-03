@@ -1353,16 +1353,33 @@ vtss_rc vtss_vcap_es0_update(struct vtss_state_s *vtss_state,
 
 #if defined(VTSS_FEATURE_IS2)
 /* Update ACL port redirect */
+// Update redirect port masks of IS2 rules
+static vtss_rc vtss_vcap_is2_obj_update(vtss_state_t *vtss_state, vtss_vcap_obj_t *obj)
+{
+    vtss_vcap_entry_t *cur;
+    vtss_is2_data_t   *is2;
+    vtss_vcap_idx_t    idx;
+    u32                ndx[VTSS_VCAP_KEY_SIZE_MAX];
+
+    VTSS_MEMSET(ndx, 0, sizeof(ndx));
+    for (cur = obj->used_list; cur != NULL; cur = cur->next) {
+        idx.key_size = cur->data.key_size;
+        is2 = &cur->data.u.is2;
+        if (is2->action.redir) {
+            vtss_vcap_pos_get(obj, &idx, ndx[idx.key_size]);
+            VTSS_I("update row: %u, col: %u", idx.row, idx.col);
+            VTSS_RC(vtss_cil_vcap_is2_entry_update(vtss_state, obj->type, &idx, is2));
+        }
+        ndx[idx.key_size]++;
+    }
+    return VTSS_RC_OK;
+}
+
 vtss_rc vtss_vcap_is2_update(struct vtss_state_s *vtss_state)
 {
     vtss_vcap_state_t    *vcap = &vtss_state->vcap;
-    vtss_vcap_obj_t      *obj = &vcap->is2.obj;
     vtss_port_no_t        port_no;
     vtss_acl_port_conf_t *conf;
-    vtss_vcap_entry_t    *cur;
-    vtss_is2_data_t      *is2;
-    vtss_vcap_idx_t       idx;
-    u32                   ndx[VTSS_VCAP_KEY_SIZE_MAX];
 
     /* Update port actions */
     for (port_no = 0U; port_no < vtss_state->port_count; port_no++) {
@@ -1376,23 +1393,20 @@ vtss_rc vtss_vcap_is2_update(struct vtss_state_s *vtss_state)
     }
 
     /* Update IS2 rules */
-    VTSS_MEMSET(ndx, 0, sizeof(ndx));
-    for (cur = obj->used_list; cur != NULL; cur = cur->next) {
-        idx.key_size = cur->data.key_size;
-        is2 = &cur->data.u.is2;
-        if (is2->action.redir) {
-            vtss_vcap_pos_get(obj, &idx, ndx[idx.key_size]);
-            VTSS_I("update row: %u, col: %u", idx.row, idx.col);
-            VTSS_RC(vtss_cil_vcap_is2_entry_update(vtss_state, &idx, is2));
-        }
-        ndx[idx.key_size]++;
-    }
+    VTSS_RC(vtss_vcap_is2_obj_update(vtss_state, &vcap->is2.obj));
+#if defined(VTSS_FEATURE_IS2_B)
+    VTSS_RC(vtss_vcap_is2_obj_update(vtss_state, &vcap->is2_b.obj));
+#endif
 
 #if defined(VTSS_FEATURE_CLM)
     // Update CLM rules
     for (int i = 0; i < 2; i++) {
+        vtss_vcap_obj_t   *obj = (i == 0 ? &vcap->clm_a.obj : &vcap->clm_b.obj);
+        vtss_vcap_entry_t *cur;
+        vtss_vcap_idx_t    idx;
+        u32                ndx[VTSS_VCAP_KEY_SIZE_MAX];
+
         VTSS_MEMSET(ndx, 0, sizeof(ndx));
-        obj = (i == 0 ? &vcap->clm_a.obj : &vcap->clm_b.obj);
         for (cur = obj->used_list; cur != NULL; cur = cur->next) {
             vtss_is1_data_t *is1 = &cur->data.u.is1;
             idx.key_size = cur->data.key_size;

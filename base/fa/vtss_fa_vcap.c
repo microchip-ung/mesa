@@ -4071,6 +4071,7 @@ static vtss_rc fa_is2_b_entry_get(vtss_state_t    *vtss_state,
 }
 
 vtss_rc vtss_cil_vcap_is2_entry_update(struct vtss_state_s *vtss_state,
+                                       vtss_vcap_type_t     type,
                                        vtss_vcap_idx_t     *idx,
                                        vtss_is2_data_t     *is2)
 {
@@ -4082,7 +4083,7 @@ vtss_rc vtss_cil_vcap_is2_entry_update(struct vtss_state_s *vtss_state,
     u32            addr, port, offs;
     BOOL           member;
 
-    data->vcap_type = VTSS_VCAP_TYPE_IS2;
+    data->vcap_type = type;
     data->tg = FA_VCAP_TG_X1;
     addr = fa_vcap_entry_addr(vtss_state, data->vcap_type, idx);
     VTSS_I("%s, row: %u, col: %u, addr: %u", vcap->name, idx->row, idx->col, addr);

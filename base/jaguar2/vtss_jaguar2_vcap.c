@@ -3170,6 +3170,7 @@ static vtss_rc jr2_is2_entry_get(vtss_state_t    *vtss_state,
 }
 
 vtss_rc vtss_cil_vcap_is2_entry_update(vtss_state_t    *vtss_state,
+                                       vtss_vcap_type_t type,
                                        vtss_vcap_idx_t *idx,
                                        vtss_is2_data_t *is2)
 {
