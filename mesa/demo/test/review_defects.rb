@@ -173,6 +173,13 @@ test_table = [
         cap:  ["ACL_HACL"],
         txt:  "Deleting an I-PACL HACE with SIP/SMAC binding removes the binding",
     },
+    {
+        id:   "acl-hace-2",
+        fn:   :acl_hace_2,
+        fam:  ["SPARX5", "LAN969X", "LAN932X"],
+        cap:  ["ACL_HACL"],
+        txt:  "E-PACL and extended EType ACE for OAM match the MEG level",
+    },
 ]
 
 #---------- Tests, one self-contained function per defect ---------------------
@@ -1035,6 +1042,44 @@ def acl_hace_1
     t_i("The new binding matches, the deleted one must not")
     run_ef_tx_rx_cmd($ts, 0, [2], "eth smac 00:00:00:00:00:a2 ipv4 sip 10.0.0.1")
     run_ef_tx_rx_cmd($ts, 0, [1, 2, 3], "eth smac 00:00:00:00:00:a1 ipv4 sip 10.0.0.1")
+end
+
+def acl_hace_2
+    p = $ts.dut.port_list
+    et = { value: [0x89, 0x02], mask: [0xff, 0xff] }
+    mel = { value: 0x07, mask: 0x7f } # MEL 3 flags
+    oam = ->(lvl) { "eth et 0x8902 data hex %02x010446" % (lvl << 5) + "00" * 42 }
+
+    t_i("E-PACL on port index 1 discards OAM frames with MEL 3")
+    hace = $ts.dut.call("mesa_hace_init", "MESA_ACE_TYPE_ETYPE")
+    hace["id"] = 1
+    hace["key"]["port_list"] = "#{p[1]}"
+    hace["key"]["etype"]["etype"] = et
+    hace["key"]["etype"]["mel"] = mel
+    hace["action"]["port_action"] = "MESA_ACL_PORT_ACTION_FILTER"
+    $ts.dut.call("mesa_hace_add", "MESA_HACL_TYPE_EPACL", 0, hace)
+    run_ef_tx_rx_cmd($ts, 0, [2, 3], oam.call(3))
+    run_ef_tx_rx_cmd($ts, 0, [1, 2, 3], oam.call(5))
+    $ts.dut.call("mesa_hace_del", "MESA_HACL_TYPE_EPACL", 1)
+
+    fam = chip_id_to_family(cap_get("MISC_CHIP_FAMILY"), true)
+    return if !["LAN969X", "LAN932X"].include?(fam)
+
+    t_i("Extended EType key on port index 0, ACE forwards OAM frames with MEL 3 to port index 2")
+    conf = $ts.dut.call("mesa_acl_port_conf_get", p[0])
+    conf["key"]["etype"] = "MESA_ACL_KEY_EXT"
+    $ts.dut.call("mesa_acl_port_conf_set", p[0], conf)
+    ace = $ts.dut.call("mesa_ace_init", "MESA_ACE_TYPE_ETYPE")
+    ace["id"] = 1
+    ace["type_ext"] = true
+    ace["port_list"] = "#{p[0]}"
+    ace["frame"]["etype"]["etype"] = et
+    ace["frame"]["etype"]["mel"] = mel
+    ace["action"]["port_action"] = "MESA_ACL_PORT_ACTION_FILTER"
+    ace["action"]["port_list"] = "#{p[2]}"
+    $ts.dut.call("mesa_ace_add", 0, ace)
+    run_ef_tx_rx_cmd($ts, 0, [2], oam.call(3))
+    run_ef_tx_rx_cmd($ts, 0, [1, 2, 3], oam.call(5))
 end
 
 #---------- Run the selected test ---------------------------------------------
