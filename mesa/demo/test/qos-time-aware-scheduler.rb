@@ -150,7 +150,7 @@ end
 
 def tas_port_list
     port_list = $ts.dut.port_list
-    port_list = port_list + $ts.dut.looped_port_list if (dut_looped_ports())
+    port_list = port_list + $ts.dut.looped_port_list.take(2) if (dut_looped_ports())
     return port_list
 end
 
@@ -330,10 +330,7 @@ test "conf" do
         $ts.dut.call("mesa_vlan_port_members_set", 1, port_list)
     end
 
-    port_list = $ts.dut.port_list
-    if (($ts.dut.looped_port_list != nil) && ($ts.dut.looped_port_list.length > 1))
-        port_list = port_list + $ts.dut.looped_port_list
-    end
+    port_list = tas_port_list()
     t_i("Configure all ports to C tag aware.  port_list #{port_list}")
     port_list.each do |i|
         t_i("Configure all ports to disable flow control")
