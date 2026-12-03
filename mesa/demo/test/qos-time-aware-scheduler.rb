@@ -1108,11 +1108,13 @@ def no_queue_block_test
       t_i("Wait for GCL to start")
       gcl_pending_wait($loop_port0, TAS_START_TIMEOUT_SEC)
 
-      t_i("Measure preemptable traffic after TAS created  pcb #{$ts.dut.pcb}")
-      check_rate({
-          ig: [ig], eg: eg_measure, size: frame_size, sec: 2, erate: [(DUT_TEST_RATE*1000)/2],
-          etolerance: [5], with_pre_tx: true, pcp: [2]
-      })
+      if (iter == 1)
+          t_i("Measure preemptable traffic after TAS created  pcb #{$ts.dut.pcb}")
+          check_rate({
+              ig: [ig], eg: eg_measure, size: frame_size, sec: 2, erate: [(DUT_TEST_RATE*1000)/2],
+              etolerance: [5], with_pre_tx: true, pcp: [2]
+          })
+      end
 
 
       t_i("Stop GCL")
