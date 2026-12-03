@@ -105,6 +105,7 @@ end
 $ig_port = []
 def flow_control_disable(port)
     if (!$ig_port.include?(port))
+        $ig_port.push(port)
         $ts.dut.run("mesa-cmd port flow control #{port + 1} disable")
         sleep(5)
         dut_port_state_up([port])
