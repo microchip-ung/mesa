@@ -154,6 +154,10 @@ def tas_port_list
     return port_list
 end
 
+def tas_base_seconds(tod)
+    return (tod["seconds"] + TAS_START_LEAD_SEC + 1)
+end
+
 def gcl_pending_wait(port, timeout)
     deadline = Time.now + timeout
     loop do
@@ -276,7 +280,7 @@ def start_gcl(conf, eg, ig, frame_size, cycle_time, domain)
     t_i("*************Start GCL")
     tod = $ts.dut.call("mesa_ts_domain_timeofday_get", domain)
     conf["base_time"]["nanoseconds"] = 0
-    conf["base_time"]["seconds"] = tod[0]["seconds"] + TAS_START_LEAD_SEC
+    conf["base_time"]["seconds"] = tas_base_seconds(tod[0])
     conf["gate_enabled"] = true
     conf["config_change"] = true
     begin
@@ -696,7 +700,7 @@ def max_sdu_bigger_than_frame_size
     conf["max_sdu"][3] = frame_size + (frame_size/2)
     conf["max_sdu"][7] = frame_size + (frame_size/2)
     conf["gate_enabled"] = true
-    conf["base_time"]["seconds"] = tod[0]["seconds"] + TAS_START_LEAD_SEC
+    conf["base_time"]["seconds"] = tas_base_seconds(tod[0])
     conf["config_change"] = true
     $ts.dut.call("mesa_qos_tas_port_conf_set", $ts.dut.p[eg], conf)
 
@@ -767,7 +771,7 @@ def change_config_after_minimum_cycle_time
 
     t_i("Start GCL again")
     tod = $ts.dut.call("mesa_ts_timeofday_get")
-    conf["base_time"]["seconds"] = tod[0]["seconds"] + TAS_START_LEAD_SEC
+    conf["base_time"]["seconds"] = tas_base_seconds(tod[0])
     conf["base_time"]["nanoseconds"] += 128    #Move the start time out less than cycle_time_ext
     $ts.dut.call("mesa_qos_tas_port_conf_set", $ts.dut.p[eg], conf)
 
@@ -1093,7 +1097,7 @@ def no_queue_block_test
       conf["cycle_time"] = cycle_time
       conf["cycle_time_ext"] = 256
       conf["base_time"]["nanoseconds"] = 303697500
-      conf["base_time"]["seconds"] = tod[0]["seconds"] + TAS_START_LEAD_SEC
+      conf["base_time"]["seconds"] = tas_base_seconds(tod[0])
       conf["base_time"]["sec_msb"] = 0
       conf["gate_enabled"] = true
       conf["config_change"] = true
