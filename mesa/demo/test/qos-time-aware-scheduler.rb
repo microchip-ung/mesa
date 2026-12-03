@@ -335,12 +335,13 @@ test "conf" do
     end
 
     port_list = tas_port_list()
+    t_i("Configure all ports to disable flow control")
+    $ts.dut.run("mesa-cmd port flow control #{port_list.map {|i| i + 1}.join(",")} disable")
+    mode_list = port_list.select {|i| $ts.dut.call("mesa_port_conf_get", i)["if_type"] != "MESA_PORT_INTERFACE_INTERNAL_T1"}
+    $ts.dut.run("mesa-cmd port mode #{mode_list.map {|i| i + 1}.join(",")} 1000fdx") if (mode_list.length > 0)
+
     t_i("Configure all ports to C tag aware.  port_list #{port_list}")
     port_list.each do |i|
-        t_i("Configure all ports to disable flow control")
-        $ts.dut.run("mesa-cmd port flow control #{i+1} disable")
-        loop_port_mode_set(i + 1, "1000fdx")
-
         t_i("Configure all ports to C tag aware")
         conf = $ts.dut.call("mesa_vlan_port_conf_get", i)
         conf["port_type"] = "MESA_VLAN_PORT_TYPE_C"
