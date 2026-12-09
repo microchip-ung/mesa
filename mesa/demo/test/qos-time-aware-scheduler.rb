@@ -38,6 +38,9 @@ SHAPER_BURST_UNIT = 4096
 SHAPER_BURST_UNIT_CNT_MAX = 63
 # Max allowed spread between the number of frames transmitted from each equally gated prio
 TAS_EQUAL_PRIO_TX_PERCENT = 2
+PRIO_CNT = 8
+OPEN_PRIO_CNT = 4
+PORT_DOWN_SEC = 4
 TAS_START_LEAD_SEC = 2
 TAS_START_TIMEOUT_SEC = TAS_START_LEAD_SEC + 3
 TAS_STOP_TIMEOUT_SEC = 3
@@ -141,6 +144,12 @@ test_table =
         txt: "TAS stop aligned to current list cycle",
         fun: -> (t) {
             stop_cycle_align_test()
+        }
+    },
+    {
+        txt: "TAS schedule kept after port down/up",
+        fun: -> (t) {
+            port_down_up_test(0, 1)
         }
     },
 ]
@@ -345,6 +354,32 @@ def port_shaper_restore(previous)
         conf["shaper"]["rate"] = shaper[0]
         conf["shaper"]["level"] = shaper[1]
         $ts.dut.call("mesa_qos_port_conf_set", port, conf)
+    end
+end
+
+# Record all output from DUT background jobs (e.g. "api" = mesa-demo) as it is
+# written to the log, so driver error traces can be checked by the test
+$bg_output = ""
+alias xml_tag_orig xml_tag
+def xml_tag(tag, body = nil, attr = nil)
+    $bg_output += body + "\n" if (((tag == "bg_stdout") || (tag == "bg_stderr")) && body)
+    xml_tag_orig(tag, body, attr)
+end
+
+def api_output
+    return $bg_output
+end
+
+# Run a port command on the DUT and fail if the driver reported a port flush timeout
+def port_cmd_run(cmd)
+    start = api_output().length
+    $ts.dut.run(cmd)
+    new_out = api_output()[start..-1] || ""
+    if (new_out.include?("Flush timeout"))
+        t_e("Port flush timeout reported by the driver during '#{cmd}'")
+    end
+    if (new_out.include?("mesa_port_conf_set") && new_out.include?("failed"))
+        t_e("mesa_port_conf_set failed during '#{cmd}'")
     end
 end
 
@@ -1723,6 +1758,130 @@ end
 def stop_cycle_align_test
     set_tsn_domain(0)
     TAS_STOP_ITERATIONS.times {|i| stop_cycle_align($ts.dut.p[$eg], i + 1)}
+end
+
+def port_down_up_conf(ig, eg, saved)
+    t_i("Reset TOD to 0 so base_time offsets are predictable")
+    tod = $ts.dut.call("mesa_ts_timeofday_get")
+    tod[0]["seconds"]     = 0
+    tod[0]["nanoseconds"] = 0
+    $ts.dut.call("mesa_ts_timeofday_set", tod[0])
+
+    t_i("Only forward VLAN 1 between ingress and egress port")
+    saved[:members] = $ts.dut.call("mesa_vlan_port_members_get", 1)
+    $ts.dut.call("mesa_vlan_port_members_set", 1, port_idx_list_str([ig, eg]))
+
+    [ig, eg].each do |idx|
+        port = $ts.dut.p[idx]
+
+        t_i("Configure port #{port} to C tag aware, all frames egress tagged")
+        conf = $ts.dut.call("mesa_vlan_port_conf_get", port)
+        saved[:vlan][port] = Marshal.load(Marshal.dump(conf))
+        conf["port_type"]    = "MESA_VLAN_PORT_TYPE_C"
+        conf["untagged_vid"] = MESA_VID_NULL
+        $ts.dut.call("mesa_vlan_port_conf_set", port, conf)
+
+        t_i("Configure port #{port} ingress PCP to prio mapping to 1:1")
+        conf = $ts.dut.call("mesa_qos_port_conf_get", port)
+        saved[:qos][port] = Marshal.load(Marshal.dump(conf))
+        conf["tag"]["class_enable"] = true
+        PRIO_CNT.times do |pcp|
+            2.times do |dei|
+                conf["tag"]["pcp_dei_map"][pcp][dei]["prio"] = pcp
+                conf["tag"]["pcp_dei_map"][pcp][dei]["dpl"]  = dei
+            end
+        end
+        $ts.dut.call("mesa_qos_port_conf_set", port, conf)
+    end
+end
+
+def port_down_up_restore(saved)
+    saved[:vlan].each {|p, c| $ts.dut.call("mesa_vlan_port_conf_set", p, c)}
+    $ts.dut.call("mesa_vlan_port_members_set", 1, saved[:members]) if (saved[:members] != nil)
+    saved[:qos].each {|p, c| $ts.dut.call("mesa_qos_port_conf_set", p, c)}
+end
+
+def port_down_up_tas_start(eg)
+    port = $ts.dut.p[eg]
+    gate_open = Array.new(PRIO_CNT) {|prio| prio < OPEN_PRIO_CNT}
+
+    t_i("Create a GCL - one entry, only gates of prio 0-#{OPEN_PRIO_CNT - 1} open")
+    gcl = [{"gate_operation":"MESA_QOS_TAS_GCO_SET_GATE_STATES",
+            "gate_open":gate_open,
+            "time_interval":1000000}]
+    $ts.dut.call("mesa_qos_tas_port_gcl_conf_set", port, 1, gcl)
+
+    t_i("Enable TAS with base_time = current TOD + 2 s")
+    tod = $ts.dut.call("mesa_ts_timeofday_get")
+    conf = $ts.dut.call("mesa_qos_tas_port_conf_get", port)
+    conf["gate_enabled"]              = true
+    conf["gate_open"].each_index {|i| conf["gate_open"][i] = true}
+    conf["cycle_time"]                = 1000000
+    conf["cycle_time_ext"]            = 256
+    conf["base_time"]["sec_msb"]      = 0
+    conf["base_time"]["seconds"]      = tod[0]["seconds"] + 2
+    conf["base_time"]["nanoseconds"]  = tod[0]["nanoseconds"]
+    conf["config_change"]             = true
+    $ts.dut.call("mesa_qos_tas_port_conf_set", port, conf)
+
+    t_i("Poll for config_pending to clear (allow up to 10 s)")
+    pending = true
+    100.times do
+        status = $ts.dut.call("mesa_qos_tas_port_status_get", port)
+        if (status["config_pending"] == false)
+            pending = false
+            break
+        end
+        sleep(0.1)
+    end
+    if (pending == true)
+        t_e("config_pending never cleared after enabling TAS")
+    end
+end
+
+def port_down_up_tas_check(ig, eg, where)
+    t_i("Check gate status #{where}")
+    status = $ts.dut.call("mesa_qos_tas_port_status_get", $ts.dut.p[eg])
+    PRIO_CNT.times do |prio|
+        expect = (prio < OPEN_PRIO_CNT)
+        if (status["gate_open"][prio] != expect)
+            t_e("#{where}: Expected gate_open[#{prio}] = #{expect}, got #{status["gate_open"][prio]}")
+        end
+    end
+
+    $ts.dut.run("mesa-cmd mac flush")
+    PRIO_CNT.times do |prio|
+        rx = (prio < OPEN_PRIO_CNT) ? [eg] : []
+        t_i("#{where}: Send prio #{prio} frame, expect it #{(rx.length > 0) ? "forwarded" : "not forwarded"}")
+        frame = "eth dmac ff:ff:ff:ff:ff:ff smac 00:00:00:00:01:01 ctag vid 1 pcp #{prio} data pattern cnt 64"
+        run_ef_tx_rx_cmd($ts, ig, rx, frame)
+    end
+end
+
+# The GCL only opens prio 0-3. Check only prio 0-3 are forwarded before and after an egress port down/up
+def port_down_up_test(ig, eg)
+    port = $ts.dut.p[eg]
+    saved = {vlan: {}, qos: {}, members: nil}
+
+    set_tsn_domain(0)
+    port_down_up_conf(ig, eg, saved)
+    port_down_up_tas_start(eg)
+    port_down_up_tas_check(ig, eg, "Before port down")
+
+    t_i("Shut down port #{port} for #{PORT_DOWN_SEC} s")
+    port_cmd_run("mesa-cmd port state #{port + 1} disable")
+    sleep(PORT_DOWN_SEC)
+
+    t_i("Bring up port #{port}")
+    port_cmd_run("mesa-cmd port state #{port + 1} enable")
+    if (dut_port_state_up([port]) == false)
+        t_e("Port #{port} did not come up again")
+    end
+    sleep(1)
+
+    port_down_up_tas_check(ig, eg, "After port up")
+ensure
+    port_down_up_restore(saved) if (saved)
 end
 
 ################################################
