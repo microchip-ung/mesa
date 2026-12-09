@@ -1192,6 +1192,12 @@ static BOOL tas_current_end_time_calc(vtss_state_t     *vtss_state,
         /* current_end_time = current_base_time + ((new_base_time -
          * current_base_time) / current_cycle_time) * current_cycle_time */
 
+        /* The new base time must not be before the current base time.
+         * vtss_timestampSub() does not detect a negative result */
+        if (vtss_timestampLarger(&current_base_time, new_base_time)) {
+            return FALSE;
+        }
+
         /* Calculate base time difference (new_base_time - current_base_time) */
         diff_base_time = *new_base_time;
         if (vtss_timestampSub(&diff_base_time, &current_base_time) != VTSS_RC_OK) {
@@ -1259,9 +1265,40 @@ static void tas_list_orphan_cancel(vtss_state_t *vtss_state)
     }
 }
 
+/* Check if a stop of the current list is done. The stop list is OPERATING when
+ * the current list enters its last cycle, and the current list is done when the
+ * hardware has moved it to ADMIN. If the hardware does not get there, e.g.
+ * because TOD has moved back, the stop is done when TOD has passed the stop
+ * list base time */
+static BOOL tas_stop_done(vtss_state_t *vtss_state, vtss_tas_gcl_state_t *gcl_state, u32 next_state)
+{
+    u32              curr_state = TAS_LIST_STATE_ADMIN;
+    u64              tc;
+    vtss_timestamp_t stop_base_time, tod_time;
+
+    if (next_state == TAS_LIST_STATE_ADMIN) {
+        return TRUE; /* The stop list is terminated */
+    }
+    if (next_state == TAS_LIST_STATE_OPERATING) {
+        if (gcl_state->curr_list_idx != TAS_LIST_IDX_NONE) {
+            (void)tas_list_state_read(vtss_state, gcl_state->curr_list_idx, &curr_state);
+        }
+        if (curr_state == TAS_LIST_STATE_ADMIN) {
+            return TRUE;
+        }
+    }
+
+    (void)tas_list_base_time_read(vtss_state, gcl_state->next_list_idx, &stop_base_time);
+    vtss_ts_domain_timeofday_get_private(vtss_state, vtss_state->ts.conf.tsn_domain, &tod_time,
+                                         &tc);
+
+    return vtss_timestampLarger(&tod_time, &stop_base_time);
+}
+
 static void tas_gcl_state_update(vtss_state_t *vtss_state, const vtss_port_no_t port_no)
 {
     u32                   next_state = TAS_LIST_STATE_OPERATING;
+    BOOL                  done;
     vtss_tas_gcl_state_t *gcl_state = &vtss_state->qos.tas.tas_gcl_state[port_no];
 
     if (gcl_state->next_list_idx !=
@@ -1269,8 +1306,12 @@ static void tas_gcl_state_update(vtss_state_t *vtss_state, const vtss_port_no_t 
         if (VTSS_RC_OK != tas_list_state_read(vtss_state, gcl_state->next_list_idx, &next_state)) {
             VTSS_D("tas_list_state_read() failed");
         }
-        if ((next_state == TAS_LIST_STATE_OPERATING) ||
-            (next_state == TAS_LIST_STATE_ADMIN)) { /* Start next list is done or terminated */
+        if (gcl_state->stop_ongoing) {
+            done = tas_stop_done(vtss_state, gcl_state, next_state);
+        } else {
+            done = (next_state == TAS_LIST_STATE_OPERATING) || (next_state == TAS_LIST_STATE_ADMIN);
+        }
+        if (done) { /* Start next list is done or terminated */
             VTSS_D("TAS port %u: gcl_update curr=%u next=%u state=%u stop=%u -> new_curr=%u\n",
                    port_no, gcl_state->curr_list_idx, gcl_state->next_list_idx, next_state,
                    gcl_state->stop_ongoing,
@@ -1284,6 +1325,10 @@ static void tas_gcl_state_update(vtss_state_t *vtss_state, const vtss_port_no_t 
                 (void)tas_list_free(vtss_state, gcl_state->next_list_idx);
                 tas_list_state_write(vtss_state, gcl_state->next_list_idx, TAS_LIST_STATE_ADMIN);
                 gcl_state->curr_list_idx = TAS_LIST_IDX_NONE;
+                /* The stop list is cancelled before its base time, so the gate
+                 * state it would set is written directly */
+                (void)tas_gate_state_write(vtss_state, port_no,
+                                           vtss_state->qos.tas.port_conf[port_no].gate_open);
             } else {
                 gcl_state->curr_list_idx = gcl_state->next_list_idx; /* Configure the possible new
                                                                         current list */
@@ -1885,15 +1930,33 @@ vtss_rc vtss_cil_qos_tas_port_conf_set(vtss_state_t *vtss_state, const vtss_port
              * two times the current cycle time */
             vtss_ts_domain_timeofday_get_private(vtss_state, vtss_state->ts.conf.tsn_domain,
                                                  &stop_base_time, &tc);
-            /* Add 5 ms to assure start in the future */
+            /* Add 5 ms to assure start in the future, plus one cycle so the
+             * last cycle of the current list (the cycle before the stop list
+             * base time) also starts in the future. The hardware switches to
+             * the stop list when the current list enters its last cycle, which
+             * must happen after the stop list is started */
             (void)vtss_timestampAddNano(&stop_base_time, 5 * 1000 * 1000);
+            (void)vtss_timestampAddNano(&stop_base_time, current_port_conf.cycle_time);
 
-            /* Cancel the current list */
-            /* This is a bit tricky. I mark the current list to have an inherited profile, */
-            /* so it is not freed during list cancel. Then I can reuse it for the stop list */
-            tas_lists[gcl_state->curr_list_idx].inherit_profile = TRUE;
-            stop_profile_idx = tas_lists[gcl_state->curr_list_idx].profile_idx;
-            tas_list_cancel(vtss_state, gcl_state->curr_list_idx);
+            /* Align the stop list base time to the first cycle start of the
+             * current list after this time, so the current list completes its
+             * last cycle. current_end_time is the start of the current list
+             * cycle that contains stop_base_time */
+            if (!tas_current_end_time_calc(vtss_state, gcl_state->curr_list_idx, &stop_base_time,
+                                           &current_end_time)) {
+                /* The current list base time is after the stop time, so the
+                 * current list has not started its cycles (base time in the
+                 * future or TOD moved back). There is no cycle to complete and
+                 * the current list cannot be the obsolete list of a stop list.
+                 * Cancel it and set the gate state directly */
+                (void)tas_list_cancel(vtss_state, gcl_state->curr_list_idx);
+                gcl_state->curr_list_idx = TAS_LIST_IDX_NONE;
+                gcl_state->config_change_error = 0;
+                (void)tas_gate_state_write(vtss_state, port_no, new_port_conf->gate_open);
+                return VTSS_RC_OK;
+            }
+            stop_base_time = current_end_time;
+            (void)vtss_timestampAddNano(&stop_base_time, current_port_conf.cycle_time);
 
             /* Calculate the stop GCL and stop startup time */
             tas_stop_port_conf_calc(&stop_base_time, new_port_conf->gate_open, &stop_port_conf);
@@ -1904,11 +1967,26 @@ vtss_rc vtss_cil_qos_tas_port_conf_set(vtss_state_t *vtss_state, const vtss_port
                                                  between current list cycle end and stop list
                                                  cycle start */
 
-            /* Allocate stop list */
+            /* Allocate stop list. The current list is still allocated, so the
+             * stop list never gets the index of the current list. The current
+             * list must keep running until the stop list takes over, and is
+             * cancelled by tas_gcl_state_update() when the stop list is
+             * operating */
             if ((stop_list_idx = tas_list_allocate(vtss_state, stop_port_conf.gcl_length)) ==
                 TAS_LIST_IDX_NONE) {
                 VTSS_E("TAS port %u: stop list allocation failed", port_no);
                 return VTSS_RC_ERROR;
+            }
+
+            /* The stop list uses its own profile, so the profile of the running
+             * current list is not changed. If no profile is free the stop list
+             * inherits the profile of the current list */
+            if ((stop_profile_idx = tas_profile_allocate(vtss_state, port_no)) !=
+                TAS_PROFILE_IDX_NONE) {
+                tas_lists[stop_list_idx].inherit_profile = FALSE;
+            } else {
+                stop_profile_idx = tas_lists[gcl_state->curr_list_idx].profile_idx;
+                tas_lists[stop_list_idx].inherit_profile = TRUE;
             }
             tas_lists[stop_list_idx].profile_idx = stop_profile_idx;
             obsolete_list_idx = gcl_state->curr_list_idx;
@@ -1916,8 +1994,9 @@ vtss_rc vtss_cil_qos_tas_port_conf_set(vtss_state_t *vtss_state, const vtss_port
             /* Start the stop list */
             if (tas_list_start(vtss_state, port_no, stop_list_idx, obsolete_list_idx,
                                &stop_port_conf, stop_startup_time) != VTSS_RC_OK) {
-                /* Start failed */
-                tas_list_free(vtss_state, stop_list_idx);
+                /* Start failed. The current list is still running and
+                 * allocated */
+                (void)tas_list_cancel(vtss_state, stop_list_idx);
                 VTSS_E("TAS port %u: stop list start failed", port_no);
                 return VTSS_RC_ERROR;
             }
