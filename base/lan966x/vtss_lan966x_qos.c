@@ -1223,10 +1223,40 @@ static BOOL tas_current_end_time_calc(vtss_state_t     *vtss_state,
 
 static vtss_rc tas_list_cancel(vtss_state_t *vtss_state, u32 list_index)
 {
-    tas_list_state_write(vtss_state, list_index, TAS_LIST_STATE_ADMIN);
-    tas_list_free(vtss_state, list_index);
+    vtss_rc rc;
 
-    return VTSS_RC_OK;
+    if (list_index == TAS_LIST_IDX_NONE) {
+        return VTSS_RC_OK;
+    }
+    /* The list is freed even if the ADMIN write fails. A list that is free but
+     * not in ADMIN state is retried by tas_list_orphan_cancel() */
+    rc = tas_list_state_write(vtss_state, list_index, TAS_LIST_STATE_ADMIN);
+    (void)tas_list_free(vtss_state, list_index);
+
+    return rc;
+}
+
+/* Write ADMIN state to any list that is not allocated but still active in
+ * hardware. Such a list keeps running its GCL, using entries and profiles that
+ * are now available for allocation by other lists, and it cannot be started
+ * again by tas_list_start() */
+static void tas_list_orphan_cancel(vtss_state_t *vtss_state)
+{
+    u32              list_idx, state;
+    vtss_tas_list_t *tas_lists = vtss_state->qos.tas.tas_lists;
+
+    for (list_idx = 0; list_idx < VTSS_TAS_NUMBER_OF_LISTS; ++list_idx) {
+        if (tas_lists[list_idx].in_use) {
+            continue;
+        }
+        if (tas_list_state_read(vtss_state, list_idx, &state) != VTSS_RC_OK) {
+            continue;
+        }
+        if (state != TAS_LIST_STATE_ADMIN) {
+            VTSS_I("TAS list %u: not allocated but hw_state=%u - writing ADMIN", list_idx, state);
+            (void)tas_list_state_write(vtss_state, list_idx, TAS_LIST_STATE_ADMIN);
+        }
+    }
 }
 
 static void tas_gcl_state_update(vtss_state_t *vtss_state, const vtss_port_no_t port_no)
@@ -1593,6 +1623,9 @@ vtss_rc vtss_cil_qos_tas_port_conf_set(vtss_state_t *vtss_state, const vtss_port
 
     /* Update the GCL state */
     tas_gcl_state_update(vtss_state, port_no);
+
+    /* Stop any list left active in hardware without being allocated */
+    tas_list_orphan_cancel(vtss_state);
 
     /* Calculate the current GCL */
     if (tas_current_port_conf_calc(vtss_state, port_no, &current_port_conf) == VTSS_RC_ERROR) {
@@ -2812,6 +2845,9 @@ vtss_rc vtss_lan966x_qos_init(vtss_state_t *vtss_state, vtss_init_cmd_t cmd)
         VTSS_MEMSET(&vtss_state->qos.tas.tas_lists, 0, sizeof(vtss_state->qos.tas.tas_lists));
         VTSS_MEMSET(&vtss_state->qos.tas.tas_profiles, 0, sizeof(vtss_state->qos.tas.tas_profiles));
         VTSS_MEMSET(&vtss_state->qos.tas.tas_entries, 0, sizeof(vtss_state->qos.tas.tas_entries));
+
+        /* No list is allocated, so stop any list left active in hardware */
+        tas_list_orphan_cancel(vtss_state);
 
         clk_period = vtss_lan966x_clk_period_ps(vtss_state);
         REG_WRM(QSYS_TAS_STM_CFG, QSYS_TAS_STM_CFG_REVISIT_DLY((256 * 1000) / clk_period),
