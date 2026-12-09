@@ -41,6 +41,16 @@ TAS_EQUAL_PRIO_TX_PERCENT = 2
 TAS_START_LEAD_SEC = 2
 TAS_START_TIMEOUT_SEC = TAS_START_LEAD_SEC + 3
 TAS_STOP_TIMEOUT_SEC = 3
+# Long cycle time (max is < 1 s), so "TOD + 5 ms" and "next cycle boundary" differ a lot
+TAS_STOP_CYCLE_TIME = 900_000_000
+TAS_STOP_ITERATIONS = 3
+TAS_NS_PER_SEC = 1_000_000_000
+# Only one port is used, so the current list and the stop list are among the first lists
+TAS_HW_LIST_SCAN = 4
+# Allowed time between the TOD read and the status poll that sees the stop done
+TAS_STOP_EARLY_MARGIN = 150_000_000
+# The stop is done when the current list reaches its last entry, this long before the stop list base time
+TAS_STOP_LAST_ENTRY_TIME = TAS_STOP_CYCLE_TIME / 2
 $eg = 0
 $ig = [1, 2, 3]
 
@@ -125,6 +135,12 @@ test_table =
         txt: "TAS in Domain 1 Test",
         fun: -> (t) {
             dut_four_ports() ? tas_in_domain_1_test($eg, $ig) : test_skip()
+        }
+    },
+    {
+        txt: "TAS stop aligned to current list cycle",
+        fun: -> (t) {
+            stop_cycle_align_test()
         }
     },
 ]
@@ -245,8 +261,44 @@ def tas_zombie_check(where)
     return zombies
 end
 
+def tas_ts_to_ns(ts)
+    return ((ts["sec_msb"].to_i << 32) + ts["seconds"].to_i) * TAS_NS_PER_SEC + ts["nanoseconds"].to_i
+end
+
+def tas_tod_ns
+    return tas_ts_to_ns($ts.dut.call("mesa_ts_timeofday_get")[0])
+end
+
+# Parse the TAS register dump into list_idx => {state:, obsolete:, base_ns:}
+# Without list_idx only non-ADMIN lists are printed, with list_idx that list is printed in any state
+def tas_hw_lists_get(list_idx = nil)
+    action = (list_idx == nil) ? "7" : "7#{list_idx}"
+    out = $ts.dut.run("mesa-cmd deb api ci qos action #{action}")[:out]
+    lists = {}
+    cur = nil
+    sec = 0
+    out.each_line do |line|
+        if (line =~ /GCL Index:\s*(\d+)/)
+            cur = $1.to_i
+            lists[cur] = {}
+        elsif (cur != nil)
+            if (line =~ /BASE_TIME_NSEC:\s*(\d+)/)
+                lists[cur][:nsec] = $1.to_i
+            elsif (line =~ /BASE_TIME_SEC_LSB:\s*(\d+)/)
+                sec = $1.to_i
+            elsif (line =~ /BASE_TIME_SEC_MSB:\s*(\d+)/)
+                lists[cur][:base_ns] = (($1.to_i << 32) + sec) * TAS_NS_PER_SEC + lists[cur][:nsec].to_i
+            elsif (line =~ /OBSOLETE_IDX:\s*(\d+)/)
+                lists[cur][:obsolete] = $1.to_i
+            elsif (line =~ /LIST_STATE:\s*(\w+)/)
+                lists[cur][:state] = $1
+            end
+        end
+    end
+    return lists
+end
+
 def tas_reset
-    stopped = []
     tas_port_list().each do |port|
         conf = $ts.dut.call("mesa_qos_tas_port_conf_get", port)
         next if ((conf["gate_enabled"] == false) && (conf["config_change"] == false))
@@ -1554,6 +1606,123 @@ def tas_in_domain_1_test(eg, ig)
     conf["gate_enabled"] = false
     conf["config_change"] = false
     conf = $ts.dut.call("mesa_qos_tas_port_conf_set", $ts.dut.p[eg], conf)
+end
+
+def stop_cycle_align(port, iteration)
+    t_i("--- Iteration #{iteration} of #{TAS_STOP_ITERATIONS} ---")
+
+    t_i("Program GCL: two entries, cycle #{TAS_STOP_CYCLE_TIME} ns")
+    gcl = [{"gate_operation" => "MESA_QOS_TAS_GCO_SET_GATE_STATES",
+            "gate_open"      => [true, true, true, true, true, true, true, true],
+            "time_interval"  => TAS_STOP_CYCLE_TIME / 2},
+           {"gate_operation" => "MESA_QOS_TAS_GCO_SET_GATE_STATES",
+            "gate_open"      => [false, true, true, true, true, true, true, true],
+            "time_interval"  => TAS_STOP_CYCLE_TIME / 2}]
+    $ts.dut.call("mesa_qos_tas_port_gcl_conf_set", port, gcl.length, gcl)
+
+    tod = $ts.dut.call("mesa_ts_timeofday_get")[0]
+    conf = $ts.dut.call("mesa_qos_tas_port_conf_get", port)
+    conf["gate_open"].each_index {|i| conf["gate_open"][i] = true}
+    conf["cycle_time"]               = TAS_STOP_CYCLE_TIME
+    conf["cycle_time_ext"]           = 256
+    conf["base_time"]["sec_msb"]     = tod["sec_msb"]
+    conf["base_time"]["seconds"]     = tod["seconds"] + 3
+    conf["base_time"]["nanoseconds"] = 0
+    conf["gate_enabled"]             = true
+    conf["config_change"]            = true
+    base_ns = tas_ts_to_ns(conf["base_time"])
+
+    t_i("Enable GCL with base_time #{conf["base_time"]["seconds"]}.000000000")
+    $ts.dut.call("mesa_qos_tas_port_conf_set", port, conf)
+    gcl_pending_wait(port, TAS_START_TIMEOUT_SEC + 5)
+
+    lists = tas_hw_lists_get()
+    curr = lists.select {|_, l| l[:state] == "OPERATING"}.keys
+    if (curr.length != 1)
+        t_e("Expected one OPERATING list before disable, got #{lists}")
+        return
+    end
+    curr_idx = curr[0]
+    t_i("Current list #{curr_idx} is OPERATING")
+
+    # Disable just after a cycle boundary, so the stop is pending for most of a cycle
+    phase = (tas_tod_ns() - base_ns) % TAS_STOP_CYCLE_TIME
+    wait_ns = (TAS_STOP_CYCLE_TIME - phase + 50_000_000) % TAS_STOP_CYCLE_TIME
+    sleep(wait_ns.to_f / TAS_NS_PER_SEC)
+
+    t_i("Disable GCL")
+    now_ns = tas_tod_ns()
+    conf["gate_enabled"]  = false
+    conf["config_change"] = false
+    $ts.dut.call("mesa_qos_tas_port_conf_set", port, conf)
+
+    status = $ts.dut.call("mesa_qos_tas_port_status_get", port)
+    if (status["config_pending"] != true)
+        t_e("config_pending should be true right after disable (stop done already or stop list rejected)")
+        return
+    end
+
+    lists = tas_hw_lists_get()
+    t_i("Active hardware lists while stop is pending: #{lists}")
+    if ((lists[curr_idx] == nil) || !["OPERATING", "TERMINATING"].include?(lists[curr_idx][:state]))
+        t_e("Current list #{curr_idx} must still be running until the stop list takes over")
+    end
+    after_ns = tas_tod_ns()
+
+    # The stop list is the list with a base time written by this disable. Registers are kept in ADMIN state
+    regs = {}
+    TAS_HW_LIST_SCAN.times {|idx| regs.merge!(tas_hw_lists_get(idx))}
+    t_i("List registers after disable: #{regs}")
+    stop_base_ns = nil
+    stop = regs.select {|idx, l| (lists[idx] != nil) && (l[:base_ns] != nil) && (l[:base_ns] > now_ns) &&
+                                 (l[:base_ns] <= (after_ns + 2 * TAS_STOP_CYCLE_TIME + 10_000_000))}
+    if (stop.length != 1)
+        t_e("Expected one list with a base time written by the disable, got #{stop}")
+    else
+        stop_idx, stop_list = stop.first
+        stop_base_ns = stop_list[:base_ns]
+        obsolete = (lists[stop_idx] != nil) ? lists[stop_idx][:obsolete] : stop_list[:obsolete]
+        offset = (stop_base_ns - base_ns) % TAS_STOP_CYCLE_TIME
+        t_i("Stop list #{stop_idx}: base #{stop_base_ns} ns, #{stop_base_ns - now_ns} ns from disable, cycle offset #{offset} ns, OBSOLETE_IDX #{obsolete}")
+        t_e("Stop list uses the index of the current list #{curr_idx}") if (stop_idx == curr_idx)
+        t_e("Stop list base time not aligned to the current list cycle (offset #{offset} ns)") if (offset != 0)
+        t_e("Stop list OBSOLETE_IDX is #{obsolete}, expected #{curr_idx}") if (obsolete != curr_idx)
+    end
+
+    stop_ns = tas_ts_to_ns(status["config_change_time"])
+    if ((stop_base_ns != nil) && (stop_ns != stop_base_ns))
+        t_e("config_change_time #{stop_ns} != stop list base time #{stop_base_ns}")
+    end
+
+    # TOD is read before each status poll, so a stop done before the last entry minus the margin is too early
+    t_i("Wait for the stop to complete")
+    status = nil
+    40.times do
+        t = tas_tod_ns()
+        s = $ts.dut.call("mesa_qos_tas_port_status_get", port)
+        if (s["config_pending"] == false)
+            status = s
+            t_i("Stop done, TOD before poll #{t} ns, stop list base #{stop_base_ns} ns")
+            if ((stop_base_ns != nil) && (t < (stop_base_ns - TAS_STOP_LAST_ENTRY_TIME - TAS_STOP_EARLY_MARGIN)))
+                t_e("Stop done #{stop_base_ns - t} ns before the stop list base time - last cycle of the current list cut")
+            end
+            break
+        end
+        sleep(0.1)
+    end
+    t_e("config_pending did not become false after the stop") if (status == nil)
+    if (status != nil)
+        open_cnt = status["gate_open"].count(true)
+        t_e("Expected 8 open gates after stop, got #{open_cnt}") if (open_cnt != 8)
+    end
+
+    lists = tas_hw_lists_get()
+    t_e("Lists left active in hardware after stop: #{lists}") if (lists.length != 0)
+end
+
+def stop_cycle_align_test
+    set_tsn_domain(0)
+    TAS_STOP_ITERATIONS.times {|i| stop_cycle_align($ts.dut.p[$eg], i + 1)}
 end
 
 ################################################
