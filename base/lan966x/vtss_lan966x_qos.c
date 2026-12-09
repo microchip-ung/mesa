@@ -2048,7 +2048,8 @@ static vtss_rc debug_tas_conf_print(vtss_state_t *vtss_state,
                                     u32           list_idx,
                                     BOOL          any_state)
 {
-    u32 j, value, value1, entry_first, state, entry_idx, profile_idx, entry_cnt;
+    u32 j, value, value1, state, entry_idx, profile_idx;
+    u32 visited[(VTSS_TAS_NUMBER_OF_ENTRIES + 31U) / 32U];
 
     /* Select the list */
     REG_WRM(QSYS_TAS_CFG_CTRL, QSYS_TAS_CFG_CTRL_LIST_NUM(list_idx), QSYS_TAS_CFG_CTRL_LIST_NUM_M);
@@ -2074,12 +2075,16 @@ static vtss_rc debug_tas_conf_print(vtss_state_t *vtss_state,
         pr("    %s: %s\n", "LIST_STATE", debug_tas_state_string(QSYS_TAS_LST_LIST_STATE_X(state)));
         pr("\n");
 
-        /* Read the list elements */
-        entry_first = entry_idx;
+        /* Read the list elements. The walk stops when an entry is visited the
+         * second time, as the entries of a list that is not allocated may have
+         * been reused by other lists, so the list is not a closed loop */
+        VTSS_MEMSET(visited, 0, sizeof(visited));
+        while (entry_idx < VTSS_TAS_NUMBER_OF_ENTRIES) {
+            if ((visited[entry_idx / 32U] & VTSS_BIT(entry_idx % 32U)) != 0U) {
+                break;
+            }
+            visited[entry_idx / 32U] |= VTSS_BIT(entry_idx % 32U);
 
-        /* Read the list elements */
-        entry_cnt = 0;
-        do {
             pr("    Enty Index: %u\n", entry_idx);
             pr("    ----------------\n");
 
@@ -2118,8 +2123,10 @@ static vtss_rc debug_tas_conf_print(vtss_state_t *vtss_state,
 
             /* Read the next GCL entry index */
             entry_idx = QSYS_TAS_GCL_CT_CFG2_NEXT_GCL_X(value1);
-            ++entry_cnt;
-        } while ((entry_idx != entry_first) && (entry_cnt < VTSS_TAS_NUMBER_OF_ENTRIES));
+        }
+        if (entry_idx >= VTSS_TAS_NUMBER_OF_ENTRIES) {
+            pr("    Next entry index %u is invalid\n", entry_idx);
+        }
 
         pr("\n");
     }
