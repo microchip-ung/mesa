@@ -999,7 +999,7 @@ vtss_rc vtss_cil_ts_conf_set(struct vtss_state_s *vtss_state, const vtss_ts_conf
 {
     REG_WR(ANA_SG_PTP_DOMAIN_CFG, ANA_SG_PTP_DOMAIN_CFG_PTP_DOMAIN(conf->tsn_domain));
     REG_WR(QSYS_PTP_DOMAIN_CFG, QSYS_PTP_DOMAIN_CFG_PTP_DOMAIN(conf->tsn_domain));
-    return VTSS_RC_OK;
+    return vtss_cil_ts_domain_timeofday_offset_set(vtss_state, conf->tsn_domain, 0);
 }
 
 // Unsupported APIs
