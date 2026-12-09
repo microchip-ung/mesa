@@ -4851,8 +4851,7 @@ static vtss_rc debug_tas_conf_print(vtss_state_t *vtss_state,
 {
     u32 i, value, state, entry_idx;
 #if defined(VTSS_FEATURE_QOS_TAS_LIST_LINKED)
-    u32 entry_first;
-    u32 entry_cnt;
+    u32 visited[(VTSS_TAS_NUMBER_OF_ENTRIES + 31U) / 32U];
     u32 profile_idx;
 #else
     u32 gcl_length = 0U;
@@ -4968,12 +4967,17 @@ static vtss_rc debug_tas_conf_print(vtss_state_t *vtss_state,
         }
 #else
         /* Read the list elements */
-        entry_first = entry_idx;
-        entry_cnt = 0;
-        do {
+        VTSS_MEMSET(visited, 0, sizeof(visited));
+        while (entry_idx < VTSS_TAS_NUMBER_OF_ENTRIES) {
+            if ((visited[entry_idx / 32U] & VTSS_BIT(entry_idx % 32U)) != 0U) {
+                break;
+            }
+            visited[entry_idx / 32U] |= VTSS_BIT(entry_idx % 32U);
             (void)debug_tas_entry_print(vtss_state, ss, &entry_idx);
-            ++entry_cnt;
-        } while ((entry_idx != entry_first) && (entry_cnt < VTSS_TAS_NUMBER_OF_ENTRIES));
+        }
+        if (entry_idx >= VTSS_TAS_NUMBER_OF_ENTRIES) {
+            pr("    Next entry index %u is invalid\n", entry_idx);
+        }
 #endif
         pr("\n");
     }
