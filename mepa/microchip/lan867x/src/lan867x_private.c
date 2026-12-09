@@ -167,9 +167,6 @@ mepa_rc lan867x_init_conf(mepa_device_t *const dev, const mepa_t1s_plca_cfg_t cf
         MEPA_RC_GOTO(rc, lan867x_mmd_reg_wr(dev, MMD_MISC, 0x0081, 0x0080));
         MEPA_RC_GOTO(rc, lan867x_mmd_reg_wr(dev, MMD_MISC, 0x0091, 0x9660));
 
-        if (data->dev.rev >= LAN867X_REVD) {
-            MEPA_RC_GOTO(rc, lan867x_mmd_modify(dev, MMD_MISC, MISC_LSCTRL, MISC_LSCTRL_LSCFG_ACTIVITY, MISC_LSCTRL_LSCFG_ACTIVITY));
-        }
     } else {
         // misra_c_2023_rule_15_6_violation
         // taken care by > if (data->dev.rev > LAN867X_REVB)
@@ -211,7 +208,17 @@ mepa_rc lan867x_init_conf(mepa_device_t *const dev, const mepa_t1s_plca_cfg_t cf
 #endif
 #endif
 #endif
-    rc = lan867x_mmd_reg_wr(dev, MMD_MISC, MISC_PIN_CTRL, id);
+    MEPA_RC_GOTO(rc, lan867x_mmd_reg_wr(dev, MMD_MISC, MISC_PIN_CTRL, id));
+
+    if (data->dev.rev >= LAN867X_REVD) {
+        if (cfg.plca_enable) {
+            MEPA_RC_GOTO(rc, lan867x_mmd_modify(dev, MMD_MISC, MISC_LSCTRL, (MISC_LSCTRL_LSCFG_ACTIVITY | MISC_LSCTRL_LSCFG_LSSEM),
+                                                    MISC_LSCTRL_LSCFG_ACTIVITY));
+        } else {
+            MEPA_RC_GOTO(rc, lan867x_mmd_modify(dev, MMD_MISC, MISC_LSCTRL, (MISC_LSCTRL_LSCFG_ACTIVITY | MISC_LSCTRL_LSCFG_LSSEM),
+                                                    (MISC_LSCTRL_LSCFG_SEM | (data->conf.admin.enable ? MISC_LSCTRL_LSCFG_LSSEM : 0))));
+        }
+    }
 
     data->init_done = true;
 
@@ -248,18 +255,24 @@ mepa_rc lan867x_phy_conf_set(mepa_device_t *dev, const mepa_conf_t *config)
 
     data->conf.admin.enable = config->admin.enable;
 
+    if (data->dev.rev >= LAN867X_REVD) {
+        if (!data->t1s_cfg.plca_cfg.plca_enable) {
+            MEPA_RC_GOTO(rc, lan867x_mmd_modify(dev, MMD_MISC, MISC_LSCTRL, MISC_LSCTRL_LSCFG_LSSEM,
+                        (config->admin.enable ? MISC_LSCTRL_LSCFG_LSSEM : 0)));
+        }
+    }
+
 error:
     return rc;
 }
 
 mepa_rc lan867x_get_link_status(mepa_device_t *const dev, mepa_status_t *const status)
 {
-    uint16_t plca = 0;
     mepa_rc rc = MEPA_RC_ERROR;
     lan867x_data_t *data = (lan867x_data_t *) dev->data;
 
-    MEPA_RC_GOTO(rc, lan867x_mmd_reg_rd(dev, MMD_MISC, PLCA_CTRL_0, &plca));
 #ifdef LINK_STATUS_ENHANCED
+    uint16_t plca = 0;
     uint16_t id = 0, beacon = 0;
 
     MEPA_RC_GOTO(rc, lan867x_mmd_reg_rd(dev, MMD_MISC, PLCA_CTRL_0, &plca));
@@ -278,17 +291,18 @@ mepa_rc lan867x_get_link_status(mepa_device_t *const dev, mepa_status_t *const s
         }
     }
 #else
-    uint16_t bmsr = 0;
-
-    if (data->dev.rev >= LAN867X_REVD && ((plca & PLCA_ENABLE) == 0U)) {
-
-        status->link = (data->conf.admin.enable) ? true : false;
-
-    } else {
+    if (data->dev.rev >= LAN867X_REVD) {
+        uint16_t bmsr = 0;
 
         MEPA_RC_GOTO(rc, lan867x_miim_reg_rd(dev, LAN867X_BASIC_STATUS_REG, &bmsr));
-
         status->link = ((bmsr & BIT(2)) != 0U) ? true : false;
+
+        if (data->t1s_cfg.plca_cfg.plca_enable && data->t1s_cfg.plca_cfg.node_id == 0U) {
+            status->link = (data->conf.admin.enable) ? true : false;
+        }
+    } else {
+        status->link = (data->conf.admin.enable) ? true : false;
+        rc = MEPA_RC_OK;
     }
 #endif
 

@@ -86,6 +86,8 @@
 
 #define MISC_LSCTRL                     (uint16_t)0x0012U
 #define MISC_LSCTRL_LSCFG_ACTIVITY      (uint16_t)0x1800U
+#define MISC_LSCTRL_LSCFG_SEM           (uint16_t)0x1000U
+#define MISC_LSCTRL_LSCFG_LSSEM         (uint16_t)0x0001U
 
 #define MISC_STAT_1                     (uint16_t)0x0018
 /* 0184; 0080, 0180 */
