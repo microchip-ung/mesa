@@ -254,10 +254,9 @@ def tas_reset
         conf["gate_enabled"] = false
         conf["config_change"] = false
         $ts.dut.call("mesa_qos_tas_port_conf_set", port, conf)
-        stopped << port
     end
 
-    stopped.each {|port| gcl_pending_wait(port, TAS_STOP_TIMEOUT_SEC)}
+    tas_port_list().each {|port| gcl_pending_wait(port, TAS_STOP_TIMEOUT_SEC)}
 
     if (cap_get("QOS_FRAME_PREEMPTION") > 0)
         tas_port_list().each do |port|
