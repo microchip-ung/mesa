@@ -1873,6 +1873,9 @@ vtss_rc vtss_cil_qos_tas_port_conf_set(vtss_state_t *vtss_state, const vtss_port
             /* Cancel the scheduled list start */
             tas_list_cancel(vtss_state, gcl_state->trunk_list_idx);
             tas_list_cancel(vtss_state, gcl_state->next_list_idx);
+            gcl_state->trunk_list_idx = TAS_LIST_IDX_NONE;
+            gcl_state->next_list_idx = TAS_LIST_IDX_NONE;
+            gcl_state->new_list_scheduled = FALSE;
         }
 
         /* Check if a list is currently running - must be stopped by a stop list
