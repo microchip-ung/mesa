@@ -3470,6 +3470,11 @@ static BOOL tas_current_end_time_calc(vtss_state_t     *vtss_state,
         /* current_end_time = current_base_time + ((new_base_time -
          * current_base_time) / current_cycle_time) * current_cycle_time */
 
+        if (vtss_timestampLarger(&current_base_time, new_base_time)) {
+            VTSS_D("current base time is after new base time");
+            return FALSE;
+        }
+
         /* Calculate base time difference (new_base_time - current_base_time) */
         diff_base_time = *new_base_time;
         if (vtss_timestampSub(&diff_base_time, &current_base_time) != VTSS_RC_OK) {
@@ -3527,16 +3532,62 @@ static void tas_list_orphan_cancel(vtss_state_t *vtss_state)
     }
 }
 
+static void tas_port_gate_state_write(vtss_state_t  *vtss_state,
+                                      vtss_port_no_t port_no,
+                                      BOOL          *gate_open)
+{
+    BOOL ot = FALSE;
+
+#if defined(VTSS_FEATURE_QOS_OT)
+    if (vtss_state->vtss_features[FEATURE_QOS_OT] != 0U) {
+        ot = vtss_state->qos.tas.port_conf[port_no].ot;
+    }
+#endif
+    tas_gate_state_write(vtss_state, port_no, gate_open, ot);
+}
+
+static BOOL tas_stop_done(vtss_state_t *vtss_state, vtss_tas_gcl_state_t *gcl_state, u32 next_state)
+{
+    u32              curr_state = TAS_LIST_STATE_ADMIN;
+    u64              tc;
+    vtss_timestamp_t stop_base_time = {}, tod_time = {};
+
+    if (next_state == TAS_LIST_STATE_ADMIN) {
+        return TRUE;
+    }
+    if (next_state == TAS_LIST_STATE_OPERATING) {
+        if (gcl_state->curr_list_idx != TAS_LIST_IDX_NONE) {
+            curr_state = tas_list_state_read(vtss_state, gcl_state->curr_list_idx);
+        }
+        if (curr_state == TAS_LIST_STATE_ADMIN) {
+            return TRUE;
+        }
+    }
+
+    tas_list_base_time_read(vtss_state, gcl_state->next_list_idx, &stop_base_time);
+    if (vtss_ts_domain_timeofday_get_private(vtss_state, vtss_state->ts.conf.tsn_domain, &tod_time,
+                                             &tc) != VTSS_RC_OK) {
+        return FALSE;
+    }
+
+    return vtss_timestampLarger(&tod_time, &stop_base_time);
+}
+
 static void tas_gcl_state_update(vtss_state_t *vtss_state, const vtss_port_no_t port_no)
 {
     u32                   next_state;
+    BOOL                  done;
     vtss_tas_gcl_state_t *gcl_state = &vtss_state->qos.tas.tas_gcl_state[port_no];
 
     if (gcl_state->next_list_idx !=
         TAS_LIST_IDX_NONE) { /* Start next list is ongoing. Check if done */
         next_state = tas_list_state_read(vtss_state, gcl_state->next_list_idx);
-        if ((next_state == TAS_LIST_STATE_OPERATING) ||
-            (next_state == TAS_LIST_STATE_ADMIN)) { /* Start next list is done or terminated */
+        if (gcl_state->stop_ongoing) {
+            done = tas_stop_done(vtss_state, gcl_state, next_state);
+        } else {
+            done = (next_state == TAS_LIST_STATE_OPERATING) || (next_state == TAS_LIST_STATE_ADMIN);
+        }
+        if (done) { /* Start next list is done or terminated */
             /* Force obsolete lists to ADMIN before freeing them, a TOD jump can leave them
              * TERMINATING */
             (void)tas_list_cancel(vtss_state, gcl_state->curr_list_idx);
@@ -3545,6 +3596,8 @@ static void tas_gcl_state_update(vtss_state_t *vtss_state, const vtss_port_no_t 
                 (void)tas_list_free(vtss_state, gcl_state->next_list_idx);
                 tas_list_state_write(vtss_state, gcl_state->next_list_idx, TAS_LIST_STATE_ADMIN);
                 gcl_state->curr_list_idx = TAS_LIST_IDX_NONE;
+                tas_port_gate_state_write(vtss_state, port_no,
+                                          vtss_state->qos.tas.port_conf[port_no].gate_open);
             } else {
                 gcl_state->curr_list_idx = gcl_state->next_list_idx; /* Configure the possible new
                                                                         current list */
@@ -4260,14 +4313,26 @@ vtss_rc vtss_cil_qos_tas_port_conf_set(struct vtss_state_s *vtss_state,
                 VTSS_D("vtss_ts_domain_timeofday_get_private failed");
                 return VTSS_RC_ERROR;
             }
+            (void)vtss_timestampAddNano(&stop_base_time, 5U * 1000U * 1000U);
+            (void)vtss_timestampAddNano(&stop_base_time, current_port_conf.cycle_time);
 
-            /* Force the list to stop NOW */
-            tas_list_state_write(vtss_state, gcl_state->curr_list_idx, TAS_LIST_STATE_ADMIN);
+            if (!tas_current_end_time_calc(vtss_state, gcl_state->curr_list_idx, &stop_base_time,
+                                           &current_end_time)) {
+                (void)tas_list_cancel(vtss_state, gcl_state->curr_list_idx);
+                gcl_state->curr_list_idx = TAS_LIST_IDX_NONE;
+                gcl_state->config_change_error = 0;
+                tas_port_gate_state_write(vtss_state, port_no, new_port_conf->gate_open);
+                return VTSS_RC_OK;
+            }
+            stop_base_time = current_end_time;
+            (void)vtss_timestampAddNano(&stop_base_time, current_port_conf.cycle_time);
 
             /* Calculate the stop GCL and stop startup time */
             tas_stop_port_conf_calc(vtss_state, &stop_base_time, new_port_conf->gate_open,
                                     &current_port_conf, &stop_port_conf);
-            stop_startup_time = 2000U * fa_tas_clock_scale(vtss_state);
+            VTSS_MEMCPY(stop_port_conf.max_sdu, new_port_conf->max_sdu,
+                        sizeof(stop_port_conf.max_sdu));
+            stop_startup_time = current_port_conf.cycle_time;
 
             /* Allocate stop list */
             if ((stop_list_idx = tas_list_allocate(vtss_state, stop_port_conf.gcl_length)) ==
@@ -4275,17 +4340,26 @@ vtss_rc vtss_cil_qos_tas_port_conf_set(struct vtss_state_s *vtss_state,
                 VTSS_I("No TAS list was allocated");
                 return VTSS_RC_ERROR;
             }
-            tas_lists[stop_list_idx].profile_idx =
-                tas_lists[gcl_state->curr_list_idx].profile_idx; /* The stop list use same profile
-                                                                    as current list */
+#if defined(VTSS_ARCH_SPARX5)
+            if ((profile_idx = tas_profile_allocate(vtss_state, port_no)) != TAS_PROFILE_IDX_NONE) {
+                tas_lists[stop_list_idx].profile_idx = profile_idx;
+                tas_lists[stop_list_idx].inherit_profile = FALSE;
+            } else {
+                tas_lists[stop_list_idx].profile_idx =
+                    tas_lists[gcl_state->curr_list_idx].profile_idx;
+                tas_lists[stop_list_idx].inherit_profile = TRUE;
+            }
+#else
+            tas_lists[stop_list_idx].profile_idx = tas_lists[gcl_state->curr_list_idx].profile_idx;
             tas_lists[stop_list_idx].inherit_profile = TRUE;
+#endif
             obsolete_list_idx = gcl_state->curr_list_idx;
 
             /* Start the stop list */
             if (tas_list_start(vtss_state, port_no, stop_list_idx, obsolete_list_idx,
                                &stop_port_conf, stop_startup_time) != VTSS_RC_OK) {
                 /* Start failed */
-                (void)tas_list_free(vtss_state, stop_list_idx);
+                (void)tas_list_cancel(vtss_state, stop_list_idx);
                 VTSS_I("The stop TAS list could not start");
                 return VTSS_RC_ERROR;
             }
