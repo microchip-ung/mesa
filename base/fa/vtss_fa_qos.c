@@ -3510,6 +3510,23 @@ static vtss_rc tas_list_cancel(vtss_state_t *vtss_state, u32 list_index)
     return (tas_list_free(vtss_state, list_index));
 }
 
+static void tas_list_orphan_cancel(vtss_state_t *vtss_state)
+{
+    u32              list_idx, state;
+    vtss_tas_list_t *tas_lists = vtss_state->qos.tas.tas_lists;
+
+    for (list_idx = 0U; list_idx < RT_TAS_NUMBER_OF_LISTS; ++list_idx) {
+        if (tas_lists[list_idx].in_use) {
+            continue;
+        }
+        state = tas_list_state_read(vtss_state, list_idx);
+        if (state != TAS_LIST_STATE_ADMIN) {
+            VTSS_I("TAS list %u: not allocated but hw_state=%u - writing ADMIN", list_idx, state);
+            tas_list_state_write(vtss_state, list_idx, TAS_LIST_STATE_ADMIN);
+        }
+    }
+}
+
 static void tas_gcl_state_update(vtss_state_t *vtss_state, const vtss_port_no_t port_no)
 {
     u32                   next_state;
@@ -3947,6 +3964,8 @@ vtss_rc vtss_cil_qos_tas_port_conf_set(struct vtss_state_s *vtss_state,
 
     /* Update the GCL state */
     tas_gcl_state_update(vtss_state, port_no);
+
+    tas_list_orphan_cancel(vtss_state);
 
     /* Calculate the current GCL */
     if (tas_current_port_conf_calc(vtss_state, port_no, &current_port_conf) != VTSS_RC_OK) {
@@ -6233,6 +6252,7 @@ static vtss_rc fa_qos_init(vtss_state_t *vtss_state)
         vtss_state->qos.tas.tas_lists[i].profile_idx = TAS_PROFILE_IDX_NONE;
         vtss_state->qos.tas.tas_lists[i].hold_profile_idx = TAS_PROFILE_IDX_NONE;
     }
+    tas_list_orphan_cancel(vtss_state);
 #endif
 
     /* Normal scheduling mode for CPU ports */
