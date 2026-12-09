@@ -1035,6 +1035,18 @@ static vtss_rc tas_current_port_conf_calc(vtss_state_t             *vtss_state,
     return VTSS_RC_OK;
 }
 
+/* Check if the read back hardware state confirms the written state. A list
+ * written to ADVANCING is moved by hardware to PENDING and OPERATING without
+ * any further write, so these states also confirm the write */
+static BOOL tas_list_state_written(u32 state, u32 hw_state)
+{
+    if (state == TAS_LIST_STATE_ADVANCING) {
+        return (hw_state == TAS_LIST_STATE_ADVANCING) || (hw_state == TAS_LIST_STATE_PENDING) ||
+               (hw_state == TAS_LIST_STATE_OPERATING);
+    }
+    return hw_state == state;
+}
+
 static vtss_rc tas_list_state_write(vtss_state_t *vtss_state, u32 list_idx, u32 state)
 {
     u32 i = 0, value, store;
@@ -1046,15 +1058,21 @@ static vtss_rc tas_list_state_write(vtss_state_t *vtss_state, u32 list_idx, u32 
     REG_WRM(QSYS_TAS_CFG_CTRL, QSYS_TAS_CFG_CTRL_LIST_NUM(list_idx), QSYS_TAS_CFG_CTRL_LIST_NUM_M);
 
     /* Write the TAS list state. Note that the written state must be read back
-     * with same value in oeder to assure correct write */
+     * in order to assure correct write */
     do {
         REG_WRM(QSYS_TAS_LST, QSYS_TAS_LST_LIST_STATE(state), QSYS_TAS_LST_LIST_STATE_M);
         REG_RD(QSYS_TAS_LST, &value);
         i++;
-    } while ((i < 10) && (QSYS_TAS_LST_LIST_STATE_X(value) != state));
+    } while ((i < 10) && !tas_list_state_written(state, QSYS_TAS_LST_LIST_STATE_X(value)));
 
     /* Re-store the currently selected list */
     REG_WR(QSYS_TAS_CFG_CTRL, store);
+
+    if (!tas_list_state_written(state, QSYS_TAS_LST_LIST_STATE_X(value))) {
+        VTSS_E("TAS list %u: state write %u failed (hw_state=%u)", list_idx, state,
+               QSYS_TAS_LST_LIST_STATE_X(value));
+        return VTSS_RC_ERROR;
+    }
 
     return VTSS_RC_OK;
 }
