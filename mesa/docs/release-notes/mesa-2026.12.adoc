@@ -8,9 +8,28 @@
 |===
 |Version:          |MESA-2026.12
 |Previous Version: |MESA-2026.09
-|Date:             |2026-12-31
+|Date:             |2026-12-17
 |Description:      |Roadmap release
 |===
+
+=== New LAN932x family
+
+Support for the LAN932x automotive Ethernet switch family
+(`MESA_CHIP_FAMILY_LAN932X`) has been added, with the following variants:
+
+[cols="1,1,4"]
+|===
+|NAME      |Chip ID   |Description
+
+|LAN93240  |`0x9324`  |232-TFBGA, 4x 100/1000BASE-T1, 2x 100BASE-T1, up to 8x OA3P, 2x 10G SerDes
+|LAN93241  |`0x9325`  |128-TQFP, 4x 100/1000BASE-T1, 2x 100BASE-T1, up to 5x OA3P, 2x 10G SerDes
+|LAN93220  |`0x9326`  |128-TQFP, 2x 100/1000BASE-T1, 4x 100BASE-T1, up to 5x OA3P, 2x 5G SerDes
+|LAN93221  |`0x9327`  |128-TQFP, 1x 100/1000BASE-T1, 3x 100BASE-T1, up to 5x OA3P, 2x 1G SerDes
+|===
+
+The family runs with the new 144.79 MHz core clock (`MESA_CORE_CLOCK_144MHZ`)
+and uses up to 6 MIIM controllers (`MESA_MIIM_CONTROLLER_4` to
+`MESA_MIIM_CONTROLLER_6`). The features below were added for it.
 
 === New LAN969x variants
 
@@ -61,3 +80,72 @@ By default, a learned entry is replaced if the row is full, so learning only
 fails if all entries in the row are locked. For SparX-5, LAN969x and JR2
 families, the `mesa_mac_table_conf_t::replace_disable` field can be set by
 `mesa_mac_table_conf_set()` to keep the learned entries instead.
+
+For LAN932x, the `mesa_mac_table_status_t::vid_mac` field holds the latest
+address that was not learned when `learn_failed` is set.
+
+=== QoS queue policer rate mode
+
+The ingress queue policers can be configured to use line rate, data rate or
+frame rate in the `mesa_qos_port_queue_conf_t::policer_mode` field. The default
+is line rate, as in previous releases. The `mesa_policer_mode_t` type has moved
+from `l2.h` to `types.h`, so it is shared by the BUM and queue policers.
+
+=== Egress ACL ingress flow matching
+
+For SparX-5 and LAN969x families, E-VACL/E-PACL rules can match the ingress
+flow in the `mesa_ace_t::iflow_enable` and `mesa_ace_t::iflow_id` fields.
+E-VACL/E-PACL rules are now also supported in LIGHT builds.
+
+==== Port hardware configuration
+
+The pin mux, the VDDIO supply of the RGMII/RMII/MII pads and the source of the
+RMII REF_CLK are configured per port by `mesa_port_hw_conf_set()`, which must
+be called before `mesa_port_conf_set()`. Pin clashes between ports are rejected.
+
+==== Asynchronous Traffic Shaping
+
+For devices with the `MESA_CAP_ATS` capability, Asynchronous Traffic Shaping
+(IEEE 802.1Qcr) streams are configured by `mesa_ats_stream_set()`. The number of
+streams is given by `MESA_CAP_ATS_CNT`. An ingress flow is mapped to an ATS
+stream in the `mesa_iflow_conf_t::ats_id` field, and the frames discarded by
+ATS are counted per ingress port by `mesa_ats_port_counters_get()`.
+
+==== MACsec
+
+For devices with the `MESA_CAP_MAC_SEC` capability, the switch MACsec engine is
+configured with the new `mesa_mac_sec_*()` functions for SecYs, Rx/Tx SCs and
+Rx/Tx SAs, including status and IEEE 802.1AE-2018 counters. The number of
+SecYs, SCs and SAs is given by the `MESA_CAP_MAC_SEC_*_CNT` capabilities and
+can be reduced through the instance scale.
+
+==== TC10
+
+The TC10 sleep/wake-up of the internal T1 PHYs is controlled by
+`mesa_tc10_conf_set()` (INH pin mode) and `mesa_tc10_ctrl_set()` (WAKE-OUT
+pulse).
+
+==== FRER sequence generator selection
+
+For devices with a non-zero `MESA_CAP_L2_FRER_GEN_CNT` capability, the sequence
+generator used by an ingress flow is selected in the
+`mesa_iflow_conf_t::frer::gen_id` field.
+
+=== SerDes debug
+
+The `mesa_port_serdes_debug_set()` parameters have been extended:
+
+* `MESA_SERDES_EYE_ROW` reads one row of the receiver eye. The `debug serdes
+  <port> eye` command in mesa-demo uses it to plot the eye.
+* `MESA_SERDES_EYE_HEIGHT` can also return the eye width.
+* `MESA_SERDES_DFE_PRM`, `MESA_SERDES_CTLE_PRM` and `MESA_SERDES_TXEQ_PRM` can
+  also be set, and return the number of values in `serdes_prm[9]`.
+
+The `MESA_CAP_SERDES_PRBS_TEST` capability tells if the SerDes PRBS test is
+supported.
+
+=== Independent manual extraction and injection
+
+Manual frame injection and manual frame extraction are now handled
+independently, so calling `mesa_packet_tx_frame()` no longer reconfigures the
+CPU extraction queues.
