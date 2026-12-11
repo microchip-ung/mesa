@@ -1,0 +1,130 @@
+// Copyright (c) 2004-2020 Microchip Technology Inc. and its subsidiaries.
+// SPDX-License-Identifier: MIT
+
+= MEPA-2026.12
+
+== MEPA-2026.12
+[cols="25%,75%"]
+|===
+|Version:          |MEPA-2026.12
+|Previous Version: |MEPA-2026.09
+|Date:             |2026-12-17
+|Description:      |Release Notes
+|===
+
+=== MEPA: Restart the auto-negotiation
+
+Add `mepa_aneg_restart()` to restart the copper auto-negotiation with the
+advertisement already configured by `mepa_conf_set()`. It can be used to apply
+an advertisement configured with `aneg.no_restart_aneg` set, or to force a new
+auto-negotiation with the link partner.
+
+`aneg.no_restart_aneg` was only honoured by the vtss, vsc8574 and lan80xx
+drivers. It is now also supported by the ksz, lan884x, lan8814, aqr, intel and
+aeonsemi drivers.
+
+=== MEPA: Line side status and capabilities
+
+Add `mepa_line_status_get()` to get the result of the line side
+auto-negotiation and the FEC running on the line side, e.g. for a PHY running
+Clause 73 auto-negotiation with a DAC link partner. The new capabilities
+`MEPA_CAP_LINE_ANEG`, `MEPA_CAP_LINE_FEC` and `MEPA_CAP_LINE_PARALLEL_DETECT`
+describe what the PHY supports on its line side. The lan80xx driver implements
+them.
+
+=== MEPA: RGMII clock pad skew tunables
+
+Add the `MESA_TUNABLE_RGMII_RX_CLK_SKEW` and `MESA_TUNABLE_RGMII_TX_CLK_SKEW`
+tunables to adjust the pad skew of the RGMII RX and TX clocks on the PHY host
+side. The value is written raw to the PHY register, so its meaning depends on
+the PHY. The lan884x driver implements them.
+
+=== MEPA: RMII REF_CLK source
+
+Add `mepa_board_conf_t::rmii_ref_clk` to select the source of the 50 MHz RMII
+REF_CLK, as this depends on the board. `MESA_PORT_RMII_REF_CLK_DEFAULT` leaves
+the PHY as strapped.
+
+=== MEPA: Invert a GPIO alternate function
+
+Add `mepa_gpio_conf_t::alt_inv` to invert the output of a GPIO in
+`MEPA_GPIO_MODE_ALT`. The lan80xx driver uses it, e.g. to drive an interrupt
+line active low.
+
+=== MEPA: Cable diagnostics status absent and noise
+
+Add the `MEPA_CABLE_DIAG_STATUS_ABSENT` status for the pairs that the PHY does
+not have, e.g. on BASE-T1 PHYs, and `MEPA_CABLE_DIAG_STATUS_NOISE` when the
+measurement is disturbed by high noise. The lan8x8x, lan887x, lan8770 and
+lan867a drivers mark the absent pairs, and the lan8x8x driver reports high
+noise.
+
+=== MEPA: Master/slave role for BASE-T1 PHYs
+
+`mepa_conf_t::man_neg` now also selects the master/slave role for BASE-T1 PHYs,
+at any speed. When the speed is forced one side of the link must be master and
+the other slave, otherwise the link does not come up.
+
+=== MEPA: Resolved speed and duplex read from the PHY
+
+The ksz, lan884x and lan8814 drivers read the resolved speed and duplex from
+the PHY instead of a copy of the last auto-negotiation result, which failed if
+the link went down and up between two polls.
+
+=== KSZ9031: Add support for KSZ8051 and KSZ8061
+
+The ksz9031 driver now supports the KSZ8051 10/100 MII/RMII PHY, including the
+automotive variant, and the KSZ8061 10/100 RMII PHY. For KSZ8051RNL the RMII
+REF_CLK mode is configured from `mepa_board_conf_t::rmii_ref_clk`. The ksz
+driver also supports Clause 22 register read and write, and the writing of the
+10/100 advertisement register has been fixed.
+
+=== LAN867A: Add the T1S digital PHY driver
+
+Add the lan867a driver for the 10BASE-T1S digital PHY integrated in the LAN866x
+and LAN932x families, including the LAN8679 OA3P transceiver. It supports link
+status, loopback, cable diagnostics and SQI.
+
+=== LAN8X8X: Add support for the LAN932x internal PHYs
+
+The lan8x8x driver supports the 100BASE-T1/1000BASE-T1 PHYs integrated in
+LAN932x, accessed over APB, including cable diagnostics, register dump and
+loopback. TC10 sleep/wake-up is supported for both the external and the
+internal PHYs.
+
+=== LAN867X: Link status with PLCA on revision D
+
+On LAN867x revision D, the link status follows the beacon activity for a PLCA
+follower node, and is always up for a PLCA coordinator and when PLCA is
+disabled.
+
+=== LAN8814: Avoid disturbing sibling ports on reset
+
+The QSGMII block and the TX DAC bias are shared by all the ports of the
+package, so resetting one port could disturb the traffic on the other ports.
+The QSGMII soft reset is now done only once all the linked ports have been
+reset.
+
+=== LAN8814: Reset the FIFOs on link up
+
+After many reboots, the traffic sometimes did not pass through the PHY. The
+FIFOs are now also reset on link up events.
+
+=== LAN8814: Disable the CRC workaround on revision D
+
+The CRC workaround is fixed in hardware on revision D, so it is no longer
+applied. With the workaround, the auto-negotiation was restarted the first time
+it completed, so the link partner saw the link go up, down and up again. On
+the other revisions the workaround now depends only on the 1000BASE-T speed
+status, which also covers a downshift.
+
+=== VTSS: Enable MACsec on VSC8490/VSC8491
+
+MACsec is now enabled for VSC8490 and VSC8491, and the MACsec capabilities are
+reported. VSC8489 has no MACsec and still reports 0.
+
+=== VTSS: FCS errors on long cables at high temperature
+
+FCS errors were seen on VSC8584 with a 100 m cable at high temperature. The
+SSTrKf1000Mas parameter is now set back to its default value. The VSC8584 1G
+timestamping latencies are also mapped to the clock frequencies.

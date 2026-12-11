@@ -41,6 +41,8 @@ pages:
           src:  "mepa/docs/release-notes/mepa-2026.06.adoc"
         - name: "MEPA-2026.09"
           src:  "mepa/docs/release-notes/mepa-2026.09.adoc"
+        - name: "MEPA-2026.12"
+          src:  "mepa/docs/release-notes/mepa-2026.12.adoc"
 
     - name: "Introduction"
       src:  "mepa/docs/introduction.adoc"
