@@ -1770,6 +1770,22 @@ mepa_rc phy_1g_qsgmii_sync(struct mepa_device *dev)
     return vtss_phy_1g_qsgmii_sync(data->vtss_instance, data->port_no);
 }
 
+static mepa_rc elise_framepreempt_set(struct mepa_device *dev, const mepa_bool_t value)
+{
+    (void)dev;
+    (void)value;
+
+    return MEPA_RC_OK;
+}
+
+static mepa_rc elise_framepreempt_get(struct mepa_device *dev, mepa_bool_t *const value)
+{
+    (void)dev;
+    (void)value;
+
+    return MEPA_RC_OK;
+}
+
 /*
 Address is in this format
 [15:0] -> Register address
@@ -2402,7 +2418,7 @@ static mepa_rc phy_10g_synce_clk_conf_set(mepa_device_t *dev, const mepa_synce_c
 
 mepa_drivers_t mepa_mscc_driver_init(void)
 {
-    static const int nr_mscc_phy = 5;
+    static const int nr_mscc_phy = 6;
     static mepa_driver_t mscc_drivers[] = {
         {
             // VTSS Atom PHY
@@ -2535,6 +2551,44 @@ mepa_drivers_t mepa_mscc_driver_init(void)
             .mepa_driver_eee_status_get = phy_eee_status_get,
             .mepa_ts = &vtss_ts_drivers,
             .mepa_macsec = &vtss_macsec_drivers,
+        },
+        {
+            // Elise
+            .id = 0x00070670,
+            .mask = 0xfffffff0,
+            .mepa_driver_delete = mscc_1g_delete,
+            .mepa_driver_reset = mscc_1g_reset,
+            .mepa_driver_poll = mscc_1g_poll,
+            .mepa_driver_conf_set = mscc_1g_conf_set,
+            .mepa_driver_aneg_restart = mscc_1g_aneg_restart,
+            .mepa_driver_conf_get = phy_1g_conf_get,
+            .mepa_driver_if_set = mscc_if_set,
+            .mepa_driver_if_get = mscc_1g_if_get,
+            .mepa_driver_power_set = mscc_1g_power_set,
+            .mepa_driver_cable_diag_start = mscc_1g_veriphy_start,
+            .mepa_driver_cable_diag_get = mscc_1g_veriphy_get,
+            .mepa_driver_media_set = mscc_1g_media_set,
+            .mepa_driver_probe = mscc_1g_probe,
+            .mepa_driver_aneg_status_get = mscc_1g_status_1g_get,
+            .mepa_driver_clause22_read = phy_1g_read,
+            .mepa_driver_clause22_write = phy_1g_write,
+            .mepa_driver_event_enable_set = phy_1g_event_enable_set,
+            .mepa_driver_event_enable_get = phy_1g_event_enable_get,
+            .mepa_driver_event_poll = phy_1g_event_poll,
+            .mepa_driver_loopback_set = phy_1g_loopback_set,
+            .mepa_driver_loopback_get = phy_1g_loopback_get,
+            .mepa_driver_gpio_mode_set = phy_1g_gpio_mode,
+            .mepa_driver_gpio_out_set = phy_1g_gpio_set,
+            .mepa_driver_gpio_in_get = phy_1g_gpio_get,
+            .mepa_driver_synce_clock_conf_set = phy_1g_synce_clk_conf_set,
+            .mepa_driver_link_base_port = phy_1g_link_base_port,
+            .mepa_driver_capability = phy_1g_capability,
+            .mepa_driver_phy_info_get = phy_1g_info_get,
+            .mepa_driver_isolate_mode_conf = phy_isolate_mode_conf,
+            .mepa_driver_debug_info_dump = phy_debug_info_dump,
+            .mepa_driver_phy_qsgmii_sync = phy_1g_qsgmii_sync,
+            .mepa_driver_framepreempt_set = elise_framepreempt_set,
+            .mepa_driver_framepreempt_get = elise_framepreempt_get,
         },
         {
             // VTSS (all other models)
