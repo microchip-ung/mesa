@@ -10,12 +10,36 @@ Switches.
 
 === EDSx Supported PHYs
 
-[cols="1,1,1", options="header"]
+The EDSx board (PCB8415) is based on SparX-5. Up to two EDSx PHY plug-in
+modules can be fitted, in slot 1 and slot 2. This switch chip doesn't support
+RGMII, and the total throughput it supports is 200Gbit/s. Besides the plug-in
+module ports, there is always a 1G NPI port (chip port 64), connected through a
+VSC8221 PHY over SGMII.
+
+[cols="1,1,1,1,1", options="header"]
 |===
-| PHY       | SKU                                                                                      | Host Interface
-| Malibu10G | VSC8258                                                                                  | SFI
-| Malibu25G | LAN8044, LAN8043, LAN8042, LAN8022, LAN8023, LAN8268, LAN8267, LAN8264, LAN8263, LAN8262 | SFI
+| Plug-in module | PHY       | SKU                    | Host Interface | Ports per slot
+| EV57U68A       | Malibu25G | LAN80xx                | SFI            | 4
+| EV96D50A       | Malibu10G | VSC8258                | SFI            | 4
+| AIS21010       | Aquantia  | AQR (10GBASE-T copper) | SFI            | 1
 |===
+
+The Malibu25G (LAN80xx) PHY driver supports the LAN8044, LAN8043, LAN8042,
+LAN8022, LAN8023, LAN8268, LAN8267, LAN8264, LAN8263 and LAN8262 SKUs. MEBA
+always creates 4 ports for each EV57U68A plug-in module, independent of the
+SKU fitted on it.
+
+The EV57U68A and EV96D50A modules have SFP cages, and the SFP status signals
+(module detect, TX fault and LOS) are read through the PHY GPIOs. On the
+EV57U68A module, the PHY also does the timestamping.
+
+The plug-in module type is read from the module EEPROM (I2C address 0x57 on
+i2c-1 for slot 1 and on i2c-2 for slot 2). If the EEPROM can't be read or the
+module isn't recognized, the module name is taken from the device tree
+properties `/proc/device-tree/meba/plugin_module` (slot 1) and
+`/proc/device-tree/meba/plugin_module2` (slot 2). These can be added from
+U-Boot, see "U-boot variables for the daughter cards" in the Getting started
+guide.
 
 
 Below diagram illustrates the port number to channel ID mapping in LAN80XX PHY.
@@ -38,10 +62,69 @@ Below diagram illustrates the port number to channel ID mapping in LAN80XX PHY.
 
 === EDS2 Supported PHYs
 
-[cols="1,1,1", options="header"]
+The EDS2 board is based on LAN966x. The two internal copper PHYs (chip ports 0
+and 1) are always available, unless a plug-in module needs these chip ports.
+Up to two PHY plug-in modules can be fitted, in slot A and slot B.
+
+[cols="1,1,1,1,1", options="header"]
 |===
-| PHY         | SKU          | Host Interface
-| LAN8814     | 8814/8804    | QSGMII
-| LAN884x     | 8840         | RGMII
-| LAN8842     | 8842/8832    | SGMII
+| Plug-in module | PHY      | SKU       | Host Interface | Ports per slot
+| EV87S66A       | LAN8814  | 8814/8804 | QSGMII         | 4
+| EV87X77A       | LAN8814  | 8814/8804 | QSGMII         | 4
+| EV16R73A       | VSC8574  | VSC8574   | QSGMII         | 4
+| EV12N54A       | LAN884x  | 8840      | RGMII          | 1
+| EV58316A       | LAN8842  | 8842/8832 | SGMII          | 1
+| EV16T60A       | KSZ9131  | KSZ9131   | RGMII          | 1
+| EV42Y23A       | LAN8870  | LAN8870   | SGMII          | 1
+| EV68K09A       | LAN8870  | LAN8870   | RGMII          | 1
 |===
+
+The plug-in module type is read from the module EEPROM (I2C address 0x54 on
+i2c-0 for slot A and 0x55 on i2c-0 for slot B). If the EEPROM can't be read or the module isn't
+recognized, the module name is taken from the device tree properties
+`/proc/device-tree/meba/plugin_module` (slot A) and
+`/proc/device-tree/meba/plugin_module2` (slot B). These can be added from
+U-Boot, see "U-boot variables for the daughter cards" in the Getting started
+guide. The port mux mode is then selected from the modules that were detected.
+
+==== EDS2 plug-in module combinations
+
+Not all combinations of plug-in modules in slot A and slot B are supported.
+This depends on which chip ports each module uses, and on the port mux mode
+that MEBA selects for them. Below, the modules are grouped by host interface:
+
+* QSGMII: EV87S66A, EV87X77A, EV16R73A. Uses chip ports 0-3 in slot A and
+  chip ports 4-7 in slot B.
+* RGMII: EV12N54A, EV16T60A, EV68K09A. Uses chip port 2 in slot A and chip
+  port 3 in slot B.
+* SGMII: EV58316A, EV42Y23A. Uses chip port 3 in slot A and chip port 4 in
+  slot B.
+
+[cols="1,1,1,1,1", options="header"]
+|===
+| Slot A \ Slot B | Empty               | QSGMII              | RGMII            | SGMII
+| Empty           | Yes (mux mode 1)    | Partial (mux mode 0) | Yes (mux mode 3) | Yes (mux mode 5)
+| QSGMII          | Yes (mux mode 0)    | Yes (mux mode 0)    | No               | No
+| RGMII           | Yes (mux mode 3)    | Yes (mux mode 3)    | Yes (mux mode 3) | No
+| SGMII           | Yes (mux mode 5)    | No                  | No               | Yes (mux mode 5)
+|===
+
+The combinations are not supported for the following reasons:
+
+* QSGMII in slot A with RGMII in slot B, and SGMII in slot A with RGMII in
+  slot B: both modules use chip port 3.
+* QSGMII in slot A with SGMII in slot B, and RGMII in slot A with SGMII in
+  slot B: the selected mux mode runs chip port 4 as QSGMII, not SGMII.
+* SGMII in slot A with QSGMII in slot B: mux mode 5 is selected for the SGMII
+  port, and in this mode chip ports 5-7 are not available.
+* QSGMII only in slot B (partial support): mux mode 0 is selected, which has no
+  internal copper PHYs. Only the 4 QSGMII ports work, and the 2 internal copper
+  ports are created but don't get a link.
+
+A QSGMII module in slot A uses chip ports 0 and 1, so the internal copper PHYs
+are not available in that case.
+
+All the plug-in modules share the same MDIO bus, so the PHY addresses of the
+two modules must not overlap. This is the case when the EV16R73A (VSC8574,
+MDIO addresses 16-19) is in slot A and an EV87S66A or EV87X77A (LAN8814, MDIO
+addresses 15-18) is in slot B, so this combination is not supported either.

@@ -576,9 +576,6 @@ Here is an example on EDX:
 => setenv ramboot 'run setup; bootm start ${loadaddr}#${pcb}; bootm loados ${loadaddr}#${pcb}; bootm ramdisk ${loadaddr}#${pcb}; bootm fdt ${loadaddr}#${pcb}; bootm prep ${loadaddr}#${pcb}; run add_plugin_module; run add_plugin_module2; bootm go ${loadaddr}#${pcb}'
 ----
 
-NOTE: Currently on EDS2 it suppots only 1 plugin module meaning that whatever is
-set in plugin_module2 it would not be read.
-
 === Configure network
 
 If a DHCP server is being used at the network, then this is simply a matter of
